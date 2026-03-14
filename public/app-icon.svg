@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Левая скобка массива/терминала -->
+  <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="#F0E6FF" stroke-width="48" stroke-linecap="square" />
+  
+  <!-- Правая скобка массива/терминала -->
+  <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="#F0E6FF" stroke-width="48" stroke-linecap="square" />
+  
+  <!-- Брутальная плоская молния (Payload) -->
+  <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="#FF5E1A" />
+</svg>

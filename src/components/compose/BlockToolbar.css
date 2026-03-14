@@ -1,0 +1,41 @@
+/* BlockToolbar styles */
+.block-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+}
+
+.block-toolbar__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.block-toolbar__btn:hover {
+    background: var(--surface-3);
+    color: var(--text-primary);
+}
+
+.block-toolbar__btn--active {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.block-toolbar__separator {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 var(--space-1);
+}

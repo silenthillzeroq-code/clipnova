@@ -1,0 +1,1895 @@
+﻿use crate::database::Database;
+use std::sync::Arc;
+use tauri::{State, Manager, Emitter};
+
+pub(crate) type Db<'a> = State<'a, Arc<Database>>;
+
+pub mod tools;
+pub mod screen;
+
+#[tauri::command]
+pub fn get_clips(db: Db, limit: Option<i64>, offset: Option<i64>, content_type: Option<String>) -> Result<Vec<crate::database::Clip>, String> {
+    db.get_clips(limit.unwrap_or(50), offset.unwrap_or(0), content_type)
+}
+
+#[tauri::command]
+pub fn search_clips(db: Db, query: String, limit: Option<i64>) -> Result<Vec<crate::database::Clip>, String> {
+    db.search_clips(&query, limit.unwrap_or(20))
+}
+
+/// Predictive paste sorting — returns clips ranked by contextual relevance
+#[tauri::command]
+pub fn get_clips_predictive(
+    active_app: Option<String>,
+    db: Db,
+) -> Result<Vec<crate::database::Clip>, String> {
+    let clips = db.get_clips(30, 0, None)?;
+    let now = chrono::Utc::now().timestamp_millis();
+    let active = active_app.unwrap_or_default().to_lowercase();
+
+    // Determine what kind of app context we're in
+    let context = detect_app_context(&active);
+
+    // Score and sort
+    let mut scored: Vec<(f64, usize)> = clips.iter().enumerate().map(|(i, clip)| {
+        let mut score = 0.0f64;
+
+        // 1. Recency boost (exponential decay — last 5 min = highest)
+        let age_ms = (now - clip.created_at).max(0) as f64;
+        let age_min = age_ms / 60000.0;
+        score += 50.0 * (-age_min / 30.0_f64).exp(); // Half-life ~30 min
+
+        // 2. Pinned/Favorite boost
+        if clip.pinned { score += 25.0; }
+        if clip.favorited { score += 15.0; }
+
+        // 3. App affinity — same source app gets a big boost
+        if let Some(ref src_app) = clip.source_app {
+            let src = src_app.to_lowercase();
+            if src == active { score += 20.0; } // Exact match
+            else if detect_app_context(&src) == context && context != AppContext::Unknown {
+                score += 10.0; // Same context category
+            }
+        }
+
+        // 4. Content type affinity based on context
+        match context {
+            AppContext::Code => {
+                if clip.content_type == "code" { score += 15.0; }
+                if clip.ai_category.as_deref() == Some("Development") { score += 10.0; }
+            }
+            AppContext::Browser => {
+                if clip.content_type == "link" { score += 12.0; }
+                if matches!(clip.ai_category.as_deref(), Some("Web") | Some("Documentation") | Some("Research")) {
+                    score += 8.0;
+                }
+            }
+            AppContext::Messaging => {
+                if clip.content_type == "text" && clip.content.len() < 500 { score += 10.0; }
+                if matches!(clip.ai_category.as_deref(), Some("Communication") | Some("Social") | Some("Contact")) {
+                    score += 8.0;
+                }
+            }
+            AppContext::Design => {
+                if clip.content_type == "image" { score += 15.0; }
+                if clip.ai_category.as_deref() == Some("Design") { score += 10.0; }
+            }
+            AppContext::Office => {
+                if clip.content_type == "text" && clip.content.len() > 100 { score += 8.0; }
+                if matches!(clip.ai_category.as_deref(), Some("Article") | Some("Note") | Some("Finance")) {
+                    score += 8.0;
+                }
+            }
+            AppContext::Unknown => {} // No context boost
+        }
+
+        (score, i)
+    }).collect();
+
+    // Sort descending by score
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+
+    // Re-order clips by score (collect indices, then extract)
+    let top_indices: Vec<usize> = scored.into_iter().take(15).map(|(_, i)| i).collect();
+    let result: Vec<crate::database::Clip> = top_indices
+        .into_iter()
+        .filter_map(|i| clips.get(i).cloned())
+        .collect();
+
+    Ok(result)
+}
+
+#[derive(Debug, PartialEq)]
+enum AppContext { Code, Browser, Messaging, Design, Office, Unknown }
+
+fn detect_app_context(app_name: &str) -> AppContext {
+    let a = app_name.to_lowercase();
+    // Code editors & IDEs
+    if a.contains("code") || a.contains("visual studio") || a.contains("intellij")
+        || a.contains("pycharm") || a.contains("webstorm") || a.contains("sublime")
+        || a.contains("vim") || a.contains("nvim") || a.contains("cursor")
+        || a.contains("rider") || a.contains("clion") || a.contains("datagrip")
+        || a.contains("terminal") || a.contains("powershell") || a.contains("cmd")
+        || a.contains("warp") || a.contains("alacritty") || a.contains("windowsterminal") {
+        AppContext::Code
+    }
+    // Browsers
+    else if a.contains("chrome") || a.contains("firefox") || a.contains("edge")
+        || a.contains("brave") || a.contains("opera") || a.contains("safari")
+        || a.contains("vivaldi") || a.contains("arc") || a.contains("browser") {
+        AppContext::Browser
+    }
+    // Messaging
+    else if a.contains("telegram") || a.contains("discord") || a.contains("slack")
+        || a.contains("teams") || a.contains("whatsapp") || a.contains("signal")
+        || a.contains("skype") || a.contains("viber") {
+        AppContext::Messaging
+    }
+    // Design tools
+    else if a.contains("figma") || a.contains("photoshop") || a.contains("illustrator")
+        || a.contains("sketch") || a.contains("canva") || a.contains("gimp")
+        || a.contains("inkscape") || a.contains("blender") {
+        AppContext::Design
+    }
+    // Office
+    else if a.contains("word") || a.contains("excel") || a.contains("powerpoint")
+        || a.contains("notion") || a.contains("obsidian") || a.contains("onenote")
+        || a.contains("docs") || a.contains("sheets") || a.contains("notepad") {
+        AppContext::Office
+    }
+    else {
+        AppContext::Unknown
+    }
+}
+
+#[tauri::command]
+pub fn delete_clip(db: Db, id: String) -> Result<(), String> {
+    // Clean up image files from disk if this is an image clip
+    if let Ok(clip) = db.get_clip_by_id(&id) {
+        if clip.content.starts_with("file://") {
+            let images_dir = db.app_data_dir.join("images");
+            let clip_file_id = clip.content.strip_prefix("file://").unwrap_or(&id);
+            let _ = std::fs::remove_file(images_dir.join(format!("{}.png", clip_file_id)));
+            let _ = std::fs::remove_file(images_dir.join(format!("{}_thumb.png", clip_file_id)));
+        }
+    }
+    db.delete_clip(&id)
+}
+
+#[tauri::command]
+pub fn toggle_pin(db: Db, id: String) -> Result<crate::database::Clip, String> {
+    db.toggle_pin(&id)
+}
+
+#[tauri::command]
+pub fn toggle_favorite(db: Db, id: String) -> Result<crate::database::Clip, String> {
+    db.toggle_favorite(&id)
+}
+
+#[tauri::command]
+pub fn toggle_privacy(db: Db, id: String) -> Result<crate::database::Clip, String> {
+    db.toggle_privacy(&id)
+}
+
+#[tauri::command]
+pub fn update_tags(db: Db, id: String, tags: Vec<String>) -> Result<crate::database::Clip, String> {
+    db.update_tags(&id, tags)
+}
+
+#[tauri::command]
+pub fn update_clip_content(db: Db, id: String, content: String) -> Result<crate::database::Clip, String> {
+    db.update_clip_content(&id, &content)
+}
+
+#[tauri::command]
+pub fn clear_history(db: Db, before_timestamp: Option<i64>) -> Result<(), String> {
+    db.clear_history(before_timestamp)
+}
+
+#[tauri::command]
+pub fn get_stats(db: Db) -> Result<crate::database::ClipStats, String> {
+    db.get_stats()
+}
+
+#[tauri::command]
+pub fn cleanup_old_clips(db: Db, days: i64) -> Result<i64, String> {
+    db.cleanup_old_clips(days)
+}
+
+#[tauri::command]
+pub fn validate_ai_key(provider: String, api_key: String, base_url: Option<String>) -> Result<crate::ai::ValidationResult, String> {
+    let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+    let result = rt.block_on(crate::ai::validate_and_list_models(
+        &provider,
+        &api_key,
+        base_url.as_deref(),
+    ));
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn find_duplicates(db: Db) -> Result<Vec<crate::database::Clip>, String> {
+    db.find_duplicates()
+}
+
+#[tauri::command]
+pub fn get_insights(db: Db) -> Result<Vec<(String, i64)>, String> {
+    db.get_insights()
+}
+
+// ──── Collections IPC ────
+
+#[derive(serde::Serialize)]
+pub struct CollectionInfo {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub clip_count: i64,
+}
+
+#[tauri::command]
+pub fn list_collections(db: Db) -> Result<Vec<CollectionInfo>, String> {
+    let rows = db.list_collections()?;
+    Ok(rows.into_iter().map(|(id, name, icon, cnt)| CollectionInfo { id, name, icon, clip_count: cnt }).collect())
+}
+
+#[tauri::command]
+pub fn create_collection(name: String, icon: Option<String>, db: Db) -> Result<String, String> {
+    db.create_collection(&name, &icon.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn delete_collection(id: String, db: Db) -> Result<(), String> {
+    db.delete_collection(&id)
+}
+
+#[tauri::command]
+pub fn add_clip_to_collection(collection_id: String, clip_id: String, db: Db) -> Result<(), String> {
+    db.add_clip_to_collection(&collection_id, &clip_id)
+}
+
+#[tauri::command]
+pub fn get_collection_clips(collection_id: String, db: Db) -> Result<Vec<crate::database::Clip>, String> {
+    db.get_collection_clips(&collection_id)
+}
+
+#[tauri::command]
+pub fn remove_clip_from_collection(collection_id: String, clip_id: String, db: Db) -> Result<(), String> {
+    db.remove_clip_from_collection(&collection_id, &clip_id)
+}
+
+#[tauri::command]
+pub fn rename_collection(id: String, name: String, db: Db) -> Result<(), String> {
+    db.rename_collection(&id, &name)
+}
+
+#[tauri::command]
+pub fn update_collection_icon(id: String, icon: String, db: Db) -> Result<(), String> {
+    db.update_collection_icon(&id, &icon)
+}
+
+// ──── AI Config IPC ────
+
+#[tauri::command]
+pub fn save_ai_config(
+    provider: String,
+    api_key: String,
+    model: Option<String>,
+    base_url: Option<String>,
+    auto_categorize: bool,
+    auto_summary: bool,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    let prov = match provider.to_lowercase().as_str() {
+        "openai" => crate::ai::AiProvider::OpenAI,
+        "gemini" => crate::ai::AiProvider::Gemini,
+        "anthropic" => crate::ai::AiProvider::Anthropic,
+        "ollama" => crate::ai::AiProvider::Ollama,
+        _ => return Err(format!("Unknown provider: {}", provider)),
+    };
+
+    let config = crate::ai::AiConfig {
+        provider: prov,
+        api_key,
+        auto_categorize,
+        auto_summary,
+        model,
+        base_url,
+    };
+
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    crate::ai::save_config(&config, &dir)
+}
+
+#[tauri::command]
+pub fn load_ai_config(app: tauri::AppHandle) -> Result<crate::ai::AiConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(crate::ai::load_config(&dir))
+}
+
+#[tauri::command]
+pub async fn ai_process_clip(
+    clip_id: String,
+    db: Db<'_>,
+    app: tauri::AppHandle,
+) -> Result<crate::ai::AiClipMeta, String> {
+    // Load config
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+
+    // Get the clip from DB
+    let clip = db.get_clip_by_id(&clip_id)?;
+
+    // Process with AI
+    let meta = crate::ai::process_clip_with_ai(&clip.content, &clip.content_type, &config).await;
+
+    // Update clip in DB
+    db.update_ai_meta(&clip_id, meta.category.as_deref(), meta.summary.as_deref(), &meta.suggested_tags)?;
+
+    Ok(meta)
+}
+
+// ──── Calendar IPC ────
+
+#[tauri::command]
+pub fn get_daily_counts(db: Db) -> Result<Vec<(String, i64)>, String> {
+    db.get_daily_counts(365)
+}
+
+#[tauri::command]
+pub fn get_clips_for_date(date: String, db: Db) -> Result<Vec<crate::database::Clip>, String> {
+    db.get_clips_for_date(&date)
+}
+
+// ──── Snippet Templates IPC ────
+
+#[tauri::command]
+pub fn list_snippets(db: Db) -> Result<Vec<serde_json::Value>, String> {
+    db.list_snippets()
+}
+
+/// Generate a smart snippet from one or more clips using AI
+#[tauri::command]
+pub async fn generate_snippet_from_clips(
+    clip_ids: Vec<String>,
+    db: Db<'_>,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    if clip_ids.is_empty() {
+        return Err("No clips provided".to_string());
+    }
+
+    // Gather clip content
+    let all_clips = db.get_clips(500, 0, None)?;
+    let selected: Vec<&crate::database::Clip> = all_clips.iter()
+        .filter(|c| clip_ids.contains(&c.id))
+        .collect();
+
+    if selected.is_empty() {
+        return Err("No matching clips found".to_string());
+    }
+
+    let combined_content: String = selected.iter()
+        .map(|c| c.content.as_str())
+        .collect::<Vec<_>>()
+        .join("\n---\n");
+
+    // Try to use AI to generate a titled, clean snippet
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+    let ai_available = !config.api_key.is_empty() || config.provider == crate::ai::AiProvider::Ollama;
+
+    let (title, content, category) = if ai_available {
+        let prompt = format!(
+            "Create a reusable text snippet from the following content. \
+             Return EXACTLY 3 lines:\n\
+             Line 1: A short descriptive title (max 50 chars)\n\
+             Line 2: A category (one word, e.g.: Code, Note, Email, Template, Reference)\n\
+             Line 3+: The cleaned up, reusable content\n\n\
+             Content:\n{}",
+            &combined_content[..combined_content.len().min(3000)]
+        );
+
+        match crate::ai::transform_with_ai("to_markdown", &prompt, &config).await {
+            Ok(response) => {
+                let lines: Vec<&str> = response.trim().lines().collect();
+                if lines.len() >= 3 {
+                    let t = lines[0].trim().to_string();
+                    let cat = lines[1].trim().to_string();
+                    let body = lines[2..].join("\n");
+                    (t, body, cat)
+                } else {
+                    // AI gave unexpected format — use raw
+                    ("Snippet".to_string(), combined_content.clone(), "General".to_string())
+                }
+            }
+            Err(_) => ("Snippet".to_string(), combined_content.clone(), "General".to_string()),
+        }
+    } else {
+        // Offline fallback: auto-title from first 50 chars
+        let auto_title = combined_content.chars().take(50).collect::<String>()
+            .lines().next().unwrap_or("Snippet").to_string();
+        (auto_title, combined_content.clone(), "General".to_string())
+    };
+
+    // Save as snippet
+    let snippet_id = db.create_snippet(&title, &content, &category)?;
+    Ok(snippet_id)
+}
+
+#[tauri::command]
+pub fn create_snippet(title: String, content: String, category: String, db: Db) -> Result<String, String> {
+    db.create_snippet(&title, &content, &category)
+}
+
+#[tauri::command]
+pub fn update_snippet(id: String, title: String, content: String, category: String, is_favorite: bool, db: Db) -> Result<(), String> {
+    db.update_snippet(&id, &title, &content, &category, is_favorite)
+}
+
+#[tauri::command]
+pub fn delete_snippet(id: String, db: Db) -> Result<(), String> {
+    db.delete_snippet(&id)
+}
+
+#[tauri::command]
+pub fn use_snippet(id: String, rendered_content: String, db: Db) -> Result<(), String> {
+    // Copy rendered content to clipboard
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.set_text(&rendered_content);
+    }
+    db.increment_snippet_usage(&id)
+}
+
+// ──── Export / Import IPC (with native file dialogs) ────
+
+#[tauri::command]
+pub fn export_clips_json(db: Db) -> Result<String, String> {
+    let clips = db.get_clips(100000, 0, None)?;
+    let json = serde_json::to_string_pretty(&clips).map_err(|e| e.to_string())?;
+
+    let path = rfd::FileDialog::new()
+        .set_title("Export Clips — JSON")
+        .set_file_name(&format!("clipnova-export-{}.json", chrono::Utc::now().format("%Y%m%d-%H%M%S")))
+        .add_filter("JSON", &["json"])
+        .save_file();
+
+    match path {
+        Some(p) => {
+            std::fs::write(&p, &json).map_err(|e| e.to_string())?;
+            Ok(format!("Exported {} clips to {}", clips.len(), p.display()))
+        }
+        None => Err("Export cancelled".to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn export_clips_csv(db: Db) -> Result<String, String> {
+    let clips = db.get_clips(100000, 0, None)?;
+    let mut csv = String::from("id,content_type,content,created_at,pinned,ai_category,ai_summary,tags,source_app\n");
+    for c in &clips {
+        let content_escaped = c.content.replace('"', "\"\"");
+        let summary = c.ai_summary.as_deref().unwrap_or("");
+        let category = c.ai_category.as_deref().unwrap_or("");
+        let source = c.source_app.as_deref().unwrap_or("");
+        let tags_str = c.tags.join(";");
+        csv.push_str(&format!(
+            "{},{},\"{}\",{},{},{},{},\"{}\",\"{}\"\n",
+            c.id, c.content_type, content_escaped, c.created_at, c.pinned, category, summary, tags_str, source
+        ));
+    }
+
+    let path = rfd::FileDialog::new()
+        .set_title("Export Clips — CSV")
+        .set_file_name(&format!("clipnova-export-{}.csv", chrono::Utc::now().format("%Y%m%d-%H%M%S")))
+        .add_filter("CSV", &["csv"])
+        .save_file();
+
+    match path {
+        Some(p) => {
+            std::fs::write(&p, &csv).map_err(|e| e.to_string())?;
+            Ok(format!("Exported {} clips to {}", clips.len(), p.display()))
+        }
+        None => Err("Export cancelled".to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn import_clips_json(db: Db) -> Result<usize, String> {
+    let path = rfd::FileDialog::new()
+        .set_title("Import Clips — JSON")
+        .add_filter("JSON", &["json"])
+        .pick_file();
+
+    let path = match path {
+        Some(p) => p,
+        None => return Err("Import cancelled".to_string()),
+    };
+
+    let json_data = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let clips: Vec<crate::database::Clip> = serde_json::from_str(&json_data)
+        .map_err(|e| format!("Invalid JSON: {}", e))?;
+    let mut imported = 0;
+    for clip in &clips {
+        if db.get_clip_by_id(&clip.id).is_ok() {
+            continue;
+        }
+        db.insert_clip(clip)?;
+        imported += 1;
+    }
+    Ok(imported)
+}
+
+// ──── AI Smart Search ────
+
+#[tauri::command]
+pub async fn ai_smart_search(
+    query: String,
+    db: Db<'_>,
+    app: tauri::AppHandle,
+) -> Result<Vec<crate::database::Clip>, String> {
+    // Tier 1: Regular FTS search
+    let mut results = db.search_clips(&query, 20)?;
+    let mut existing_ids: std::collections::HashSet<String> = results.iter().map(|c| c.id.clone()).collect();
+
+    // Tier 2: Semantic search (embedding-based)
+    if results.len() < 5 {
+        let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let config = crate::ai::load_config(&dir);
+        let ai_available = !config.api_key.is_empty() || config.provider == crate::ai::AiProvider::Ollama;
+
+        if ai_available {
+            if let Ok(query_emb) = crate::ai::generate_embedding(&query, &config).await {
+                if let Ok(semantic_results) = db.semantic_search(&query_emb, 10) {
+                    for (clip, _sim) in semantic_results {
+                        if !existing_ids.contains(&clip.id) {
+                            existing_ids.insert(clip.id.clone());
+                            results.push(clip);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Tier 3: AI keyword extraction (if still few results)
+    if results.len() < 3 {
+        let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let config = crate::ai::load_config(&dir);
+        if !config.api_key.is_empty() || config.provider == crate::ai::AiProvider::Ollama {
+            let prompt = format!(
+                "Extract 3-5 search keywords from this query. Return ONLY the keywords separated by spaces, nothing else: \"{}\"",
+                query
+            );
+            let meta = crate::ai::process_clip_with_ai(&prompt, "text", &config).await;
+            if let Some(summary) = &meta.summary {
+                let ai_results = db.search_clips(summary, 20)?;
+                for clip in ai_results {
+                    if !existing_ids.contains(&clip.id) {
+                        existing_ids.insert(clip.id.clone());
+                        results.push(clip);
+                    }
+                }
+            }
+        }
+    }
+    Ok(results)
+}
+
+/// Standalone semantic search command
+#[tauri::command]
+pub async fn semantic_search(
+    query: String,
+    db: Db<'_>,
+    app: tauri::AppHandle,
+) -> Result<Vec<crate::database::Clip>, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+
+    let query_emb = crate::ai::generate_embedding(&query, &config).await?;
+    let results = db.semantic_search(&query_emb, 20)?;
+    Ok(results.into_iter().map(|(clip, _sim)| clip).collect())
+}
+
+/// Embed clips that don't have embeddings yet (batch background indexing)
+#[tauri::command]
+pub async fn embed_clips(
+    db: Db<'_>,
+    app: tauri::AppHandle,
+) -> Result<u32, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+
+    let ai_available = !config.api_key.is_empty() || config.provider == crate::ai::AiProvider::Ollama;
+    if !ai_available {
+        return Ok(0);
+    }
+
+    let pending = db.get_clips_without_embeddings(20)?;
+    let mut count = 0u32;
+
+    for (clip_id, content, _content_type) in &pending {
+        // Skip very short content
+        if content.len() < 10 { continue; }
+
+        // Truncate for embedding
+        let text = if content.len() > 2000 { &content[..2000] } else { content.as_str() };
+
+        match crate::ai::generate_embedding(text, &config).await {
+            Ok(embedding) => {
+                let model = match config.provider {
+                    crate::ai::AiProvider::OpenAI => "text-embedding-3-small",
+                    crate::ai::AiProvider::Gemini => "gemini-embedding-001",
+                    crate::ai::AiProvider::Ollama => config.model.as_deref().unwrap_or("nomic-embed-text"),
+                    _ => "unknown",
+                };
+                if db.save_embedding(clip_id, &embedding, model).is_ok() {
+                    count += 1;
+                }
+            }
+            Err(e) => {
+                eprintln!("[Clipnova Embed] Failed to embed clip {}: {}", &clip_id[..8.min(clip_id.len())], e);
+            }
+        }
+    }
+
+    Ok(count)
+}
+
+/// Auto-expire old sensitive clips (default: 24 hours for API keys/passwords)
+#[tauri::command]
+pub fn expire_sensitive_clips(
+    max_age_hours: Option<i64>,
+    db: Db,
+) -> Result<u32, String> {
+    db.expire_sensitive_clips(max_age_hours.unwrap_or(24))
+}
+
+/// Find clips related to a given clip using embeddings + metadata
+#[tauri::command]
+pub fn find_related_clips(
+    clip_id: String,
+    db: Db,
+) -> Result<Vec<crate::database::Clip>, String> {
+    // Get the source clip
+    let all_clips = db.get_clips(200, 0, None)?;
+    let source = all_clips.iter().find(|c| c.id == clip_id)
+        .ok_or("Clip not found")?;
+
+    let mut scored: Vec<(f64, &crate::database::Clip)> = Vec::new();
+
+    for clip in &all_clips {
+        if clip.id == clip_id { continue; }
+        let mut score = 0.0f64;
+
+        // Strategy 1: Embedding similarity (if available)
+        if let (Ok(Some(emb_a)), Ok(Some(emb_b))) = (
+            db.get_embedding(&clip_id),
+            db.get_embedding(&clip.id)
+        ) {
+            let sim = crate::ai::cosine_similarity(&emb_a, &emb_b);
+            if sim > 0.4 {
+                score += sim as f64 * 50.0; // Up to 50 pts
+            }
+        }
+
+        // Strategy 2: Same source URL
+        if let (Some(ref url_a), Some(ref url_b)) = (&source.source_url, &clip.source_url) {
+            if !url_a.is_empty() && url_a == url_b {
+                score += 30.0;
+            }
+        }
+
+        // Strategy 3: Same source app
+        if let (Some(ref app_a), Some(ref app_b)) = (&source.source_app, &clip.source_app) {
+            if !app_a.is_empty() && app_a == app_b {
+                score += 10.0;
+            }
+        }
+
+        // Strategy 4: Same AI category
+        if let (Some(ref cat_a), Some(ref cat_b)) = (&source.ai_category, &clip.ai_category) {
+            if !cat_a.is_empty() && cat_a == cat_b {
+                score += 15.0;
+            }
+        }
+
+        // Strategy 5: Shared tags
+        if !source.tags.is_empty() && !clip.tags.is_empty() {
+            let shared = source.tags.iter().filter(|t| clip.tags.contains(t)).count();
+            score += shared as f64 * 8.0;
+        }
+
+        // Strategy 6: Temporal proximity (copied near same time → likely related)
+        let time_diff_min = ((source.created_at - clip.created_at).abs() as f64) / 60000.0;
+        if time_diff_min < 5.0 {
+            score += 15.0 * (1.0 - time_diff_min / 5.0); // Up to 15 pts if within 5 min
+        }
+
+        if score > 5.0 {
+            scored.push((score, clip));
+        }
+    }
+
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    let result: Vec<crate::database::Clip> = scored.into_iter()
+        .take(10)
+        .map(|(_, clip)| clip.clone())
+        .collect();
+
+    Ok(result)
+}
+
+// ──── Quick Tools → commands/tools.rs ────
+// ──── Eyedropper → commands/screen.rs ────
+
+// Old run_quick_tool + helpers removed — now in commands/tools.rs
+// Old pick_screen_color + eyedropper_loop removed — now in commands/screen.rs
+
+
+// ──── Quick Paste ────
+
+#[tauri::command]
+pub fn quick_paste(index: usize, db: Db) -> Result<String, String> {
+    let clips = db.get_clips(index as i64 + 1, 0, None)?;
+    let clip = clips.get(index).ok_or("No clip at that index")?;
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.set_text(&clip.content);
+    }
+    Ok(clip.content.clone())
+}
+
+// ──── Clip Merging ────
+
+#[tauri::command]
+pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<String, String> {
+    let mut contents = Vec::new();
+    for id in &clip_ids {
+        let clip = db.get_clip_by_id(id)?;
+        contents.push(clip.content);
+    }
+    let merged = contents.join(&separator);
+    use sha2::Digest;
+    let hash = format!("{:x}", sha2::Sha256::digest(merged.as_bytes()));
+    let new_clip = crate::database::Clip {
+        id: uuid::Uuid::new_v4().to_string(),
+        content_type: "text".to_string(),
+        content: merged,
+        content_hash: hash,
+        source_app: Some("ClipNova Merge".to_string()),
+        created_at: chrono::Utc::now().timestamp_millis(),
+        pinned: false,
+        favorited: false,
+        privacy_flag: false,
+        deleted: false,
+        source_url: None,
+        source_title: None,
+        tags: vec![],
+        ai_category: None,
+        ai_summary: None,
+        code_language: None,
+        file_name: None,
+        file_size: None,
+        updated_at: chrono::Utc::now().timestamp_millis(),
+    };
+    db.insert_clip(&new_clip)?;
+    for id in &clip_ids {
+        let _ = db.delete_clip(id);
+    }
+    Ok(new_clip.id)
+}
+
+// ──── Weekly Stats ────
+
+#[tauri::command]
+pub fn get_weekly_stats(db: Db) -> Result<serde_json::Value, String> {
+    let clips = db.get_clips(10000, 0, None)?;
+    let now = chrono::Utc::now().timestamp_millis();
+    let week_ago = now - 7 * 24 * 60 * 60 * 1000;
+    let month_ago = now - 30 * 24 * 60 * 60 * 1000;
+
+    let week_clips: Vec<_> = clips.iter().filter(|c| c.created_at >= week_ago).collect();
+    let month_clips: Vec<_> = clips.iter().filter(|c| c.created_at >= month_ago).collect();
+
+    let mut type_counts = std::collections::HashMap::new();
+    for c in &week_clips {
+        *type_counts.entry(c.content_type.clone()).or_insert(0i64) += 1;
+    }
+
+    let daily = db.get_daily_counts(7)?;
+
+    let mut source_counts = std::collections::HashMap::new();
+    for c in &week_clips {
+        if let Some(src) = &c.source_app {
+            *source_counts.entry(src.clone()).or_insert(0i64) += 1;
+        }
+    }
+    let mut sources: Vec<_> = source_counts.into_iter().collect();
+    sources.sort_by(|a, b| b.1.cmp(&a.1));
+    sources.truncate(5);
+
+    Ok(serde_json::json!({
+        "total": clips.len(),
+        "week": week_clips.len(),
+        "month": month_clips.len(),
+        "typeDistribution": type_counts,
+        "dailyCounts": daily,
+        "topSources": sources,
+        "avgPerDay": if daily.is_empty() { 0.0 } else { week_clips.len() as f64 / 7.0 },
+    }))
+}
+
+// ──── Cloud Sync Config ────
+
+#[tauri::command]
+pub fn save_sync_config(config: serde_json::Value, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("sync_config.json");
+    let data = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(path, data).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn load_sync_config(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("sync_config.json");
+    if path.exists() {
+        let data = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        serde_json::from_str(&data).map_err(|e| e.to_string())
+    } else {
+        Ok(serde_json::json!({
+            "enabled": false,
+            "provider": "webdav",
+            "endpoint": "",
+            "username": "",
+            "password": "",
+            "syncPath": "/clipnova",
+            "autoSync": false,
+            "interval": 300
+        }))
+    }
+}
+
+// ──── Workflow Automation ────
+
+#[tauri::command]
+pub fn run_workflow(content: String, actions: Vec<String>) -> Result<String, String> {
+    let mut result = content;
+    for action in &actions {
+        result = match action.as_str() {
+            "uppercase" => result.to_uppercase(),
+            "lowercase" => result.to_lowercase(),
+            "trim" => result.trim().to_string(),
+            "slugify" => result.to_lowercase().replace(' ', "-").chars().filter(|c| c.is_alphanumeric() || *c == '-').collect(),
+            "reverse" => result.chars().rev().collect(),
+            "base64_encode" => {
+                use base64::Engine;
+                base64::engine::general_purpose::STANDARD.encode(result.as_bytes())
+            },
+            "base64_decode" => {
+                use base64::Engine;
+                match base64::engine::general_purpose::STANDARD.decode(result.as_bytes()) {
+                    Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
+                    Err(e) => return Err(format!("Base64 decode error: {}", e)),
+                }
+            },
+            "remove_spaces" => result.replace(' ', ""),
+            "remove_extra_spaces" => {
+                let mut prev_space = false;
+                result.chars().filter(|c| {
+                    if *c == ' ' {
+                        if prev_space { return false; }
+                        prev_space = true;
+                    } else {
+                        prev_space = false;
+                    }
+                    true
+                }).collect::<String>().trim().to_string()
+            },
+            "capitalize" => result.split_whitespace()
+                .map(|w| {
+                    let mut c = w.chars();
+                    match c.next() {
+                        None => String::new(),
+                        Some(f) => f.to_uppercase().to_string() + &c.as_str().to_lowercase(),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" "),
+            "snake_case" => result.trim().to_lowercase()
+                .replace(|c: char| c.is_whitespace() || c == '-', "_")
+                .chars().filter(|c| c.is_alphanumeric() || *c == '_').collect(),
+            "count_words" => format!("{} words", result.split_whitespace().count()),
+            "extract_urls" => {
+                let urls: Vec<&str> = result.split_whitespace()
+                    .filter(|w| w.starts_with("http://") || w.starts_with("https://"))
+                    .collect();
+                urls.join("\n")
+            },
+            _ => result,
+        };
+    }
+    // Copy to clipboard
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.set_text(&result);
+    }
+    Ok(result)
+}
+
+#[derive(serde::Serialize)]
+pub struct LinkPreview {
+    title: Option<String>,
+    description: Option<String>,
+    image: Option<String>,
+    url: String,
+}
+
+#[tauri::command]
+pub async fn fetch_link_preview(url: String) -> Result<LinkPreview, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("Clipnova/1.0 (Link Preview Bot)")
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let res = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    let html = res.text().await.map_err(|e| e.to_string())?;
+
+    let title = extract_meta(&html, "og:title").or_else(|| extract_tag(&html, "title"));
+    let description = extract_meta(&html, "og:description").or_else(|| extract_meta_name(&html, "description"));
+    let image = extract_meta(&html, "og:image");
+
+    Ok(LinkPreview {
+        title,
+        description,
+        image,
+        url,
+    })
+}
+
+fn extract_meta(html: &str, property: &str) -> Option<String> {
+    let re = regex::Regex::new(&format!(r#"(?i)<meta[^>]+property=["']{}["'][^>]+content=["']([^"']+)["']"#, property)).ok()?;
+    if let Some(cap) = re.captures(html) {
+        if let Some(m) = cap.get(1) {
+            return Some(html_escape::decode_html_entities(m.as_str()).to_string());
+        }
+    }
+    let re2 = regex::Regex::new(&format!(r#"(?i)<meta[^>]+content=["']([^"']+)["'][^>]+property=["']{}["']"#, property)).ok()?;
+    if let Some(cap) = re2.captures(html) {
+        if let Some(m) = cap.get(1) {
+            return Some(html_escape::decode_html_entities(m.as_str()).to_string());
+        }
+    }
+    None
+}
+
+fn extract_meta_name(html: &str, name: &str) -> Option<String> {
+    let re = regex::Regex::new(&format!(r#"(?i)<meta[^>]+name=["']{}["'][^>]+content=["']([^"']+)["']"#, name)).ok()?;
+    if let Some(cap) = re.captures(html) {
+        if let Some(m) = cap.get(1) {
+            return Some(html_escape::decode_html_entities(m.as_str()).to_string());
+        }
+    }
+    None
+}
+
+fn extract_tag(html: &str, tag: &str) -> Option<String> {
+    let re = regex::Regex::new(&format!(r#"(?s)<{}>([^<]+)</{}>"#, tag, tag)).ok()?;
+    if let Some(cap) = re.captures(html) {
+        if let Some(m) = cap.get(1) {
+            return Some(html_escape::decode_html_entities(m.as_str()).trim().to_string());
+        }
+    }
+    None
+}
+
+// ──── Image Clipboard Support ────
+
+/// Helper: load image bytes from either file://id path or base64 data URI
+pub fn resolve_image_bytes(content: &str, images_dir: &std::path::Path) -> Result<Vec<u8>, String> {
+    if content.starts_with("file://") {
+        // File-based image — read original from disk
+        let clip_id = content.strip_prefix("file://").unwrap_or("");
+        let path = images_dir.join(format!("{}.png", clip_id));
+        std::fs::read(&path).map_err(|e| format!("Failed to read image file: {}", e))
+    } else if content.contains("base64,") {
+        // Legacy base64 data URI
+        use base64::Engine;
+        let b64 = content.split("base64,").nth(1).unwrap_or(content);
+        base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .map_err(|e| format!("Base64 decode error: {}", e))
+    } else {
+        Err("Unknown image format".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn copy_image_to_clipboard(base64_data: String, db: Db) -> Result<(), String> {
+    eprintln!("[Clipnova] copy_image_to_clipboard called, content starts with: {}", &base64_data[..base64_data.len().min(30)]);
+    let images_dir = db.app_data_dir.join("images");
+    let image_bytes = resolve_image_bytes(&base64_data, &images_dir)
+        .map_err(|e| { eprintln!("[Clipnova] resolve_image_bytes error: {}", e); e })?;
+
+    eprintln!("[Clipnova] Image bytes loaded: {} bytes", image_bytes.len());
+
+    // Decode image back into raw RGBA pixels
+    let img = image::load_from_memory(&image_bytes)
+        .map_err(|e| { eprintln!("[Clipnova] Image decode error: {}", e); format!("Image decode error: {}", e) })?;
+    
+    let rgba = img.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    eprintln!("[Clipnova] Image decoded: {}x{}", width, height);
+    
+    // Write directly to clipboard
+    let mut clipboard = arboard::Clipboard::new()
+        .map_err(|e| { eprintln!("[Clipnova] Clipboard open error: {}", e); e.to_string() })?;
+    
+    let img_data = arboard::ImageData {
+        width: width as usize,
+        height: height as usize,
+        bytes: std::borrow::Cow::Owned(rgba.into_raw()),
+    };
+    
+    clipboard.set_image(img_data)
+        .map_err(|e| { eprintln!("[Clipnova] Clipboard write error: {}", e); format!("Clipboard write error: {}", e) })?;
+    
+    eprintln!("[Clipnova] Image copied to clipboard successfully: {}x{}", width, height);
+    Ok(())
+}
+
+/// Get image thumbnail as base64 data URI (for frontend display of file:// images)
+#[tauri::command]
+pub fn get_image_thumbnail(id: String, db: Db) -> Result<String, String> {
+    use base64::Engine;
+    let images_dir = db.app_data_dir.join("images");
+    let thumb_path = images_dir.join(format!("{}_thumb.png", id));
+    if thumb_path.exists() {
+        let bytes = std::fs::read(&thumb_path)
+            .map_err(|e| format!("Failed to read thumbnail: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(format!("data:image/png;base64,{}", b64))
+    } else {
+        // Fallback: try to read the original and return as-is
+        let orig_path = images_dir.join(format!("{}.png", id));
+        if orig_path.exists() {
+            let bytes = std::fs::read(&orig_path)
+                .map_err(|e| format!("Failed to read original: {}", e))?;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+            Ok(format!("data:image/png;base64,{}", b64))
+        } else {
+            Err("Image file not found".to_string())
+        }
+    }
+}
+
+/// Get full-resolution original image as base64 data URI (for detail modal)
+#[tauri::command]
+pub fn get_image_original(id: String, db: Db) -> Result<String, String> {
+    use base64::Engine;
+    let images_dir = db.app_data_dir.join("images");
+    let orig_path = images_dir.join(format!("{}.png", id));
+    if orig_path.exists() {
+        let bytes = std::fs::read(&orig_path)
+            .map_err(|e| format!("Failed to read original: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(format!("data:image/png;base64,{}", b64))
+    } else {
+        // Fallback: try thumbnail
+        let thumb_path = images_dir.join(format!("{}_thumb.png", id));
+        if thumb_path.exists() {
+            let bytes = std::fs::read(&thumb_path)
+                .map_err(|e| format!("Failed to read thumbnail: {}", e))?;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+            Ok(format!("data:image/png;base64,{}", b64))
+        } else {
+            Err("Image file not found".to_string())
+        }
+    }
+}
+
+// ──── Hotkey Configuration ────
+
+/// Convert a key name string (e.g. "A", "V", "F1") to a Code enum value
+pub fn str_to_code(key: &str) -> tauri_plugin_global_shortcut::Code {
+    use tauri_plugin_global_shortcut::Code;
+    match key.to_uppercase().as_str() {
+        "A" => Code::KeyA, "B" => Code::KeyB, "C" => Code::KeyC, "D" => Code::KeyD,
+        "E" => Code::KeyE, "F" => Code::KeyF, "G" => Code::KeyG, "H" => Code::KeyH,
+        "I" => Code::KeyI, "J" => Code::KeyJ, "K" => Code::KeyK, "L" => Code::KeyL,
+        "M" => Code::KeyM, "N" => Code::KeyN, "O" => Code::KeyO, "P" => Code::KeyP,
+        "Q" => Code::KeyQ, "R" => Code::KeyR, "S" => Code::KeyS, "T" => Code::KeyT,
+        "U" => Code::KeyU, "V" => Code::KeyV, "W" => Code::KeyW, "X" => Code::KeyX,
+        "Y" => Code::KeyY, "Z" => Code::KeyZ,
+        "0" | "DIGIT0" => Code::Digit0, "1" | "DIGIT1" => Code::Digit1,
+        "2" | "DIGIT2" => Code::Digit2, "3" | "DIGIT3" => Code::Digit3,
+        "4" | "DIGIT4" => Code::Digit4, "5" | "DIGIT5" => Code::Digit5,
+        "6" | "DIGIT6" => Code::Digit6, "7" | "DIGIT7" => Code::Digit7,
+        "8" | "DIGIT8" => Code::Digit8, "9" | "DIGIT9" => Code::Digit9,
+        "F1" => Code::F1, "F2" => Code::F2, "F3" => Code::F3, "F4" => Code::F4,
+        "F5" => Code::F5, "F6" => Code::F6, "F7" => Code::F7, "F8" => Code::F8,
+        "F9" => Code::F9, "F10" => Code::F10, "F11" => Code::F11, "F12" => Code::F12,
+        "SPACE" => Code::Space, "ENTER" => Code::Enter, "ESCAPE" | "ESC" => Code::Escape,
+        "TAB" => Code::Tab, "BACKSPACE" => Code::Backspace,
+        _ => Code::KeyA, // fallback
+    }
+}
+
+#[tauri::command]
+pub fn load_hotkey_config(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("hotkey_config.json");
+    if path.exists() {
+        let data = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        serde_json::from_str(&data).map_err(|e| e.to_string())
+    } else {
+        Ok(serde_json::json!({ "modifiers": ["Ctrl", "Shift"], "key": "A" }))
+    }
+}
+
+#[tauri::command]
+pub fn save_hotkey_config(config: serde_json::Value, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("hotkey_config.json");
+    let data = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(path, data).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn re_register_hotkey(modifiers: Vec<String>, key: String, app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut};
+
+    // Unregister all existing shortcuts first
+    let _ = app.global_shortcut().unregister_all();
+
+    // Build modifiers
+    let mut mods = Modifiers::empty();
+    for m in &modifiers {
+        match m.as_str() {
+            "Ctrl" | "Control" => mods |= Modifiers::CONTROL,
+            "Shift" => mods |= Modifiers::SHIFT,
+            "Alt" => mods |= Modifiers::ALT,
+            "Meta" | "Super" | "Win" => mods |= Modifiers::META,
+            _ => {}
+        }
+    }
+
+    let code = str_to_code(&key);
+    let shortcut = Shortcut::new(Some(mods), code);
+
+    app.global_shortcut().register(shortcut).map_err(|e| format!("Failed to register hotkey: {}", e))?;
+
+    // Save to config file
+    let config = serde_json::json!({ "modifiers": modifiers, "key": key });
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("hotkey_config.json");
+    let data = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(path, data).map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+// ──── OCR: Extract text from image ────
+
+#[tauri::command]
+pub async fn ocr_image(db: Db<'_>, app: tauri::AppHandle, id: String) -> Result<String, String> {
+    // Get the clip
+    let clip = db.get_clip_by_id(&id).map_err(|e| e.to_string())?;
+    
+    // Resolve image content to a base64 data URI (for AI APIs and OCR)
+    let content = &clip.content;
+    let data_uri = if content.starts_with("file://") {
+        // Read from disk and encode as base64 data URI
+        use base64::Engine;
+        let images_dir = db.app_data_dir.join("images");
+        let clip_file_id = content.strip_prefix("file://").unwrap_or(&id);
+        let path = images_dir.join(format!("{}.png", clip_file_id));
+        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read image: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        format!("data:image/png;base64,{}", b64)
+    } else if content.starts_with("data:image/") {
+        content.to_string()
+    } else {
+        return Err("Not an image clip".to_string());
+    };
+    
+    // Try Gemini Vision OCR first (if configured)
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let ai_config = crate::ai::load_config(&dir);
+    
+    if ai_config.provider == crate::ai::AiProvider::Gemini && !ai_config.api_key.is_empty() {
+        let model = ai_config.model.as_deref().unwrap_or("gemini-2.0-flash");
+        match crate::ai::ocr_with_gemini_vision(&data_uri, &ai_config.api_key, model).await {
+            Ok(text) => return Ok(text),
+            Err(e) => {
+                eprintln!("[Clipnova OCR] Gemini Vision failed: {} — trying Windows OCR", e);
+            }
+        }
+    }
+    
+    // Fallback: Windows OCR via PowerShell + C#
+    windows_ocr_fallback(&data_uri)
+}
+
+/// Windows OCR fallback using PowerShell + WinRT directly
+fn windows_ocr_fallback(content: &str) -> Result<String, String> {
+    let b64_data = content.split(',').nth(1)
+        .ok_or("Invalid base64 image data")?;
+    
+    use base64::Engine;
+    let image_bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64_data)
+        .map_err(|e| format!("Base64 decode error: {}", e))?;
+    
+    let temp_dir = std::env::temp_dir();
+    let temp_path = temp_dir.join("clipnova_ocr_temp.png");
+    std::fs::write(&temp_path, &image_bytes)
+        .map_err(|e| format!("Failed to write temp file: {}", e))?;
+    
+    let path_str = temp_path.to_string_lossy().to_string();
+    
+    // Use PowerShell with WinRT types directly — no C# compilation needed
+    let ps_script = format!(r#"
+try {{
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+
+    # Helper to await WinRT async operations from PowerShell
+    $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }})[0]
+
+    Function Await($WinRtTask, $ResultType) {{
+        $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+        $netTask = $asTask.Invoke($null, @($WinRtTask))
+        $netTask.Wait(-1) | Out-Null
+        $netTask.Result
+    }}
+
+    Function AwaitAction($WinRtTask) {{
+        $asActionTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' }})[0]
+        $netTask = $asActionTask.Invoke($null, @($WinRtTask))
+        $netTask.Wait(-1) | Out-Null
+    }}
+
+    # Load WinRT types
+    [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null
+    [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime] | Out-Null
+    [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType = WindowsRuntime] | Out-Null
+
+    $imagePath = '{}'
+
+    $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($imagePath)) ([Windows.Storage.StorageFile])
+    $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+
+    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    if ($engine -eq $null) {{
+        Write-Output 'OCR_NO_ENGINE'
+        exit 0
+    }}
+
+    $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    $stream.Dispose()
+
+    Write-Output $result.Text
+}} catch {{
+    Write-Output "OCR_ERR:$($_.Exception.Message)"
+}}
+"#, path_str.replace("'", "''"));
+
+    let output = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &ps_script])
+        .output()
+        .map_err(|e| format!("Failed to run PowerShell: {}", e))?;
+    
+    let _ = std::fs::remove_file(&temp_path);
+    
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    
+    if stdout.starts_with("OCR_ERR:") {
+        return Err(format!("Windows OCR error: {}", &stdout[8..]));
+    }
+    if stdout == "OCR_NO_ENGINE" {
+        return Err("No OCR engine available — install an OCR language pack in Windows Settings > Language".to_string());
+    }
+    if !output.status.success() && stdout.is_empty() {
+        return Err(format!("OCR failed (exit {}): stderr=[{}]", 
+            output.status.code().unwrap_or(-1), stderr));
+    }
+    
+    if stdout.is_empty() {
+        return Ok("(Текст не распознан)".to_string());
+    }
+    
+    Ok(stdout)
+}
+
+// ──── PIN Lock ────
+
+fn hash_pin(pin: &str) -> String {
+    use sha2::{Sha256, Digest};
+    let mut hasher = Sha256::new();
+    hasher.update(pin.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+#[tauri::command]
+pub fn set_pin(pin: String, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("pin.json");
+    let hash = hash_pin(&pin);
+    let data = serde_json::json!({ "pin_hash": hash });
+    std::fs::write(path, serde_json::to_string(&data).unwrap()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn verify_pin(pin: String, app: tauri::AppHandle) -> Result<bool, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("pin.json");
+    match std::fs::read_to_string(&path) {
+        Ok(json) => {
+            let data: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+            let stored_hash = data["pin_hash"].as_str().unwrap_or("");
+            Ok(hash_pin(&pin) == stored_hash)
+        }
+        Err(_) => Ok(true), // No PIN set — always pass
+    }
+}
+
+#[tauri::command]
+pub fn has_pin(app: tauri::AppHandle) -> Result<bool, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("pin.json");
+    Ok(path.exists())
+}
+
+#[tauri::command]
+pub fn remove_pin(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("pin.json");
+    if path.exists() {
+        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Sync current theme + locale to extension_prefs.json so the HTTP bridge can serve them
+#[tauri::command]
+pub fn sync_extension_prefs(app: tauri::AppHandle, theme_id: String, locale: String) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("extension_prefs.json");
+    let prefs = serde_json::json!({
+        "theme_id": theme_id,
+        "locale": locale,
+        "updated_at": chrono::Utc::now().timestamp_millis()
+    });
+    std::fs::write(path, serde_json::to_string_pretty(&prefs).unwrap())
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Quick paste: write to clipboard, close popup, simulate Ctrl+V
+#[tauri::command]
+pub fn paste_and_close(app: tauri::AppHandle, content: String, content_type: String, db: Db) -> Result<(), String> {
+    // Set clipboard content
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        if content_type == "image" {
+            // For images, load the full-res original and set as image in clipboard
+            let images_dir = db.app_data_dir.join("images");
+            if let Ok(image_bytes) = resolve_image_bytes(&content, &images_dir) {
+                if let Ok(img) = image::load_from_memory(&image_bytes) {
+                    let rgba = img.into_rgba8();
+                    let (w, h) = rgba.dimensions();
+                    let img_data = arboard::ImageData {
+                        width: w as usize,
+                        height: h as usize,
+                        bytes: std::borrow::Cow::Owned(rgba.into_raw()),
+                    };
+                    let _ = clipboard.set_image(img_data);
+                } else {
+                    let _ = clipboard.set_text(&content);
+                }
+            } else {
+                let _ = clipboard.set_text(&content);
+            }
+        } else {
+            let _ = clipboard.set_text(&content);
+        }
+    }
+
+    // Close the quick paste popup
+    crate::quick_paste_window::close_popup(&app);
+
+    // Wait for window to close, then simulate paste
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        crate::quick_paste_window::simulate_paste();
+    });
+
+    Ok(())
+}
+
+/// Paste clipboard content as plain text (strip all formatting)
+#[tauri::command]
+pub fn paste_as_plain_text() -> Result<(), String> {
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        // Read current clipboard text
+        if let Ok(text) = clipboard.get_text() {
+            // Re-set as plain text (strips HTML/RTF formatting)
+            let _ = clipboard.set_text(&text);
+            // Small delay then simulate paste
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                crate::quick_paste_window::simulate_paste();
+            });
+            return Ok(());
+        }
+    }
+    Err("Failed to read clipboard".into())
+}
+
+/// Close the quick paste popup (called from React on Escape)
+#[tauri::command]
+pub fn close_quickpaste(app: tauri::AppHandle) {
+    crate::quick_paste_window::close_popup(&app);
+}
+
+/// Show and focus the main window
+#[tauri::command]
+pub fn show_main_window(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("app:shown", ());
+    }
+}
+
+/// Focus main window and open image editor for a specific clip
+#[tauri::command]
+pub fn focus_main_and_edit_image(clip_id: String, app: tauri::AppHandle) {
+    // Close QuickPaste popup first
+    crate::quick_paste_window::close_popup(&app);
+    
+    // Show and focus main window
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("app:shown", ());
+        // Emit event to open image editor for this clip
+        let _ = window.emit("edit-image", serde_json::json!({ "clipId": clip_id }));
+    }
+}
+
+// ──── Smart Paste Transforms ────
+
+#[tauri::command]
+pub fn get_transforms(
+    content: String,
+    content_type: String,
+    app: tauri::AppHandle,
+) -> Vec<crate::ai::TransformInfo> {
+    let ai_config = crate::ai::load_config(&app.path().app_data_dir().unwrap());
+    let ai_configured = !ai_config.api_key.is_empty() || ai_config.provider == crate::ai::AiProvider::Ollama;
+    crate::ai::get_available_transforms(&content, &content_type, ai_configured)
+}
+
+#[tauri::command]
+pub async fn apply_transform(
+    content: String,
+    transform_id: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    // Try offline transform first
+    match crate::ai::apply_offline_transform(&content, &transform_id) {
+        Ok(result) => return Ok(result),
+        Err(e) if e.starts_with("Unknown offline transform") => {
+            // Not an offline transform — try AI
+        }
+        Err(e) => return Err(e), // Offline transform failed (e.g. invalid JSON)
+    }
+
+    // AI transform
+    let ai_config = crate::ai::load_config(&app.path().app_data_dir().unwrap());
+    crate::ai::transform_with_ai(&content, &transform_id, &ai_config).await
+}
+
+// ── Clear on Lock Config ──
+
+#[tauri::command]
+pub fn get_clear_on_lock_config(app: tauri::AppHandle) -> Result<crate::session_lock::ClearOnLockConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(crate::session_lock::load_config(&dir))
+}
+
+#[tauri::command]
+pub fn save_clear_on_lock_config(config: crate::session_lock::ClearOnLockConfig, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    crate::session_lock::save_config(&config, &dir)
+}
+
+// ── Excluded Apps Config ──
+
+#[tauri::command]
+pub fn get_excluded_apps_config(app: tauri::AppHandle) -> Result<crate::clipboard::ExcludedAppsConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(crate::clipboard::load_excluded_apps_config(&dir))
+}
+
+#[tauri::command]
+pub fn save_excluded_apps_config(config: crate::clipboard::ExcludedAppsConfig, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    crate::clipboard::save_excluded_apps_config(&config, &dir)
+}
+
+#[tauri::command]
+pub fn add_excluded_app(app_name: String, app: tauri::AppHandle) -> Result<crate::clipboard::ExcludedAppsConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let mut config = crate::clipboard::load_excluded_apps_config(&dir);
+    let lower = app_name.to_lowercase();
+    if !config.excluded_apps.iter().any(|a| a.to_lowercase() == lower) {
+        config.excluded_apps.push(app_name);
+        crate::clipboard::save_excluded_apps_config(&config, &dir)?;
+    }
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn remove_excluded_app(app_name: String, app: tauri::AppHandle) -> Result<crate::clipboard::ExcludedAppsConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let mut config = crate::clipboard::load_excluded_apps_config(&dir);
+    let lower = app_name.to_lowercase();
+    config.excluded_apps.retain(|a| a.to_lowercase() != lower);
+    crate::clipboard::save_excluded_apps_config(&config, &dir)?;
+    Ok(config)
+}
+
+// ──── Clipnova Notes ────
+
+#[tauri::command]
+pub fn create_note(db: Db, title: String, folder: Option<String>) -> Result<crate::database::Note, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    db.create_note(&id, &title, &folder.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn get_note(db: Db, id: String) -> Result<crate::database::Note, String> {
+    db.get_note(&id)
+}
+
+#[tauri::command]
+pub fn list_notes(db: Db, folder: Option<String>) -> Result<Vec<crate::database::Note>, String> {
+    db.list_notes(folder.as_deref())
+}
+
+#[tauri::command]
+pub fn update_note(db: Db, id: String, title: String, content: String, tags: Option<Vec<String>>) -> Result<(), String> {
+    db.update_note(&id, &title, &content, &tags.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn delete_note(db: Db, id: String) -> Result<(), String> {
+    db.delete_note(&id)
+}
+
+#[tauri::command]
+pub fn toggle_note_favorite(db: Db, id: String) -> Result<bool, String> {
+    db.toggle_note_favorite(&id)
+}
+
+#[tauri::command]
+pub fn toggle_note_pinned(db: Db, id: String) -> Result<bool, String> {
+    db.toggle_note_pinned(&id)
+}
+
+#[tauri::command]
+pub fn save_note_version(db: Db, note_id: String, title: String, content: String, is_auto: Option<bool>, max_versions: Option<i64>) -> Result<(), String> {
+    let version_id = uuid::Uuid::new_v4().to_string();
+    db.save_note_version(&version_id, &note_id, &title, &content, is_auto.unwrap_or(false), max_versions.unwrap_or(50))
+}
+
+#[tauri::command]
+pub fn list_note_versions(db: Db, note_id: String) -> Result<Vec<crate::database::NoteVersion>, String> {
+    db.list_note_versions(&note_id)
+}
+
+#[tauri::command]
+pub fn get_note_version(db: Db, version_id: String) -> Result<crate::database::NoteVersion, String> {
+    db.get_note_version(&version_id)
+}
+
+#[tauri::command]
+pub fn restore_note_version(db: Db, note_id: String, version_id: String) -> Result<crate::database::Note, String> {
+    let version = db.get_note_version(&version_id)?;
+    db.update_note(&note_id, &version.title, &version.content, &[])?;
+    db.get_note(&note_id)
+}
+
+// ──── Clipnova Compose ────
+
+#[tauri::command]
+pub fn create_compose_document(db: Db, title: String, template: Option<String>) -> Result<crate::database::ComposeDocument, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    db.create_compose_document(&id, &title, &template.unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn list_compose_documents(db: Db) -> Result<Vec<crate::database::ComposeDocument>, String> {
+    db.list_compose_documents()
+}
+
+#[tauri::command]
+pub fn get_compose_document(db: Db, id: String) -> Result<crate::database::ComposeDocument, String> {
+    db.get_compose_document(&id)
+}
+
+#[tauri::command]
+pub fn update_compose_document(db: Db, id: String, title: String) -> Result<(), String> {
+    db.update_compose_document(&id, &title)
+}
+
+#[tauri::command]
+pub fn delete_compose_document(db: Db, id: String) -> Result<(), String> {
+    db.delete_compose_document(&id)
+}
+
+#[tauri::command]
+pub fn add_compose_block(
+    db: Db,
+    document_id: String,
+    block_type: String,
+    content: Option<String>,
+    meta: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
+    sort_order: Option<i64>,
+    source_clip_id: Option<String>,
+) -> Result<crate::database::ComposeBlock, String> {
+    let now = chrono::Utc::now().timestamp_millis();
+    let block = crate::database::ComposeBlock {
+        id: uuid::Uuid::new_v4().to_string(),
+        document_id,
+        block_type,
+        content: content.unwrap_or_default(),
+        meta: meta.unwrap_or_else(|| "{}".to_string()),
+        x: x.unwrap_or(0.0),
+        y: y.unwrap_or(0.0),
+        width: width.unwrap_or(300.0),
+        height: height.unwrap_or(150.0),
+        sort_order: sort_order.unwrap_or(0),
+        group_id: None,
+        source_clip_id,
+        pinned_clip_ids: "[]".to_string(),
+        created_at: now,
+        updated_at: now,
+    };
+    db.add_compose_block(&block)?;
+    Ok(block)
+}
+
+#[tauri::command]
+pub fn get_compose_blocks(db: Db, document_id: String) -> Result<Vec<crate::database::ComposeBlock>, String> {
+    db.get_compose_blocks(&document_id)
+}
+
+#[tauri::command]
+pub fn update_compose_block(db: Db, block: crate::database::ComposeBlock) -> Result<(), String> {
+    db.update_compose_block(&block)
+}
+
+#[tauri::command]
+pub fn delete_compose_block(db: Db, block_id: String) -> Result<(), String> {
+    db.delete_compose_block(&block_id)
+}
+
+#[tauri::command]
+pub fn add_compose_connection(
+    db: Db,
+    document_id: String,
+    from_block_id: String,
+    to_block_id: String,
+    conn_type: Option<String>,
+    label: Option<String>,
+) -> Result<crate::database::ComposeConnection, String> {
+    let c = crate::database::ComposeConnection {
+        id: uuid::Uuid::new_v4().to_string(),
+        document_id,
+        from_block_id,
+        to_block_id,
+        conn_type: conn_type.unwrap_or_else(|| "flow".to_string()),
+        label: label.unwrap_or_default(),
+    };
+    db.add_compose_connection(&c)?;
+    Ok(c)
+}
+
+#[tauri::command]
+pub fn get_compose_connections(db: Db, document_id: String) -> Result<Vec<crate::database::ComposeConnection>, String> {
+    db.get_compose_connections(&document_id)
+}
+
+#[tauri::command]
+pub fn update_compose_connection(db: Db, connection: crate::database::ComposeConnection) -> Result<(), String> {
+    db.update_compose_connection(&connection)
+}
+
+#[tauri::command]
+pub fn delete_compose_connection(db: Db, connection_id: String) -> Result<(), String> {
+    db.delete_compose_connection(&connection_id)
+}
+
+#[tauri::command]
+pub async fn compose_ai_transform(
+    action: String,
+    content: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+
+    let system_prompt = match action.as_str() {
+        "structure" => "You are a document editor. Add logical headings (## and ###) and reorder the content into a well-structured document. Return ONLY the restructured markdown text, nothing else.",
+        "fix_grammar" => "You are a proofreader. Fix all grammar, spelling, and punctuation errors in the text. Keep the original meaning and formatting. Return ONLY the corrected text.",
+        "to_table" => "Convert the following data/list into a well-formatted markdown table. Infer column headers from the content. Return ONLY the markdown table.",
+        "summary" => "Write a concise TL;DR summary (2-3 sentences) of the following content, then add a horizontal rule (---) and include the original content below. Return ONLY the markdown.",
+        "readme" => "Format the following content as a professional GitHub README.md with: title, badges placeholder, description, installation, usage, and license sections. Use the content as source material. Return ONLY the markdown.",
+        "report" => "Reformat the following content as a professional business report with: title, executive summary, sections with headings, and conclusion. Return ONLY the markdown.",
+        "translate_en" => "Translate the following text to English. Preserve all markdown formatting. Return ONLY the translated text.",
+        "translate_ru" => "Translate the following text to Russian. Preserve all markdown formatting. Return ONLY the translated text.",
+        "explain" => "Simplify the following technical text so that a non-technical person can understand it. Keep it concise. Return ONLY the simplified text.",
+        "expand" => "Expand each point/item in the following list into a full paragraph with details and examples. Return ONLY the expanded text in markdown.",
+        "tone_formal" => "Rewrite the following text in a formal, professional tone. Return ONLY the rewritten text.",
+        "tone_casual" => "Rewrite the following text in a casual, friendly, conversational tone. Return ONLY the rewritten text.",
+        "tone_technical" => "Rewrite the following text in a precise technical style with proper terminology. Return ONLY the rewritten text.",
+        "merge" => "Merge the following separate text blocks into one coherent, well-flowing document. Don't just concatenate — create smooth transitions between ideas. Return ONLY the merged text in markdown.",
+        _ => return Err(format!("Unknown AI action: {}", action)),
+    };
+
+    crate::ai::compose_ai_transform(system_prompt, &content, &config).await
+}
+
+#[tauri::command]
+pub async fn compose_ai_suggest_connections(
+    blocks_json: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+
+    let system_prompt = r#"You are a document structure analyzer. Given a list of text blocks (each with an id and content), suggest logical connections between them.
+Return ONLY a JSON array of connection objects, each with: {"from": "block_id", "to": "block_id", "type": "flow|related|contains|contradicts", "label": "brief reason"}
+Types: "flow" = A leads to B, "related" = A and B discuss similar topics, "contains" = A is a broader topic containing B, "contradicts" = A and B have opposing views.
+Suggest only meaningful connections (max 10). Return [] if no clear connections exist."#;
+
+    crate::ai::compose_ai_transform(system_prompt, &blocks_json, &config).await
+}
+
+// ──── Compose Snapshots ────
+
+#[tauri::command]
+pub fn create_compose_snapshot(
+    db: Db, document_id: String, name: String, blocks_json: String, connections_json: String,
+) -> Result<crate::database::ComposeSnapshot, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    db.create_compose_snapshot(&id, &document_id, &name, &blocks_json, &connections_json)
+}
+
+#[tauri::command]
+pub fn list_compose_snapshots(db: Db, document_id: String) -> Result<Vec<crate::database::ComposeSnapshot>, String> {
+    db.list_compose_snapshots(&document_id)
+}
+
+#[tauri::command]
+pub fn delete_compose_snapshot(db: Db, snapshot_id: String) -> Result<(), String> {
+    db.delete_compose_snapshot(&snapshot_id)
+}
+
+// ─── Clipboard Workflows ───
+
+#[tauri::command]
+pub fn create_workflow(db: Db, name: String, trigger_type: String, trigger_value: String, action_type: String, action_value: String, priority: i64) -> Result<crate::database::ClipboardWorkflow, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    db.create_workflow(&id, &name, &trigger_type, &trigger_value, &action_type, &action_value, priority)
+}
+
+#[tauri::command]
+pub fn list_workflows(db: Db) -> Result<Vec<crate::database::ClipboardWorkflow>, String> {
+    db.list_workflows()
+}
+
+#[tauri::command]
+pub fn update_workflow(db: Db, workflow: crate::database::ClipboardWorkflow) -> Result<(), String> {
+    db.update_workflow(&workflow)
+}
+
+#[tauri::command]
+pub fn delete_workflow(db: Db, workflow_id: String) -> Result<(), String> {
+    db.delete_workflow(&workflow_id)
+}
+
+#[tauri::command]
+pub fn run_workflows_on_clip(db: Db, clip_id: String) -> Result<Vec<String>, String> {
+    let clip = db.get_clip_by_id(&clip_id).map_err(|e| e.to_string())?;
+    let workflows = db.get_enabled_workflows()?;
+    let mut actions_taken: Vec<String> = Vec::new();
+
+    for wf in &workflows {
+        let matches = match wf.trigger_type.as_str() {
+            "content_type" => clip.content_type == wf.trigger_value,
+            "content_contains" => clip.content.to_lowercase().contains(&wf.trigger_value.to_lowercase()),
+            "source_app" => clip.source_app.as_deref().unwrap_or("") == wf.trigger_value,
+            "source_url_contains" => clip.source_url.as_deref().unwrap_or("").to_lowercase().contains(&wf.trigger_value.to_lowercase()),
+            "content_length_gt" => clip.content.len() > wf.trigger_value.parse::<usize>().unwrap_or(0),
+            "content_length_lt" => clip.content.len() < wf.trigger_value.parse::<usize>().unwrap_or(usize::MAX),
+            "regex" => {
+                regex::Regex::new(&wf.trigger_value).map(|re| re.is_match(&clip.content)).unwrap_or(false)
+            },
+            _ => false,
+        };
+
+        if !matches { continue; }
+
+        match wf.action_type.as_str() {
+            "add_tag" => {
+                let mut tags = clip.tags.clone();
+                if !tags.contains(&wf.action_value) {
+                    tags.push(wf.action_value.clone());
+                    let _ = db.update_tags(&clip_id, tags);
+                    actions_taken.push(format!("Added tag: {}", wf.action_value));
+                }
+            },
+            "set_favorite" => {
+                if !clip.favorited {
+                    let _ = db.toggle_favorite(&clip_id);
+                    actions_taken.push("Set favorite".to_string());
+                }
+            },
+            "set_pin" => {
+                if !clip.pinned {
+                    let _ = db.toggle_pin(&clip_id);
+                    actions_taken.push("Set pinned".to_string());
+                }
+            },
+            "delete" => {
+                let _ = db.delete_clip(&clip_id);
+                actions_taken.push("Deleted clip".to_string());
+            },
+            "auto_category" => {
+                let _ = db.set_ai_fields(&clip_id, Some(&wf.action_value), None);
+                actions_taken.push(format!("Set category: {}", wf.action_value));
+            },
+            _ => {},
+        }
+    }
+
+    Ok(actions_taken)
+}
+
+// ─── Text Expanders ───
+
+#[tauri::command]
+pub fn create_expander(db: Db, trigger: String, expansion: String, description: String) -> Result<crate::database::TextExpander, String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    db.create_expander(&id, &trigger, &expansion, &description)
+}
+
+#[tauri::command]
+pub fn list_expanders(db: Db) -> Result<Vec<crate::database::TextExpander>, String> {
+    db.list_expanders()
+}
+
+#[tauri::command]
+pub fn update_expander(db: Db, expander: crate::database::TextExpander) -> Result<(), String> {
+    db.update_expander(&expander)
+}
+
+#[tauri::command]
+pub fn delete_expander(db: Db, expander_id: String) -> Result<(), String> {
+    db.delete_expander(&expander_id)
+}
+
+#[tauri::command]
+pub fn expand_trigger(db: Db, trigger: String) -> Result<Option<String>, String> {
+    db.expand_trigger(&trigger)
+}

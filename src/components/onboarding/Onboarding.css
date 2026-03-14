@@ -1,0 +1,163 @@
+/* ── Onboarding Overlay ── */
+
+.onboarding-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+}
+
+.onboarding-card {
+    width: 420px;
+    max-width: 90vw;
+    background: var(--surface, #1a1a2e);
+    border: 2px solid var(--text, #fff);
+    border-radius: 16px;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    box-shadow: 6px 6px 0px var(--text, #fff);
+}
+
+/* Progress dots */
+.onboarding-progress {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+
+.onboarding-progress__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+    transition: all 0.2s;
+}
+
+.onboarding-progress__dot.active {
+    background: var(--accent, #ff5e1a);
+    box-shadow: 0 0 8px var(--accent, #ff5e1a);
+    transform: scale(1.3);
+}
+
+.onboarding-progress__dot.done {
+    background: var(--accent, #ff5e1a);
+    opacity: 0.5;
+}
+
+/* Step content */
+.onboarding-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    min-height: 160px;
+    justify-content: center;
+}
+
+.onboarding-step__icon {
+    color: var(--accent, #ff5e1a);
+    filter: drop-shadow(0 0 12px rgba(255, 94, 26, 0.3));
+}
+
+.onboarding-step__title {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--text, #fff);
+    margin: 0;
+}
+
+.onboarding-step__desc {
+    font-size: 0.85rem;
+    color: var(--text-muted, rgba(255,255,255,0.6));
+    line-height: 1.5;
+    margin: 0;
+    max-width: 340px;
+}
+
+/* Actions */
+.onboarding-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.onboarding-actions__skip {
+    background: none;
+    border: none;
+    color: var(--text-muted, rgba(255,255,255,0.4));
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 12px;
+    transition: color 0.15s;
+}
+
+.onboarding-actions__skip:hover {
+    color: var(--text, #fff);
+}
+
+.onboarding-actions__next {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent, #ff5e1a);
+    color: white;
+    border: 2px solid var(--text, #fff);
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 3px 3px 0px var(--text, #fff);
+}
+
+.onboarding-actions__next:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px var(--text, #fff);
+}
+
+.onboarding-actions__next:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px var(--text, #fff);
+}
+
+/* Language selector */
+.onboarding-lang {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.onboarding-lang__btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-muted, rgba(255,255,255,0.5));
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.onboarding-lang__btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text, #fff);
+}
+
+.onboarding-lang__btn.active {
+    background: var(--accent, #ff5e1a);
+    color: white;
+    border-color: var(--accent, #ff5e1a);
+    box-shadow: 0 0 8px rgba(255, 94, 26, 0.3);
+}

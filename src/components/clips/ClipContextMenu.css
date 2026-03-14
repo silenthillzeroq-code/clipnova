@@ -1,0 +1,81 @@
+/* ============================================
+   ClipContextMenu — Editorial Terminal style
+   ============================================ */
+
+.clip-ctx {
+    min-width: 180px;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-left: 3px solid var(--accent);
+    padding: 4px 0;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    box-shadow: var(--brutal-shadow);
+    animation: ctx-in 0.1s ease-out;
+}
+
+@keyframes ctx-in {
+    from { opacity: 0; transform: scale(0.95) translateY(-4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.clip-ctx__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 14px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    transition: background 60ms;
+}
+
+.clip-ctx__item:hover {
+    background: var(--accent-dim);
+    color: var(--accent);
+}
+
+.clip-ctx__item--danger:hover {
+    background: var(--accent-dim);
+    color: var(--danger);
+}
+
+.clip-ctx__icon {
+    width: 16px;
+    text-align: center;
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+.clip-ctx__sep {
+    height: 1px;
+    margin: 4px 10px;
+    background: var(--text);
+}
+
+.clip-ctx__sub {
+    border-top: 1px solid var(--text);
+    padding: 2px 0;
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.clip-ctx__sub .clip-ctx__item {
+    padding-left: 24px;
+    font-size: 11px;
+    opacity: 0.9;
+}
+
+.clip-ctx__empty {
+    padding: 6px 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-style: italic;
+}

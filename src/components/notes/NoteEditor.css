@@ -1,0 +1,567 @@
+/* ============================================
+   NoteEditor — Markdown Editor
+   ============================================ */
+
+.note-editor {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.note-editor--focus {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+}
+
+/* ── Focus Mode Bar ── */
+
+.note-editor__focus-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--text-muted);
+    opacity: 0.4;
+    transition: opacity 0.3s;
+    flex-shrink: 0;
+}
+
+.note-editor__focus-bar:hover {
+    opacity: 1;
+}
+
+.note-editor__focus-label {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 1px 6px;
+}
+
+.note-editor__focus-stats {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+}
+
+.note-editor__focus-exit {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--text-muted);
+    color: var(--text-muted);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 2px 8px;
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-editor__focus-exit:hover {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+}
+
+/* ── Top Bar ── */
+
+.note-editor__topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 2px solid var(--text);
+    background: var(--surface);
+    flex-shrink: 0;
+}
+
+.note-editor__back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: none;
+    border: 2px solid var(--text);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 80ms;
+    flex-shrink: 0;
+}
+
+.note-editor__back:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+.note-editor__title-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    padding: 4px 8px;
+    min-width: 0;
+}
+
+.note-editor__title-input::placeholder {
+    color: var(--text-muted);
+}
+
+.note-editor__topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.note-editor__save-status {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 2px 6px;
+    border: 1px solid var(--accent);
+    opacity: 0.7;
+}
+
+.note-editor__save-status--unsaved {
+    color: var(--danger, #ff4444);
+    border-color: var(--danger, #ff4444);
+    opacity: 1;
+    animation: pulse-unsaved 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-unsaved {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.note-editor__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: none;
+    border: 2px solid var(--text);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-editor__btn:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+/* ── Export Dropdown ── */
+
+.note-editor__export-wrap {
+    position: relative;
+}
+
+.note-editor__export-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 4px;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    z-index: 100;
+    min-width: 160px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.note-editor__export-dropdown button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 7px 12px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--text-muted);
+    color: var(--text);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-editor__export-dropdown button:last-child {
+    border-bottom: none;
+}
+
+.note-editor__export-dropdown button:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+/* ── View Toggle ── */
+
+.note-editor__view-toggle {
+    display: flex;
+    border: 2px solid var(--text);
+    margin-left: 4px;
+}
+
+.note-editor__view-toggle button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 24px;
+    background: none;
+    border: none;
+    border-right: 1px solid var(--text);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-editor__view-toggle button:last-child {
+    border-right: none;
+}
+
+.note-editor__view-toggle button:hover {
+    color: var(--text);
+    background: var(--surface);
+}
+
+.note-editor__view-toggle button.active {
+    background: var(--text);
+    color: var(--bg);
+}
+
+/* ── Toolbar ── */
+
+.note-editor__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 10px;
+    border-bottom: 2px solid var(--text);
+    background: var(--surface);
+    flex-shrink: 0;
+    overflow-x: auto;
+}
+
+.note-editor__tool-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 24px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 60ms;
+    flex-shrink: 0;
+}
+
+.note-editor__tool-btn:hover {
+    color: var(--text);
+    background: var(--accent-dim, rgba(255,255,255,0.06));
+}
+
+.note-editor__tool-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--text-muted);
+    opacity: 0.3;
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+/* ── Editor Body ── */
+
+.note-editor__body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.note-editor__body--edit .note-editor__textarea {
+    flex: 1;
+}
+
+.note-editor__body--preview .note-editor__preview {
+    flex: 1;
+}
+
+.note-editor__body--split {
+    gap: 0;
+}
+
+.note-editor__body--split .note-editor__textarea {
+    flex: 1;
+    min-width: 0;
+    border-right: 2px solid var(--text);
+}
+
+.note-editor__body--split .note-editor__preview {
+    flex: 1;
+    min-width: 0;
+}
+
+.note-editor__textarea {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', 'Fira Code', 'Space Grotesk', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 16px 20px;
+    resize: none;
+    tab-size: 4;
+    overflow-y: auto;
+    overflow-x: hidden;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.note-editor__textarea::placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.note-editor__preview {
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 20px;
+    background: var(--bg);
+    word-break: break-word;
+    overflow-wrap: break-word;
+    min-width: 0;
+}
+
+/* ── Status Bar ── */
+
+.note-editor__statusbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 4px 14px;
+    border-top: 2px solid var(--text);
+    background: var(--surface);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.note-editor__statusbar-right {
+    margin-left: auto;
+    opacity: 0.5;
+}
+
+/* ── Markdown Preview Styles ── */
+
+.markdown-body {
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.markdown-body h1 {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    border-bottom: 2px solid var(--text);
+    padding-bottom: 6px;
+    margin: 20px 0 12px;
+}
+
+.markdown-body h2 {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--text-muted);
+    padding-bottom: 4px;
+    margin: 16px 0 10px;
+}
+
+.markdown-body h3 {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 14px 0 8px;
+}
+
+.markdown-body p {
+    margin: 8px 0;
+}
+
+.markdown-body a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid var(--accent);
+}
+
+.markdown-body a:hover {
+    opacity: 0.8;
+}
+
+.markdown-body strong {
+    font-weight: 800;
+    color: var(--text);
+}
+
+.markdown-body em {
+    font-style: italic;
+    opacity: 0.9;
+}
+
+.markdown-body code {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--text-muted);
+    padding: 1px 5px;
+    color: var(--accent);
+    word-break: break-all;
+}
+
+.markdown-body pre {
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    overflow-x: auto;
+    max-width: 100%;
+    margin: 10px 0;
+}
+
+.markdown-body pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: normal;
+}
+
+.markdown-body blockquote {
+    border-left: 4px solid var(--accent);
+    margin: 10px 0;
+    padding: 8px 16px;
+    background: var(--surface);
+    color: var(--text-muted);
+}
+
+.markdown-body ul, .markdown-body ol {
+    padding-left: 20px;
+    margin: 8px 0;
+}
+
+.markdown-body li {
+    margin: 4px 0;
+}
+
+.markdown-body input[type="checkbox"] {
+    margin-right: 6px;
+    accent-color: var(--accent);
+}
+
+.markdown-body hr {
+    border: none;
+    border-top: 2px solid var(--text);
+    margin: 16px 0;
+}
+
+.markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 12px;
+}
+
+.markdown-body th {
+    background: var(--surface);
+    border: 2px solid var(--text);
+    padding: 6px 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 10px;
+    text-align: left;
+}
+
+.markdown-body td {
+    border: 1px solid var(--text-muted);
+    padding: 6px 10px;
+}
+
+.markdown-body img {
+    max-width: 100%;
+    border: 2px solid var(--text);
+}
+
+/* ── Mermaid Diagrams ── */
+
+.mermaid-block {
+    margin: 12px 0;
+    padding: 16px;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-left: 4px solid var(--accent);
+    overflow-x: auto;
+    text-align: center;
+}
+
+.mermaid-block svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.mermaid-block--error {
+    border-left-color: var(--danger, #ff4444);
+}
+
+.mermaid-block__label {
+    display: block;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--danger, #ff4444);
+    margin-bottom: 8px;
+}
+
+.mermaid-block__source {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: left;
+}

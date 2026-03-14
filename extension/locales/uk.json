@@ -1,0 +1,21 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "Підключено",
+        "disconnected": "Додаток не запущено",
+        "connecting": "Підключення…",
+        "search": "Пошук кліпів…",
+        "noClips": "Кліпів поки немає",
+        "noClipsHint": "Скопіюйте щось, щоб почати",
+        "noResults": "Кліпів не знайдено",
+        "openApp": "Відкрити Clipnova",
+        "copied": "Скопійовано!",
+        "copyFailed": "Помилка копіювання",
+        "justNow": "Щойно",
+        "minsAgo": "{n}хв тому",
+        "hoursAgo": "{n}год тому",
+        "daysAgo": "{n}д тому",
+        "image": "Зображення",
+        "openImageHint": "Відкрийте в Clipnova, щоб скопіювати зображення"
+    }
+}

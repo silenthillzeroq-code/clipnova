@@ -1,0 +1,21 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "已连接",
+        "disconnected": "应用未启动",
+        "connecting": "连接中…",
+        "search": "搜索剪贴…",
+        "noClips": "暂无剪贴",
+        "noClipsHint": "复制内容即可开始",
+        "noResults": "未找到剪贴",
+        "openApp": "打开Clipnova",
+        "copied": "已复制！",
+        "copyFailed": "复制失败",
+        "justNow": "刚刚",
+        "minsAgo": "{n}分钟前",
+        "hoursAgo": "{n}小时前",
+        "daysAgo": "{n}天前",
+        "image": "图片",
+        "openImageHint": "在Clipnova中打开以复制图片"
+    }
+}

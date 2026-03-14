@@ -1,0 +1,616 @@
+use crate::database::{Clip, Database};
+use crate::ai;
+use arboard::Clipboard;
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// Get the title of the currently focused window (Windows only)
+#[cfg(target_os = "windows")]
+fn get_foreground_window_title() -> Option<String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() {
+            return None;
+        }
+
+        let mut buf = [0u16; 512];
+        let len = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
+        if len <= 0 {
+            return None;
+        }
+
+        let title = String::from_utf16_lossy(&buf[..len as usize]);
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn get_foreground_window_title() -> Option<String> {
+    None
+}
+
+/// Get the foreground window process name (Windows only)
+#[cfg(target_os = "windows")]
+fn get_foreground_process_name() -> Option<String> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ};
+    use windows_sys::Win32::System::ProcessStatus::GetModuleFileNameExW;
+    use windows_sys::Win32::Foundation::CloseHandle;
+
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() {
+            return None;
+        }
+
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid == 0 {
+            return None;
+        }
+
+        let process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+
+        let mut buf = [0u16; 512];
+        let len = GetModuleFileNameExW(process, std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32);
+        CloseHandle(process);
+
+        if len == 0 {
+            return None;
+        }
+
+        let full_path = String::from_utf16_lossy(&buf[..len as usize]);
+        // Extract just the filename
+        full_path.rsplit('\\').next().map(|s| s.to_string())
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn get_foreground_process_name() -> Option<String> {
+    None
+}
+
+/// URL detection is now handled by the Clipnova Chrome extension via HTTP bridge.
+/// The extension sends the page URL via POST /clip-url when a copy event occurs.
+fn get_browser_url_via_uia() -> Option<String> {
+    None
+}
+
+/// Extract URL and title from browser window
+fn extract_browser_info(window_title: &str, process_name: &str) -> (Option<String>, Option<String>) {
+    let proc_lower = process_name.to_lowercase();
+    let is_browser = proc_lower.contains("chrome")
+        || proc_lower.contains("firefox")
+        || proc_lower.contains("msedge")
+        || proc_lower.contains("opera")
+        || proc_lower.contains("brave")
+        || proc_lower.contains("vivaldi");
+
+    if !is_browser {
+        return (None, None);
+    }
+
+    // Browser title format: "Page Title - Browser Name" or "Page Title — Browser Name"
+    let separators = [" - Google Chrome", " — Mozilla Firefox", " - Mozilla Firefox",
+                      " - Microsoft Edge", " - Opera", " - Brave", " - Vivaldi",
+                      " — Google Chrome", " — Microsoft Edge", " — Opera",
+                      " — Brave", " — Vivaldi"];
+    
+    let mut page_title = window_title.to_string();
+    for sep in &separators {
+        if let Some(idx) = window_title.find(sep) {
+            page_title = window_title[..idx].to_string();
+            break;
+        }
+    }
+
+    // Try Windows UI Automation first (reads actual URL from address bar)
+    let source_url = get_browser_url_via_uia().or_else(|| {
+        // Fallback: try to find URL in window title via regex
+        let url_re = regex::Regex::new(r"https?://[^\s]+").unwrap();
+        url_re.find(&page_title).or_else(|| url_re.find(window_title))
+            .map(|m| m.as_str().to_string())
+    });
+
+    let source_title = if page_title.is_empty() { None } else { Some(page_title) };
+
+    (source_url, source_title)
+}
+
+/// Excluded apps configuration (user-configurable blacklist)
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct ExcludedAppsConfig {
+    pub excluded_apps: Vec<String>,
+    pub excluded_titles: Vec<String>,
+    pub auto_clear_seconds: u64,
+}
+
+impl Default for ExcludedAppsConfig {
+    fn default() -> Self {
+        Self {
+            excluded_apps: vec![
+                "keepass".into(), "1password".into(), "bitwarden".into(), "lastpass".into(),
+                "dashlane".into(), "roboform".into(), "enpass".into(), "nordpass".into(),
+            ],
+            excluded_titles: vec![
+                "password".into(), "пароль".into(), "пароли".into(), "master password".into(),
+                "unlock vault".into(), "credentials".into(), "sign in".into(), "log in".into(),
+            ],
+            auto_clear_seconds: 30,
+        }
+    }
+}
+
+pub fn load_excluded_apps_config(app_data_dir: &std::path::Path) -> ExcludedAppsConfig {
+    let path = app_data_dir.join("excluded_apps.json");
+    if let Ok(data) = std::fs::read_to_string(&path) {
+        serde_json::from_str(&data).unwrap_or_default()
+    } else {
+        let config = ExcludedAppsConfig::default();
+        let _ = save_excluded_apps_config(&config, app_data_dir);
+        config
+    }
+}
+
+pub fn save_excluded_apps_config(config: &ExcludedAppsConfig, app_data_dir: &std::path::Path) -> Result<(), String> {
+    let path = app_data_dir.join("excluded_apps.json");
+    let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
+/// Check if the foreground app is a password manager or password input
+fn is_password_context(process_name: &str, window_title: &str, config: &ExcludedAppsConfig) -> bool {
+    let proc_lower = process_name.to_lowercase();
+    let title_lower = window_title.to_lowercase();
+
+    if config.excluded_apps.iter().any(|app| proc_lower.contains(&app.to_lowercase())) {
+        return true;
+    }
+
+    if config.excluded_titles.iter().any(|t| title_lower.contains(&t.to_lowercase())) {
+        return true;
+    }
+
+    false
+}
+
+/// Detect the content type from clipboard text
+fn detect_content_type(text: &str) -> String {
+    let trimmed = text.trim();
+
+    // URL detection
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") || trimmed.starts_with("ftp://") {
+        return "link".to_string();
+    }
+
+    // File path detection (Windows / Unix)
+    if (trimmed.len() > 3 && trimmed.chars().nth(1) == Some(':') && trimmed.chars().nth(2) == Some('\\'))
+        || trimmed.starts_with("/home/")
+        || trimmed.starts_with("/usr/")
+        || trimmed.starts_with("/tmp/")
+    {
+        return "file".to_string();
+    }
+
+    // HTML / XML detection (fast check before general code)
+    let lower = trimmed.to_lowercase();
+    if lower.starts_with("<!doctype") || lower.starts_with("<html") || lower.starts_with("<?xml") {
+        return "code".to_string();
+    }
+
+    // JSON detection
+    if (trimmed.starts_with('{') && trimmed.ends_with('}'))
+        || (trimmed.starts_with('[') && trimmed.ends_with(']'))
+    {
+        // Make sure it's multi-line or has quotes to distinguish from short text
+        if trimmed.contains('"') && trimmed.lines().count() > 1 {
+            return "code".to_string();
+        }
+    }
+
+    // Code heuristics
+    let code_indicators = [
+        "fn ", "pub fn", "let ", "const ", "def ", "class ", "import ",
+        "function ", "=>", "->", "pub struct", "#include", "package ",
+        "SELECT ", "INSERT ", "UPDATE ", "DELETE ", "CREATE TABLE",
+        "console.log", "println!", "System.out", "print(",
+        "<div", "<span", "<head", "<body", "<meta", "<link", "<script", "<style",
+        "#!/bin", "#!/usr", "@import", "@media", "@keyframes",
+        "export default", "module.exports", "require(",
+    ];
+    let lines: Vec<&str> = trimmed.lines().collect();
+    if lines.len() > 1 {
+        let indicator_count = code_indicators.iter().filter(|i| trimmed.contains(**i)).count();
+        if indicator_count >= 2 {
+            return "code".to_string();
+        }
+        // Check for consistent indentation (code-like)
+        let indented_lines = lines.iter().filter(|l| l.starts_with("  ") || l.starts_with("\t")).count();
+        if indented_lines as f64 / lines.len() as f64 > 0.4 && indicator_count >= 1 {
+            return "code".to_string();
+        }
+        // Check for code-like structure: lots of braces, semicolons at end of lines, angle brackets
+        let brace_count = trimmed.matches('{').count() + trimmed.matches('}').count();
+        let semicolon_eol = lines.iter().filter(|l| l.trim().ends_with(';')).count();
+        let html_tags = trimmed.matches("</").count();
+        if brace_count >= 4 || semicolon_eol >= 3 || html_tags >= 3 {
+            return "code".to_string();
+        }
+    }
+
+    "text".to_string()
+}
+
+/// Detect if text contains sensitive data — enhanced with regex patterns
+fn detect_sensitive(text: &str) -> bool {
+    detect_sensitivity_level(text).is_some()
+}
+
+/// Detect sensitivity level: returns None if not sensitive, or Some("level") with the kind
+fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
+    let lower = text.to_lowercase();
+
+    // ── Prefix-based API key detection ──
+    let api_prefixes = [
+        "sk-", "sk_live_", "sk_test_",             // OpenAI / Stripe
+        "pk_live_", "pk_test_",                     // Stripe public keys
+        "AKIA", "ASIA",                             // AWS keys
+        "ghp_", "gho_", "ghu_", "ghs_", "ghr_",   // GitHub tokens
+        "glpat-",                                    // GitLab tokens
+        "xoxb-", "xoxp-", "xoxo-",                 // Slack tokens
+        "AIza",                                      // Google API keys
+        "ya29.",                                     // Google OAuth tokens
+        "anthropic-",                                // Anthropic keys
+        "hf_",                                       // HuggingFace tokens
+        "npm_",                                      // npm tokens
+        "pypi-",                                     // PyPI tokens
+        "sbp_",                                      // Supabase tokens
+        "eyJ",                                       // JWT tokens (base64 encoded JSON)
+    ];
+    if api_prefixes.iter().any(|p| text.contains(p)) {
+        return Some("api_key");
+    }
+
+    // ── Keyword-based detection ──
+    let sensitive_keywords = [
+        "password", "passwd", "secret", "private_key", "api_key", "apikey",
+        "access_token", "auth_token", "bearer ", "authorization:",
+        "client_secret", "database_url", "connection_string",
+    ];
+    if sensitive_keywords.iter().any(|k| lower.contains(k)) {
+        return Some("credential");
+    }
+
+    // ── Regex-based pattern detection ──
+
+    // Credit card numbers (Visa, Mastercard, Amex, Discover — with optional separators)
+    if let Ok(re) = regex::Regex::new(r"\b(?:4[0-9]{3}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|5[1-5][0-9]{2}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|3[47][0-9]{2}[\s-]?[0-9]{6}[\s-]?[0-9]{5}|6(?:011|5[0-9]{2})[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4})\b") {
+        if re.is_match(text) {
+            return Some("credit_card");
+        }
+    }
+
+    // SSN format (US Social Security Number)
+    if let Ok(re) = regex::Regex::new(r"\b\d{3}-\d{2}-\d{4}\b") {
+        if re.is_match(text) {
+            return Some("ssn");
+        }
+    }
+
+    // Private key blocks (PEM format)
+    if lower.contains("-----begin") && (lower.contains("private key") || lower.contains("rsa") || lower.contains("pgp")) {
+        return Some("private_key");
+    }
+
+    // Long hex strings (>40 chars — likely API keys, hashes, or secrets)
+    if let Ok(re) = regex::Regex::new(r"[0-9a-f]{40,}") {
+        if re.is_match(&lower) {
+            return Some("hex_secret");
+        }
+    }
+
+    None
+}
+
+/// Hash content for deduplication
+fn hash_content(content: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(content);
+    hex::encode(hasher.finalize())
+}
+
+/// Save image data as files: original (full-res) + thumbnail (400px max)
+/// Returns "file://{clip_id}" as the content string for the DB
+fn save_image_to_files(
+    images_dir: &std::path::Path,
+    clip_id: &str,
+    image_data: &arboard::ImageData,
+) -> Option<String> {
+    use image::{RgbaImage, ImageBuffer, DynamicImage};
+    use std::io::Cursor;
+
+    let width = image_data.width as u32;
+    let height = image_data.height as u32;
+
+    // Reject invalid/enormous images
+    if width > 8192 || height > 8192 || width == 0 || height == 0 {
+        return None;
+    }
+
+    // Create an RGBA image from the raw bytes
+    let img: RgbaImage = ImageBuffer::from_raw(width, height, image_data.bytes.to_vec())?;
+    let dyn_img = DynamicImage::ImageRgba8(img);
+
+    // Save ORIGINAL (full resolution) as PNG
+    let original_path = images_dir.join(format!("{}.png", clip_id));
+    {
+        let mut buf = Cursor::new(Vec::new());
+        dyn_img.write_to(&mut buf, image::ImageFormat::Png).ok()?;
+        std::fs::write(&original_path, buf.into_inner()).ok()?;
+    }
+
+    // Save THUMBNAIL (max 400px) as PNG
+    let thumb_path = images_dir.join(format!("{}_thumb.png", clip_id));
+    {
+        let max_dim = 400u32;
+        let thumb = if width > max_dim || height > max_dim {
+            dyn_img.thumbnail(max_dim, max_dim)
+        } else {
+            dyn_img.clone()
+        };
+        let mut buf = Cursor::new(Vec::new());
+        thumb.write_to(&mut buf, image::ImageFormat::Png).ok()?;
+        std::fs::write(&thumb_path, buf.into_inner()).ok()?;
+    }
+
+    Some(format!("file://{}", clip_id))
+}
+
+/// Start the clipboard monitoring thread
+pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
+    std::thread::spawn(move || {
+        let mut clipboard = match Clipboard::new() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[Clipnova] Failed to init clipboard: {}", e);
+                return;
+            }
+        };
+
+        let mut last_hash = String::new();
+
+        // Load configs
+        let app_data_dir = app.path().app_data_dir().unwrap_or_default();
+        let excluded_config = load_excluded_apps_config(&app_data_dir);
+
+        // Load AI config for real AI processing
+        let images_dir = app_data_dir.join("images");
+        let ai_config = ai::load_config(&app_data_dir);
+        let ai_enabled = (ai_config.auto_categorize || ai_config.auto_summary)
+            && (!ai_config.api_key.is_empty() || ai_config.provider == ai::AiProvider::Ollama);
+
+        // Pre-create a tokio runtime for async AI calls
+        let rt = if ai_enabled {
+            match tokio::runtime::Runtime::new() {
+                Ok(rt) => Some(rt),
+                Err(e) => {
+                    eprintln!("[Clipnova] Failed to create AI runtime: {}", e);
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        loop {
+            std::thread::sleep(Duration::from_millis(800));
+
+            // === IMAGE CHECK ===
+            // Only get process info AFTER we detect a change (saves CPU on every idle poll)
+            if let Ok(image_data) = clipboard.get_image() {
+                let hash = hash_content(&image_data.bytes);
+                if hash != last_hash {
+                    last_hash = hash.clone();
+
+                    // Check if already in DB
+                    match db.has_hash(&hash) {
+                        Ok(true) => {},
+                        Err(e) => {
+                            eprintln!("[Clipnova] DB hash check error: {}", e);
+                        }
+                        _ => {
+                            // Only now get process info (expensive syscalls)
+                            let process_name = get_foreground_process_name().unwrap_or_default();
+                            let now = chrono::Utc::now().timestamp_millis();
+                            let clip_id = uuid::Uuid::new_v4().to_string();
+                            let content = save_image_to_files(&images_dir, &clip_id, &image_data)
+                                .unwrap_or_else(|| format!("[Image {}×{}]", image_data.width, image_data.height));
+                            let file_size = Some(format!("{}×{} px", image_data.width, image_data.height));
+
+                            let clip = Clip {
+                                id: clip_id,
+                                content,
+                                content_type: "image".to_string(),
+                                content_hash: hash,
+                                created_at: now,
+                                updated_at: now,
+                                pinned: false,
+                                favorited: false,
+                                privacy_flag: false,
+                                deleted: false,
+                                source_app: if process_name.is_empty() { None } else { Some(process_name.clone()) },
+                                source_url: None,
+                                source_title: None,
+                                ai_category: Some("media".to_string()),
+                                ai_summary: Some(format!("Image {}×{}", image_data.width, image_data.height)),
+                                code_language: None,
+                                file_name: None,
+                                file_size,
+                                tags: vec!["image".to_string()],
+                            };
+
+                            if let Err(e) = db.insert_clip(&clip) {
+                                eprintln!("[Clipnova] DB insert image error: {}", e);
+                            } else if let Err(e) = app.emit("clip:new", &clip) {
+                                eprintln!("[Clipnova] Emit error: {}", e);
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // Try to read TEXT from clipboard
+            if let Ok(text) = clipboard.get_text() {
+                let trimmed = text.trim();
+                if trimmed.is_empty() || trimmed.len() > 100_000 {
+                    continue; // Skip empty or overly large content
+                }
+
+                let hash = hash_content(trimmed.as_bytes());
+
+                // Skip if same as last read
+                if hash == last_hash {
+                    continue;
+                }
+                last_hash = hash.clone();
+
+                // Only now get process/window info (expensive syscalls)
+                let process_name = get_foreground_process_name().unwrap_or_default();
+                let window_title = get_foreground_window_title().unwrap_or_default();
+
+                // Skip password manager contexts
+                if !process_name.is_empty() && is_password_context(&process_name, &window_title, &excluded_config) {
+                    // Auto-clear clipboard after configured seconds for security
+                    let clear_secs = excluded_config.auto_clear_seconds;
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(clear_secs));
+                        // Clear the system clipboard
+                        if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                            let _ = clipboard.set_text("");
+                        }
+                    });
+                    continue;
+                }
+
+                // Check if already in DB
+                match db.has_hash(&hash) {
+                    Ok(true) => continue,
+                    Err(e) => {
+                        eprintln!("[Clipnova] DB hash check error: {}", e);
+                        continue;
+                    }
+                    _ => {}
+                }
+
+                let content_type = detect_content_type(trimmed);
+                let is_sensitive = detect_sensitive(trimmed);
+                let now = chrono::Utc::now().timestamp_millis();
+
+                // Extract browser info (URL + page title) from window title
+                let (source_url, source_title) = extract_browser_info(&window_title, &process_name);
+                let source_app = if process_name.is_empty() { None } else { Some(process_name.clone()) };
+
+                // Run AI categorization — real API if configured, otherwise offline
+                let ai_meta = if let Some(ref rt) = rt {
+                    rt.block_on(ai::process_clip_with_ai(trimmed, &content_type, &ai_config))
+                } else {
+                    ai::categorize_offline(trimmed, &content_type)
+                };
+
+                let clip = Clip {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    content: trimmed.to_string(),
+                    content_type,
+                    content_hash: hash,
+                    created_at: now,
+                    updated_at: now,
+                    pinned: false,
+                    favorited: false,
+                    privacy_flag: is_sensitive,
+                    deleted: false,
+                    source_app,
+                    source_url,
+                    source_title,
+                    ai_category: ai_meta.category,
+                    ai_summary: ai_meta.summary,
+                    code_language: None,
+                    file_name: None,
+                    file_size: None,
+                    tags: ai_meta.suggested_tags,
+                };
+
+                // Insert into DB
+                if let Err(e) = db.insert_clip(&clip) {
+                    eprintln!("[Clipnova] DB insert error: {}", e);
+                    continue;
+                }
+
+                // Emit event to frontend
+                if let Err(e) = app.emit("clip:new", &clip) {
+                    eprintln!("[Clipnova] Emit error: {}", e);
+                }
+
+                // Auto-embed in background for semantic search (fire-and-forget)
+                if clip.content_type != "image" && clip.content.len() >= 10 {
+                    let embed_app = app.clone();
+                    let embed_id = clip.id.clone();
+                    let embed_content = clip.content.clone();
+                    let embed_db = db.clone();
+                    // Clipboard monitor runs on a raw std::thread (no Tokio runtime),
+                    // so we spawn a new thread with its own temporary runtime.
+                    std::thread::spawn(move || {
+                        let rt = match tokio::runtime::Runtime::new() {
+                            Ok(rt) => rt,
+                            Err(_) => return,
+                        };
+                        rt.block_on(async move {
+                            let dir = match embed_app.path().app_data_dir() {
+                                Ok(d) => d,
+                                Err(_) => return,
+                            };
+                            let config = crate::ai::load_config(&dir);
+                            let ai_ok = !config.api_key.is_empty()
+                                || config.provider == crate::ai::AiProvider::Ollama;
+                            if !ai_ok { return; }
+
+                            let text = if embed_content.len() > 2000 {
+                                &embed_content[..2000]
+                            } else {
+                                &embed_content
+                            };
+                            match crate::ai::generate_embedding(text, &config).await {
+                                Ok(emb) => {
+                                    let model = match config.provider {
+                                        crate::ai::AiProvider::OpenAI => "text-embedding-3-small",
+                                        crate::ai::AiProvider::Gemini => "gemini-embedding-001",
+                                        crate::ai::AiProvider::Ollama => "nomic-embed-text",
+                                        _ => "unknown",
+                                    };
+                                    let _ = embed_db.save_embedding(&embed_id, &emb, model);
+                                }
+                                Err(e) => {
+                                    eprintln!("[Clipnova Embed] Failed to embed clip {}: {}", embed_id, e);
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+        }
+    });
+}
+

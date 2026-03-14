@@ -1,0 +1,143 @@
+/* ============================================
+   Gradient Themes: Sunset, Ocean, Forest, Synthwave
+   ============================================ */
+
+/* Sunset */
+:root[data-theme="sunset"] {
+    --color-bg-base: #1A0A2E;
+    --color-bg-elevated: #251340;
+    --color-bg-glass: rgba(37, 19, 64, 0.82);
+    --color-bg-overlay: rgba(26, 10, 46, 0.88);
+    --color-bg-card-hover: rgba(37, 19, 64, 0.8);
+    --color-primary: #F97316;
+    --color-primary-dim: rgba(249, 115, 22, 0.15);
+    --color-secondary: #EC4899;
+    --color-secondary-dim: rgba(236, 72, 153, 0.15);
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #F43F5E;
+    --color-text-primary: #FDE8D0;
+    --color-text-secondary: #9B7A5A;
+    --color-text-muted: #7D5A6B;
+    --color-text-accent: #F97316;
+    --color-border: rgba(249, 115, 22, 0.1);
+    --color-border-hover: rgba(249, 115, 22, 0.3);
+    --color-border-focus: rgba(249, 115, 22, 0.6);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 20px rgba(249, 115, 22, 0.2);
+    --shadow-glow-lg: 0 0 40px rgba(236, 72, 153, 0.25);
+    --shadow-accent: 0 0 20px rgba(236, 72, 153, 0.2);
+    --blur-glass: blur(14px) saturate(1.6);
+    --blur-overlay: blur(22px) saturate(1.8);
+    --badge-text: #1A0A2E;
+    --badge-image: #EC4899;
+    --badge-link: #34D399;
+    --badge-code: #FBBF24;
+    --badge-file: #A78BFA;
+    color-scheme: dark;
+}
+
+/* Ocean */
+:root[data-theme="ocean"] {
+    --color-bg-base: #0C1222;
+    --color-bg-elevated: #131D35;
+    --color-bg-glass: rgba(19, 29, 53, 0.8);
+    --color-bg-overlay: rgba(12, 18, 34, 0.88);
+    --color-bg-card-hover: rgba(19, 29, 53, 0.8);
+    --color-primary: #06B6D4;
+    --color-primary-dim: rgba(6, 182, 212, 0.12);
+    --color-secondary: #3B82F6;
+    --color-secondary-dim: rgba(59, 130, 246, 0.12);
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #FB7185;
+    --color-text-primary: #E0F7FA;
+    --color-text-secondary: #5B8A9A;
+    --color-text-muted: #4A6A7A;
+    --color-text-accent: #06B6D4;
+    --color-border: rgba(6, 182, 212, 0.08);
+    --color-border-hover: rgba(6, 182, 212, 0.25);
+    --color-border-focus: rgba(6, 182, 212, 0.5);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.35);
+    --shadow-glow: 0 0 20px rgba(6, 182, 212, 0.15);
+    --shadow-glow-lg: 0 0 40px rgba(59, 130, 246, 0.2);
+    --shadow-accent: 0 0 20px rgba(59, 130, 246, 0.2);
+    --blur-glass: blur(14px) saturate(1.5);
+    --blur-overlay: blur(22px) saturate(1.7);
+    --badge-text: #0C1222;
+    --badge-image: #FB7185;
+    --badge-link: #34D399;
+    --badge-code: #FBBF24;
+    --badge-file: #818CF8;
+    color-scheme: dark;
+}
+
+/* Forest */
+:root[data-theme="forest"] {
+    --color-bg-base: #0A1A0A;
+    --color-bg-elevated: #122212;
+    --color-bg-glass: rgba(18, 34, 18, 0.8);
+    --color-bg-overlay: rgba(10, 26, 10, 0.88);
+    --color-bg-card-hover: rgba(18, 34, 18, 0.8);
+    --color-primary: #22C55E;
+    --color-primary-dim: rgba(34, 197, 94, 0.12);
+    --color-secondary: #84CC16;
+    --color-secondary-dim: rgba(132, 204, 22, 0.12);
+    --color-success: #4ADE80;
+    --color-warning: #FBBF24;
+    --color-danger: #F87171;
+    --color-text-primary: #D5F5D5;
+    --color-text-secondary: #6B8B6B;
+    --color-text-muted: #4D6B4D;
+    --color-text-accent: #22C55E;
+    --color-border: rgba(34, 197, 94, 0.08);
+    --color-border-hover: rgba(34, 197, 94, 0.25);
+    --color-border-focus: rgba(34, 197, 94, 0.5);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 20px rgba(34, 197, 94, 0.15);
+    --shadow-glow-lg: 0 0 40px rgba(132, 204, 22, 0.2);
+    --shadow-accent: 0 0 20px rgba(132, 204, 22, 0.15);
+    --blur-glass: blur(12px) saturate(1.4);
+    --blur-overlay: blur(20px) saturate(1.6);
+    --badge-text: #0A1A0A;
+    --badge-image: #F87171;
+    --badge-link: #4ADE80;
+    --badge-code: #FBBF24;
+    --badge-file: #A78BFA;
+    color-scheme: dark;
+}
+
+/* Synthwave */
+:root[data-theme="synthwave"] {
+    --color-bg-base: #120024;
+    --color-bg-elevated: #1E0040;
+    --color-bg-glass: rgba(30, 0, 64, 0.82);
+    --color-bg-overlay: rgba(18, 0, 36, 0.88);
+    --color-bg-card-hover: rgba(30, 0, 64, 0.8);
+    --color-primary: #FF00FF;
+    --color-primary-dim: rgba(255, 0, 255, 0.15);
+    --color-secondary: #00FFFF;
+    --color-secondary-dim: rgba(0, 255, 255, 0.12);
+    --color-success: #00FF88;
+    --color-warning: #FFD700;
+    --color-danger: #FF1493;
+    --color-text-primary: #F0E0FF;
+    --color-text-secondary: #9B59B6;
+    --color-text-muted: #6E3A8B;
+    --color-text-accent: #FF00FF;
+    --color-border: rgba(255, 0, 255, 0.12);
+    --color-border-hover: rgba(255, 0, 255, 0.35);
+    --color-border-focus: rgba(255, 0, 255, 0.65);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
+    --shadow-glow: 0 0 20px rgba(255, 0, 255, 0.25);
+    --shadow-glow-lg: 0 0 40px rgba(0, 255, 255, 0.2);
+    --shadow-accent: 0 0 20px rgba(0, 255, 255, 0.25);
+    --blur-glass: blur(14px) saturate(1.8);
+    --blur-overlay: blur(22px) saturate(2);
+    --badge-text: #120024;
+    --badge-image: #FF1493;
+    --badge-link: #00FF88;
+    --badge-code: #FFD700;
+    --badge-file: #9B59B6;
+    color-scheme: dark;
+}

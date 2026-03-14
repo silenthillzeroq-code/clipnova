@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="deep-space">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clipnova</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <style>
+    body {
+      margin: 0;
+      background: #0a0a14;
+      overflow: hidden;
+    }
+
+    /* Inline splash — visible immediately, before JS loads */
+    #inline-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a14;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #inline-splash.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #inline-splash svg {
+      width: 80px;
+      height: 80px;
+      animation: _splashPulse 1.8s ease-in-out infinite;
+      filter: drop-shadow(0 0 16px rgba(255, 94, 26, 0.3));
+    }
+    #inline-splash .splash-title {
+      margin-top: 20px;
+      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #e0e0e0;
+      letter-spacing: 0.1em;
+      opacity: 0;
+      animation: _splashFadeUp 0.5s ease-out 0.2s forwards;
+    }
+    #inline-splash .splash-dots {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      opacity: 0;
+      animation: _splashFadeUp 0.5s ease-out 0.5s forwards;
+    }
+    #inline-splash .splash-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #FF5E1A;
+      animation: _splashBounce 1.4s ease-in-out infinite;
+    }
+    #inline-splash .splash-dot:nth-child(2) { animation-delay: 0.2s; }
+    #inline-splash .splash-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes _splashPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+    @keyframes _splashFadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes _splashBounce { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+  </style>
+</head>
+
+<body>
+  <!-- Inline splash: shows instantly, hidden by React when ready -->
+  <div id="inline-splash">
+    <svg viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="#e0e0e0" stroke-width="48" stroke-linecap="square"/>
+      <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="#e0e0e0" stroke-width="48" stroke-linecap="square"/>
+      <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="#FF5E1A"/>
+    </svg>
+    <div class="splash-title">CLIPNOVA</div>
+    <div class="splash-dots">
+      <div class="splash-dot"></div>
+      <div class="splash-dot"></div>
+      <div class="splash-dot"></div>
+    </div>
+  </div>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

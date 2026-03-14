@@ -1,0 +1,21 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "Conectado",
+        "disconnected": "Aplicación no iniciada",
+        "connecting": "Conectando…",
+        "search": "Buscar clips…",
+        "noClips": "Aún no hay clips",
+        "noClipsHint": "Copia algo para comenzar",
+        "noResults": "No se encontraron clips",
+        "openApp": "Abrir Clipnova",
+        "copied": "¡Copiado!",
+        "copyFailed": "Error al copiar",
+        "justNow": "Justo ahora",
+        "minsAgo": "Hace {n}m",
+        "hoursAgo": "Hace {n}h",
+        "daysAgo": "Hace {n}d",
+        "image": "Imagen",
+        "openImageHint": "Abrir en Clipnova para copiar imágenes"
+    }
+}

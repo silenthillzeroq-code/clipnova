@@ -1,0 +1,21 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "接続済み",
+        "disconnected": "アプリが起動していません",
+        "connecting": "接続中…",
+        "search": "クリップを検索…",
+        "noClips": "クリップはまだありません",
+        "noClipsHint": "何かをコピーして始めましょう",
+        "noResults": "クリップが見つかりません",
+        "openApp": "Clipnovaを開く",
+        "copied": "コピーしました！",
+        "copyFailed": "コピーに失敗しました",
+        "justNow": "たった今",
+        "minsAgo": "{n}分前",
+        "hoursAgo": "{n}時間前",
+        "daysAgo": "{n}日前",
+        "image": "画像",
+        "openImageHint": "画像をコピーするにはClipnovaで開いてください"
+    }
+}

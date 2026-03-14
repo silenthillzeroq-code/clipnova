@@ -1,0 +1,30 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "Connected",
+        "disconnected": "App not running",
+        "connecting": "Connecting…",
+        "search": "Search clips…",
+        "noClips": "No clips yet",
+        "noClipsHint": "Copy something to get started",
+        "noResults": "No clips found",
+        "openApp": "Open Clipnova",
+        "copied": "Copied!",
+        "copyFailed": "Copy failed",
+        "justNow": "Just now",
+        "minsAgo": "{n}m ago",
+        "hoursAgo": "{n}h ago",
+        "daysAgo": "{n}d ago",
+        "image": "Image",
+        "openImageHint": "Open in Clipnova to copy images",
+        "capture": "Screenshot",
+        "capturing": "Capturing…",
+        "screenshotOk": "Screenshot captured!",
+        "screenshotCopied": "Screenshot copied to clipboard",
+        "screenshotFailed": "Capture failed",
+        "copy": "Copy",
+        "pin": "Pin",
+        "delete": "Delete",
+        "deleted": "Deleted"
+    }
+}

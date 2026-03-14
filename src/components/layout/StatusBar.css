@@ -1,0 +1,112 @@
+.statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--statusbar-height);
+    padding: 0 var(--space-4);
+    background: var(--bg);
+    border-top: 2px solid var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text);
+    flex-shrink: 0;
+    z-index: var(--z-sticky);
+    user-select: none;
+}
+
+.statusbar__left,
+.statusbar__right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.statusbar__label {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.statusbar__term-btn {
+    font-family: var(--font-mono);
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: var(--accent);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: opacity var(--t-instant) ease-out;
+}
+
+.statusbar__term-btn:hover {
+    opacity: 0.7;
+}
+
+.statusbar__sep {
+    color: var(--text);
+    opacity: 0.5;
+}
+
+.statusbar__dot {
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.statusbar__dot--catching {
+    background: var(--accent);
+    animation: statusDotFlash 0.5s ease-out 3;
+}
+
+@keyframes statusDotFlash {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.statusbar__sync {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1\.5);
+    color: var(--text);
+}
+
+.statusbar__sync--catching {
+    color: var(--accent);
+}
+
+.statusbar__caught {
+    color: var(--accent);
+    animation: caughtFlash 0.3s ease-out;
+}
+
+@keyframes caughtFlash {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.statusbar__info {
+    color: var(--text);
+}
+
+.statusbar__theme-label {
+    color: var(--text);
+}
+
+.statusbar__theme-swatches {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.statusbar__swatch {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+    border: 2px solid var(--text);
+}

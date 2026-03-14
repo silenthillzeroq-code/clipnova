@@ -1,0 +1,309 @@
+/* ============================================
+   TopBar — Editorial Terminal
+   ============================================ */
+
+.topbar {
+    display: flex;
+    align-items: center;
+    height: var(--topbar-height);
+    background: var(--surface);
+    border-bottom: 2px solid var(--text);
+    z-index: var(--z-topbar);
+    position: relative;
+    flex-shrink: 0;
+    -webkit-app-region: drag;
+    gap: 0;
+    padding: 0;
+}
+
+/* ── Brand ── */
+.topbar__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 24px; /* px-6 */
+    -webkit-app-region: no-drag;
+    cursor: default;
+    flex-shrink: 0;
+    border-right: 2px solid var(--text);
+    height: 100%;
+    background: var(--text);
+    color: var(--bg);
+}
+
+.topbar__title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--bg);
+    letter-spacing: 0.06em;
+}
+
+.topbar__version {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--bg);
+    padding: 1px 6px;
+    border: 2px solid var(--bg);
+    letter-spacing: 0.02em;
+}
+
+/* ── Search Expandable Block ── */
+.topbar__search-wrap {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    width: 56px;
+    background: var(--accent);
+    color: var(--accent-text);
+    border-right: 2px solid var(--text);
+    transition: width var(--t-fast) ease-out;
+    overflow: hidden;
+    flex-shrink: 0;
+    -webkit-app-region: no-drag;
+}
+
+.topbar__search-wrap:hover,
+.topbar__search-wrap:focus-within {
+    width: 300px;
+}
+
+.topbar__search-icon {
+    flex-shrink: 0;
+    width: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-text);
+}
+
+.topbar__search-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    outline: none;
+    padding: 0;
+    min-width: 0;
+}
+
+.topbar__search-input::placeholder {
+    color: var(--accent-text);
+    opacity: 0.5;
+}
+
+/* ── Nav Tabs ── */
+.topbar__nav {
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+    margin-left: var(--space-4);
+    -webkit-app-region: no-drag;
+}
+
+.topbar__tab {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    padding: 0 24px; /* px-6 */
+    cursor: pointer;
+    position: relative;
+    transition: color var(--t-instant) ease-out;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+.topbar__tab:hover {
+    color: var(--text);
+}
+
+.topbar__tab--active {
+    color: var(--text);
+    font-weight: 700;
+}
+
+.topbar__tab--active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent);
+}
+
+.topbar__tab-icon {
+    margin-right: 6px;
+    font-size: 14px;
+    opacity: 0.6;
+}
+
+.topbar__tab--active .topbar__tab-icon {
+    opacity: 1;
+}
+
+/* ── MORE Dropdown ── */
+.topbar__more-wrap {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+}
+
+.topbar__tab--more {
+    gap: 4px;
+}
+
+.topbar__more-arrow {
+    transition: transform var(--t-instant) ease-out;
+    opacity: 0.6;
+}
+
+.topbar__more-arrow--open {
+    transform: rotate(180deg);
+}
+
+.topbar__dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 200px;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-top: 3px solid var(--accent);
+    z-index: calc(var(--z-topbar) + 10);
+    box-shadow: 4px 4px 0px var(--accent);
+    animation: dropdownSlide var(--t-snap) ease-out;
+}
+
+@keyframes dropdownSlide {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.topbar__dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: all var(--t-instant) ease-out;
+}
+
+.topbar__dropdown-item:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+.topbar__dropdown-item--active {
+    color: var(--accent);
+    background: var(--accent-dim);
+}
+
+.topbar__dropdown-icon {
+    font-size: 12px;
+    width: 16px;
+    text-align: center;
+}
+
+/* ── Drag region ── */
+.topbar__drag {
+    flex: 1;
+    height: 100%;
+    -webkit-app-region: drag;
+}
+
+/* ── Icon buttons ── */
+.topbar__icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: color var(--t-instant) ease-out;
+}
+
+.topbar__icon-btn:hover {
+    color: var(--text);
+}
+
+.topbar__icon-btn--danger:hover {
+    color: var(--danger);
+}
+
+/* ── Window Controls ── */
+.topbar__controls {
+    display: flex;
+    height: 100%;
+    -webkit-app-region: no-drag;
+}
+
+.topbar__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background var(--t-instant) ease-out, color var(--t-instant) ease-out;
+}
+
+.topbar__btn:hover {
+    background: var(--text);
+    color: var(--text);
+}
+
+.topbar__btn--close:hover {
+    background: var(--danger);
+    color: var(--bg);
+}
+
+/* ── Responsive TopBar ── */
+@media (max-width: 1100px) {
+    .topbar__tab {
+        padding: 0 12px;
+        font-size: 11px;
+    }
+    .topbar__brand {
+        padding: 0 12px;
+    }
+}
+
+@media (max-width: 800px) {
+    .topbar__tab {
+        padding: 0 8px;
+        font-size: 10px;
+    }
+    .topbar__brand {
+        padding: 0 8px;
+    }
+}

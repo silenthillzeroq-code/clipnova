@@ -1,0 +1,65 @@
+[package]
+name = "clipnova"
+version = "0.2.0"
+description = "Clipboard manager of the future — Mission Control for everything you copy"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "tauri_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-mcp-bridge = "0.9"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Clipboard monitoring
+arboard = "3"
+
+# SQLite database
+rusqlite = { version = "0.31", features = ["bundled"] }
+
+# Utilities
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+md-5 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+rand = "0.8"
+image = { version = "0.25", default-features = false, features = ["png"] }
+# Text Processing
+strsim = "0.11"
+regex = "1.10"
+html-escape = "0.2"
+
+# HTTP client for AI & Link Previews
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+# Native file dialogs for export/import
+rfd = "0.15"
+
+# HTTP server for browser extension bridge
+tiny_http = "0.12"
+
+# Windows API for source tracking
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse"] }
+windows = { version = "0.58", features = ["Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_Ole"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

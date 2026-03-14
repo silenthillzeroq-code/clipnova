@@ -1,0 +1,41 @@
+/* Deep Space — Default dark theme */
+:root[data-theme="deep-space"] {
+    --color-bg-base: #0A0E1A;
+    --color-bg-elevated: #0F1525;
+    --color-bg-glass: rgba(15, 21, 37, 0.8);
+    --color-bg-overlay: rgba(10, 14, 26, 0.85);
+    --color-bg-card-hover: rgba(15, 21, 37, 0.8);
+
+    --color-primary: #00D4FF;
+    --color-primary-dim: rgba(0, 212, 255, 0.15);
+    --color-secondary: #7C3AED;
+    --color-secondary-dim: rgba(124, 58, 237, 0.15);
+    --color-success: #00FF88;
+    --color-warning: #FFB800;
+    --color-danger: #FF4466;
+
+    --color-text-primary: #E8F0FF;
+    --color-text-secondary: #6B7A99;
+    --color-text-muted: #566B94;
+    --color-text-accent: #00D4FF;
+
+    --color-border: rgba(0, 212, 255, 0.1);
+    --color-border-hover: rgba(0, 212, 255, 0.3);
+    --color-border-focus: rgba(0, 212, 255, 0.6);
+
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 20px rgba(0, 212, 255, 0.2);
+    --shadow-glow-lg: 0 0 40px rgba(0, 212, 255, 0.3);
+    --shadow-accent: 0 0 20px rgba(124, 58, 237, 0.3);
+
+    --blur-glass: blur(12px) saturate(1.5);
+    --blur-overlay: blur(20px) saturate(1.8);
+
+    --badge-text: #0A0E1A;
+    --badge-image: #FF6B9D;
+    --badge-link: #00FF88;
+    --badge-code: #FFB800;
+    --badge-file: #7C3AED;
+
+    color-scheme: dark;
+}

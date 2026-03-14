@@ -1,0 +1,30 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "Подключён",
+        "disconnected": "Приложение не запущено",
+        "connecting": "Подключение…",
+        "search": "Поиск клипов…",
+        "noClips": "Клипов пока нет",
+        "noClipsHint": "Скопируйте что-нибудь для начала",
+        "noResults": "Ничего не найдено",
+        "openApp": "Открыть Clipnova",
+        "copied": "Скопировано!",
+        "copyFailed": "Ошибка копирования",
+        "justNow": "Только что",
+        "minsAgo": "{n} мин назад",
+        "hoursAgo": "{n} ч назад",
+        "daysAgo": "{n} дн назад",
+        "image": "Изображение",
+        "openImageHint": "Откройте в Clipnova для копирования изображений",
+        "capture": "Скриншот",
+        "capturing": "Захват…",
+        "screenshotOk": "Скриншот сохранён!",
+        "screenshotCopied": "Скриншот скопирован в буфер",
+        "screenshotFailed": "Ошибка захвата",
+        "copy": "Копировать",
+        "pin": "Закрепить",
+        "delete": "Удалить",
+        "deleted": "Удалено"
+    }
+}

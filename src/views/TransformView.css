@@ -1,0 +1,318 @@
+/* ============================================
+   TransformView — Pipeline Text Transformer
+   ============================================ */
+
+.transform-view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-6);
+    height: 100%;
+    overflow-y: auto;
+    background: var(--bg);
+}
+
+.transform-view__title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.transform-view__title-icon {
+    font-size: 20px;
+}
+
+/* ── Sections ── */
+
+.transform-view__section {
+    background: var(--surface);
+    border: 2px solid var(--text);
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.transform-view__section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.transform-view__section-label {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+/* ── Load button ── */
+
+.transform-view__load-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: transparent;
+    border: 2px solid var(--text);
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: all var(--t-instant) ease-out;
+}
+
+.transform-view__load-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+/* ── Textarea ── */
+
+.transform-view__textarea {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 2px solid var(--text);
+    padding: var(--space-3);
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+    transition: border-color var(--t-instant) ease-out;
+}
+
+.transform-view__textarea:focus {
+    border-color: var(--accent);
+}
+
+.transform-view__textarea::placeholder {
+    color: var(--text-muted);
+}
+
+/* ── Presets ── */
+
+.transform-view__presets {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.transform-view__presets-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.transform-view__preset-btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 2px solid transparent;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: all var(--t-instant) ease-out;
+}
+
+.transform-view__preset-btn:hover {
+    border-color: var(--accent);
+}
+
+/* ── Hint ── */
+
+.transform-view__hint {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 2px solid var(--text);
+    padding: var(--space-3);
+    line-height: 1.5;
+}
+
+/* ── Pipeline Steps ── */
+
+.transform-view__steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.transform-view__step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--bg);
+    border: 2px solid var(--text);
+    position: relative;
+}
+
+.transform-view__step-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-dim);
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.transform-view__step-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    flex: 1;
+}
+
+.transform-view__step-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color var(--t-instant) ease-out;
+}
+
+.transform-view__step-remove:hover {
+    color: var(--danger);
+}
+
+.transform-view__step-arrow {
+    position: absolute;
+    bottom: -14px;
+    left: 18px;
+    color: var(--text-muted);
+    z-index: 1;
+}
+
+/* ── Add Step ── */
+
+.transform-view__add-wrap {
+    position: relative;
+}
+
+.transform-view__add-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: transparent;
+    border: 2px dashed var(--text);
+    padding: var(--space-2) var(--space-3);
+    cursor: pointer;
+    transition: all var(--t-instant) ease-out;
+    width: 100%;
+}
+
+.transform-view__add-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.transform-view__arrow--open {
+    transform: rotate(180deg);
+}
+
+.transform-view__step-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 260px;
+    overflow-y: auto;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-top: 2px solid var(--accent);
+    z-index: var(--z-dropdown);
+    animation: dropdownSlide var(--t-snap) ease-out;
+}
+
+.transform-view__step-option {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: all var(--t-instant) ease-out;
+}
+
+.transform-view__step-option:hover {
+    background: var(--surface);
+    color: var(--text);
+}
+
+/* ── Run Button ── */
+
+.transform-view__run {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--bg);
+    background: var(--accent);
+    border: none;
+    padding: var(--space-3) var(--space-6);
+    cursor: pointer;
+    transition: opacity var(--t-instant) ease-out;
+    align-self: center;
+}
+
+.transform-view__run:hover {
+    opacity: 0.9;
+}
+
+.transform-view__run:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ── Output ── */
+
+.transform-view__output-section {
+    border-color: var(--accent);
+}
+
+.transform-view__output {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    border: 2px solid var(--text);
+    padding: var(--space-3);
+    white-space: pre-wrap;
+    word-break: break-all;
+    margin: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}

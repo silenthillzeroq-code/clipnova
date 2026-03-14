@@ -1,0 +1,39 @@
+.gradient-mesh {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.gradient-mesh__blob {
+    position: absolute;
+    border-radius: 50%;
+}
+
+.gradient-mesh__blob--1 {
+    width: 600px;
+    height: 600px;
+    top: -15%;
+    left: -10%;
+    background: radial-gradient(circle, var(--color-primary) 0%, transparent 70%);
+    opacity: 0.15;
+}
+
+.gradient-mesh__blob--2 {
+    width: 500px;
+    height: 500px;
+    bottom: -20%;
+    right: -5%;
+    background: radial-gradient(circle, var(--color-secondary) 0%, transparent 70%);
+    opacity: 0.12;
+}
+
+.gradient-mesh__blob--3 {
+    width: 400px;
+    height: 400px;
+    top: 40%;
+    left: 50%;
+    background: radial-gradient(circle, var(--color-primary) 0%, transparent 70%);
+    opacity: 0.08;
+}

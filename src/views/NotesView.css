@@ -1,0 +1,407 @@
+/* ============================================
+   NotesView — Welcome / Dashboard
+   ============================================ */
+
+.notes-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 24px;
+    gap: 20px;
+}
+
+.notes-editor-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+}
+
+/* ── Header ── */
+
+.notes-view__header {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.notes-view__title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.notes-view__title-row h1 {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    margin: 0;
+}
+
+.notes-view__logo {
+    color: var(--accent);
+}
+
+.notes-view__count {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--bg);
+    background: var(--accent);
+    padding: 2px 6px;
+    letter-spacing: 0.06em;
+}
+
+.notes-view__search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 2px solid var(--text);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.notes-view__search svg {
+    opacity: 0.5;
+    flex-shrink: 0;
+}
+
+.notes-view__search input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.notes-view__search input::placeholder {
+    color: var(--text-muted);
+}
+
+.notes-view__search-clear {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 2px;
+    display: flex;
+}
+
+.notes-view__search-clear:hover {
+    color: var(--text);
+}
+
+/* ── Quick Actions ── */
+
+.notes-view__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.notes-action-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 2px solid var(--text);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: all 80ms;
+    text-align: left;
+}
+
+.notes-action-card:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+.notes-action-card--new {
+    border-left: 4px solid var(--accent);
+}
+
+.notes-action-card--new:hover {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+}
+
+.notes-action-card--recent {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.notes-action-card__title {
+    font-size: 11px;
+    opacity: 0.9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    text-transform: none;
+}
+
+.notes-action-card__time {
+    font-size: 10px;
+    opacity: 0.5;
+}
+
+/* ── Templates ── */
+
+.notes-templates {
+    border: 2px solid var(--text);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.notes-templates__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+    border-bottom: 2px solid var(--text);
+}
+
+.notes-templates__header button {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+}
+
+.notes-templates__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 2px;
+    padding: 2px;
+}
+
+.notes-template-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 16px 8px;
+    background: var(--bg);
+    border: none;
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: all 80ms;
+}
+
+.notes-template-card:hover {
+    background: var(--accent);
+    color: var(--bg);
+}
+
+.notes-template-card__icon {
+    font-size: 24px;
+}
+
+.notes-template-card__name {
+    text-align: center;
+}
+
+/* ── Sections ── */
+
+.notes-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.notes-section--main {
+    flex: 1;
+}
+
+.notes-section__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+.notes-section__count {
+    font-size: 10px;
+    color: var(--bg);
+    background: var(--text-muted);
+    padding: 0 5px;
+    margin-left: 4px;
+}
+
+/* ── Notes List ── */
+
+.notes-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.note-item {
+    display: flex;
+    align-items: stretch;
+    border: 2px solid var(--text);
+    background: var(--surface);
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-item:hover {
+    border-color: var(--accent);
+    background: var(--bg);
+}
+
+.note-item__body {
+    flex: 1;
+    padding: 10px 14px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.note-item__title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.note-item__pin {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.note-item__title {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.note-item__preview {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 0;
+}
+
+.note-item__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.note-item__tag {
+    background: var(--accent-dim, rgba(255,255,255,0.06));
+    padding: 1px 5px;
+    font-size: 9px;
+}
+
+.note-item__actions {
+    display: flex;
+    flex-direction: column;
+    border-left: 2px solid var(--text);
+    opacity: 0;
+    transition: opacity 100ms;
+}
+
+.note-item:hover .note-item__actions {
+    opacity: 1;
+}
+
+.note-item__action {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--text);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 80ms;
+}
+
+.note-item__action:last-child {
+    border-bottom: none;
+}
+
+.note-item__action:hover {
+    background: var(--text);
+    color: var(--bg);
+}
+
+.note-item__action--active {
+    color: var(--accent);
+}
+
+.note-item__action--danger:hover {
+    background: var(--danger);
+    color: var(--bg);
+}
+
+/* ── Empty ── */
+
+.notes-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}

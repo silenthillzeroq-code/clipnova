@@ -1,0 +1,327 @@
+.img-editor-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: cdFadeIn 0.1s ease-out;
+}
+
+.img-editor {
+    width: 95vw;
+    height: 92vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 2px solid var(--text);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--brutal-shadow);
+}
+
+/* ── Toolbar ── */
+.img-editor__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 2px solid var(--text);
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.img-editor__tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.img-editor__tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.img-editor__tool-btn:hover {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.img-editor__tool-btn--active {
+    background: var(--accent-dim) !important;
+    color: var(--accent) !important;
+    border-color: var(--accent);
+}
+
+.img-editor__tool-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.img-editor__sep {
+    width: 1px;
+    height: 20px;
+    background: var(--text);
+    margin: 0 6px;
+}
+
+.img-editor__options {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.img-editor__colors {
+    display: flex;
+    gap: 4px;
+}
+
+.img-editor__color {
+    width: 20px;
+    height: 20px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+}
+
+.img-editor__color:hover {
+    transform: scale(1.15);
+}
+
+.img-editor__color--active {
+    border-color: var(--accent-text);
+    transform: scale(1.2);
+    box-shadow: var(--brutal-shadow-sm);
+}
+
+.img-editor__size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.img-editor__size input[type="range"] {
+    width: 80px;
+    accent-color: var(--accent);
+}
+
+.img-editor__size-val {
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.img-editor__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.img-editor__action-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: 2px solid var(--text);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.img-editor__action-btn:hover {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.img-editor__action-btn--save {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: white !important;
+}
+
+.img-editor__action-btn--save:hover {
+    filter: brightness(1.15);
+}
+
+.img-editor__action-btn--save:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* ── Canvas ── */
+.img-editor__canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    background: repeating-conic-gradient(var(--surface) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+    padding: 20px;
+    position: relative;
+}
+
+.img-editor__canvas-container {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+}
+
+.img-editor__canvas {
+    max-width: 100%;
+    max-height: calc(92vh - 80px);
+    object-fit: contain;
+    border: 2px solid var(--text);
+    border-radius: 4px;
+}
+
+.img-editor__overlay {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+}
+
+/* ── Text Overlay ── */
+.img-editor__text-overlay {
+    position: absolute;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    z-index: 10;
+    pointer-events: auto;
+    animation: textOverlayIn 0.15s ease-out;
+}
+
+@keyframes textOverlayIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.img-editor__text-overlay--active {
+    z-index: 20;
+}
+
+.img-editor__text-drag {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid var(--text);
+    border-radius: 4px;
+    color: var(--text-muted);
+    cursor: grab;
+    flex-shrink: 0;
+    transition: background 0.15s;
+}
+
+.img-editor__text-drag:hover {
+    background: rgba(0, 0, 0, 0.9);
+    color: var(--accent-text);
+}
+
+.img-editor__text-drag:active {
+    cursor: grabbing;
+}
+
+.img-editor__text-input {
+    background: rgba(0, 0, 0, 0.4);
+    border: 2px dashed var(--text-muted);
+    border-radius: 4px;
+    outline: none;
+    padding: 4px 6px;
+    font-family: sans-serif;
+    line-height: 1.2;
+    resize: both;
+    overflow: hidden;
+    min-width: 80px;
+    min-height: 1.5em;
+    max-width: 90%;
+    color: inherit;
+    caret-color: var(--accent-text);
+}
+
+.img-editor__text-input::placeholder {
+    color: var(--text-muted);
+    font-size: 0.7em;
+}
+
+.img-editor__text-input:focus {
+    border-color: var(--accent);
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.img-editor__text-commit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: var(--accent);
+    border: none;
+    border-radius: 4px;
+    color: var(--accent-text);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: filter 0.15s;
+}
+
+.img-editor__text-commit:hover {
+    filter: brightness(1.2);
+}
+
+/* ── Text Hint ── */
+.img-editor__text-hint {
+    position: absolute;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.7);
+    border: 2px solid var(--text);
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    pointer-events: none;
+    animation: textHintPulse 2s ease-in-out infinite;
+}
+
+@keyframes textHintPulse {
+
+    0%,
+    100% {
+        opacity: 0.7;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}

@@ -1,0 +1,89 @@
+/* ============================================
+   Clipnova — Editorial Terminal Design Tokens
+   v2.0 — Zero radii, terminal typography,
+   sharp animations, split-panel layout
+   ============================================ */
+
+:root {
+  /* === Spacing Scale === */
+  --space-0: 0px;
+  --space-px: 1px;
+  --space-0\.5: 2px;
+  --space-1: 4px;
+  --space-1\.5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* === Radii — ZERO (Editorial Terminal) === */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-full: 0px;
+
+  /* === Fonts === */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+
+  /* === Font Sizes === */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-body: 14px;
+  --fs-preview: 15px;
+  --fs-heading: 18px;
+
+  /* === Z-Index Scale === */
+  --z-base: 0;
+  --z-card: 10;
+  --z-sticky: 50;
+  --z-sidebar: 100;
+  --z-topbar: 200;
+  --z-dropdown: 300;
+  --z-overlay: 500;
+  --z-command-palette: 600;
+  --z-toast: 700;
+  --z-tooltip: 800;
+  --z-modal: 900;
+  --z-scanlines: 9999;
+
+  /* === Animation Timings — Sharp & Snappy === */
+  --t-instant: 80ms;
+  --t-snap: 150ms;
+  --t-smooth: 250ms;
+  --t-slow: 400ms;
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: ease-out;
+
+  /* Legacy transition vars (for compatibility) */
+  --transition-fast: 80ms ease-out;
+  --transition-normal: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-slow: 250ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-bounce: 250ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* === Layout Sizes === */
+  --topbar-height: 48px;
+  --filterbar-height: 40px;
+  --statusbar-height: 28px;
+  --list-min-width: 280px;
+  --preview-min-width: 360px;
+
+  /* Legacy (kept for compatibility with components not yet migrated) */
+  --sidebar-width: 56px;
+  --card-min-width: 280px;
+  --card-max-width: 400px;
+
+  /* === Resize Handle === */
+  --handle-width: 1px;
+  --handle-width-hover: 4px;
+  --handle-width-active: 6px;
+}

@@ -1,0 +1,58 @@
+/* ThemeStudioView styles */
+.theme-studio {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: var(--space-4);
+    gap: var(--space-4);
+    overflow-y: auto;
+}
+
+.theme-studio__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.theme-studio__title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.theme-studio__preview {
+    flex: 1;
+    border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: var(--space-4);
+    min-height: 300px;
+}
+
+.theme-studio__controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-3);
+}
+
+.theme-studio__control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.theme-studio__control label {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.theme-studio__control input {
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+}

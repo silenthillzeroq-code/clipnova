@@ -1,0 +1,366 @@
+//! HTTP Bridge Server for Chrome Extension communication
+//! Runs on localhost:21547, provides REST API for clip data and URL capture
+
+use crate::database::Database;
+use std::sync::Arc;
+use std::io::Cursor;
+
+const BRIDGE_PORT: u16 = 21547;
+
+/// Start the HTTP bridge server in a background thread
+pub fn start_bridge(db: Arc<Database>, app_handle: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let addr = format!("127.0.0.1:{}", BRIDGE_PORT);
+        let server = match tiny_http::Server::http(&addr) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("[Clipnova Bridge] Failed to start HTTP bridge on {}: {}", addr, e);
+                return;
+            }
+        };
+        eprintln!("[Clipnova Bridge] HTTP bridge running on http://{}", addr);
+
+        for mut request in server.incoming_requests() {
+            let url = request.url().to_string();
+            let method = request.method().to_string();
+
+            // CORS headers for chrome-extension:// origin
+            let cors_headers = vec![
+                tiny_http::Header::from_bytes("Access-Control-Allow-Origin", "*").unwrap(),
+                tiny_http::Header::from_bytes("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS").unwrap(),
+                tiny_http::Header::from_bytes("Access-Control-Allow-Headers", "Content-Type").unwrap(),
+                tiny_http::Header::from_bytes("Content-Type", "application/json; charset=utf-8").unwrap(),
+            ];
+
+            // Handle CORS preflight
+            if method == "OPTIONS" {
+                let response = tiny_http::Response::empty(200);
+                let mut resp = response;
+                for h in &cors_headers {
+                    resp = resp.with_header(h.clone());
+                }
+                let _ = request.respond(resp);
+                continue;
+            }
+
+            let (status, body) = handle_request(&method, &url, &mut request, &db, &app_handle);
+
+            let response = tiny_http::Response::new(
+                tiny_http::StatusCode(status),
+                cors_headers,
+                Cursor::new(body.into_bytes()),
+                None,
+                None,
+            );
+            let _ = request.respond(response);
+        }
+    });
+}
+
+fn handle_request(
+    method: &str,
+    url: &str,
+    request: &mut tiny_http::Request,
+    db: &Arc<Database>,
+    app_handle: &tauri::AppHandle,
+) -> (u16, String) {
+    match (method, url) {
+        // Health check
+        ("GET", "/health") => {
+            (200, r#"{"status":"ok","version":"0.2","app":"Clipnova"}"#.to_string())
+        }
+
+        // Get recent clips
+        ("GET", path) if path.starts_with("/clips") => {
+            // Parse ?limit=N from query string
+            let limit = url.split("limit=")
+                .nth(1)
+                .and_then(|s| s.split('&').next())
+                .and_then(|s| s.parse::<i64>().ok())
+                .unwrap_or(15);
+
+            match db.get_clips(limit, 0, None) {
+                Ok(clips) => {
+                    // Return lightweight clip data (truncate large content)
+                    let items: Vec<serde_json::Value> = clips.iter().map(|c| {
+                        let preview = if c.content_type == "image" {
+                            // Don't send full base64 images
+                            format!("[Image {}]", c.id.chars().take(8).collect::<String>())
+                        } else if c.content.len() > 300 {
+                            format!("{}…", &c.content[..c.content.char_indices().take_while(|(i, _)| *i < 300).last().map(|(i, _)| i).unwrap_or(300)])
+                        } else {
+                            c.content.clone()
+                        };
+                        serde_json::json!({
+                            "id": c.id,
+                            "content_type": c.content_type,
+                            "preview": preview,
+                            "created_at": c.created_at,
+                            "source_app": c.source_app,
+                            "source_url": c.source_url,
+                            "source_title": c.source_title,
+                            "ai_category": c.ai_category,
+                            "ai_summary": c.ai_summary,
+                            "pinned": c.pinned,
+                            "favorited": c.favorited,
+                            "tags": c.tags,
+                            "has_image": c.content_type == "image",
+                        })
+                    }).collect();
+                    (200, serde_json::to_string(&items).unwrap_or("[]".to_string()))
+                }
+                Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Get full clip by ID
+        ("GET", path) if path.starts_with("/clip/") => {
+            let id = &path[6..];
+            match db.get_clip_by_id(id) {
+                Ok(clip) => {
+                    (200, serde_json::to_string(&clip).unwrap_or("{}".to_string()))
+                }
+                Err(e) => (404, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Get current theme + locale from synced prefs file
+        ("GET", "/theme") | ("GET", "/locale") | ("GET", "/prefs") => {
+            use tauri::Manager;
+            let prefs_path = app_handle.path().app_data_dir()
+                .ok()
+                .map(|d| d.join("extension_prefs.json"));
+            
+            let prefs: serde_json::Value = prefs_path
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or(serde_json::json!({
+                    "theme_id": "deep-space",
+                    "locale": "ru"
+                }));
+            
+            (200, prefs.to_string())
+        }
+
+        // Receive URL from extension
+        ("POST", "/clip-url") => {
+            match read_request_body(request) {
+                Ok(body_str) => {
+                    match serde_json::from_str::<serde_json::Value>(&body_str) {
+                        Ok(json) => {
+                            let url = json["url"].as_str().unwrap_or("");
+                            let title = json["title"].as_str();
+                            let favicon = json["favicon"].as_str();
+                            let content_hash = json["content_hash"].as_str().unwrap_or("");
+                            let selected_text = json["selected_text"].as_str().unwrap_or("");
+                            
+                            if url.is_empty() {
+                                return (400, r#"{"error":"url is required"}"#.to_string());
+                            }
+
+                            eprintln!("[Clipnova] /clip-url request: url={}, hash={}, text_len={}", 
+                                &url[..url.len().min(60)], 
+                                &content_hash[..content_hash.len().min(16)],
+                                selected_text.len());
+
+                            // Strategy 1: Browser process matching (most reliable)
+                            let clip_opt = match db.get_latest_clip_from_browser() {
+                                Ok(Some(clip)) if clip.source_url.is_none() => {
+                                    eprintln!("[Clipnova] ✅ Strategy 1: browser process match → clip {} ({})", clip.id, clip.content_type);
+                                    Some(clip)
+                                },
+                                Ok(Some(clip)) => {
+                                    eprintln!("[Clipnova] ⚠ Strategy 1: found clip {} but already has URL: {:?}", clip.id, clip.source_url);
+                                    None
+                                },
+                                Ok(None) => {
+                                    eprintln!("[Clipnova] ❌ Strategy 1: no recent browser clip found");
+                                    None
+                                },
+                                Err(e) => {
+                                    eprintln!("[Clipnova] ❌ Strategy 1 error: {}", e);
+                                    None
+                                },
+                            };
+
+                            // Strategy 2: Content hash matching
+                            let clip_opt = clip_opt.or_else(|| {
+                                if !content_hash.is_empty() {
+                                    match db.find_recent_clip_by_hash(content_hash) {
+                                        Ok(Some(clip)) if clip.source_url.is_none() => {
+                                            eprintln!("[Clipnova] ✅ Strategy 2: hash match → clip {}", clip.id);
+                                            Some(clip)
+                                        },
+                                        Ok(Some(_)) => { eprintln!("[Clipnova] ⚠ Strategy 2: hash match but already has URL"); None },
+                                        Ok(None) => { eprintln!("[Clipnova] ❌ Strategy 2: no hash match"); None },
+                                        Err(_) => None,
+                                    }
+                                } else {
+                                    eprintln!("[Clipnova] ⏭ Strategy 2: skipped (no hash)");
+                                    None
+                                }
+                            });
+
+                            // Strategy 3: Selected text prefix matching (for when hash differs)
+                            let clip_opt = clip_opt.or_else(|| {
+                                if selected_text.len() >= 10 {
+                                    match db.find_recent_clip_by_text_prefix(selected_text) {
+                                        Ok(Some(clip)) if clip.source_url.is_none() => {
+                                            eprintln!("[Clipnova] ✅ Strategy 3: text prefix match → clip {}", clip.id);
+                                            Some(clip)
+                                        },
+                                        Ok(Some(_)) => { eprintln!("[Clipnova] ⚠ Strategy 3: text match but already has URL"); None },
+                                        Ok(None) => { eprintln!("[Clipnova] ❌ Strategy 3: no text prefix match"); None },
+                                        Err(_) => None,
+                                    }
+                                } else {
+                                    eprintln!("[Clipnova] ⏭ Strategy 3: skipped (text too short: {} chars)", selected_text.len());
+                                    None
+                                }
+                            });
+
+                            match clip_opt {
+                                Some(clip) => {
+                                    match db.update_source_url(&clip.id, url, title, favicon) {
+                                        Ok(_) => {
+                                            // Emit event so frontend refreshes
+                                            use tauri::Emitter;
+                                            let _ = app_handle.emit("clip:url-attached", serde_json::json!({
+                                                "clip_id": clip.id,
+                                                "url": url,
+                                                "title": title
+                                            }));
+                                            eprintln!("[Clipnova] ✅ URL attached to clip {}", clip.id);
+                                            (200, format!(r#"{{"ok":true,"clip_id":"{}"}}"#, clip.id))
+                                        },
+                                        Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+                                    }
+                                }
+                                None => {
+                                    eprintln!("[Clipnova] ❌ No matching clip found for URL {}", &url[..url.len().min(60)]);
+                                    (200, r#"{"ok":false,"reason":"no recent clip found"}"#.to_string())
+                                },
+                            }
+                        }
+                        Err(e) => (400, format!(r#"{{"error":"Invalid JSON: {}"}}"#, e)),
+                    }
+                }
+                Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Save selection from extension (creates a new clip)
+        ("POST", "/save-selection") => {
+            match read_request_body(request) {
+                Ok(body_str) => {
+                    match serde_json::from_str::<serde_json::Value>(&body_str) {
+                        Ok(json) => {
+                            let text = json["text"].as_str().unwrap_or("").trim();
+                            let url = json["url"].as_str();
+                            let title = json["title"].as_str();
+                            let _favicon = json["favicon"].as_str();
+
+                            if text.is_empty() {
+                                return (400, r#"{"error":"text is required"}"#.to_string());
+                            }
+
+                            let content_type = if text.starts_with("http://") || text.starts_with("https://") {
+                                "link"
+                            } else {
+                                "text"
+                            };
+
+                            let id = uuid::Uuid::new_v4().to_string();
+                            let hash = {
+                                use sha2::Digest;
+                                let mut hasher = sha2::Sha256::new();
+                                hasher.update(text.as_bytes());
+                                hex::encode(hasher.finalize())
+                            };
+
+                            let new_clip = crate::database::Clip {
+                                id: id.clone(),
+                                content: text.to_string(),
+                                content_type: content_type.to_string(),
+                                content_hash: hash,
+                                created_at: chrono::Utc::now().timestamp_millis(),
+                                updated_at: chrono::Utc::now().timestamp_millis(),
+                                pinned: false,
+                                favorited: false,
+                                privacy_flag: false,
+                                deleted: false,
+                                source_app: Some("Browser Extension".to_string()),
+                                source_url: url.map(|s| s.to_string()),
+                                source_title: title.map(|s| s.to_string()),
+                                ai_category: None,
+                                ai_summary: None,
+                                code_language: None,
+                                file_name: None,
+                                file_size: None,
+                                tags: vec![],
+                            };
+
+                            match db.insert_clip(&new_clip) {
+                                Ok(_) => {
+                                    use tauri::Emitter;
+                                    let _ = app_handle.emit("clip:saved-from-extension", serde_json::json!({
+                                        "clip_id": id,
+                                    }));
+                                    eprintln!("[Clipnova] ✅ Selection saved as clip {}", id);
+                                    (200, format!(r#"{{"ok":true,"clip_id":"{}"}}"#, id))
+                                }
+                                Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+                            }
+                        }
+                        Err(e) => (400, format!(r#"{{"error":"Invalid JSON: {}"}}"#, e)),
+                    }
+                }
+                Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Toggle pin on clip
+        ("POST", path) if path.starts_with("/clip/") && path.ends_with("/pin") => {
+            let id = &path[6..path.len() - 4];
+            match db.toggle_pin(id) {
+                Ok(clip) => (200, format!(r#"{{"ok":true,"pinned":{}}}"#, clip.pinned)),
+                Err(e) => (404, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Delete clip
+        ("DELETE", path) if path.starts_with("/clip/") => {
+            let id = &path[6..];
+            match db.delete_clip(id) {
+                Ok(_) => (200, r#"{"ok":true}"#.to_string()),
+                Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
+        // Focus the main app window
+        ("POST", "/focus-app") => {
+            use tauri::Manager;
+            if let Some(window) = app_handle.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+                (200, r#"{"ok":true}"#.to_string())
+            } else {
+                (500, r#"{"error":"window not found"}"#.to_string())
+            }
+        }
+
+        _ => (404, r#"{"error":"not found"}"#.to_string()),
+    }
+}
+
+fn read_request_body(request: &mut tiny_http::Request) -> Result<String, String> {
+    let content_length = request.body_length().unwrap_or(0);
+    if content_length > 1024 * 1024 {
+        return Err("Body too large".to_string());
+    }
+    // We need to read from the reader
+    let mut buf = Vec::with_capacity(content_length.min(65536));
+    let reader = request.as_reader();
+    std::io::Read::read_to_end(reader, &mut buf).map_err(|e| e.to_string())?;
+    String::from_utf8(buf).map_err(|e| e.to_string())
+}

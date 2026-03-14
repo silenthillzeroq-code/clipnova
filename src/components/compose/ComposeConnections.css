@@ -1,0 +1,74 @@
+/* ComposeConnections styles */
+.compose-connections {
+    position: relative;
+}
+
+.compose-connections__overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.compose-connections__overlay svg {
+    width: 100%;
+    height: 100%;
+}
+
+.connection-creator {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+}
+
+.connection-creator__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.connection-creator__select {
+    flex: 1;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+}
+
+.connection-creator__btn {
+    padding: var(--space-1) var(--space-2);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-text);
+    cursor: pointer;
+    font-size: 0.75rem;
+}
+
+.connection-creator__btn--delete {
+    background: var(--danger, #e74c3c);
+    color: #fff;
+}
+
+.connection-creator__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.connection-creator__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-1) var(--space-2);
+    background: var(--surface-1);
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}

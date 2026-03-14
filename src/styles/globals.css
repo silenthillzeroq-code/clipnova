@@ -1,0 +1,294 @@
+/* ============================================
+   Clipnova — Editorial Terminal Global Styles
+   v2.0 — Sharp, terminal-grade typography
+   ============================================ */
+
+/* Google Fonts — Space Grotesk + Instrument Serif */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap');
+
+/* Safety net: pause ALL animations when app is hidden to tray */
+.app-hidden,
+.app-hidden * {
+    animation-play-state: paused !important;
+    transition: none !important;
+}
+
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./themes/deep-space.css";
+@import "./themes/obsidian.css";
+@import "./themes/cyberpunk.css";
+@import "./themes/tokyo-night.css";
+@import "./themes/dracula.css";
+@import "./themes/aurora.css";
+@import "./themes/monokai.css";
+@import "./themes/cloud-nine.css";
+@import "./themes/snowfall.css";
+@import "./themes/sakura.css";
+@import "./themes/daylight.css";
+@import "./themes/cream.css";
+@import "./themes/sunset.css";
+@import "./themes/ocean.css";
+@import "./themes/forest.css";
+@import "./themes/synthwave.css";
+@import "./themes/matrix.css";
+@import "./themes/hologram.css";
+@import "./themes/lava.css";
+@import "./themes/ice-crystal.css";
+@import "./themes/catppuccin.css";
+@import "./themes/nord.css";
+@import "./themes/gruvbox.css";
+@import "./themes/one-dark.css";
+@import "./themes/rose-pine.css";
+@import "./themes/solarized.css";
+@import "./themes/everforest.css";
+@import "./themes/acrylic.css";
+
+/* ============================================
+   Global Reset & Base Styles
+   ============================================ */
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    font-family: var(--font-display);
+    font-size: var(--fs-body);
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    color: var(--text);
+    background-color: var(--bg);
+    overflow: hidden;
+    user-select: none;
+}
+
+body {
+    min-height: 100vh;
+    background-color: var(--bg);
+    /* Theme transition — 200ms for smooth theme switching */
+    transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+#root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* === Typography — Editorial Terminal === */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+}
+
+/* Terminal labels — UPPERCASE MONO */
+.section-title,
+.terminal-label {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+/* Mono utility */
+.mono {
+    font-family: var(--font-mono);
+}
+
+/* Serif for long-form text */
+.serif-body {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+/* Numbers always mono */
+.num, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* === Scrollbar — Minimal Terminal === */
+
+::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text);
+}
+
+/* === Scrollbar-none utility === */
+.scrollbar-none {
+    scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
+}
+
+/* === Selection === */
+
+::selection {
+    background: var(--accent-dim);
+    color: var(--text);
+}
+
+/* === Focus === */
+
+:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 0;
+}
+
+/* === Flat Surface Utilities (no glassmorphism) === */
+
+.glass {
+    background: var(--surface);
+    border: 2px solid var(--text);
+}
+
+.glass-elevated {
+    background: var(--surface);
+    border: 2px solid var(--text);
+}
+
+.surface {
+    background: var(--surface);
+    border: 2px solid var(--text);
+}
+
+/* === Scanline Overlay === */
+
+.scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-scanlines);
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg,
+            transparent,
+            transparent 2px,
+            rgba(0, 0, 0, 0.03) 2px,
+            rgba(0, 0, 0, 0.03) 4px);
+    mix-blend-mode: multiply;
+    opacity: 0.5;
+}
+
+/* === Terminal Cursor Blink === */
+
+@keyframes terminalBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+}
+
+.terminal-cursor {
+    display: inline-block;
+    width: 8px;
+    height: 1.2em;
+    background: var(--accent);
+    animation: terminalBlink 1s step-end infinite;
+    vertical-align: text-bottom;
+}
+
+/* === Type Badges — Editorial Bordered Boxes === */
+
+.type-badge {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border: 2px solid var(--text-muted);
+    color: var(--text-muted);
+    background: transparent;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.type-badge--accent {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* === Theme transition on all CSS variables === */
+
+:root {
+    transition:
+        --bg 200ms,
+        --surface 200ms,
+        --text 200ms,
+        --accent 200ms;
+}
+
+/* ============================================
+   BRUTALIST EDITORIAL OVERRIDES
+   Zero radii • Hard borders • Solid shadows
+   ============================================ */
+
+/* Nuclear: kill ALL border-radius globally */
+*,
+*::before,
+*::after {
+    border-radius: 0 !important;
+}
+
+/* Brutalist border token */
+:root {
+    --brutal-border: 2px solid var(--text);
+    --brutal-shadow: 4px 4px 0px var(--text);
+    --brutal-shadow-sm: 2px 2px 0px var(--text);
+    --brutal-shadow-lg: 6px 6px 0px var(--text);
+    --brutal-shadow-hover: 6px 6px 0px var(--text);
+    --brutal-border-color: var(--text);
+    --shadow-color: var(--accent);
+}
+
+/* Metadata utility: mono 10px uppercase bold wide tracking */
+.meta-label,
+.type-badge,
+.terminal-label,
+.section-title {
+    font-family: var(--font-mono) !important;
+    font-size: 10px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.12em !important;
+    font-weight: 700 !important;
+}
+
+/* Override all glass/surface borders to brutalist */
+.glass,
+.glass-elevated,
+.surface {
+    border: var(--brutal-border) !important;
+}

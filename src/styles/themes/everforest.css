@@ -1,0 +1,34 @@
+/* Everforest Dark — soft green natural tones */
+:root[data-theme="everforest"] {
+    --color-bg-base: #2D353B;
+    --color-bg-elevated: #343F44;
+    --color-bg-glass: rgba(52, 63, 68, 0.82);
+    --color-bg-overlay: rgba(45, 53, 59, 0.9);
+    --color-bg-card-hover: rgba(61, 74, 79, 0.8);
+    --color-primary: #A7C080;
+    --color-primary-dim: rgba(167, 192, 128, 0.15);
+    --color-secondary: #D699B6;
+    --color-secondary-dim: rgba(214, 153, 182, 0.15);
+    --color-success: #83C092;
+    --color-warning: #DBBC7F;
+    --color-danger: #E67E80;
+    --color-text-primary: #D3C6AA;
+    --color-text-secondary: #9DA9A0;
+    --color-text-muted: #7A8478;
+    --color-text-accent: #A7C080;
+    --color-border: rgba(167, 192, 128, 0.1);
+    --color-border-hover: rgba(167, 192, 128, 0.25);
+    --color-border-focus: rgba(167, 192, 128, 0.5);
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
+    --shadow-glow: 0 0 20px rgba(167, 192, 128, 0.1);
+    --shadow-glow-lg: 0 0 40px rgba(167, 192, 128, 0.16);
+    --shadow-accent: 0 0 20px rgba(131, 192, 146, 0.12);
+    --blur-glass: blur(14px) saturate(1.3);
+    --blur-overlay: blur(22px) saturate(1.5);
+    --badge-text: #2D353B;
+    --badge-image: #D699B6;
+    --badge-link: #83C092;
+    --badge-code: #DBBC7F;
+    --badge-file: #7FBBB3;
+    color-scheme: dark;
+}

@@ -1,0 +1,117 @@
+/* ===== PIN Lock Screen ===== */
+.pin-lock {
+    position: fixed;
+    inset: 0;
+    z-index: 99998;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    gap: 24px;
+}
+
+.pin-lock__icon {
+    font-size: 48px;
+    opacity: 0.9;
+}
+
+.pin-lock__title {
+    font-family: var(--font-ui, 'Inter', sans-serif);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 0;
+}
+
+.pin-lock__subtitle {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+.pin-lock__dots {
+    display: flex;
+    gap: 12px;
+    margin: 8px 0;
+}
+
+.pin-lock__dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--text);
+    background: transparent;
+    transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.pin-lock__dot--filled {
+    background: var(--accent);
+    border-color: var(--accent);
+    transform: scale(1.1);
+}
+
+.pin-lock__dot--error {
+    border-color: var(--danger);
+    background: var(--danger);
+    animation: pinShake 0.4s ease;
+}
+
+.pin-lock__keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.pin-lock__key {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 2px solid var(--text);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 22px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, transform 0.1s;
+}
+
+.pin-lock__key:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+}
+
+.pin-lock__key:active {
+    transform: scale(0.95);
+}
+
+.pin-lock__key--action {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.pin-lock__error {
+    color: var(--danger);
+    font-size: 13px;
+    min-height: 20px;
+}
+
+@keyframes pinShake {
+
+    0%,
+    100% {
+        transform: translateX(0) scale(1.1);
+    }
+
+    25% {
+        transform: translateX(-6px) scale(1.1);
+    }
+
+    75% {
+        transform: translateX(6px) scale(1.1);
+    }
+}

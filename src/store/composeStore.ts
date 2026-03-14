@@ -1,6 +1,13 @@
 import { create } from 'zustand';
-import { invoke } from '@tauri-apps/api/core';
-import type { ComposeBlock, ComposeConnection, ComposeDocument } from '../lib/tauri';
+import {
+    listComposeDocuments, createComposeDocument, getComposeDocument,
+    updateComposeDocument, deleteComposeDocument as apiDeleteDoc,
+    addComposeBlock as apiAddBlock, getComposeBlocks, updateComposeBlock as apiUpdateBlock,
+    deleteComposeBlock as apiDeleteBlock,
+    addComposeConnection as apiAddConn, getComposeConnections, updateComposeConnection as apiUpdateConn,
+    deleteComposeConnection as apiDeleteConn,
+    type ComposeBlock, type ComposeConnection, type ComposeDocument,
+} from '../lib/tauri';
 
 export type { ComposeBlock, ComposeConnection, ComposeDocument };
 
@@ -31,22 +38,22 @@ export const useComposeStore = create<ComposeState>((set, get) => ({
 
     fetchDocuments: async () => {
         try {
-            const docs = await invoke<ComposeDocument[]>('get_compose_documents');
+            const docs = await listComposeDocuments();
             set({ documents: docs });
         } catch (e) { console.error('fetchDocuments:', e); }
     },
 
     createDocument: async (title: string) => {
-        const doc = await invoke<ComposeDocument>('create_compose_document', { title });
+        const doc = await createComposeDocument(title);
         set(s => ({ documents: [doc, ...s.documents] }));
         return doc;
     },
 
     openDocument: async (id: string) => {
         try {
-            const doc = await invoke<ComposeDocument>('get_compose_document', { id });
-            const blocks = await invoke<ComposeBlock[]>('get_compose_blocks', { documentId: id });
-            const connections = await invoke<ComposeConnection[]>('get_compose_connections', { documentId: id });
+            const doc = await getComposeDocument(id);
+            const blocks = await getComposeBlocks(id);
+            const connections = await getComposeConnections(id);
             set({ activeDocument: doc, blocks, connections });
         } catch (e) { console.error('openDocument:', e); }
     },
@@ -54,38 +61,54 @@ export const useComposeStore = create<ComposeState>((set, get) => ({
     closeDocument: () => set({ activeDocument: null, blocks: [], connections: [] }),
 
     deleteDocument: async (id: string) => {
-        await invoke('delete_compose_document', { id });
+        await apiDeleteDoc(id);
         set(s => ({ documents: s.documents.filter(d => d.id !== id) }));
         if (get().activeDocument?.id === id) set({ activeDocument: null, blocks: [], connections: [] });
     },
 
     updateDocumentTitle: async (id: string, title: string) => {
-        await invoke('update_compose_document_title', { id, title });
+        await updateComposeDocument(id, title);
         set(s => ({
             documents: s.documents.map(d => d.id === id ? { ...d, title } : d),
             activeDocument: s.activeDocument?.id === id ? { ...s.activeDocument, title } : s.activeDocument,
         }));
     },
 
-    addBlock: async (block: Partial<ComposeBlock>) => {
-        const b = await invoke<ComposeBlock>('add_compose_block', { block });
+    addBlock: async (partial: Partial<ComposeBlock>) => {
+        const docId = partial.document_id || get().activeDocument?.id;
+        if (!docId) throw new Error('No active document');
+        const b = await apiAddBlock({
+            documentId: docId,
+            blockType: partial.block_type || 'text',
+            content: partial.content,
+            meta: partial.meta,
+            x: partial.x,
+            y: partial.y,
+            width: partial.width,
+            height: partial.height,
+            sortOrder: partial.sort_order,
+            sourceClipId: partial.source_clip_id ?? undefined,
+        });
         set(s => ({ blocks: [...s.blocks, b] }));
         return b;
     },
 
     updateBlock: async (blockOrId: ComposeBlock | Partial<ComposeBlock> | string, updates?: Partial<ComposeBlock>) => {
+        let fullBlock: ComposeBlock;
         if (typeof blockOrId === 'string') {
-            await invoke('update_compose_block', { id: blockOrId, updates });
-            set(s => ({ blocks: s.blocks.map(b => b.id === blockOrId ? { ...b, ...updates } : b) }));
+            const existing = get().blocks.find(b => b.id === blockOrId);
+            if (!existing) return;
+            fullBlock = { ...existing, ...updates };
         } else {
-            const block = blockOrId as ComposeBlock;
-            await invoke('update_compose_block', { id: block.id, updates: block });
-            set(s => ({ blocks: s.blocks.map(b => b.id === block.id ? { ...b, ...block } : b) }));
+            const existing = get().blocks.find(b => b.id === (blockOrId as ComposeBlock).id);
+            fullBlock = existing ? { ...existing, ...blockOrId } : blockOrId as ComposeBlock;
         }
+        await apiUpdateBlock(fullBlock);
+        set(s => ({ blocks: s.blocks.map(b => b.id === fullBlock.id ? fullBlock : b) }));
     },
 
     deleteBlock: async (id: string) => {
-        await invoke('delete_compose_block', { id });
+        await apiDeleteBlock(id);
         set(s => ({
             blocks: s.blocks.filter(b => b.id !== id),
             connections: s.connections.filter(c => c.from_block_id !== id && c.to_block_id !== id),
@@ -93,27 +116,35 @@ export const useComposeStore = create<ComposeState>((set, get) => ({
     },
 
     addConnection: async (connOrFrom: Partial<ComposeConnection> | string, to?: string, type?: string, label?: string) => {
-        const conn: Partial<ComposeConnection> = typeof connOrFrom === 'string'
-            ? { from_block_id: connOrFrom, to_block_id: to!, conn_type: type ?? '', label: label ?? '' }
-            : connOrFrom;
-        const c = await invoke<ComposeConnection>('add_compose_connection', { connection: conn });
+        const docId = get().activeDocument?.id;
+        if (!docId) throw new Error('No active document');
+        let fromId: string, toId: string, connType: string, connLabel: string;
+        if (typeof connOrFrom === 'string') {
+            fromId = connOrFrom; toId = to!; connType = type ?? 'flow'; connLabel = label ?? '';
+        } else {
+            fromId = connOrFrom.from_block_id!; toId = connOrFrom.to_block_id!;
+            connType = connOrFrom.conn_type ?? 'flow'; connLabel = connOrFrom.label ?? '';
+        }
+        const c = await apiAddConn({ documentId: docId, fromBlockId: fromId, toBlockId: toId, connType, label: connLabel });
         set(s => ({ connections: [...s.connections, c] }));
         return c;
     },
 
     updateConnection: async (idOrConn: string | ComposeConnection, updates?: Partial<ComposeConnection>) => {
+        let fullConn: ComposeConnection;
         if (typeof idOrConn === 'string') {
-            await invoke('update_compose_connection', { id: idOrConn, updates });
-            set(s => ({ connections: s.connections.map(c => c.id === idOrConn ? { ...c, ...updates } : c) }));
+            const existing = get().connections.find(c => c.id === idOrConn);
+            if (!existing) return;
+            fullConn = { ...existing, ...updates };
         } else {
-            const conn = idOrConn;
-            await invoke('update_compose_connection', { id: conn.id, updates: conn });
-            set(s => ({ connections: s.connections.map(c => c.id === conn.id ? conn : c) }));
+            fullConn = idOrConn;
         }
+        await apiUpdateConn(fullConn);
+        set(s => ({ connections: s.connections.map(c => c.id === fullConn.id ? fullConn : c) }));
     },
 
     deleteConnection: async (id: string) => {
-        await invoke('delete_compose_connection', { id });
+        await apiDeleteConn(id);
         set(s => ({ connections: s.connections.filter(c => c.id !== id) }));
     },
 }));

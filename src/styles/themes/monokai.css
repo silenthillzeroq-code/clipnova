@@ -1,1 +1,36 @@
-/* Monokai — standalone import reference (defined in dracula.css) */
+/* Monokai — Classic dark code editor theme */
+:root[data-theme="monokai"] {
+    --color-bg-base: #272822;
+    --color-bg-elevated: #2D2E27;
+    --color-bg-glass: rgba(39, 40, 34, 0.8);
+    --color-bg-overlay: rgba(39, 40, 34, 0.85);
+    --color-bg-card-hover: rgba(45, 46, 39, 0.8);
+
+    --color-primary: #F92672;
+    --color-primary-dim: rgba(249, 38, 114, 0.15);
+    --color-secondary: #A6E22E;
+    --color-secondary-dim: rgba(166, 226, 46, 0.15);
+    --color-success: #A6E22E;
+    --color-warning: #E6DB74;
+    --color-danger: #F92672;
+
+    --color-text-primary: #F8F8F2;
+    --color-text-secondary: #CFCFC2;
+    --color-text-muted: #75715E;
+    --color-text-accent: #F92672;
+
+    --color-border: rgba(249, 38, 114, 0.1);
+    --color-border-hover: rgba(249, 38, 114, 0.25);
+    --color-border-focus: rgba(249, 38, 114, 0.5);
+
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 20px rgba(249, 38, 114, 0.15);
+
+    --badge-text: #272822;
+    --badge-image: #AE81FF;
+    --badge-link: #A6E22E;
+    --badge-code: #E6DB74;
+    --badge-file: #66D9EF;
+
+    color-scheme: dark;
+}

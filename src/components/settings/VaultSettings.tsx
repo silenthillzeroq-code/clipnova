@@ -1,66 +1,82 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useI18n } from '../../i18n';
 import { invoke } from '@tauri-apps/api/core';
 
 export function VaultSettings() {
     const { t } = useI18n();
+    const [pinExists, setPinExists] = useState(false);
     const [currentPin, setCurrentPin] = useState('');
     const [newPin, setNewPin] = useState('');
     const [confirmPin, setConfirmPin] = useState('');
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
 
-    const hasPin = !!localStorage.getItem('clipnova-pin-hash');
+    useEffect(() => {
+        invoke<boolean>('has_pin').then(setPinExists).catch(() => {});
+    }, []);
 
     const handleSetPin = async () => {
-        setError('');
-        setSuccess('');
-        if (newPin.length < 4) { setError(t('settings.security.pinTooShort')); return; }
+        setError(''); setSuccess('');
+        if (!/^\d{4,8}$/.test(newPin)) { setError(t('settings.security.pinTooShort')); return; }
         if (newPin !== confirmPin) { setError(t('settings.security.pinMismatch')); return; }
+        if (pinExists) {
+            const ok = await invoke<boolean>('verify_pin', { pin: currentPin }).catch(() => false);
+            if (!ok) { setError(t('settings.security.pinWrong')); return; }
+        }
         try {
-            await invoke('set_vault_pin', { pin: newPin });
-            localStorage.setItem('clipnova-pin-hash', 'set');
+            await invoke('set_pin', { pin: newPin });
+            setPinExists(true);
             setSuccess(t('settings.security.pinSet'));
             setNewPin(''); setConfirmPin(''); setCurrentPin('');
         } catch (e: any) { setError(String(e)); }
     };
 
     const handleRemovePin = async () => {
-        setError('');
+        setError(''); setSuccess('');
+        const ok = await invoke<boolean>('verify_pin', { pin: currentPin }).catch(() => false);
+        if (!ok) { setError(t('settings.security.pinWrong')); return; }
         try {
-            await invoke('remove_vault_pin', { currentPin });
-            localStorage.removeItem('clipnova-pin-hash');
+            await invoke('remove_pin');
+            setPinExists(false);
             setSuccess(t('settings.security.pinRemoved'));
             setCurrentPin('');
         } catch (e: any) { setError(String(e)); }
     };
 
+    const pinInput = (label: string, value: string, setter: (v: string) => void) => (
+        <div className="settings-field">
+            <label>{label}</label>
+            <input
+                type="password"
+                inputMode="numeric"
+                value={value}
+                onChange={e => setter(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                maxLength={8}
+                placeholder="4-8 digits"
+                style={{ width: '120px', textAlign: 'center', fontFamily: 'var(--font-mono)', letterSpacing: '0.2em' }}
+            />
+        </div>
+    );
+
     return (
         <div className="settings-section">
             <h3 className="settings-section__title">{t('settings.security.vault')}</h3>
-            {hasPin ? (
-                <>
-                    <div className="settings-field">
-                        <label>{t('settings.security.currentPin')}</label>
-                        <input type="password" value={currentPin} onChange={e => setCurrentPin(e.target.value)} maxLength={8} />
-                    </div>
-                    <button className="settings-btn settings-btn--danger" onClick={handleRemovePin}>{t('settings.security.removePin')}</button>
-                </>
-            ) : (
-                <>
-                    <div className="settings-field">
-                        <label>{t('settings.security.newPin')}</label>
-                        <input type="password" value={newPin} onChange={e => setNewPin(e.target.value)} maxLength={8} />
-                    </div>
-                    <div className="settings-field">
-                        <label>{t('settings.security.confirmPin')}</label>
-                        <input type="password" value={confirmPin} onChange={e => setConfirmPin(e.target.value)} maxLength={8} />
-                    </div>
-                    <button className="settings-btn" onClick={handleSetPin}>{t('settings.security.setPin')}</button>
-                </>
-            )}
-            {error && <div className="settings-error">{error}</div>}
-            {success && <div className="settings-success">{success}</div>}
+            {pinExists && pinInput(t('settings.security.currentPin'), currentPin, setCurrentPin)}
+            {pinInput(t('settings.security.newPin'), newPin, setNewPin)}
+            {pinInput(t('settings.security.confirmPin'), confirmPin, setConfirmPin)}
+            <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                <button className="settings-btn" onClick={handleSetPin}>
+                    {pinExists ? t('settings.security.changePin') : t('settings.security.setPin')}
+                </button>
+                {pinExists && (
+                    <button className="settings-btn" onClick={handleRemovePin}
+                        style={{ background: 'var(--danger, #ef4444)', color: '#fff' }}>
+                        {t('settings.security.removePin')}
+                    </button>
+                )}
+            </div>
+            {error && <div style={{ color: 'var(--danger, #ef4444)', fontSize: '12px', marginTop: '6px' }}>{error}</div>}
+            {success && <div style={{ color: 'var(--color-success, #22c55e)', fontSize: '12px', marginTop: '6px' }}>{success}</div>}
         </div>
     );
 }

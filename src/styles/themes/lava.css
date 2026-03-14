@@ -1,1 +1,36 @@
-/* Lava — import ref (defined in matrix.css) */
+/* Lava — Fiery orange/red special theme */
+:root[data-theme="lava"] {
+    --color-bg-base: #1A0A00;
+    --color-bg-elevated: #2A1200;
+    --color-bg-glass: rgba(26, 10, 0, 0.8);
+    --color-bg-overlay: rgba(26, 10, 0, 0.85);
+    --color-bg-card-hover: rgba(42, 18, 0, 0.8);
+
+    --color-primary: #FF6B35;
+    --color-primary-dim: rgba(255, 107, 53, 0.15);
+    --color-secondary: #FF4500;
+    --color-secondary-dim: rgba(255, 69, 0, 0.15);
+    --color-success: #22C55E;
+    --color-warning: #FBBF24;
+    --color-danger: #EF4444;
+
+    --color-text-primary: #FFF7ED;
+    --color-text-secondary: #FDBA74;
+    --color-text-muted: #7A4A2A;
+    --color-text-accent: #FF6B35;
+
+    --color-border: rgba(255, 107, 53, 0.12);
+    --color-border-hover: rgba(255, 107, 53, 0.3);
+    --color-border-focus: rgba(255, 107, 53, 0.5);
+
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
+    --shadow-glow: 0 0 20px rgba(255, 107, 53, 0.2);
+
+    --badge-text: #1A0A00;
+    --badge-image: #FF4500;
+    --badge-link: #22C55E;
+    --badge-code: #FBBF24;
+    --badge-file: #FF6B35;
+
+    color-scheme: dark;
+}

@@ -395,6 +395,25 @@ export async function removeExcludedApp(appName: string): Promise<ExcludedAppsCo
     return invoke('remove_excluded_app', { appName });
 }
 
+// ──── Hotkey Config ────
+
+export interface HotkeyConfig {
+    modifiers: string[];
+    key: string;
+}
+
+export async function loadHotkeyConfig(): Promise<HotkeyConfig> {
+    return invoke('load_hotkey_config');
+}
+
+export async function saveHotkeyConfig(config: HotkeyConfig): Promise<void> {
+    return invoke('save_hotkey_config', { config });
+}
+
+export async function reRegisterHotkey(modifiers: string[], key: string): Promise<void> {
+    return invoke('re_register_hotkey', { modifiers, key });
+}
+
 // ──── Workflow Automation ────
 
 export async function runWorkflow(content: string, actions: string[]): Promise<string> {

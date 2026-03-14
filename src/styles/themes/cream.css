@@ -1,1 +1,36 @@
-/* Cream — import ref (defined in cloud-nine.css) */
+/* Cream — Warm light theme */
+:root[data-theme="cream"] {
+    --color-bg-base: #FFFBEB;
+    --color-bg-elevated: #FEF3C7;
+    --color-bg-glass: rgba(255, 251, 235, 0.85);
+    --color-bg-overlay: rgba(255, 251, 235, 0.9);
+    --color-bg-card-hover: rgba(254, 243, 199, 0.8);
+
+    --color-primary: #D97706;
+    --color-primary-dim: rgba(217, 119, 6, 0.1);
+    --color-secondary: #B45309;
+    --color-secondary-dim: rgba(180, 83, 9, 0.1);
+    --color-success: #16A34A;
+    --color-warning: #CA8A04;
+    --color-danger: #DC2626;
+
+    --color-text-primary: #1C1917;
+    --color-text-secondary: #57534E;
+    --color-text-muted: #A8A29E;
+    --color-text-accent: #D97706;
+
+    --color-border: rgba(217, 119, 6, 0.15);
+    --color-border-hover: rgba(217, 119, 6, 0.3);
+    --color-border-focus: rgba(217, 119, 6, 0.5);
+
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+    --shadow-glow: 0 0 12px rgba(217, 119, 6, 0.1);
+
+    --badge-text: #FFFBEB;
+    --badge-image: #B45309;
+    --badge-link: #16A34A;
+    --badge-code: #CA8A04;
+    --badge-file: #D97706;
+
+    color-scheme: light;
+}

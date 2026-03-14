@@ -1,1 +1,36 @@
-/* Hologram — import ref (defined in matrix.css) */
+/* Hologram — Purple/cyan holographic special theme */
+:root[data-theme="hologram"] {
+    --color-bg-base: #0A0A1F;
+    --color-bg-elevated: #12123A;
+    --color-bg-glass: rgba(10, 10, 31, 0.8);
+    --color-bg-overlay: rgba(10, 10, 31, 0.85);
+    --color-bg-card-hover: rgba(18, 18, 58, 0.8);
+
+    --color-primary: #A78BFA;
+    --color-primary-dim: rgba(167, 139, 250, 0.15);
+    --color-secondary: #67E8F9;
+    --color-secondary-dim: rgba(103, 232, 249, 0.15);
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #F87171;
+
+    --color-text-primary: #E0E7FF;
+    --color-text-secondary: #A5B4FC;
+    --color-text-muted: #4C4C8A;
+    --color-text-accent: #A78BFA;
+
+    --color-border: rgba(167, 139, 250, 0.12);
+    --color-border-hover: rgba(167, 139, 250, 0.3);
+    --color-border-focus: rgba(167, 139, 250, 0.5);
+
+    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+    --shadow-glow: 0 0 20px rgba(167, 139, 250, 0.2);
+
+    --badge-text: #0A0A1F;
+    --badge-image: #67E8F9;
+    --badge-link: #34D399;
+    --badge-code: #FBBF24;
+    --badge-file: #A78BFA;
+
+    color-scheme: dark;
+}

@@ -45,6 +45,27 @@
 @import "./themes/acrylic.css";
 
 /* ============================================
+   Chameleon Tokens — Map theme vars to shorthand
+   Every theme defines --color-bg-base, --color-text-primary, etc.
+   Components use --bg, --text, --surface, --accent, etc.
+   This layer bridges the two naming conventions.
+   (Acrylic themes override these directly.)
+   ============================================ */
+
+:root {
+    --bg: var(--color-bg-base, #0A0E1A);
+    --surface: var(--color-bg-elevated, #0F1525);
+    --text: var(--color-text-primary, #E8F0FF);
+    --text-muted: var(--color-text-muted, #566B94);
+    --accent: var(--color-primary, #00D4FF);
+    --accent-dim: var(--color-primary-dim, rgba(0, 212, 255, 0.15));
+    --accent-hover: var(--color-primary-hover, var(--color-primary, #00D4FF));
+    --accent-text: var(--color-accent-text, #FFFFFF);
+    --border: var(--color-border, rgba(0, 212, 255, 0.1));
+    --danger: var(--color-danger, #FF4466);
+}
+
+/* ============================================
    Global Reset & Base Styles
    ============================================ */
 

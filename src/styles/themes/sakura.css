@@ -1,1 +1,36 @@
-/* Sakura — import ref (defined in cloud-nine.css) */
+/* Sakura — Pink cherry blossom light theme */
+:root[data-theme="sakura"] {
+    --color-bg-base: #FFF5F7;
+    --color-bg-elevated: #FFF0F3;
+    --color-bg-glass: rgba(255, 245, 247, 0.85);
+    --color-bg-overlay: rgba(255, 245, 247, 0.9);
+    --color-bg-card-hover: rgba(255, 240, 243, 0.8);
+
+    --color-primary: #EC4899;
+    --color-primary-dim: rgba(236, 72, 153, 0.1);
+    --color-secondary: #F472B6;
+    --color-secondary-dim: rgba(244, 114, 182, 0.1);
+    --color-success: #10B981;
+    --color-warning: #F59E0B;
+    --color-danger: #EF4444;
+
+    --color-text-primary: #1F1218;
+    --color-text-secondary: #6B4058;
+    --color-text-muted: #BDA0AE;
+    --color-text-accent: #EC4899;
+
+    --color-border: rgba(236, 72, 153, 0.12);
+    --color-border-hover: rgba(236, 72, 153, 0.25);
+    --color-border-focus: rgba(236, 72, 153, 0.5);
+
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.05);
+    --shadow-glow: 0 0 12px rgba(236, 72, 153, 0.1);
+
+    --badge-text: #FFF5F7;
+    --badge-image: #F472B6;
+    --badge-link: #10B981;
+    --badge-code: #F59E0B;
+    --badge-file: #EC4899;
+
+    color-scheme: light;
+}

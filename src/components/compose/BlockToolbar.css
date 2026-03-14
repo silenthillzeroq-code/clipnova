@@ -1,41 +1,115 @@
 /* BlockToolbar styles */
 .block-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
-    background: var(--surface-2);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
+    gap: 2px;
+    padding: 4px 6px;
+    background: var(--surface);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: 0 0 6px 6px;
+}
+
+.block-toolbar__section {
+    display: flex;
+    align-items: center;
+    gap: 1px;
 }
 
 .block-toolbar__btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border: none;
     background: transparent;
-    color: var(--text-secondary);
-    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    border-radius: 3px;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition: background 80ms, color 80ms;
+    padding: 0;
 }
 
 .block-toolbar__btn:hover {
-    background: var(--surface-3);
-    color: var(--text-primary);
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
 }
 
 .block-toolbar__btn--active {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: rgba(var(--accent-rgb, 100,100,255), 0.15);
+    color: var(--accent);
 }
 
 .block-toolbar__separator {
     width: 1px;
-    height: 20px;
-    background: var(--border);
-    margin: 0 var(--space-1);
+    height: 16px;
+    background: var(--text-muted);
+    opacity: 0.2;
+    margin: 0 3px;
+}
+
+.block-toolbar__dropdown {
+    position: relative;
+}
+
+.block-toolbar__dropdown-menu {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: 20;
+    min-width: 120px;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 2px 2px 8px rgba(0,0,0,0.3);
+    padding: 3px 0;
+    margin-bottom: 4px;
+    border-radius: 4px;
+}
+
+.block-toolbar__dropdown-menu button {
+    display: block;
+    width: 100%;
+    padding: 4px 10px;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: background 80ms;
+}
+
+.block-toolbar__dropdown-menu button:hover {
+    background: rgba(255,255,255,0.06);
+}
+
+.block-toolbar__color-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 4px;
+}
+
+.block-toolbar__color-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer;
+    transition: transform 80ms;
+}
+
+.block-toolbar__color-swatch:hover {
+    transform: scale(1.2);
+}
+
+.block-toolbar__stats {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    padding: 0 4px;
+    white-space: nowrap;
 }

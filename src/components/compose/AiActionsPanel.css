@@ -3,35 +3,15 @@
    ============================================ */
 
 .ai-actions {
-    border-top: 1px solid var(--text-muted);
-    background: var(--surface);
+    background: transparent;
 }
 
 .ai-actions__toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    padding: 6px 12px;
-    background: none;
-    border: none;
-    color: var(--accent);
-    font-family: 'Space Grotesk', monospace;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: color 0.1s;
-}
-
-.ai-actions__toggle:hover {
-    color: var(--text);
+    display: none;
 }
 
 .ai-actions__panel {
-    padding: 8px 10px;
-    border-top: 1px solid var(--text-muted);
+    padding: 0;
 }
 
 .ai-actions__grid {

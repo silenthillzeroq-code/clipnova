@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Panel, Group, Separator } from 'react-resizable-panels';
+// react-resizable-panels removed — using custom resize handles
 import {
-    ChevronLeft, Plus, Search, FileText, Code, Minus, AlertTriangle,
+    ChevronLeft, ChevronRight, Plus, Search, FileText, Code, Minus, AlertTriangle,
     Trash2, GripVertical, Download, Type, Link2, Image,
-    ChevronDown, Copy, Printer, FileCode, Pin,
+    ChevronDown, Copy, Printer, FileCode, Pin, PanelLeftClose, PanelRightClose,
     ZoomIn, ZoomOut, Maximize2, Grid3x3, ArrowDownUp, Map, Table2,
     Sigma, BarChart3, LayoutGrid,
 } from 'lucide-react';
@@ -130,9 +130,11 @@ function ComposeDocList() {
 type DateRange = 'all' | 'today' | '7d' | '30d' | '90d';
 type ContentTypeFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
 
-function ClipsPanel({ onAddClips, onPinClip }: {
+function ClipsPanel({ onAddClips, onPinClip, onToggleCollapse, isCollapsed }: {
     onAddClips: (clips: Clip[]) => void;
     onPinClip: (clip: Clip) => void;
+    onToggleCollapse?: () => void;
+    isCollapsed?: boolean;
 }) {
     const { t } = useI18n();
     const { clips, fetchClips, searchClips } = useClipStore();
@@ -261,14 +263,21 @@ function ClipsPanel({ onAddClips, onPinClip }: {
     return (
         <div className="compose-clips">
             <div className="compose-clips__header">
-                <span>{t('compose.clips')}</span>
-                <button
-                    className={`compose-clips__adv-toggle${showAdvanced ? ' active' : ''}`}
-                    onClick={() => setShowAdvanced(!showAdvanced)}
-                    title={t('compose.advancedFilters')}
-                >
-                    <ChevronDown size={10} />
-                </button>
+                {onToggleCollapse && (
+                    <button className="compose-panel__toggle" onClick={onToggleCollapse} title={isCollapsed ? 'Expand' : 'Collapse'}>
+                        {isCollapsed ? <ChevronRight size={12} /> : <PanelLeftClose size={12} />}
+                    </button>
+                )}
+                {!isCollapsed && <span>{t('compose.clips')}</span>}
+                {!isCollapsed && (
+                    <button
+                        className={`compose-clips__adv-toggle${showAdvanced ? ' active' : ''}`}
+                        onClick={() => setShowAdvanced(!showAdvanced)}
+                        title={t('compose.advancedFilters')}
+                    >
+                        <ChevronDown size={10} />
+                    </button>
+                )}
             </div>
             <div className="compose-clips__search">
                 <Search size={12} />
@@ -805,6 +814,7 @@ function ComposeCanvas() {
     const draggingRef = useRef<{ blockId: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const wrapperRef = useRef<HTMLDivElement>(null);
+    const [isDragOver, setIsDragOver] = useState(false);
 
     // Calculate next block position (grid layout for new blocks)
     const getNextBlockPos = useCallback(() => {
@@ -902,7 +912,19 @@ function ComposeCanvas() {
         }
     }, [addBlock, blocks.length, zoom, snapToGrid]);
 
-    const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        setIsDragOver(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        // Only clear if leaving the canvas entirely
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node)) {
+            setIsDragOver(false);
+        }
+    };
 
     const handleAddBlock = (type: string) => {
         const pos = getNextBlockPos();
@@ -1129,6 +1151,10 @@ function ComposeCanvas() {
         });
     }, [blocks, connections, updateBlock]);
 
+    // Collapsible bottom panels
+    const [openBottomPanel, setOpenBottomPanel] = useState<'tools' | 'ai' | 'connections' | 'templates' | null>(null);
+    const toggleBottomPanel = (panel: typeof openBottomPanel) => setOpenBottomPanel(prev => prev === panel ? null : panel);
+
     const sorted = blocks.slice().sort((a, b) => a.sort_order - b.sort_order);
     const filteredSorted = blockSearch
         ? sorted.filter(b => b.content.toLowerCase().includes(blockSearch.toLowerCase()))
@@ -1175,7 +1201,7 @@ function ComposeCanvas() {
     }, [connections, blocks]);
 
     return (
-        <div className="compose-canvas" onDrop={handleDrop} onDragOver={handleDragOver} ref={canvasRef} tabIndex={0}>
+        <div className={`compose-canvas${isDragOver ? ' compose-canvas--drag-over' : ''}`} onDrop={(e) => { handleDrop(e); setIsDragOver(false); }} onDragOver={handleDragOver} onDragLeave={handleDragLeave} ref={canvasRef} tabIndex={0}>
             <div className="compose-canvas__toolbar">
                 <span>{t('compose.canvas')}</span>
                 <div className="compose-canvas__add-btns">
@@ -1225,6 +1251,8 @@ function ComposeCanvas() {
             <div
                 className={`compose-canvas__blocks-wrapper${snapToGrid ? ' compose-canvas__blocks-wrapper--grid' : ''}`}
                 ref={wrapperRef}
+                onDragOver={handleDragOver}
+                onDrop={(e) => { handleDrop(e); setIsDragOver(false); }}
             >
                 <div
                     className="compose-canvas__blocks"
@@ -1394,35 +1422,65 @@ function ComposeCanvas() {
                 )}
             </div>
 
-            <ScriptTools
-                blocks={blocks}
-                onUpdateBlock={updateBlock}
-                onAddBlock={(opts) => addBlock(opts)}
-            />
-
-            <AiActionsPanel
-                content={sorted.map(b => b.content).join('\n\n')}
-                onResult={(result) => {
-                    sorted.forEach(b => deleteBlock(b.id));
-                    addBlock({ blockType: 'text', content: result, sortOrder: 0, meta: JSON.stringify({ x: 40, y: 40 }) });
-                }}
-                blocksJson={JSON.stringify(sorted.map(b => ({ id: b.id, content: b.content.slice(0, 300), type: b.block_type })))}
-                onSuggestConnections={(suggestions) => {
-                    suggestions.forEach(s => {
-                        addConnection(s.from, s.to, s.type, s.label);
-                    });
-                }}
-            />
-
-            <ConnectionCreator
-                blocks={blocks}
-                connections={connections}
-                onAdd={(from, to, type, label) => addConnection(from, to, type, label)}
-                onDelete={deleteConnection}
-                onUpdate={updateConnection}
-            />
-
-            <TemplatesSnapshots />
+            {/* ── Collapsible Bottom Toolbar ── */}
+            <div className="compose-canvas__bottom">
+                <div className="compose-canvas__bottom-tabs">
+                    <button className={openBottomPanel === 'tools' ? 'active' : ''} onClick={() => toggleBottomPanel('tools')}>
+                        {t('compose.scriptTools')} {openBottomPanel === 'tools' ? '▾' : '▸'}
+                    </button>
+                    <button className={openBottomPanel === 'ai' ? 'active' : ''} onClick={() => toggleBottomPanel('ai')}>
+                        {t('compose.ai.title')} {openBottomPanel === 'ai' ? '▾' : '▸'}
+                    </button>
+                    <button className={openBottomPanel === 'connections' ? 'active' : ''} onClick={() => toggleBottomPanel('connections')}>
+                        {t('compose.connections')} ({connections.length}) {openBottomPanel === 'connections' ? '▾' : '▸'}
+                    </button>
+                    <button className={openBottomPanel === 'templates' ? 'active' : ''} onClick={() => toggleBottomPanel('templates')}>
+                        {t('compose.tplSnap.title')} {openBottomPanel === 'templates' ? '▾' : '▸'}
+                    </button>
+                </div>
+                {openBottomPanel === 'tools' && (
+                    <div className="compose-canvas__bottom-content">
+                        <ScriptTools
+                            blocks={blocks}
+                            onUpdateBlock={updateBlock}
+                            onAddBlock={(opts) => addBlock(opts)}
+                        />
+                    </div>
+                )}
+                {openBottomPanel === 'ai' && (
+                    <div className="compose-canvas__bottom-content">
+                        <AiActionsPanel
+                            content={sorted.map(b => b.content).join('\n\n')}
+                            onResult={(result) => {
+                                sorted.forEach(b => deleteBlock(b.id));
+                                addBlock({ blockType: 'text', content: result, sortOrder: 0, meta: JSON.stringify({ x: 40, y: 40 }) });
+                            }}
+                            blocksJson={JSON.stringify(sorted.map(b => ({ id: b.id, content: b.content.slice(0, 300), type: b.block_type })))}
+                            onSuggestConnections={(suggestions) => {
+                                suggestions.forEach(s => {
+                                    addConnection(s.from, s.to, s.type, s.label);
+                                });
+                            }}
+                        />
+                    </div>
+                )}
+                {openBottomPanel === 'connections' && (
+                    <div className="compose-canvas__bottom-content">
+                        <ConnectionCreator
+                            blocks={blocks}
+                            connections={connections}
+                            onAdd={(from, to, type, label) => addConnection(from, to, type, label)}
+                            onDelete={deleteConnection}
+                            onUpdate={updateConnection}
+                        />
+                    </div>
+                )}
+                {openBottomPanel === 'templates' && (
+                    <div className="compose-canvas__bottom-content">
+                        <TemplatesSnapshots />
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
@@ -1474,7 +1532,7 @@ function FootnoteTooltips({ previewRef, footnotes }: {
 }
 
 // ── Preview (right) with full export + settings ──
-function ComposePreview() {
+function ComposePreview({ onToggleCollapse, isCollapsed }: { onToggleCollapse?: () => void; isCollapsed?: boolean } = {}) {
     const { t } = useI18n();
     const { blocks, activeDocument } = useComposeStore();
     const { clips } = useClipStore();
@@ -1616,20 +1674,29 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8p
     return (
         <div className={`compose-preview ${themeClass}`}>
             <div className="compose-preview__header">
-                <span>{t('compose.preview')}</span>
-                <div className="compose-preview__stats">
-                    <span>{wordCount} {t('compose.words')}</span>
-                    <span>~{readTime} {t('compose.readTime')}</span>
-                    {footnotes.length > 0 && <span>{footnotes.length} {t('compose.footnotes')}</span>}
-                </div>
+                {onToggleCollapse && (
+                    <button className="compose-panel__toggle" onClick={onToggleCollapse} title={isCollapsed ? 'Expand' : 'Collapse'}>
+                        {isCollapsed ? <ChevronLeft size={12} /> : <PanelRightClose size={12} />}
+                    </button>
+                )}
+                {!isCollapsed && <span>{t('compose.preview')}</span>}
+                {!isCollapsed && (
+                    <div className="compose-preview__stats">
+                        <span>{wordCount} {t('compose.words')}</span>
+                        <span>~{readTime} {t('compose.readTime')}</span>
+                        {footnotes.length > 0 && <span>{footnotes.length} {t('compose.footnotes')}</span>}
+                    </div>
+                )}
 
-                <button
-                    className="compose-preview__settings-btn"
-                    onClick={() => setShowSettings(!showSettings)}
-                    title="Settings"
-                >
-                    <ChevronDown size={10} />
-                </button>
+                {!isCollapsed && (
+                    <button
+                        className="compose-preview__settings-btn"
+                        onClick={() => setShowSettings(!showSettings)}
+                        title="Settings"
+                    >
+                        <ChevronDown size={10} />
+                    </button>
+                )}
 
                 <div className="compose-preview__export-wrap" ref={exportRef}>
                     <button className="compose-preview__export" onClick={() => setExportOpen(!exportOpen)} title={t('compose.export')}>
@@ -1708,6 +1775,79 @@ export function ComposeView() {
     const { t } = useI18n();
     const { activeDocument, closeDocument, updateDocumentTitle, addBlock, blocks, updateBlock } = useComposeStore();
     const [pinTargetBlockId, setPinTargetBlockId] = useState<string | null>(null);
+    const [clipsCollapsed, setClipsCollapsed] = useState(false);
+    const [previewCollapsed, setPreviewCollapsed] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+    // Panel widths as percentages (left clips, right preview; center = remainder)
+    const [leftWidth, setLeftWidth] = useState(20);
+    const [rightWidth, setRightWidth] = useState(25);
+    const handleLeftResize = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startLeft = leftWidth;
+        const totalW = containerRef.current?.offsetWidth || 1;
+        const onMove = (ev: MouseEvent) => {
+            const deltaPct = ((ev.clientX - startX) / totalW) * 100;
+            const newLeft = Math.max(4, Math.min(45, startLeft + deltaPct));
+            setLeftWidth(newLeft);
+            setClipsCollapsed(newLeft <= 5);
+        };
+        const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        };
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    }, [leftWidth]);
+
+    const handleRightResize = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startRight = rightWidth;
+        const totalW = containerRef.current?.offsetWidth || 1;
+        const onMove = (ev: MouseEvent) => {
+            const deltaPct = ((ev.clientX - startX) / totalW) * 100;
+            const newRight = Math.max(4, Math.min(45, startRight - deltaPct));
+            setRightWidth(newRight);
+            setPreviewCollapsed(newRight <= 5);
+        };
+        const onUp = () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        };
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    }, [rightWidth]);
+
+    const toggleClipsPanel = useCallback(() => {
+        if (clipsCollapsed) {
+            setLeftWidth(20);
+            setClipsCollapsed(false);
+        } else {
+            setLeftWidth(4);
+            setClipsCollapsed(true);
+        }
+    }, [clipsCollapsed]);
+
+    const togglePreviewPanel = useCallback(() => {
+        if (previewCollapsed) {
+            setRightWidth(25);
+            setPreviewCollapsed(false);
+        } else {
+            setRightWidth(4);
+            setPreviewCollapsed(true);
+        }
+    }, [previewCollapsed]);
 
     const handleAddClips = useCallback(async (clips: Clip[]) => {
         let nextX = 40, nextY = 40;
@@ -1757,6 +1897,8 @@ export function ComposeView() {
 
     if (!activeDocument) return <ComposeDocList />;
 
+    const centerWidth = 100 - leftWidth - rightWidth;
+
     return (
         <div className="compose-editor">
             <div className="compose-editor__topbar">
@@ -1771,20 +1913,35 @@ export function ComposeView() {
                 />
                 <span className="compose-editor__brand">COMPOSE</span>
             </div>
-            <div className="compose-editor__panels">
-                <Group orientation="horizontal">
-                    <Panel defaultSize={18} minSize={12} maxSize={35}>
-                        <ClipsPanel onAddClips={handleAddClips} onPinClip={handlePinClip} />
-                    </Panel>
-                    <Separator className="app__resize-handle" />
-                    <Panel defaultSize={52} minSize={30}>
-                        <ComposeCanvas />
-                    </Panel>
-                    <Separator className="app__resize-handle" />
-                    <Panel defaultSize={30} minSize={15} maxSize={50}>
-                        <ComposePreview />
-                    </Panel>
-                </Group>
+            <div className="compose-editor__panels" ref={containerRef}>
+                {/* Left Panel — Clips */}
+                <div className="compose-panel compose-panel--left" style={{ width: `${leftWidth}%` }}>
+                    <ClipsPanel
+                        onAddClips={handleAddClips}
+                        onPinClip={handlePinClip}
+                        onToggleCollapse={toggleClipsPanel}
+                        isCollapsed={clipsCollapsed}
+                    />
+                </div>
+                {/* Left Resize Handle */}
+                <div className="compose-resize-handle" onMouseDown={handleLeftResize}>
+                    <div className="compose-resize-handle__grip" />
+                </div>
+                {/* Center Panel — Canvas */}
+                <div className="compose-panel compose-panel--center" style={{ width: `${centerWidth}%` }}>
+                    <ComposeCanvas />
+                </div>
+                {/* Right Resize Handle */}
+                <div className="compose-resize-handle" onMouseDown={handleRightResize}>
+                    <div className="compose-resize-handle__grip" />
+                </div>
+                {/* Right Panel — Preview */}
+                <div className="compose-panel compose-panel--right" style={{ width: `${rightWidth}%` }}>
+                    <ComposePreview
+                        onToggleCollapse={togglePreviewPanel}
+                        isCollapsed={previewCollapsed}
+                    />
+                </div>
             </div>
         </div>
     );

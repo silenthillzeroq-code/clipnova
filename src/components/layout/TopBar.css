@@ -32,20 +32,23 @@
 }
 
 .topbar__title {
-    font-family: var(--font-display);
-    font-size: 18px;
-    font-weight: 700;
+    font-family: var(--font-accent);
+    font-size: 13px;
+    font-weight: 900;
     color: var(--bg);
-    letter-spacing: 0.06em;
+    letter-spacing: var(--ls-accent);
+    text-transform: uppercase;
 }
 
 .topbar__version {
-    font-family: var(--font-mono);
-    font-size: var(--fs-xs);
+    font-family: var(--font-label);
+    font-size: var(--fs-label);
+    font-weight: var(--fw-label);
     color: var(--bg);
     padding: 1px 6px;
     border: 2px solid var(--bg);
-    letter-spacing: 0.02em;
+    letter-spacing: var(--ls-label);
+    text-transform: uppercase;
 }
 
 /* ── Search Expandable Block ── */
@@ -82,9 +85,10 @@
     background: transparent;
     border: none;
     color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-    letter-spacing: 0.05em;
+    font-family: var(--font-accent);
+    font-size: var(--fs-accent);
+    font-weight: var(--fw-accent);
+    letter-spacing: var(--ls-accent);
     text-transform: uppercase;
     outline: none;
     padding: 0;
@@ -93,7 +97,7 @@
 
 .topbar__search-input::placeholder {
     color: var(--accent-text);
-    opacity: 0.5;
+    font-weight: var(--fw-secondary);
 }
 
 /* ── Nav Tabs ── */
@@ -106,15 +110,15 @@
 }
 
 .topbar__tab {
-    font-family: var(--font-mono);
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-family: var(--font-accent);
+    font-size: var(--fs-accent);
+    font-weight: var(--fw-accent);
+    letter-spacing: var(--ls-accent);
     text-transform: uppercase;
     color: var(--text-muted);
     background: transparent;
     border: none;
-    padding: 0 24px; /* px-6 */
+    padding: 0 24px;
     cursor: pointer;
     position: relative;
     transition: color var(--t-instant) ease-out;
@@ -145,12 +149,12 @@
 
 .topbar__tab-icon {
     margin-right: 6px;
-    font-size: 14px;
-    opacity: 0.6;
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
 .topbar__tab--active .topbar__tab-icon {
-    opacity: 1;
+    color: var(--text);
 }
 
 /* ── MORE Dropdown ── */
@@ -167,7 +171,7 @@
 
 .topbar__more-arrow {
     transition: transform var(--t-instant) ease-out;
-    opacity: 0.6;
+    color: var(--text-muted);
 }
 
 .topbar__more-arrow--open {
@@ -198,10 +202,10 @@
     gap: 8px;
     width: 100%;
     padding: 10px 16px;
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    letter-spacing: 0.04em;
+    font-family: var(--font-accent);
+    font-size: var(--fs-accent);
+    font-weight: var(--fw-accent);
+    letter-spacing: var(--ls-accent);
     text-transform: uppercase;
     color: var(--text-muted);
     background: transparent;

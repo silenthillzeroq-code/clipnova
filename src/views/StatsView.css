@@ -217,7 +217,7 @@
 .stats-source__count {
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--color-accent);
+    color: var(--accent);
 }
 
 /* Advanced Analytics */

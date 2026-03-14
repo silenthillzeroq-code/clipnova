@@ -89,8 +89,10 @@
     color: var(--text);
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-weight: 500;
+    font-family: var(--font-secondary);
+    font-size: var(--fs-secondary);
+    font-weight: var(--fw-secondary);
+    letter-spacing: var(--ls-secondary);
     white-space: nowrap;
     pointer-events: none;
     border: 2px solid var(--text);
@@ -100,8 +102,10 @@
 }
 
 .sidebar__version {
-    font-family: var(--font-mono);
-    font-size: 9px;
+    font-family: var(--font-system);
+    font-size: var(--fs-system);
+    font-weight: var(--fw-system);
+    letter-spacing: var(--ls-system);
     color: var(--text-muted);
     text-align: center;
     margin-top: var(--space-2);

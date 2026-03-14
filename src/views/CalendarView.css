@@ -226,7 +226,7 @@
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
     overflow: hidden;
 }
 

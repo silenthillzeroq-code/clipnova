@@ -120,7 +120,6 @@ export function ConnectionCreator({ blocks, connections, onAdd, onDelete }: Conn
     const [toId, setToId] = useState('');
     const [connType, setConnType] = useState('flow');
     const [label, setLabel] = useState('');
-    const [open, setOpen] = useState(false);
     const sorted = blocks.slice().sort((a, b) => a.sort_order - b.sort_order);
 
     const handleAdd = () => {
@@ -133,17 +132,22 @@ export function ConnectionCreator({ blocks, connections, onAdd, onDelete }: Conn
     };
 
     const blockLabel = (b: ComposeBlock) => {
-        const preview = b.content.slice(0, 25) || b.block_type;
+        let preview: string;
+        if (b.block_type === 'image') {
+            preview = '🖼 Image';
+        } else if (b.block_type === 'separator') {
+            preview = '— Divider';
+        } else if (b.content.startsWith('file://')) {
+            preview = `📎 ${b.block_type}`;
+        } else {
+            preview = b.content.replace(/\n/g, ' ').slice(0, 30) || b.block_type;
+        }
         return `#${sorted.indexOf(b) + 1} ${preview}`;
     };
 
     return (
         <div className="conn-creator">
-            <button className="conn-creator__toggle" onClick={() => setOpen(!open)}>
-                {t('compose.connections')} ({connections.length})
-            </button>
-            {open && (
-                <div className="conn-creator__panel">
+            <div className="conn-creator__panel">
                     <div className="conn-creator__form">
                         <select value={fromId} onChange={e => setFromId(e.target.value)}>
                             <option value="">{t('compose.conn.from')}</option>
@@ -197,7 +201,6 @@ export function ConnectionCreator({ blocks, connections, onAdd, onDelete }: Conn
                         </div>
                     )}
                 </div>
-            )}
         </div>
     );
 }

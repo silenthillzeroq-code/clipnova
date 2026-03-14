@@ -36,7 +36,7 @@
 }
 
 .note-editor__focus-label {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 9px;
     font-weight: 900;
     letter-spacing: 0.12em;
@@ -46,7 +46,7 @@
 }
 
 .note-editor__focus-stats {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 10px;
     font-weight: 700;
     color: var(--text-muted);
@@ -58,7 +58,7 @@
     background: none;
     border: 1px solid var(--text-muted);
     color: var(--text-muted);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -110,7 +110,7 @@
     border: none;
     outline: none;
     color: var(--text);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 14px;
     font-weight: 800;
     letter-spacing: 0.03em;
@@ -130,7 +130,7 @@
 }
 
 .note-editor__save-status {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -198,7 +198,7 @@
     border: none;
     border-bottom: 1px solid var(--text-muted);
     color: var(--text);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -367,7 +367,7 @@
     padding: 4px 14px;
     border-top: 2px solid var(--text);
     background: var(--surface);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -551,7 +551,7 @@
 
 .mermaid-block__label {
     display: block;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.1em;

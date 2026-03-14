@@ -181,7 +181,7 @@ export function ClipDetailModal() {
                             {imageSrc ? (
                                 <img src={imageSrc} alt={clip.ai_summary || t('types.image')} decoding="async" />
                             ) : (
-                                <div style={{ padding: 40, textAlign: 'center', color: 'var(--color-text-muted)' }}>…</div>
+                                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>…</div>
                             )}
                             <div className="cd-ocr-section">
                                 {ocrText ? (

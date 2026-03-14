@@ -17,7 +17,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippets-view__header-left h2 {
@@ -70,8 +70,8 @@
     gap: 8px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: var(--bg-secondary);
-    color: var(--text-secondary);
+    background: var(--surface);
+    color: var(--text-muted);
     flex: 0 0 200px;
 }
 
@@ -79,7 +79,7 @@
     all: unset;
     flex: 1;
     font-size: 0.8rem;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippets-view__categories {
@@ -95,8 +95,8 @@
     border-radius: 8px;
     font-size: 0.7rem;
     font-weight: 500;
-    color: var(--text-secondary);
-    background: var(--bg-secondary);
+    color: var(--text-muted);
+    background: var(--surface);
     transition: all 0.2s;
 }
 
@@ -136,7 +136,7 @@
 /* ── Snippet Card ── */
 
 .snippet-card {
-    background: var(--bg-secondary);
+    background: var(--surface);
     border: 2px solid var(--text);
     border-radius: 12px;
     padding: 14px;
@@ -146,7 +146,7 @@
 .snippet-card:hover {
     border-color: var(--accent);
     transform: translateY(-1px);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .snippet-card--editing {
@@ -165,7 +165,7 @@
     margin: 0;
     font-size: 0.9rem;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippet-card__actions {
@@ -189,8 +189,8 @@
 }
 
 .snippet-card__action:hover {
-    background: var(--bg-primary);
-    color: var(--text-primary);
+    background: var(--bg);
+    color: var(--text);
 }
 
 .snippet-card__action--fav {
@@ -208,8 +208,8 @@
 .snippet-card__content {
     font-family: 'JetBrains Mono', 'Fira Code', monospace;
     font-size: 0.75rem;
-    color: var(--text-secondary);
-    background: var(--bg-primary);
+    color: var(--text-muted);
+    background: var(--bg);
     border-radius: 8px;
     padding: 10px;
     margin: 0 0 8px;
@@ -247,7 +247,7 @@
 
 .snippet-card__vars code {
     font-size: 0.6rem;
-    background: var(--bg-primary);
+    background: var(--bg);
     padding: 1px 6px;
     border-radius: 4px;
     color: var(--accent);
@@ -258,7 +258,7 @@
 .snippet-editor {
     width: 320px;
     flex-shrink: 0;
-    background: var(--bg-secondary);
+    background: var(--surface);
     border: 2px solid var(--text);
     border-radius: 14px;
     padding: 16px;
@@ -278,7 +278,7 @@
     margin: 0;
     font-size: 0.95rem;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippet-editor__header button {
@@ -293,10 +293,10 @@
     all: unset;
     padding: 8px 12px;
     border-radius: 8px;
-    background: var(--bg-primary);
+    background: var(--bg);
     border: 2px solid var(--text);
     font-size: 0.85rem;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippet-editor__cat-dropdown {
@@ -311,9 +311,9 @@
     width: 100%;
     box-sizing: border-box;
     padding: 8px 12px;
-    background: var(--bg-primary);
+    background: var(--bg);
     border: 1px solid var(--text-muted);
-    color: var(--text-primary);
+    color: var(--text);
     font-size: 0.85rem;
     cursor: pointer;
     transition: border-color 0.2s;
@@ -333,7 +333,7 @@
     z-index: 50;
     display: flex;
     flex-direction: column;
-    background: var(--bg-primary);
+    background: var(--bg);
     border: 1px solid var(--text-muted);
     border-top: none;
     max-height: 200px;
@@ -344,7 +344,7 @@
 .snippet-editor__cat-item {
     padding: 7px 12px;
     font-size: 0.82rem;
-    color: var(--text-primary);
+    color: var(--text);
     cursor: pointer;
     transition: background 0.1s;
 }
@@ -363,11 +363,11 @@
     all: unset;
     padding: 10px 12px;
     border-radius: 8px;
-    background: var(--bg-primary);
+    background: var(--bg);
     border: 2px solid var(--text);
     font-family: 'JetBrains Mono', 'Fira Code', monospace;
     font-size: 0.8rem;
-    color: var(--text-primary);
+    color: var(--text);
     resize: vertical;
     min-height: 120px;
     white-space: pre-wrap;
@@ -380,7 +380,7 @@
 }
 
 .snippet-editor__hint code {
-    background: var(--bg-primary);
+    background: var(--bg);
     padding: 1px 4px;
     border-radius: 3px;
     color: var(--accent);
@@ -426,13 +426,13 @@
 }
 
 .snippet-fill {
-    background: var(--bg-primary);
+    background: var(--bg);
     border: 2px solid var(--text);
     border-radius: 16px;
     width: 100%;
     max-width: 520px;
     padding: 20px;
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .snippet-fill__header {
@@ -446,7 +446,7 @@
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippet-fill__header button {
@@ -480,17 +480,17 @@
     all: unset;
     padding: 8px 12px;
     border-radius: 8px;
-    background: var(--bg-secondary);
+    background: var(--surface);
     border: 2px solid var(--text);
     font-size: 0.85rem;
-    color: var(--text-primary);
+    color: var(--text);
 }
 
 .snippet-fill__preview {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.75rem;
-    color: var(--text-secondary);
-    background: var(--bg-secondary);
+    color: var(--text-muted);
+    background: var(--surface);
     border-radius: 8px;
     padding: 12px;
     white-space: pre-wrap;

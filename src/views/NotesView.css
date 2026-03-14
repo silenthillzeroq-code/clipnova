@@ -35,7 +35,7 @@
 }
 
 .notes-view__title-row h1 {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 18px;
     font-weight: 900;
     letter-spacing: 0.08em;
@@ -49,7 +49,7 @@
 }
 
 .notes-view__count {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 10px;
     font-weight: 800;
     color: var(--bg);
@@ -79,7 +79,7 @@
     border: none;
     outline: none;
     color: var(--text);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -119,7 +119,7 @@
     background: var(--surface);
     color: var(--text);
     cursor: pointer;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -177,7 +177,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.06em;
@@ -211,7 +211,7 @@
     border: none;
     color: var(--text);
     cursor: pointer;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -248,7 +248,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -308,7 +308,7 @@
 }
 
 .note-item__title {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.03em;
@@ -319,7 +319,7 @@
 }
 
 .note-item__preview {
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 11px;
     color: var(--text-muted);
     line-height: 1.4;
@@ -333,7 +333,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 10px;
     color: var(--text-muted);
     letter-spacing: 0.04em;
@@ -400,7 +400,7 @@
     gap: 8px;
     padding: 40px 20px;
     color: var(--text-muted);
-    font-family: 'Space Grotesk', monospace;
+    font-family: var(--font-primary);
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.06em;

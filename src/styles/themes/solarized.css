@@ -14,7 +14,7 @@
     --color-danger: #DC322F;
     --color-text-primary: #93A1A1;
     --color-text-secondary: #657B83;
-    --color-text-muted: #586E75;
+    --color-text-muted: #7A9098;
     --color-text-accent: #268BD2;
     --color-border: rgba(38, 139, 210, 0.1);
     --color-border-hover: rgba(38, 139, 210, 0.28);
@@ -49,7 +49,7 @@
     --color-danger: #DC322F;
     --color-text-primary: #586E75;
     --color-text-secondary: #657B83;
-    --color-text-muted: #93A1A1;
+    --color-text-muted: #657B83;
     --color-text-accent: #268BD2;
     --color-border: rgba(38, 139, 210, 0.12);
     --color-border-hover: rgba(38, 139, 210, 0.25);

@@ -307,7 +307,7 @@
 
 .text-expander-item__actions button:hover {
     color: var(--accent);
-    background: var(--surface-hover);
+    background: var(--accent-dim);
 }
 
 .text-expander-item__desc {

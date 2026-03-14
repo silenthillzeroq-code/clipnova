@@ -126,34 +126,34 @@
 .cfm-btn--confirm.cfm-btn--danger {
     background: linear-gradient(135deg, var(--danger), var(--danger));
     color: var(--accent-text);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn--confirm.cfm-btn--danger:hover {
     filter: brightness(1.1);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn--confirm.cfm-btn--warning {
     background: var(--accent);
     color: var(--accent-text);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn--confirm.cfm-btn--warning:hover {
     filter: brightness(1.1);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn--confirm.cfm-btn--info {
     background: var(--accent);
     color: var(--accent-text);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn--confirm.cfm-btn--info:hover {
     filter: brightness(1.1);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
 .cfm-btn:focus-visible {

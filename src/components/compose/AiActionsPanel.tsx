@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import {
-    Sparkles, ListOrdered, SpellCheck, Table, FileText,
+    ListOrdered, SpellCheck, Table, FileText,
     BookOpen, FileBarChart, Languages, HelpCircle,
-    Expand, MessageSquare, Loader2, ChevronDown, ChevronUp, Merge, Link,
+    Expand, MessageSquare, Loader2, Merge, Link,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { composeAiTransform, composeAiSuggestConnections } from '../../lib/tauri';
@@ -40,7 +40,6 @@ interface AiActionsPanelProps {
 
 export function AiActionsPanel({ content, onResult, blocksJson, onSuggestConnections }: AiActionsPanelProps) {
     const { t } = useI18n();
-    const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -60,58 +59,50 @@ export function AiActionsPanel({ content, onResult, blocksJson, onSuggestConnect
 
     return (
         <div className="ai-actions">
-            <button className="ai-actions__toggle" onClick={() => setOpen(!open)}>
-                <Sparkles size={11} />
-                <span>{t('compose.ai.title')}</span>
-                {open ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
-            </button>
-
-            {open && (
-                <div className="ai-actions__panel">
-                    {error && (
-                        <div className="ai-actions__error">{error}</div>
-                    )}
-                    <div className="ai-actions__grid">
-                        {AI_ACTIONS.map(action => (
-                            <button
-                                key={action.id}
-                                className="ai-actions__btn"
-                                onClick={() => handleAction(action.id)}
-                                disabled={loading !== null}
-                            >
-                                {loading === action.id ? <Loader2 size={11} className="ai-actions__spinner" /> : action.icon}
-                                <span>{t(action.labelKey)}</span>
-                            </button>
-                        ))}
-                    </div>
-                    {onSuggestConnections && blocksJson && (
-                        <>
-                            <hr className="ai-actions__divider" />
-                            <button
-                                className="ai-actions__btn ai-actions__btn--wide"
-                                onClick={async () => {
-                                    setLoading('connections');
-                                    setError(null);
-                                    try {
-                                        const raw = await composeAiSuggestConnections(blocksJson);
-                                        const cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();
-                                        const suggestions = JSON.parse(cleaned);
-                                        onSuggestConnections(suggestions);
-                                    } catch (e) { setError(String(e)); }
-                                    finally { setLoading(null); }
-                                }}
-                                disabled={loading !== null}
-                            >
-                                {loading === 'connections' ? <Loader2 size={11} className="ai-actions__spinner" /> : <Link size={11} />}
-                                <span>{t('compose.ai.suggestConnections')}</span>
-                            </button>
-                        </>
-                    )}
-                    {!content.trim() && (
-                        <div className="ai-actions__hint">{t('compose.ai.noContent')}</div>
-                    )}
+            <div className="ai-actions__panel">
+                {error && (
+                    <div className="ai-actions__error">{error}</div>
+                )}
+                <div className="ai-actions__grid">
+                    {AI_ACTIONS.map(action => (
+                        <button
+                            key={action.id}
+                            className="ai-actions__btn"
+                            onClick={() => handleAction(action.id)}
+                            disabled={loading !== null}
+                        >
+                            {loading === action.id ? <Loader2 size={11} className="ai-actions__spinner" /> : action.icon}
+                            <span>{t(action.labelKey)}</span>
+                        </button>
+                    ))}
                 </div>
-            )}
+                {onSuggestConnections && blocksJson && (
+                    <>
+                        <hr className="ai-actions__divider" />
+                        <button
+                            className="ai-actions__btn ai-actions__btn--wide"
+                            onClick={async () => {
+                                setLoading('connections');
+                                setError(null);
+                                try {
+                                    const raw = await composeAiSuggestConnections(blocksJson);
+                                    const cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();
+                                    const suggestions = JSON.parse(cleaned);
+                                    onSuggestConnections(suggestions);
+                                } catch (e) { setError(String(e)); }
+                                finally { setLoading(null); }
+                            }}
+                            disabled={loading !== null}
+                        >
+                            {loading === 'connections' ? <Loader2 size={11} className="ai-actions__spinner" /> : <Link size={11} />}
+                            <span>{t('compose.ai.suggestConnections')}</span>
+                        </button>
+                    </>
+                )}
+                {!content.trim() && (
+                    <div className="ai-actions__hint">{t('compose.ai.noContent')}</div>
+                )}
+            </div>
         </div>
     );
 }

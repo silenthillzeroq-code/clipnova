@@ -6,9 +6,10 @@
     padding: 0 var(--space-4);
     background: var(--bg);
     border-top: 2px solid var(--text);
-    font-family: var(--font-mono);
-    font-size: var(--fs-sm);
-    letter-spacing: 0.05em;
+    font-family: var(--font-system);
+    font-size: var(--fs-system);
+    font-weight: var(--fw-system);
+    letter-spacing: var(--ls-system);
     text-transform: uppercase;
     color: var(--text);
     flex-shrink: 0;
@@ -25,13 +26,16 @@
 
 .statusbar__label {
     color: var(--accent);
-    font-weight: 600;
+    font-family: var(--font-label);
+    font-weight: var(--fw-label);
+    font-size: var(--fs-label);
+    letter-spacing: var(--ls-label);
 }
 
 .statusbar__term-btn {
-    font-family: var(--font-mono);
-    font-size: inherit;
-    font-weight: 600;
+    font-family: var(--font-system);
+    font-size: var(--fs-system);
+    font-weight: var(--fw-system);
     letter-spacing: inherit;
     text-transform: inherit;
     color: var(--accent);
@@ -39,16 +43,15 @@
     border: none;
     cursor: pointer;
     padding: 0;
-    transition: opacity var(--t-instant) ease-out;
+    transition: color var(--t-instant) ease-out;
 }
 
 .statusbar__term-btn:hover {
-    opacity: 0.7;
+    color: var(--text);
 }
 
 .statusbar__sep {
-    color: var(--text);
-    opacity: 0.5;
+    color: var(--text-muted);
 }
 
 .statusbar__dot {

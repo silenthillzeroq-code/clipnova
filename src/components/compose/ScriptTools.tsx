@@ -30,21 +30,21 @@ export function ScriptTools({ blocks, onAddBlock, onInsert }: ScriptToolsProps) 
 
     const tools: ToolAction[] = [
         {
-            id: 'extract_links', label: t('compose.tools.extractLinks'), icon: '🔗',
+            id: 'extract_links', label: t('compose.tool.extractLinks'), icon: '🔗',
             run: (text) => {
                 const urls = text.match(/https?:\/\/[^\s)>"]+/g) || [];
                 return urls.length ? urls.join('\n') : '(no links found)';
             },
         },
         {
-            id: 'extract_code', label: t('compose.tools.extractCode'), icon: '💻',
+            id: 'extract_code', label: t('compose.tool.extractCode'), icon: '💻',
             run: (text) => {
                 const codeBlocks = text.match(/```[\s\S]*?```/g) || [];
                 return codeBlocks.length ? codeBlocks.map(b => b.replace(/```\w*\n?/g, '').trim()).join('\n---\n') : '(no code blocks found)';
             },
         },
         {
-            id: 'csv_to_table', label: t('compose.tools.csvToTable'), icon: '📊',
+            id: 'csv_to_table', label: t('compose.tool.csvToTable'), icon: '📊',
             run: (text) => {
                 const lines = text.trim().split('\n').filter(l => l.includes(','));
                 if (!lines.length) return '(no CSV data found)';
@@ -56,15 +56,15 @@ export function ScriptTools({ blocks, onAddBlock, onInsert }: ScriptToolsProps) 
             },
         },
         {
-            id: 'number_lines', label: t('compose.tools.numberLines'), icon: '🔢',
+            id: 'number_lines', label: t('compose.tool.numberLines'), icon: '🔢',
             run: (text) => text.split('\n').map((l, i) => `${i + 1}. ${l}`).join('\n'),
         },
         {
-            id: 'flatten', label: t('compose.tools.flatten'), icon: '📋',
+            id: 'flatten', label: t('compose.tool.flatten'), icon: '📋',
             run: (text) => text.replace(/\n{2,}/g, '\n').trim(),
         },
         {
-            id: 'reading_time', label: t('compose.tools.readingTime'), icon: '⏱️',
+            id: 'reading_time', label: t('compose.readTime'), icon: '⏱️',
             run: (text) => {
                 const words = text.split(/\s+/).filter(Boolean).length;
                 const minutes = Math.ceil(words / 200);
@@ -85,30 +85,29 @@ export function ScriptTools({ blocks, onAddBlock, onInsert }: ScriptToolsProps) 
 
     return (
         <div className="compose-script-tools">
-            <h4>{t('compose.scriptTools')}</h4>
             <div className="compose-script-tools__grid" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '8px' }}>
                 {tools.map(tool => (
                     <button key={tool.id} onClick={() => runTool(tool)} title={tool.label}
-                        style={{ padding: '4px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
+                        style={{ padding: '4px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer' }}>
                         {tool.icon} {tool.label}
                     </button>
                 ))}
             </div>
             <div style={{ display: 'flex', gap: '4px', marginBottom: '6px' }}>
-                <input type="text" value={findText} onChange={e => setFindText(e.target.value)} placeholder={t('compose.tools.find')}
-                    style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', color: 'var(--text)' }} />
-                <input type="text" value={replaceText} onChange={e => setReplaceText(e.target.value)} placeholder={t('compose.tools.replace')}
-                    style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', color: 'var(--text)' }} />
+                <input type="text" value={findText} onChange={e => setFindText(e.target.value)} placeholder={t('compose.tool.find')}
+                    style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', color: 'var(--text)' }} />
+                <input type="text" value={replaceText} onChange={e => setReplaceText(e.target.value)} placeholder={t('compose.tool.replaceWith')}
+                    style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', color: 'var(--text)' }} />
                 <button onClick={() => findText && setOutput(allText.split(findText).join(replaceText))}
-                    style={{ padding: '3px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--accent)', color: 'var(--accent-text)', cursor: 'pointer' }}>
-                    {t('compose.tools.replaceAll')}
+                    style={{ padding: '3px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--accent)', color: 'var(--bg)', cursor: 'pointer' }}>
+                    {t('compose.tool.replaceAll')}
                 </button>
             </div>
             {output && (
                 <>
-                    <pre className="compose-script-tools__output" style={{ maxHeight: '120px', overflow: 'auto', fontSize: '11px', padding: '6px', background: 'var(--surface)', borderRadius: 'var(--radius-sm)', whiteSpace: 'pre-wrap' }}>{output}</pre>
-                    <button onClick={insertOutput} style={{ marginTop: '4px', padding: '3px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--accent)', color: 'var(--accent-text)', cursor: 'pointer' }}>
-                        {t('compose.insert')}
+                    <pre className="compose-script-tools__output" style={{ maxHeight: '120px', overflow: 'auto', fontSize: '11px', padding: '6px', background: 'var(--surface)', borderRadius: '4px', whiteSpace: 'pre-wrap' }}>{output}</pre>
+                    <button onClick={insertOutput} style={{ marginTop: '4px', padding: '3px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--accent)', color: 'var(--bg)', cursor: 'pointer' }}>
+                        {t('compose.addBlock')}
                     </button>
                 </>
             )}

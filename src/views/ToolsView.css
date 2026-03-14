@@ -126,13 +126,13 @@
     background: var(--surface);
     border-color: var(--accent);
     transform: translateY(-2px);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
 }
 
 .tools-view__card--active {
     background: var(--accent-dim);
     border-color: var(--accent);
-    box-shadow: var(--brutal-shadow-sm);
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.2);
 }
 
 /* ── Icon Container ── */

@@ -63,21 +63,21 @@ export function TemplatesSnapshots() {
         <div className="compose-templates">
             <div className="compose-templates__tabs" style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
                 <button
-                    style={{ flex: 1, padding: '4px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: tab === 'templates' ? 'var(--accent)' : 'var(--surface)', color: tab === 'templates' ? 'var(--accent-text)' : 'var(--text)', cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '4px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: tab === 'templates' ? 'var(--accent)' : 'var(--surface)', color: tab === 'templates' ? 'var(--bg)' : 'var(--text)', cursor: 'pointer' }}
                     onClick={() => setTab('templates')}>
-                    {t('compose.templates')}
+                    {t('compose.tplSnap.templates')}
                 </button>
                 <button
-                    style={{ flex: 1, padding: '4px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: tab === 'snapshots' ? 'var(--accent)' : 'var(--surface)', color: tab === 'snapshots' ? 'var(--accent-text)' : 'var(--text)', cursor: 'pointer' }}
+                    style={{ flex: 1, padding: '4px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: tab === 'snapshots' ? 'var(--accent)' : 'var(--surface)', color: tab === 'snapshots' ? 'var(--bg)' : 'var(--text)', cursor: 'pointer' }}
                     onClick={() => setTab('snapshots')}>
-                    {t('compose.snapshots')}
+                    {t('compose.tplSnap.snapshots')}
                 </button>
             </div>
             {tab === 'templates' && (
                 <div className="compose-templates__list" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {TEMPLATES.map(tpl => (
                         <div key={tpl.id} onClick={() => applyTemplate(tpl)}
-                            style={{ padding: '6px 8px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', cursor: 'pointer', fontSize: '12px' }}>
+                            style={{ padding: '6px 8px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', cursor: 'pointer', fontSize: '12px', color: 'var(--text)' }}>
                             <span>{tpl.icon} {tpl.name}</span>
                         </div>
                     ))}
@@ -86,16 +86,16 @@ export function TemplatesSnapshots() {
             {tab === 'snapshots' && (
                 <div className="compose-templates__snapshots" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <div style={{ display: 'flex', gap: '4px' }}>
-                        <input type="text" value={snapshotName} onChange={e => setSnapshotName(e.target.value)} placeholder={t('compose.snapshotName')}
-                            style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', color: 'var(--text)' }} />
+                        <input type="text" value={snapshotName} onChange={e => setSnapshotName(e.target.value)} placeholder={t('compose.tplSnap.snapName')}
+                            style={{ flex: 1, padding: '3px 6px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', color: 'var(--text)' }} />
                         <button onClick={handleSaveSnapshot}
-                            style={{ padding: '3px 8px', fontSize: '11px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--accent)', color: 'var(--accent-text)', cursor: 'pointer' }}>
-                            {t('compose.saveSnapshot')}
+                            style={{ padding: '3px 8px', fontSize: '11px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--accent)', color: 'var(--bg)', cursor: 'pointer' }}>
+                            {t('compose.tplSnap.snapshots')}
                         </button>
                     </div>
-                    {snapshots.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '12px 0' }}>{t('compose.noSnapshots')}</div>}
+                    {snapshots.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: '11px', textAlign: 'center', padding: '12px 0' }}>{t('compose.tplSnap.noSnapshots')}</div>}
                     {snapshots.map(snap => (
-                        <div key={snap.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: 'var(--surface)', fontSize: '11px' }}>
+                        <div key={snap.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', border: '1px solid var(--text-muted)', borderRadius: '4px', background: 'var(--surface)', fontSize: '11px', color: 'var(--text)' }}>
                             <div>
                                 <div style={{ fontWeight: 600 }}>{snap.name}</div>
                                 <div style={{ color: 'var(--text-muted)', fontSize: '10px' }}>{new Date(snap.created_at).toLocaleString()}</div>

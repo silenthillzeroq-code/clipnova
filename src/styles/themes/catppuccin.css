@@ -14,7 +14,7 @@
     --color-danger: #D20F39;
     --color-text-primary: #4C4F69;
     --color-text-secondary: #6C6F85;
-    --color-text-muted: #8C8FA1;
+    --color-text-muted: #6C6F85;
     --color-text-accent: #8839EF;
     --color-border: rgba(136, 57, 239, 0.12);
     --color-border-hover: rgba(136, 57, 239, 0.25);
@@ -49,7 +49,7 @@
     --color-danger: #E78284;
     --color-text-primary: #C6D0F5;
     --color-text-secondary: #838BA7;
-    --color-text-muted: #626880;
+    --color-text-muted: #8A90AA;
     --color-text-accent: #CA9EE6;
     --color-border: rgba(202, 158, 230, 0.1);
     --color-border-hover: rgba(202, 158, 230, 0.28);
@@ -84,7 +84,7 @@
     --color-danger: #ED8796;
     --color-text-primary: #CAD3F5;
     --color-text-secondary: #8087A2;
-    --color-text-muted: #5B6078;
+    --color-text-muted: #8A90A8;
     --color-text-accent: #C6A0F6;
     --color-border: rgba(198, 160, 246, 0.1);
     --color-border-hover: rgba(198, 160, 246, 0.28);
@@ -119,7 +119,7 @@
     --color-danger: #F38BA8;
     --color-text-primary: #CDD6F4;
     --color-text-secondary: #7F849C;
-    --color-text-muted: #585B70;
+    --color-text-muted: #8890A8;
     --color-text-accent: #CBA6F7;
     --color-border: rgba(203, 166, 247, 0.1);
     --color-border-hover: rgba(203, 166, 247, 0.28);

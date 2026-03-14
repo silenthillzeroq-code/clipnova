@@ -499,7 +499,7 @@
     margin-right: 5px;
     vertical-align: middle;
     border: 2px solid var(--text);
-    box-shadow: var(--brutal-shadow-sm);
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.2);
 }
 
 /* ── AI Badge ── */
@@ -904,7 +904,7 @@
     border-radius: 5px;
     object-fit: cover;
     border: 2px solid var(--text);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
 }
 
 /* ══ Image Edit View ══ */
@@ -923,7 +923,7 @@
     border-radius: 8px;
     object-fit: contain;
     border: 2px solid var(--text);
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
 }
 
 .qp-image-edit__loading {
@@ -1013,7 +1013,7 @@
 .qp {
     font-family: var(--font-display, 'Space Grotesk', sans-serif);
     backdrop-filter: none;
-    box-shadow: var(--brutal-shadow);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
     animation: qp-appear-terminal 0.12s ease-out;
 }
 

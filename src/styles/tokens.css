@@ -29,18 +29,58 @@
   --radius-xl: 0px;
   --radius-full: 0px;
 
-  /* === Fonts === */
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-ui: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  /* === Typography System — Terminal/IDE Monospace ===
+     6 categories: PRIMARY, SECONDARY, ACCENT, CODE, UI-LABELS, SYSTEM
+     RULE: No opacity on text. Differentiate via family/weight/size/spacing */
 
-  /* === Font Sizes === */
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-body: 14px;
-  --fs-preview: 15px;
-  --fs-heading: 18px;
+  /* ── PRIMARY (main content, clips, data) ── */
+  --font-primary: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --fw-primary: 400;
+  --fs-primary: 13px;
+  --ls-primary: 0;
+
+  /* ── SECONDARY (labels, timestamps, IDs, hints) ── */
+  --font-secondary: 'JetBrains Mono', 'Fira Code', monospace;
+  --fw-secondary: 300;
+  --fs-secondary: 11px;
+  --ls-secondary: 0.03em;
+
+  /* ── ACCENT (column headers, tabs, active elements) ── */
+  --font-accent: 'Cascadia Code', 'JetBrains Mono', monospace;
+  --fw-accent: 700;
+  --fs-accent: 11px;
+  --ls-accent: 0.08em;
+
+  /* ── CODE/SYNTAX (code clip content) ── */
+  --font-code: 'Fira Code', 'JetBrains Mono', monospace;
+  --fw-code: 400;
+  --fs-code: 12px;
+  --ls-code: 0;
+
+  /* ── UI-LABELS (badges, status indicators) ── */
+  --font-label: 'JetBrains Mono', monospace;
+  --fw-label: 800;
+  --fs-label: 10px;
+  --ls-label: 0.12em;
+
+  /* ── SYSTEM (statusbar, system messages) ── */
+  --font-system: 'Cascadia Code', 'Courier New', monospace;
+  --fw-system: 400;
+  --fs-system: 10px;
+  --ls-system: 0.05em;
+
+  /* Legacy aliases for compatibility */
+  --font-display: var(--font-accent);
+  --font-ui: var(--font-primary);
+  --font-mono: var(--font-primary);
+  --font-serif: var(--font-primary);
+
+  /* === Font Sizes (legacy compat) === */
+  --fs-xs: 10px;
+  --fs-sm: 11px;
+  --fs-body: 13px;
+  --fs-preview: 13px;
+  --fs-heading: 13px;
 
   /* === Z-Index Scale === */
   --z-base: 0;

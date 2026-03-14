@@ -109,7 +109,7 @@ export function SettingsSecurity() {
                                     placeholder={t('settings.pinPlaceholder')}
                                     value={pinInput}
                                     onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                    style={{ width: '70px', padding: '4px 8px', fontSize: '13px', textAlign: 'center', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg-base)', color: 'var(--color-text-primary)' }}
+                                    style={{ width: '70px', padding: '4px 8px', fontSize: '13px', textAlign: 'center', borderRadius: '6px', border: '1px solid var(--text)', background: 'var(--surface)', color: 'var(--text)' }}
                                 />
                                 <button className="settings-validate-btn" style={{ fontSize: '12px', padding: '4px 12px' }} onClick={() => {
                                     if (/^\d{4}$/.test(pinInput)) {
@@ -129,7 +129,7 @@ export function SettingsSecurity() {
                         <span className="settings-row__hint">{t('settings.autoClearClipboardDesc')}</span>
                     </div>
                     <div className="settings-row__action">
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>✅ {t('settings.active')}</span>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>✅ {t('settings.active')}</span>
                     </div>
                 </div>
 
@@ -164,7 +164,7 @@ export function SettingsSecurity() {
                         <span className="settings-row__hint">{t('settings.apiKeyEncryptionDesc')}</span>
                     </div>
                     <div className="settings-row__action">
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>✅ {t('settings.active')}</span>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>✅ {t('settings.active')}</span>
                     </div>
                 </div>
 
@@ -264,7 +264,7 @@ export function SettingsSecurity() {
                         <span className="settings-row__hint">{t('settings.keychainIntegrationDesc')}</span>
                     </div>
                     <div className="settings-row__action">
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>🔐 {t('settings.keychainActive')}</span>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>🔐 {t('settings.keychainActive')}</span>
                     </div>
                 </div>
             </section>

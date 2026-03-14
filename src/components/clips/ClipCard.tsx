@@ -474,7 +474,7 @@ export const ClipCard = memo(function ClipCard({ clip, searchQuery }: ClipCardPr
                                     style={{ imageRendering: 'pixelated' }}
                                 />
                             ) : (
-                                <div style={{ width: 280, height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)' }}>Генерация...</div>
+                                <div style={{ width: 280, height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>Генерация...</div>
                             )}
                             <p className="qr-modal__text">{truncate(clip.content, 100)}</p>
                         </div>

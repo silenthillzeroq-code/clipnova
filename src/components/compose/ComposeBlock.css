@@ -1,0 +1,614 @@
+/* ComposeBlock.css */
+@layer components {
+
+  .cn-compose-block {
+    position: absolute;
+    cursor: grab;
+    user-select: none;
+    z-index: 1;
+  }
+
+  .cn-compose-block:active {
+    cursor: grabbing;
+  }
+
+  /* ── Visual wrapper ─────────────────────── */
+
+  .cn-compose-block-visual {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    background: var(--bg-panel);
+    color: var(--text-main);
+    border: var(--border-width) solid var(--border);
+    min-width: 160px;
+    min-height: 44px;
+    overflow: hidden;
+    transform: translate(0, 0);
+    box-shadow: none;
+    height: 100%;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  /* Hover: animate visual layer */
+  .cn-compose-block:hover .cn-compose-block-visual {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+  }
+
+  /* Selected: locked in hover + accent border */
+  .cn-compose-block--selected .cn-compose-block-visual {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--accent-1);
+    border-color: var(--accent-1);
+  }
+
+  /* Connect-from state: pulsing accent */
+  .cn-compose-block--connect-from .cn-compose-block-visual {
+    border-color: var(--accent-2);
+    box-shadow: 4px 4px 0px 0px var(--accent-2);
+    transform: translate(-2px, -2px);
+  }
+
+  /* ── List mode ──────────────────────────── */
+
+  .cn-compose-block--list {
+    position: relative;
+    cursor: default;
+  }
+
+  .cn-compose-block--list:active {
+    cursor: default;
+  }
+
+  .cn-compose-block--list .cn-compose-block-visual {
+    min-height: 44px;
+    height: auto;
+  }
+
+  /* ── Heading block ──────────────────────── */
+
+  .cn-compose-block--heading .cn-compose-block-visual {
+    border-left: 4px solid var(--accent-1);
+  }
+
+  /* ── Separator block ────────────────────── */
+
+  .cn-compose-block--separator .cn-compose-block-visual {
+    min-height: 24px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .cn-compose-block--separator:hover .cn-compose-block-visual {
+    box-shadow: none;
+    transform: none;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+  }
+
+  .cn-compose-block--separator.cn-compose-block--selected .cn-compose-block-visual {
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--accent-1);
+    box-shadow: none;
+    transform: none;
+  }
+
+  .cn-compose-block__separator-line {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+  }
+
+  /* ── Block header ───────────────────────── */
+
+  .cn-compose-block__header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .cn-compose-block__grip {
+    cursor: grab;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    opacity: 0.5;
+    transition: opacity var(--t-snap);
+  }
+
+  .cn-compose-block:hover .cn-compose-block__grip {
+    opacity: 1;
+  }
+
+  .cn-compose-block__type-icon {
+    color: var(--accent-1);
+    flex-shrink: 0;
+  }
+
+  .cn-compose-block__type-badge {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .cn-compose-block__header-spacer {
+    flex: 1;
+  }
+
+  .cn-compose-block__delete-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    transition: color var(--t-snap);
+    padding: 0;
+    opacity: 0;
+    flex-shrink: 0;
+  }
+
+  .cn-compose-block:hover .cn-compose-block__delete-btn {
+    opacity: 1;
+  }
+
+  .cn-compose-block__delete-btn:hover {
+    color: var(--danger);
+  }
+
+  /* ── Block content ──────────────────────── */
+
+  .cn-compose-block__content {
+    flex: 1;
+    overflow: hidden;
+    min-height: 20px;
+  }
+
+  .cn-compose-block__text {
+    font-family: var(--font-content);
+    font-weight: 500;
+    font-size: var(--fs-body);
+    line-height: 1.45;
+    color: var(--text-main);
+    display: -webkit-box;
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .cn-compose-block__content--code .cn-compose-block__text {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .cn-compose-block__content--heading .cn-compose-block__text {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  /* ── Block editor (textarea) ────────────── */
+
+  .cn-compose-block__editor {
+    width: 100%;
+    height: 100%;
+    min-height: 60px;
+    resize: none;
+    border: none;
+    outline: none;
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-content);
+    font-weight: 500;
+    font-size: var(--fs-body);
+    line-height: 1.45;
+    padding: 4px 6px;
+    caret-color: var(--accent-1);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .cn-compose-block__content--code .cn-compose-block__editor {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+  }
+
+  .cn-compose-block__content--heading .cn-compose-block__editor {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+  }
+
+  /* ── Resize handle ──────────────────────── */
+
+  .cn-compose-block__resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity var(--t-snap);
+  }
+
+  .cn-compose-block__resize-handle::before {
+    content: '';
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--accent-1);
+    border-bottom: 2px solid var(--accent-1);
+  }
+
+  .cn-compose-block:hover .cn-compose-block__resize-handle,
+  .cn-compose-block--selected .cn-compose-block__resize-handle {
+    opacity: 1;
+  }
+
+  /* ── Image block ─────────────────────────── */
+
+  .cn-compose-block__content--image {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .cn-compose-block__image {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 300px;
+    object-fit: cover;
+  }
+
+  /* ── Status indicator ─────────────────────── */
+
+  .cn-compose-block__status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    opacity: 0.5;
+    flex-shrink: 0;
+    margin-left: 2px;
+  }
+
+  .cn-compose-block__status-dot--linked {
+    background: var(--accent-1);
+    opacity: 1;
+    box-shadow: 0 0 4px var(--accent-1);
+  }
+
+  .cn-compose-block__status-dot--modified {
+    background: var(--accent-2);
+    opacity: 1;
+  }
+
+  /* ── Source tracking badge ────────────────── */
+
+  .cn-compose-block__source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px;
+    background: color-mix(in srgb, var(--accent-1) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-1) 30%, transparent);
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--accent-1);
+    letter-spacing: 0.05em;
+    margin-left: 2px;
+    flex-shrink: 0;
+    position: relative;
+    cursor: pointer;
+  }
+
+  /* ── Side card popup ─────────────────────────── */
+
+  .cn-compose-block__side-card {
+    position: absolute;
+    top: 110%;
+    left: 0;
+    width: 180px;
+    padding: 8px 10px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--accent-1);
+    box-shadow: 4px 4px 0 var(--border);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    animation: cn-side-card-in 0.15s ease;
+  }
+
+  .cn-compose-block__side-card-title {
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--accent-1);
+    letter-spacing: 0.1em;
+  }
+
+  .cn-compose-block__side-card-id {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  .cn-compose-block__side-card-content {
+    font-size: 10px;
+    color: var(--text-secondary);
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  @keyframes cn-side-card-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Equation block (KaTeX) ──────────────────── */
+
+  .cn-compose-block__equation {
+    text-align: center;
+    padding: 8px 4px;
+    overflow-x: auto;
+    font-size: 1.1em;
+  }
+
+  .cn-compose-block__equation .katex {
+    color: var(--text-main);
+  }
+
+  /* ── Chart block (SVG) ───────────────────────── */
+
+  .cn-compose-block__chart {
+    width: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  /* ── Code block ───────────────────────────── */
+
+  .cn-compose-block__content--code {
+    padding: 0;
+    background: var(--bg-main);
+  }
+
+  .cn-compose-block__code-wrap {
+    position: relative;
+    width: 100%;
+  }
+
+  .cn-compose-block__code-lang {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    padding: 1px 6px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    z-index: 1;
+  }
+
+  .cn-compose-block__code-pre {
+    margin: 0;
+    padding: 8px 10px;
+    font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  /* ── Callout block ────────────────────────── */
+
+  .cn-compose-block__content--callout {
+    padding: 0;
+  }
+
+  .cn-compose-block__callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--accent-1);
+    background: color-mix(in srgb, var(--accent-1) 8%, var(--bg-panel));
+  }
+
+  .cn-compose-block__callout--info { border-left-color: #3b82f6; }
+  .cn-compose-block__callout--warning { border-left-color: #f59e0b; }
+  .cn-compose-block__callout--tip { border-left-color: #10b981; }
+  .cn-compose-block__callout--note { border-left-color: #8b5cf6; }
+  .cn-compose-block__callout--error { border-left-color: #ef4444; }
+
+  .cn-compose-block__callout--info { background: color-mix(in srgb, #3b82f6 8%, var(--bg-panel)); }
+  .cn-compose-block__callout--warning { background: color-mix(in srgb, #f59e0b 8%, var(--bg-panel)); }
+  .cn-compose-block__callout--tip { background: color-mix(in srgb, #10b981 8%, var(--bg-panel)); }
+  .cn-compose-block__callout--note { background: color-mix(in srgb, #8b5cf6 8%, var(--bg-panel)); }
+  .cn-compose-block__callout--error { background: color-mix(in srgb, #ef4444 8%, var(--bg-panel)); }
+
+  .cn-compose-block__callout-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .cn-compose-block__callout--info .cn-compose-block__callout-icon { color: #3b82f6; }
+  .cn-compose-block__callout--warning .cn-compose-block__callout-icon { color: #f59e0b; }
+  .cn-compose-block__callout--tip .cn-compose-block__callout-icon { color: #10b981; }
+  .cn-compose-block__callout--note .cn-compose-block__callout-icon { color: #8b5cf6; }
+  .cn-compose-block__callout--error .cn-compose-block__callout-icon { color: #ef4444; }
+
+  .cn-compose-block__callout-type {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .cn-compose-block__callout-text {
+    width: 100%;
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--text-main);
+  }
+
+  /* ── Link block ───────────────────────────── */
+
+  .cn-compose-block__content--link {
+    padding: 0;
+  }
+
+  .cn-compose-block__link-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .cn-compose-block__link-img {
+    width: 100%;
+    height: 80px;
+    object-fit: cover;
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .cn-compose-block__link-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 10px;
+  }
+
+  .cn-compose-block__link-title {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .cn-compose-block__link-desc {
+    font-size: 10px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .cn-compose-block__link-url {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9px;
+    color: var(--accent-1);
+    font-family: var(--font-data);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-compose-block__link-url img {
+    border-radius: 1px;
+    flex-shrink: 0;
+  }
+
+  .cn-compose-block__link-raw {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: var(--fs-label);
+    color: var(--accent-1);
+    word-break: break-all;
+  }
+
+  /* ── Table block ──────────────────────────── */
+
+  .cn-compose-block__content--table {
+    padding: 0;
+    overflow: auto;
+  }
+
+  .cn-compose-block__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+    font-family: var(--font-data);
+  }
+
+  .cn-compose-block__table th,
+  .cn-compose-block__table td {
+    padding: 4px 8px;
+    border: var(--border-width) solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .cn-compose-block__table th {
+    background: var(--bg-main);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  .cn-compose-block__table td {
+    color: var(--text-main);
+  }
+
+  .cn-compose-block__table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--bg-main) 30%, var(--bg-panel));
+  }
+
+}

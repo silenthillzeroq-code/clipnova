@@ -1,0 +1,327 @@
+/* SettingsView.css */
+@layer components {
+
+  .cn-settings {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ── Header ──────────────────────────────── */
+
+  .cn-settings__header {
+    padding: 8px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .cn-settings__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+  }
+
+  /* ── Tab bar ─────────────────────────────── */
+
+  .cn-settings__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+  }
+
+  .cn-settings__tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 6px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition:
+      color var(--t-snap),
+      border-color var(--t-snap),
+      background var(--t-snap);
+    white-space: nowrap;
+  }
+
+  .cn-settings__tab:hover {
+    color: var(--text-main);
+    background: var(--bg-panel);
+  }
+
+  .cn-settings__tab--active {
+    color: var(--accent-1);
+    border-bottom-color: var(--accent-1);
+    background: var(--bg-panel);
+  }
+
+  /* ── Tab content ─────────────────────────── */
+
+  .cn-settings__content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* ── Shared settings form elements ───────── */
+
+  .cn-settings__group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cn-settings__group-title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-muted);
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  .cn-settings__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cn-settings__label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+
+  .cn-settings__input {
+    height: 28px;
+    padding: 0 8px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    background: var(--bg-editor);
+    border: var(--border-width) solid var(--border);
+    outline: none;
+    flex: 1;
+    min-width: 0;
+    border-radius: 0;
+  }
+
+  .cn-settings__input:focus {
+    border-color: var(--accent-1);
+  }
+
+  .cn-settings__input--full {
+    width: 100%;
+  }
+
+  .cn-settings__select {
+    height: 28px;
+    padding: 0 8px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    background: var(--bg-editor);
+    border: var(--border-width) solid var(--border);
+    outline: none;
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .cn-settings__select:focus {
+    border-color: var(--accent-1);
+  }
+
+  .cn-settings__btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-settings__btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-settings__btn--danger:hover {
+    box-shadow: 4px 4px 0px 0px var(--danger);
+    background: var(--danger);
+  }
+
+  .cn-settings__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 22px;
+    border: 2px solid var(--border);
+    background: var(--bg-editor);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-settings__toggle--on {
+    background: var(--accent-1);
+    border-color: var(--accent-1);
+  }
+
+  .cn-settings__toggle-dot {
+    width: 12px;
+    height: 12px;
+    background: var(--text-main);
+    transition: transform var(--t-snap);
+  }
+
+  .cn-settings__toggle--on .cn-settings__toggle-dot {
+    transform: translateX(8px);
+    background: var(--bg-panel);
+  }
+
+  /* ── Theme grid ──────────────────────────── */
+
+  .cn-settings__theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 6px;
+  }
+
+  .cn-settings__theme-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+    cursor: pointer;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-settings__theme-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+  }
+
+  .cn-settings__theme-card--active {
+    border-color: var(--accent-1);
+    border-width: 3px;
+    box-shadow: 4px 4px 0px 0px var(--accent-1);
+    transform: translate(-2px, -2px);
+    background: var(--accent-1);
+  }
+
+  .cn-settings__theme-card--active .cn-settings__theme-name {
+    color: var(--accent-1-text);
+  }
+
+  .cn-settings__theme-preview {
+    width: 100%;
+    height: 24px;
+    display: flex;
+    gap: 2px;
+  }
+
+  .cn-settings__theme-preview-swatch {
+    flex: 1;
+    height: 100%;
+  }
+
+  .cn-settings__theme-name {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* ── Status badges ───────────────────────── */
+
+  .cn-settings__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border: 2px solid var(--accent-1);
+    color: var(--accent-1);
+  }
+
+  .cn-settings__badge--danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  /* ── App list ────────────────────────────── */
+
+  .cn-settings__app-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cn-settings__app-name {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+  }
+
+}

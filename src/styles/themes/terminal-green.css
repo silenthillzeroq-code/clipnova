@@ -1,0 +1,20 @@
+/* terminal-green — VT100 CRT 1982 */
+[data-theme="terminal-green"] {
+  --bg-main:       #000000;
+  --bg-panel:      #001400;
+  --bg-editor:     #001a00;
+  --border:        #00ff41;
+  --text-main:     #00ff41;
+  --text-muted:    #007a1f;
+  --text-invert:   #000000;
+  --accent-1:      #00ff41;
+  --accent-2:      #ff4100;
+  --accent-3:      #ffee00;
+  --accent-4:      #00ffcc;
+  --accent-1-text: #000000;
+  --accent-2-text: #000000;
+  --accent-3-text: #000000;
+  --accent-4-text: #000000;
+  --danger:        #ff2200;
+  --success:       #00ff41;
+}

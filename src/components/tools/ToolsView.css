@@ -1,0 +1,91 @@
+/* ToolsView.css */
+@layer components {
+
+  .cn-tools-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .cn-tools-view__main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── History strip ───────────────────────── */
+
+  .cn-tools-view__history {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    background: var(--bg-main);
+    border-top: var(--border-width) solid var(--border);
+    overflow-x: auto;
+    min-height: 32px;
+  }
+
+  .cn-tools-view__history-label {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .cn-tools-view__history-items {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  .cn-tools-view__history-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+    max-width: 200px;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-tools-view__history-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-tools-view__history-tool {
+    font-family: var(--font-ui);
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-1);
+    flex-shrink: 0;
+  }
+
+  .cn-tools-view__history-item:hover .cn-tools-view__history-tool {
+    color: var(--accent-1-text);
+  }
+
+  .cn-tools-view__history-val {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-tools-view__history-item:hover .cn-tools-view__history-val {
+    color: var(--accent-1-text);
+  }
+
+}

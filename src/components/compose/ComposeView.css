@@ -1,0 +1,51 @@
+/* ComposeView.css */
+@layer components {
+
+  .cn-compose-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ── Workspace: canvas + preview ────────── */
+
+  .cn-compose-view__workspace {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .cn-compose-view__canvas-area {
+    flex: 1;
+    min-width: 300px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .cn-compose-view__preview-area {
+    position: relative;
+    min-width: 200px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  /* ── Resize handle ──────────────────────── */
+
+  .cn-compose-view__resize-handle {
+    position: absolute;
+    left: -3px;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 10;
+    transition: background var(--t-snap);
+  }
+
+  .cn-compose-view__resize-handle:hover {
+    background: var(--accent-1);
+    opacity: 0.4;
+  }
+
+}

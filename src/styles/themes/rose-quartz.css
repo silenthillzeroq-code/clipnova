@@ -1,0 +1,20 @@
+/* rose-quartz — Розовый кварц */
+[data-theme="rose-quartz"] {
+  --bg-main:       #f0d8dc;
+  --bg-panel:      #f8e4e8;
+  --bg-editor:     #fff0f2;
+  --border:        #1a0810;
+  --text-main:     #1a0810;
+  --text-muted:    #886677;
+  --text-invert:   #fff0f2;
+  --accent-1:      #cc2255;
+  --accent-2:      #882244;
+  --accent-3:      #cc6600;
+  --accent-4:      #446622;
+  --accent-1-text: #fff0f2;
+  --accent-2-text: #fff0f2;
+  --accent-3-text: #fff0f2;
+  --accent-4-text: #fff0f2;
+  --danger:        #cc0033;
+  --success:       #226633;
+}

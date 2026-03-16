@@ -1,36 +1,20 @@
-/* Synthwave — Neon magenta/cyan retro gradient theme */
-:root[data-theme="synthwave"] {
-    --color-bg-base: #120024;
-    --color-bg-elevated: #1A0038;
-    --color-bg-glass: rgba(18, 0, 36, 0.8);
-    --color-bg-overlay: rgba(18, 0, 36, 0.85);
-    --color-bg-card-hover: rgba(26, 0, 56, 0.8);
-
-    --color-primary: #FF00FF;
-    --color-primary-dim: rgba(255, 0, 255, 0.15);
-    --color-secondary: #00FFFF;
-    --color-secondary-dim: rgba(0, 255, 255, 0.15);
-    --color-success: #00FF88;
-    --color-warning: #FFD700;
-    --color-danger: #FF3366;
-
-    --color-text-primary: #F0E0FF;
-    --color-text-secondary: #CC99FF;
-    --color-text-muted: #A06CC0;
-    --color-text-accent: #FF00FF;
-
-    --color-border: rgba(255, 0, 255, 0.12);
-    --color-border-hover: rgba(255, 0, 255, 0.3);
-    --color-border-focus: rgba(255, 0, 255, 0.5);
-
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 20px rgba(255, 0, 255, 0.2);
-
-    --badge-text: #120024;
-    --badge-image: #00FFFF;
-    --badge-link: #00FF88;
-    --badge-code: #FFD700;
-    --badge-file: #FF00FF;
-
-    color-scheme: dark;
+/* synthwave — 80-е неоновый закат */
+[data-theme="synthwave"] {
+  --bg-main:       #0d0015;
+  --bg-panel:      #150025;
+  --bg-editor:     #1a0030;
+  --border:        #ff71ce;
+  --text-main:     #fffbfe;
+  --text-muted:    #7a4a8a;
+  --text-invert:   #0d0015;
+  --accent-1:      #ff71ce;
+  --accent-2:      #01cdfe;
+  --accent-3:      #05ffa1;
+  --accent-4:      #b967ff;
+  --accent-1-text: #0d0015;
+  --accent-2-text: #0d0015;
+  --accent-3-text: #0d0015;
+  --accent-4-text: #0d0015;
+  --danger:        #ff2d55;
+  --success:       #05ffa1;
 }

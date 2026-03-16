@@ -1,0 +1,20 @@
+/* sepia — Старая фотография */
+[data-theme="sepia"] {
+  --bg-main:       #c8a870;
+  --bg-panel:      #d4b88a;
+  --bg-editor:     #e0c89a;
+  --border:        #2a1a08;
+  --text-main:     #2a1a08;
+  --text-muted:    #8a6a40;
+  --text-invert:   #e0c89a;
+  --accent-1:      #6a3010;
+  --accent-2:      #aa4400;
+  --accent-3:      #886600;
+  --accent-4:      #2a5522;
+  --accent-1-text: #e0c89a;
+  --accent-2-text: #e0c89a;
+  --accent-3-text: #e0c89a;
+  --accent-4-text: #e0c89a;
+  --danger:        #aa2200;
+  --success:       #2a5522;
+}

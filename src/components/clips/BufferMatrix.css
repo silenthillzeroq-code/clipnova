@@ -1,0 +1,341 @@
+/* BufferMatrix.css */
+@layer components {
+
+  .cn-buffer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .cn-buffer__masonry {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    gap: var(--card-gap);
+    padding: var(--card-gap);
+    background: var(--bg-main);
+    align-items: flex-start;
+  }
+
+  .cn-buffer__masonry-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--card-gap);
+    min-width: 0;
+  }
+
+  /* ── Card size modifiers (applied via inline gridColumn/gridRow) ── */
+
+  /* ── List Mode ──────────────────────────────── */
+
+  .cn-buffer__list {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cn-buffer__list-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 12px;
+    border-bottom: 2px solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer__list-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer__list-item:hover *:not(.cn-buffer__list-actions *) {
+    color: var(--accent-1-text) !important;
+  }
+
+  .cn-buffer__list-item--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer__list-item--active *:not(.cn-buffer__list-actions *) {
+    color: var(--accent-1-text) !important;
+  }
+
+  .cn-buffer__list-badge {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 1px 5px;
+    border: 2px solid currentColor;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cn-buffer__list-content {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+  .cn-buffer__list-source {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cn-buffer__list-time {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cn-buffer__list-status {
+    width: 8px;
+    height: 8px;
+    border-radius: 50% !important;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .cn-buffer__list-status--pinned { background: var(--accent-3); }
+  .cn-buffer__list-status--private { background: var(--accent-2); }
+  .cn-buffer__list-status--favorite { background: var(--accent-1); }
+
+  /* ── List Thumbnail ────────────────────────── */
+
+  .cn-buffer__list-thumb {
+    width: 36px;
+    height: 36px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1.5px solid var(--border);
+  }
+
+  .cn-buffer__list-thumb-placeholder {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    background: var(--bg-main);
+    border: 1.5px solid var(--border);
+  }
+
+  /* ── List Action Buttons ────────────────────── */
+
+  .cn-buffer__list-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity var(--t-snap);
+  }
+
+  .cn-buffer__list-item:hover .cn-buffer__list-actions {
+    opacity: 1;
+  }
+
+  .cn-buffer__list-action-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-buffer__list-action-btn svg {
+    stroke: var(--text-muted);
+  }
+
+  .cn-buffer__list-item:hover .cn-buffer__list-action-btn svg,
+  .cn-buffer__list-item--active .cn-buffer__list-action-btn svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-buffer__list-action-btn:hover {
+    background: var(--bg-panel);
+    border-color: var(--border);
+  }
+
+  .cn-buffer__list-action-btn:hover svg {
+    stroke: var(--text-main) !important;
+  }
+
+  .cn-buffer__list-action-btn--active svg {
+    stroke: var(--accent-1) !important;
+  }
+
+  .cn-buffer__list-action-btn--danger:hover {
+    background: #d32f2f !important;
+  }
+
+  .cn-buffer__list-action-btn--danger:hover svg {
+    stroke: #fff !important;
+  }
+
+  /* ── Bottom Actions Bar ─────────────────────── */
+
+  .cn-buffer__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-top: var(--border-width) solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .cn-buffer__action-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer__action-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer__action-btn:hover svg {
+    color: var(--accent-1-text);
+    stroke: var(--accent-1-text);
+  }
+
+  /* ── Load More ──────────────────────────────── */
+
+  .cn-buffer__load-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+
+  .cn-buffer__load-more-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border: var(--border-width) solid var(--border);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-buffer__load-more-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  /* ── Empty State ────────────────────────────── */
+
+  .cn-buffer__empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+  /* ── Add to Canvas bar (Compose mode) ──────── */
+
+  .cn-buffer__add-to-canvas {
+    padding: 8px;
+    background: var(--bg-panel);
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .cn-buffer__add-to-canvas-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+    border: var(--border-width) solid var(--accent-1-text);
+    cursor: pointer;
+    transition: transform var(--t-snap), box-shadow var(--t-snap);
+  }
+
+  .cn-buffer__add-to-canvas-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--border);
+  }
+
+  /* ── List item selected (compose) ──────────── */
+
+  .cn-buffer__list-item--selected {
+    background: var(--accent-1) !important;
+    color: var(--accent-1-text) !important;
+    border-left: 3px solid var(--accent-1-text);
+    transform: translateX(2px);
+    box-shadow: -3px 0 0 var(--accent-1-text), 4px 4px 0 var(--border);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .cn-buffer__list-item--selected .cn-buffer__list-badge,
+  .cn-buffer__list-item--selected .cn-buffer__list-time,
+  .cn-buffer__list-item--selected .cn-buffer__list-id {
+    color: var(--accent-1-text) !important;
+    opacity: 0.85;
+  }
+
+}

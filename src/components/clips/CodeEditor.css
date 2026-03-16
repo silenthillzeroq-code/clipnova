@@ -1,0 +1,57 @@
+/* CodeEditor.css */
+@layer components {
+
+  .cn-code-editor {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 2px solid var(--border);
+    font-family: var(--font-data);
+  }
+
+  .cn-code-editor .cm-editor {
+    flex: 1;
+    overflow: auto;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+  .cn-code-editor .cm-editor.cm-focused {
+    outline: none;
+  }
+
+  .cn-code-editor .cm-scroller {
+    overflow: auto;
+    font-family: var(--font-data) !important;
+  }
+
+  .cn-code-editor .cm-gutters {
+    background: var(--bg-main);
+    border-right: 2px solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+  }
+
+  .cn-code-editor .cm-activeLineGutter {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-code-editor .cm-activeLine {
+    background: color-mix(in srgb, var(--accent-1) 10%, transparent);
+  }
+
+  .cn-code-editor .cm-selectionBackground {
+    background: color-mix(in srgb, var(--accent-1) 30%, transparent) !important;
+  }
+
+  .cn-code-editor .cm-cursor {
+    border-left-color: var(--accent-1);
+  }
+
+  .cn-code-editor .cm-foldGutter span {
+    color: var(--text-muted);
+  }
+}

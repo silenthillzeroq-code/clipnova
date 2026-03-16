@@ -1,34 +1,20 @@
-/* Nord — cold blue-gray minimal */
-:root[data-theme="nord"] {
-    --color-bg-base: #2E3440;
-    --color-bg-elevated: #3B4252;
-    --color-bg-glass: rgba(59, 66, 82, 0.82);
-    --color-bg-overlay: rgba(46, 52, 64, 0.9);
-    --color-bg-card-hover: rgba(67, 76, 94, 0.8);
-    --color-primary: #88C0D0;
-    --color-primary-dim: rgba(136, 192, 208, 0.15);
-    --color-secondary: #81A1C1;
-    --color-secondary-dim: rgba(129, 161, 193, 0.15);
-    --color-success: #A3BE8C;
-    --color-warning: #EBCB8B;
-    --color-danger: #BF616A;
-    --color-text-primary: #ECEFF4;
-    --color-text-secondary: #8A94A6;
-    --color-text-muted: #8A9BB5;
-    --color-text-accent: #88C0D0;
-    --color-border: rgba(136, 192, 208, 0.1);
-    --color-border-hover: rgba(136, 192, 208, 0.25);
-    --color-border-focus: rgba(136, 192, 208, 0.5);
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
-    --shadow-glow: 0 0 20px rgba(136, 192, 208, 0.12);
-    --shadow-glow-lg: 0 0 40px rgba(136, 192, 208, 0.18);
-    --shadow-accent: 0 0 20px rgba(163, 190, 140, 0.15);
-    --blur-glass: blur(14px) saturate(1.3);
-    --blur-overlay: blur(22px) saturate(1.5);
-    --badge-text: #2E3440;
-    --badge-image: #B48EAD;
-    --badge-link: #A3BE8C;
-    --badge-code: #EBCB8B;
-    --badge-file: #81A1C1;
-    color-scheme: dark;
+/* nord — Скандинавский минимализм */
+[data-theme="nord"] {
+  --bg-main:       #242933;
+  --bg-panel:      #2e3440;
+  --bg-editor:     #3b4252;
+  --border:        #d8dee9;
+  --text-main:     #eceff4;
+  --text-muted:    #6b7a96;
+  --text-invert:   #242933;
+  --accent-1:      #81a1c1;
+  --accent-2:      #bf616a;
+  --accent-3:      #ebcb8b;
+  --accent-4:      #a3be8c;
+  --accent-1-text: #2e3440;
+  --accent-2-text: #eceff4;
+  --accent-3-text: #2e3440;
+  --accent-4-text: #2e3440;
+  --danger:        #bf616a;
+  --success:       #a3be8c;
 }

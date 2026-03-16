@@ -1,0 +1,48 @@
+/* ToolGrid.css */
+@layer components {
+
+  .cn-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 12px;
+    background: var(--bg-main);
+  }
+
+  .cn-tools-grid__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-tools-grid__btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-tools-grid__btn--active {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--accent-1);
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--accent-1);
+  }
+
+}

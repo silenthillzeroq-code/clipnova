@@ -1,0 +1,87 @@
+/* ConnectionPopup.css */
+@layer components {
+
+  .cn-conn-popup {
+    position: absolute;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 160px;
+    padding: 8px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 6px 6px 0px 0px var(--border);
+  }
+
+  .cn-conn-popup__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-ui);
+    text-transform: uppercase;
+    color: var(--text-main);
+    padding: 2px 4px;
+  }
+
+  .cn-conn-popup__divider {
+    height: 1px;
+    background: var(--border);
+  }
+
+  .cn-conn-popup__label {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    padding: 4px 4px 0;
+  }
+
+  .cn-conn-popup__btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 5px 8px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-conn-popup__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-conn-popup__btn--danger:hover {
+    background: var(--danger);
+    color: var(--text-invert);
+  }
+
+  .cn-conn-popup__btn--active {
+    background: var(--bg-editor);
+  }
+
+  /* ── Type indicators ────────────────────── */
+
+  .cn-conn-popup__type-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+  }
+
+  .cn-conn-popup__type-dot--flow { background: var(--accent-1); }
+  .cn-conn-popup__type-dot--related { background: var(--accent-2); }
+  .cn-conn-popup__type-dot--contains { background: var(--text-muted); }
+  .cn-conn-popup__type-dot--contradicts { background: var(--danger); }
+
+}

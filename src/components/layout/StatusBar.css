@@ -1,115 +1,169 @@
-.statusbar {
+/* StatusBar.css */
+@layer components {
+
+  .cn-statusbar {
+    height: var(--statusbar-height);
+    min-height: var(--statusbar-height);
+    background: var(--bg-panel);
+    border-top: var(--border-heavy) solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: var(--statusbar-height);
-    padding: 0 var(--space-4);
-    background: var(--bg);
-    border-top: 2px solid var(--text);
-    font-family: var(--font-system);
-    font-size: var(--fs-system);
-    font-weight: var(--fw-system);
-    letter-spacing: var(--ls-system);
-    text-transform: uppercase;
-    color: var(--text);
-    flex-shrink: 0;
-    z-index: var(--z-sticky);
-    user-select: none;
-}
-
-.statusbar__left,
-.statusbar__right {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.statusbar__label {
-    color: var(--accent);
-    font-family: var(--font-label);
-    font-weight: var(--fw-label);
+    padding: 0 12px;
+    font-family: var(--font-data);
     font-size: var(--fs-label);
-    letter-spacing: var(--ls-label);
-}
-
-.statusbar__term-btn {
-    font-family: var(--font-system);
-    font-size: var(--fs-system);
-    font-weight: var(--fw-system);
-    letter-spacing: inherit;
-    text-transform: inherit;
-    color: var(--accent);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 0;
-    transition: color var(--t-instant) ease-out;
-}
-
-.statusbar__term-btn:hover {
-    color: var(--text);
-}
-
-.statusbar__sep {
+    text-transform: uppercase;
     color: var(--text-muted);
-}
+    z-index: var(--z-topbar);
+    position: relative;
+  }
 
-.statusbar__dot {
-    width: 6px;
-    height: 6px;
-    background: var(--accent);
-    display: inline-block;
-    flex-shrink: 0;
-}
+  /* ── LEFT ZONE ──────────────────────────────── */
 
-.statusbar__dot--catching {
-    background: var(--accent);
-    animation: statusDotFlash 0.5s ease-out 3;
-}
-
-@keyframes statusDotFlash {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
-}
-
-.statusbar__sync {
+  .cn-statusbar__left {
     display: flex;
     align-items: center;
-    gap: var(--space-1\.5);
-    color: var(--text);
-}
+    gap: 4px;
+  }
 
-.statusbar__sync--catching {
-    color: var(--accent);
-}
+  /* ── CENTER ZONE ────────────────────────────── */
 
-.statusbar__caught {
-    color: var(--accent);
-    animation: caughtFlash 0.3s ease-out;
-}
-
-@keyframes caughtFlash {
-    from { opacity: 0; transform: translateY(2px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.statusbar__info {
-    color: var(--text);
-}
-
-.statusbar__theme-label {
-    color: var(--text);
-}
-
-.statusbar__theme-swatches {
+  .cn-statusbar__center {
     display: flex;
     align-items: center;
+    gap: 16px;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .cn-statusbar__metric {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .cn-statusbar__theme-swatch {
+    display: inline-flex;
     gap: 2px;
-}
+    align-items: center;
+  }
 
-.statusbar__swatch {
+  .cn-statusbar__theme-dot {
     width: 10px;
     height: 10px;
-    display: inline-block;
-    border: 2px solid var(--text);
+  }
+
+  /* ── RIGHT ZONE ─────────────────────────────── */
+
+  .cn-statusbar__right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ── StatusBar Button ───────────────────────── */
+
+  .cn-statusbar__btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 400;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-statusbar__btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-statusbar__btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  .cn-statusbar__btn--active {
+    color: var(--text-main);
+  }
+
+  /* ── Buffer Actions popup ──────────────────── */
+
+  .cn-statusbar__actions-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+  }
+
+  .cn-statusbar__actions-popup {
+    position: fixed;
+    bottom: calc(var(--statusbar-height) + 4px);
+    left: 12px;
+    z-index: 9999;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 4px -4px 0 var(--border);
+    padding: 8px 0;
+    min-width: 180px;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+  }
+
+  .cn-statusbar__actions-title {
+    padding: 4px 12px 6px;
+    color: var(--text-muted);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-size: var(--fs-label);
+  }
+
+  .cn-statusbar__actions-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+  }
+
+  .cn-statusbar__actions-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    color: var(--text-main);
+    background: transparent;
+    cursor: pointer;
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-statusbar__actions-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-statusbar__actions-btn--danger {
+    color: var(--danger);
+  }
+
+  .cn-statusbar__actions-btn--danger:hover {
+    background: var(--danger);
+    color: var(--text-invert);
+  }
+
 }

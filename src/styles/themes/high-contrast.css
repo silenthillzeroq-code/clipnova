@@ -1,0 +1,20 @@
+/* high-contrast — Максимальная доступность */
+[data-theme="high-contrast"] {
+  --bg-main:       #000000;
+  --bg-panel:      #000000;
+  --bg-editor:     #000000;
+  --border:        #ffffff;
+  --text-main:     #ffffff;
+  --text-muted:    #aaaaaa;
+  --text-invert:   #000000;
+  --accent-1:      #ffffff;
+  --accent-2:      #ffff00;
+  --accent-3:      #00ffff;
+  --accent-4:      #00ff00;
+  --accent-1-text: #000000;
+  --accent-2-text: #000000;
+  --accent-3-text: #000000;
+  --accent-4-text: #000000;
+  --danger:        #ff0000;
+  --success:       #00ff00;
+}

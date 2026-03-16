@@ -1,0 +1,20 @@
+/* blood-red — Агрессивный красный */
+[data-theme="blood-red"] {
+  --bg-main:       #0f0000;
+  --bg-panel:      #1a0000;
+  --bg-editor:     #220000;
+  --border:        #ff1a1a;
+  --text-main:     #ffcccc;
+  --text-muted:    #7a2020;
+  --text-invert:   #0f0000;
+  --accent-1:      #ff1a1a;
+  --accent-2:      #ff6600;
+  --accent-3:      #ffdd00;
+  --accent-4:      #cc00ff;
+  --accent-1-text: #0f0000;
+  --accent-2-text: #0f0000;
+  --accent-3-text: #0f0000;
+  --accent-4-text: #0f0000;
+  --danger:        #ff0000;
+  --success:       #00ff44;
+}

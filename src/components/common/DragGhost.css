@@ -1,0 +1,65 @@
+/* DragGhost.css */
+@layer components {
+
+  .cn-drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border: var(--border-width) solid var(--accent-1-text);
+    box-shadow: 4px 4px 0 var(--border);
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+    white-space: nowrap;
+    max-width: 260px;
+    overflow: hidden;
+    animation: cn-drag-ghost-appear 0.12s ease-out;
+  }
+
+  @keyframes cn-drag-ghost-appear {
+    from { opacity: 0; transform: translate(var(--x, 0), var(--y, 0)) scale(0.85); }
+    to   { opacity: 1; transform: translate(var(--x, 0), var(--y, 0)) scale(1); }
+  }
+
+  .cn-drag-ghost__badge {
+    padding: 1px 5px;
+    background: var(--accent-1-text);
+    color: var(--accent-1);
+    font-size: 9px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  .cn-drag-ghost__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 11px;
+  }
+
+  .cn-drag-ghost__count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--accent-1-text);
+    color: var(--accent-1);
+    font-size: 10px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+}

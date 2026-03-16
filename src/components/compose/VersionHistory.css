@@ -1,0 +1,297 @@
+/* VersionHistory.css — Timeline UI */
+@layer components {
+
+  .cn-vh-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 1000;
+    backdrop-filter: blur(2px);
+    animation: cn-fade-in 0.2s ease-out;
+  }
+
+  .cn-vh-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 320px;
+    background: var(--bg-panel);
+    border-left: var(--border-width) solid var(--border);
+    box-shadow: -4px 0 24px rgba(0, 0, 0, 0.2);
+    z-index: 1001;
+    display: flex;
+    flex-direction: column;
+    animation: cn-slide-left 0.2s ease-out;
+    font-family: var(--font-ui);
+  }
+
+  @keyframes cn-slide-left {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  @keyframes cn-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* ── Header ────────────────────────────────── */
+
+  .cn-vh-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+  }
+
+  .cn-vh-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-data);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: 0.1em;
+  }
+
+  .cn-vh-close {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: color var(--t-snap), background var(--t-snap);
+  }
+
+  .cn-vh-close:hover {
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+  }
+
+  /* ── Current State / Manual Save ────────────── */
+
+  .cn-vh-current {
+    padding: 16px;
+    border-bottom: var(--border-width) solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--bg-panel);
+  }
+
+  .cn-vh-current-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cn-vh-current-label {
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-main);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-vh-current-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .cn-vh-save-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--bg-main);
+    color: var(--text-main);
+    border: var(--border-width) solid var(--border);
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-vh-save-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  /* ── Timeline Container ─────────────────────── */
+
+  .cn-vh-timeline {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: var(--bg-main);
+  }
+
+  .cn-vh-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-align: center;
+  }
+
+  /* ── Timeline Node ──────────────────────────── */
+
+  .cn-vh-node {
+    display: flex;
+    gap: 16px;
+    position: relative;
+  }
+
+  /* Track / Lines */
+  .cn-vh-track {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 12px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .cn-vh-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 2px solid var(--bg-main);
+    box-shadow: 0 0 0 1px var(--border);
+    z-index: 2;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+
+  .cn-vh-dot--latest {
+    background: var(--accent-1);
+    box-shadow: 0 0 0 1px var(--accent-1);
+    box-shadow: 0 0 8px var(--accent-1);
+  }
+
+  .cn-vh-line {
+    position: absolute;
+    top: 16px;
+    bottom: -20px;
+    width: 2px;
+    background: var(--border);
+    z-index: 1;
+  }
+
+  /* Card */
+  .cn-vh-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    border-radius: 2px;
+    transition: border-color var(--t-snap);
+  }
+
+  .cn-vh-card:hover {
+    border-color: var(--accent-1);
+  }
+
+  .cn-vh-card-header {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cn-vh-card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-main);
+    font-weight: 600;
+    font-size: 13px;
+    word-break: break-word;
+  }
+
+  .cn-vh-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cn-vh-card-time {
+    font-family: var(--font-data);
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+  }
+
+  .cn-vh-card-details {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .cn-vh-card-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .cn-vh-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 8px;
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all var(--t-snap);
+  }
+
+  .cn-vh-btn:hover {
+    color: var(--text-main);
+    border-color: var(--text-secondary);
+  }
+
+  .cn-vh-btn--restore:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-vh-btn--delete:hover {
+    background: var(--danger);
+    color: var(--danger-text);
+    border-color: var(--danger);
+  }
+
+}

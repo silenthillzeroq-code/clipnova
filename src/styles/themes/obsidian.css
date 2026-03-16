@@ -1,34 +1,20 @@
-/* Obsidian — Pure black minimalist */
-:root[data-theme="obsidian"] {
-    --color-bg-base: #09090B;
-    --color-bg-elevated: #18181B;
-    --color-bg-glass: rgba(24, 24, 27, 0.8);
-    --color-bg-overlay: rgba(9, 9, 11, 0.85);
-    --color-bg-card-hover: rgba(24, 24, 27, 0.8);
-    --color-primary: #A1A1AA;
-    --color-primary-dim: rgba(161, 161, 170, 0.12);
-    --color-secondary: #52525B;
-    --color-secondary-dim: rgba(82, 82, 91, 0.15);
-    --color-success: #86EFAC;
-    --color-warning: #FDE68A;
-    --color-danger: #FCA5A5;
-    --color-text-primary: #FAFAFA;
-    --color-text-secondary: #A1A1AA;
-    --color-text-muted: #A1A1AA;
-    --color-text-accent: #E4E4E7;
-    --color-border: rgba(161, 161, 170, 0.1);
-    --color-border-hover: rgba(161, 161, 170, 0.25);
-    --color-border-focus: rgba(161, 161, 170, 0.5);
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.6);
-    --shadow-glow: 0 0 20px rgba(161, 161, 170, 0.1);
-    --shadow-glow-lg: 0 0 40px rgba(161, 161, 170, 0.15);
-    --shadow-accent: 0 0 20px rgba(82, 82, 91, 0.2);
-    --blur-glass: blur(12px) saturate(1.2);
-    --blur-overlay: blur(20px) saturate(1.5);
-    --badge-text: #09090B;
-    --badge-image: #FB7185;
-    --badge-link: #86EFAC;
-    --badge-code: #FDE68A;
-    --badge-file: #A78BFA;
-    color-scheme: dark;
+/* obsidian — Предельный минимализм */
+[data-theme="obsidian"] {
+  --bg-main:       #080808;
+  --bg-panel:      #0d0d0d;
+  --bg-editor:     #111111;
+  --border:        #ffffff;
+  --text-main:     #cccccc;
+  --text-muted:    #444444;
+  --text-invert:   #080808;
+  --accent-1:      #ffffff;
+  --accent-2:      #888888;
+  --accent-3:      #555555;
+  --accent-4:      #333333;
+  --accent-1-text: #080808;
+  --accent-2-text: #080808;
+  --accent-3-text: #ffffff;
+  --accent-4-text: #ffffff;
+  --danger:        #ff4444;
+  --success:       #44ff88;
 }

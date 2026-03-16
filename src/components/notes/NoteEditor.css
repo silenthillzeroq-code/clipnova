@@ -1,567 +1,963 @@
-/* ============================================
-   NoteEditor — Markdown Editor
-   ============================================ */
+/* NoteEditor.css — TipTap editor + toolbar + popups */
+@layer components {
 
-.note-editor {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    height: 100%;
-    overflow: hidden;
-    background: var(--bg);
-}
-
-.note-editor--focus {
-    position: fixed;
-    inset: 0;
-    z-index: 999;
-}
-
-/* ── Focus Mode Bar ── */
-
-.note-editor__focus-bar {
+  /* ── Header ── */
+  .cn-note-editor__header {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 6px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--text-muted);
-    opacity: 0.4;
-    transition: opacity 0.3s;
-    flex-shrink: 0;
-}
-
-.note-editor__focus-bar:hover {
-    opacity: 1;
-}
-
-.note-editor__focus-label {
-    font-family: var(--font-primary);
-    font-size: 9px;
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    color: var(--accent);
-    border: 1px solid var(--accent);
-    padding: 1px 6px;
-}
-
-.note-editor__focus-stats {
-    font-family: var(--font-primary);
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--text-muted);
-    letter-spacing: 0.04em;
-}
-
-.note-editor__focus-exit {
-    margin-left: auto;
-    background: none;
-    border: 1px solid var(--text-muted);
-    color: var(--text-muted);
-    font-family: var(--font-primary);
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    padding: 2px 8px;
-    cursor: pointer;
-    transition: all 80ms;
-}
-
-.note-editor__focus-exit:hover {
-    background: var(--text);
-    color: var(--bg);
-    border-color: var(--text);
-}
-
-/* ── Top Bar ── */
-
-.note-editor__topbar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 6px;
     padding: 6px 10px;
-    border-bottom: 2px solid var(--text);
-    background: var(--surface);
+    border-bottom: var(--border-width) solid var(--border);
+    min-height: 36px;
     flex-shrink: 0;
-}
+  }
 
-.note-editor__back {
+  .cn-note-editor__header-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cn-note-editor__header-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__back-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 28px;
     height: 28px;
-    background: none;
-    border: 2px solid var(--text);
-    color: var(--text);
-    cursor: pointer;
-    transition: all 80ms;
-    flex-shrink: 0;
-}
-
-.note-editor__back:hover {
-    background: var(--text);
-    color: var(--bg);
-}
-
-.note-editor__title-input {
-    flex: 1;
     background: transparent;
+    color: var(--text-muted);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-note-editor__back-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__title-input {
+    flex: 1;
+    min-width: 0;
     border: none;
     outline: none;
-    color: var(--text);
-    font-family: var(--font-primary);
-    font-size: 14px;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-condensed);
     font-weight: 800;
-    letter-spacing: 0.03em;
-    padding: 4px 8px;
-    min-width: 0;
-}
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+  }
 
-.note-editor__title-input::placeholder {
+  .cn-note-editor__title-input::placeholder {
     color: var(--text-muted);
-}
+  }
 
-.note-editor__topbar-actions {
+  /* Notes list popup trigger */
+  .cn-note-editor__popup-anchor {
+    position: relative;
+  }
+
+  .cn-note-editor__notes-btn {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+    padding: 0 7px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-note-editor__notes-btn:hover,
+  .cn-note-editor__notes-btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__notes-btn:hover svg,
+  .cn-note-editor__notes-btn--active svg {
+    stroke: var(--accent-1-text);
+  }
+
+  /* Notes popup */
+  .cn-note-editor__notes-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    width: 280px;
+    max-height: 350px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cn-note-editor__notes-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-bottom: 1.5px solid var(--border);
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    color: var(--text-muted);
+  }
+
+  .cn-note-editor__notes-popup-header button {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border: 1.5px solid var(--accent-1-text);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .cn-note-editor__notes-popup-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .cn-note-editor__notes-popup-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+    padding: 6px 8px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+    cursor: pointer;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    text-align: left;
+    transition: background var(--t-snap);
+  }
+
+  .cn-note-editor__notes-popup-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__notes-popup-item--active {
+    background: color-mix(in srgb, var(--accent-1) 20%, var(--bg-panel));
+    font-weight: 700;
+  }
+
+  /* Header action buttons */
+  .cn-note-editor__hdr-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-note-editor__hdr-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__hdr-btn--active {
+    color: var(--accent-1);
+  }
+
+  .cn-note-editor__hdr-btn--danger:hover {
+    background: #d32f2f;
+    color: #fff;
+    border-color: #b71c1c;
+  }
+
+  /* Insert selected clips */
+  .cn-note-editor__insert-btn {
     display: flex;
     align-items: center;
     gap: 4px;
-    flex-shrink: 0;
-}
-
-.note-editor__save-status {
-    font-family: var(--font-primary);
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    height: 24px;
+    padding: 0 8px;
+    background: #2e7d32;
+    color: #fff;
+    border: 1.5px solid #1b5e20;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
     text-transform: uppercase;
-    color: var(--accent);
-    padding: 2px 6px;
-    border: 1px solid var(--accent);
-    opacity: 0.7;
-}
+    box-shadow: 2px 2px 0 var(--border);
+  }
 
-.note-editor__save-status--unsaved {
-    color: var(--danger, #ff4444);
-    border-color: var(--danger, #ff4444);
-    opacity: 1;
-    animation: pulse-unsaved 1.5s ease-in-out infinite;
-}
+  .cn-note-editor__insert-btn:hover {
+    background: #388e3c;
+  }
 
-@keyframes pulse-unsaved {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-}
+  /* ── Toolbar ── */
+  .cn-note-editor__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding: 3px 8px;
+    background: var(--bg-panel);
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
 
-.note-editor__btn {
+  .cn-note-editor__tb {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    background: none;
-    border: 2px solid var(--text);
-    color: var(--text);
+    width: 26px;
+    height: 26px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid transparent;
     cursor: pointer;
-    transition: all 80ms;
-}
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
 
-.note-editor__btn:hover {
-    background: var(--text);
-    color: var(--bg);
-}
+  .cn-note-editor__tb:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
 
-/* ── Export Dropdown ── */
+  .cn-note-editor__tb:hover svg {
+    stroke: var(--accent-1-text);
+  }
 
-.note-editor__export-wrap {
-    position: relative;
-}
+  .cn-note-editor__tb--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
 
-.note-editor__export-dropdown {
+  .cn-note-editor__tb--active svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-note-editor__tb--wide {
+    width: auto;
+    padding: 0 6px;
+    gap: 3px;
+  }
+
+  .cn-note-editor__tb-sep {
+    width: 1.5px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 3px;
+    flex-shrink: 0;
+  }
+
+  /* ── Font picker popup ── */
+  .cn-note-editor__font-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    width: 240px;
+    max-height: 400px;
+    overflow-y: auto;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 200;
+  }
+
+  .cn-note-editor__font-category {
+    padding: 4px 0;
+  }
+
+  .cn-note-editor__font-category-label {
+    padding: 4px 8px 2px;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+  }
+
+  .cn-note-editor__font-item {
+    display: block;
+    width: 100%;
+    padding: 5px 12px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    text-align: left;
+    transition: background var(--t-snap);
+  }
+
+  .cn-note-editor__font-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__cyr-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 4px;
+    font-size: 9px;
+    font-family: var(--font-ui), sans-serif;
+    line-height: 14px;
+    border-radius: 3px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    opacity: 0.7;
+    vertical-align: middle;
+  }
+
+  /* ── Editor body ── */
+  .cn-note-editor__body {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .cn-note-editor__content {
+    height: 100%;
+  }
+
+  /* ── TipTap prose styling ── */
+  .cn-note-editor__content .tiptap {
+    outline: none;
+    padding: 16px;
+    min-height: 100%;
+    font-family: 'Inter', var(--font-data);
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text-main);
+  }
+
+  .cn-note-editor__content .tiptap > * + * {
+    margin-top: 0.6em;
+  }
+
+  .cn-note-editor__content .tiptap h1 {
+    font-family: var(--font-condensed);
+    font-size: 28px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--text-main);
+    border-bottom: 3px solid var(--accent-1);
+    padding-bottom: 4px;
+    margin-top: 1em;
+  }
+
+  .cn-note-editor__content .tiptap h2 {
+    font-family: var(--font-condensed);
+    font-size: 22px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    color: var(--text-main);
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 3px;
+    margin-top: 0.8em;
+  }
+
+  .cn-note-editor__content .tiptap h3 {
+    font-family: var(--font-condensed);
+    font-size: 17px;
+    font-weight: 700;
+    text-transform: uppercase;
+    line-height: 1.3;
+    color: var(--text-muted);
+    margin-top: 0.7em;
+  }
+
+  .cn-note-editor__content .tiptap p {
+    margin: 0;
+  }
+
+  .cn-note-editor__content .tiptap strong {
+    font-weight: 700;
+  }
+
+  .cn-note-editor__content .tiptap em {
+    font-style: italic;
+  }
+
+  .cn-note-editor__content .tiptap u {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .cn-note-editor__content .tiptap s {
+    text-decoration: line-through;
+  }
+
+  .cn-note-editor__content .tiptap mark {
+    background: color-mix(in srgb, var(--accent-1) 30%, transparent);
+    padding: 1px 2px;
+  }
+
+  .cn-note-editor__content .tiptap code {
+    background: color-mix(in srgb, var(--border) 30%, var(--bg-panel));
+    color: var(--accent-1);
+    font-family: var(--font-data);
+    font-size: 0.9em;
+    padding: 2px 5px;
+    border: 1px solid var(--border);
+  }
+
+  .cn-note-editor__content .tiptap pre {
+    background: color-mix(in srgb, var(--bg-main) 80%, #000);
+    padding: 12px 16px;
+    border: 2px solid var(--border);
+    overflow-x: auto;
+    font-family: var(--font-data);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .cn-note-editor__content .tiptap pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+    color: var(--text-main);
+  }
+
+  .cn-note-editor__content .tiptap blockquote {
+    border-left: 4px solid var(--accent-1);
+    padding: 4px 16px;
+    margin-left: 0;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .cn-note-editor__content .tiptap hr {
+    border: none;
+    border-top: 2px solid var(--border);
+    margin: 1em 0;
+  }
+
+  .cn-note-editor__content .tiptap ul,
+  .cn-note-editor__content .tiptap ol {
+    padding-left: 24px;
+  }
+
+  .cn-note-editor__content .tiptap li {
+    margin: 2px 0;
+  }
+
+  .cn-note-editor__content .tiptap li > p {
+    margin: 0;
+  }
+
+  /* Task list */
+  .cn-note-editor__content .tiptap ul[data-type="taskList"] {
+    list-style: none;
+    padding-left: 4px;
+  }
+
+  .cn-note-editor__content .tiptap ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .cn-note-editor__content .tiptap ul[data-type="taskList"] li label {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  .cn-note-editor__content .tiptap ul[data-type="taskList"] li[data-checked="true"] > div > p {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  /* Table */
+  .cn-note-editor__content .tiptap table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 8px 0;
+  }
+
+  .cn-note-editor__content .tiptap th,
+  .cn-note-editor__content .tiptap td {
+    border: 2px solid var(--border);
+    padding: 6px 10px;
+    text-align: left;
+    vertical-align: top;
+    min-width: 80px;
+  }
+
+  .cn-note-editor__content .tiptap th {
+    background: color-mix(in srgb, var(--accent-1) 15%, var(--bg-panel));
+    font-family: var(--font-condensed);
+    font-weight: 800;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__content .tiptap td {
+    background: var(--bg-panel);
+  }
+
+  .cn-note-editor__content .tiptap .selectedCell {
+    background: color-mix(in srgb, var(--accent-1) 20%, var(--bg-panel));
+  }
+
+  /* Image */
+  .cn-note-editor__content .tiptap img {
+    max-width: 100%;
+    height: auto;
+    border: 2px solid var(--border);
+    margin: 8px 0;
+  }
+
+  /* Placeholder */
+  .cn-note-editor__content .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: var(--text-muted);
+    pointer-events: none;
+    height: 0;
+    font-style: italic;
+  }
+
+  /* ── Footer ── */
+  .cn-note-editor__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 10px;
+    border-top: 1.5px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__word-count {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+  }
+
+  .cn-note-editor__save-status {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+  }
+
+  .cn-note-editor__save-status--saved {
+    color: #66bb6a;
+  }
+
+  .cn-note-editor__save-status--saving {
+    color: var(--accent-1);
+  }
+
+  .cn-note-editor__save-status--idle {
+    color: var(--text-muted);
+  }
+
+  /* ── Search & Replace bar ── */
+  .cn-note-editor__search-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 10px;
+    background: var(--bg-panel);
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__search-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .cn-note-editor__search-row svg {
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__search-input {
+    flex: 1;
+    min-width: 0;
+    height: 22px;
+    border: 1.5px solid var(--border);
+    outline: none;
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    padding: 0 6px;
+  }
+
+  .cn-note-editor__search-input:focus {
+    border-color: var(--accent-1);
+  }
+
+  .cn-note-editor__search-btn {
+    height: 22px;
+    padding: 0 8px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border: 1.5px solid var(--accent-1-text);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__search-btn:hover {
+    opacity: 0.9;
+  }
+
+  .cn-note-editor__search-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__search-close:hover {
+    background: #d32f2f;
+    color: #fff;
+    border-color: #b71c1c;
+  }
+
+  /* ── Color picker popup ── */
+  .cn-note-editor__color-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    padding: 8px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 200;
+  }
+
+  .cn-note-editor__color-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+  }
+
+  .cn-note-editor__color-swatch {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition: transform var(--t-snap);
+  }
+
+  .cn-note-editor__color-swatch:hover {
+    transform: scale(1.2);
+    border-color: var(--accent-1-text);
+    z-index: 1;
+  }
+
+  .cn-note-editor__color-reset {
+    width: 100%;
+    margin-top: 5px;
+    padding: 3px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__color-reset:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* ── Emoji picker popup ── */
+  .cn-note-editor__emoji-popup {
     position: absolute;
     top: 100%;
     right: 0;
     margin-top: 4px;
-    background: var(--surface);
-    border: 2px solid var(--text);
-    z-index: 100;
-    min-width: 160px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.note-editor__export-dropdown button {
-    display: block;
-    width: 100%;
-    text-align: left;
-    padding: 7px 12px;
-    background: none;
-    border: none;
-    border-bottom: 1px solid var(--text-muted);
-    color: var(--text);
-    font-family: var(--font-primary);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    transition: all 80ms;
-}
-
-.note-editor__export-dropdown button:last-child {
-    border-bottom: none;
-}
-
-.note-editor__export-dropdown button:hover {
-    background: var(--text);
-    color: var(--bg);
-}
-
-/* ── View Toggle ── */
-
-.note-editor__view-toggle {
-    display: flex;
-    border: 2px solid var(--text);
-    margin-left: 4px;
-}
-
-.note-editor__view-toggle button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 24px;
-    background: none;
-    border: none;
-    border-right: 1px solid var(--text);
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: all 80ms;
-}
-
-.note-editor__view-toggle button:last-child {
-    border-right: none;
-}
-
-.note-editor__view-toggle button:hover {
-    color: var(--text);
-    background: var(--surface);
-}
-
-.note-editor__view-toggle button.active {
-    background: var(--text);
-    color: var(--bg);
-}
-
-/* ── Toolbar ── */
-
-.note-editor__toolbar {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px 10px;
-    border-bottom: 2px solid var(--text);
-    background: var(--surface);
-    flex-shrink: 0;
-    overflow-x: auto;
-}
-
-.note-editor__tool-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 24px;
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: all 60ms;
-    flex-shrink: 0;
-}
-
-.note-editor__tool-btn:hover {
-    color: var(--text);
-    background: var(--accent-dim, rgba(255,255,255,0.06));
-}
-
-.note-editor__tool-sep {
-    width: 1px;
-    height: 16px;
-    background: var(--text-muted);
-    opacity: 0.3;
-    margin: 0 4px;
-    flex-shrink: 0;
-}
-
-/* ── Editor Body ── */
-
-.note-editor__body {
-    flex: 1;
-    display: flex;
-    overflow: hidden;
-    min-height: 0;
-}
-
-.note-editor__body--edit .note-editor__textarea {
-    flex: 1;
-}
-
-.note-editor__body--preview .note-editor__preview {
-    flex: 1;
-}
-
-.note-editor__body--split {
-    gap: 0;
-}
-
-.note-editor__body--split .note-editor__textarea {
-    flex: 1;
-    min-width: 0;
-    border-right: 2px solid var(--text);
-}
-
-.note-editor__body--split .note-editor__preview {
-    flex: 1;
-    min-width: 0;
-}
-
-.note-editor__textarea {
-    width: 100%;
-    height: 100%;
-    background: var(--bg);
-    border: none;
-    outline: none;
-    color: var(--text);
-    font-family: 'JetBrains Mono', 'Fira Code', 'Space Grotesk', monospace;
-    font-size: 13px;
-    line-height: 1.7;
-    padding: 16px 20px;
-    resize: none;
-    tab-size: 4;
+    width: 320px;
+    max-height: 350px;
     overflow-y: auto;
-    overflow-x: hidden;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-}
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 200;
+  }
 
-.note-editor__textarea::placeholder {
-    color: var(--text-muted);
-    font-style: italic;
-}
+  .cn-note-editor__emoji-category {
+    padding: 4px 0;
+  }
 
-.note-editor__preview {
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 16px 20px;
-    background: var(--bg);
-    word-break: break-word;
-    overflow-wrap: break-word;
-    min-width: 0;
-}
-
-/* ── Status Bar ── */
-
-.note-editor__statusbar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 4px 14px;
-    border-top: 2px solid var(--text);
-    background: var(--surface);
-    font-family: var(--font-primary);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-
-.note-editor__statusbar-right {
-    margin-left: auto;
-    opacity: 0.5;
-}
-
-/* ── Markdown Preview Styles ── */
-
-.markdown-body {
-    font-family: 'Space Grotesk', -apple-system, sans-serif;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--text);
-    word-break: break-word;
-    overflow-wrap: break-word;
-}
-
-.markdown-body h1 {
-    font-size: 22px;
+  .cn-note-editor__emoji-category-label {
+    padding: 4px 8px 2px;
+    font-family: var(--font-condensed);
     font-weight: 900;
-    letter-spacing: 0.02em;
-    border-bottom: 2px solid var(--text);
-    padding-bottom: 6px;
-    margin: 20px 0 12px;
-}
-
-.markdown-body h2 {
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    border-bottom: 1px solid var(--text-muted);
-    padding-bottom: 4px;
-    margin: 16px 0 10px;
-}
-
-.markdown-body h3 {
-    font-size: 14px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin: 14px 0 8px;
-}
-
-.markdown-body p {
-    margin: 8px 0;
-}
-
-.markdown-body a {
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 1px solid var(--accent);
-}
-
-.markdown-body a:hover {
-    opacity: 0.8;
-}
-
-.markdown-body strong {
-    font-weight: 800;
-    color: var(--text);
-}
-
-.markdown-body em {
-    font-style: italic;
-    opacity: 0.9;
-}
-
-.markdown-body code {
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 12px;
-    background: var(--surface);
-    border: 1px solid var(--text-muted);
-    padding: 1px 5px;
-    color: var(--accent);
-    word-break: break-all;
-}
-
-.markdown-body pre {
-    background: var(--surface);
-    border: 2px solid var(--text);
-    border-left: 4px solid var(--accent);
-    padding: 12px 16px;
-    overflow-x: auto;
-    max-width: 100%;
-    margin: 10px 0;
-}
-
-.markdown-body pre code {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--text);
-    font-size: 12px;
-    line-height: 1.6;
-    word-break: normal;
-}
-
-.markdown-body blockquote {
-    border-left: 4px solid var(--accent);
-    margin: 10px 0;
-    padding: 8px 16px;
-    background: var(--surface);
-    color: var(--text-muted);
-}
-
-.markdown-body ul, .markdown-body ol {
-    padding-left: 20px;
-    margin: 8px 0;
-}
-
-.markdown-body li {
-    margin: 4px 0;
-}
-
-.markdown-body input[type="checkbox"] {
-    margin-right: 6px;
-    accent-color: var(--accent);
-}
-
-.markdown-body hr {
-    border: none;
-    border-top: 2px solid var(--text);
-    margin: 16px 0;
-}
-
-.markdown-body table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 10px 0;
-    font-size: 12px;
-}
-
-.markdown-body th {
-    background: var(--surface);
-    border: 2px solid var(--text);
-    padding: 6px 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     font-size: 10px;
-    text-align: left;
-}
-
-.markdown-body td {
-    border: 1px solid var(--text-muted);
-    padding: 6px 10px;
-}
-
-.markdown-body img {
-    max-width: 100%;
-    border: 2px solid var(--text);
-}
-
-/* ── Mermaid Diagrams ── */
-
-.mermaid-block {
-    margin: 12px 0;
-    padding: 16px;
-    background: var(--surface);
-    border: 2px solid var(--text);
-    border-left: 4px solid var(--accent);
-    overflow-x: auto;
-    text-align: center;
-}
-
-.mermaid-block svg {
-    max-width: 100%;
-    height: auto;
-}
-
-.mermaid-block--error {
-    border-left-color: var(--danger, #ff4444);
-}
-
-.mermaid-block__label {
-    display: block;
-    font-family: var(--font-primary);
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    color: var(--danger, #ff4444);
-    margin-bottom: 8px;
-}
-
-.mermaid-block__source {
-    margin-top: 8px;
-    font-size: 11px;
+    text-transform: uppercase;
     color: var(--text-muted);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+  }
+
+  .cn-note-editor__emoji-grid {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 4px 6px;
+    gap: 1px;
+  }
+
+  .cn-note-editor__emoji-btn {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-size: 18px;
+    transition: background var(--t-snap);
+  }
+
+  .cn-note-editor__emoji-btn:hover {
+    background: var(--accent-1);
+    border-color: var(--accent-1-text);
+    transform: scale(1.15);
+  }
+
+  /* ── Slash command popup ── */
+  .cn-note-editor__slash-popup {
+    position: absolute;
+    width: 220px;
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 300;
+  }
+
+  .cn-note-editor__slash-group {
+    padding: 4px 8px 2px;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+  }
+
+  .cn-note-editor__slash-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
     text-align: left;
+    transition: background var(--t-snap);
+  }
+
+  .cn-note-editor__slash-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__slash-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--border) 30%, var(--bg-panel));
+    border: 1px solid var(--border);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* ── YouTube embed ── */
+  .cn-note-editor__content .tiptap div[data-youtube-video] {
+    margin: 12px 0;
+  }
+
+  .cn-note-editor__content .tiptap div[data-youtube-video] iframe {
+    width: 100%;
+    max-width: 640px;
+    aspect-ratio: 16 / 9;
+    border: 2px solid var(--border);
+  }
+
+  /* ── Mermaid code block label ── */
+  .cn-note-editor__content .tiptap pre code.language-mermaid::before {
+    content: '📊 MERMAID DIAGRAM';
+    display: block;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent-1);
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  /* ── Math code block label ── */
+  .cn-note-editor__content .tiptap pre code.language-math::before {
+    content: 'Σ MATH (KaTeX)';
+    display: block;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent-1);
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  /* ── Superscript / Subscript ── */
+  .cn-note-editor__content .tiptap sup {
+    font-size: 0.7em;
+    vertical-align: super;
+  }
+
+  .cn-note-editor__content .tiptap sub {
+    font-size: 0.7em;
+    vertical-align: sub;
+  }
+
+  /* ── Font size popup ── */
+  .cn-note-editor__fontsize-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    width: 120px;
+    max-height: 300px;
+    overflow-y: auto;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    z-index: 200;
+  }
+
+  .cn-note-editor__fontsize-item {
+    display: block;
+    width: 100%;
+    padding: 5px 10px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--t-snap);
+  }
+
+  .cn-note-editor__fontsize-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* Toolbar label (shows current font name / size) */
+  .cn-note-editor__tb-label {
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    max-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Active item indicators */
+  .cn-note-editor__font-item--active,
+  .cn-note-editor__fontsize-item--active {
+    background: color-mix(in srgb, var(--accent-1) 20%, var(--bg-panel));
+    font-weight: 700;
+  }
+
+  .cn-note-editor__active-mark {
+    margin-left: auto;
+    color: var(--accent-1);
+    font-weight: 900;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__font-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cn-note-editor__fontsize-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
 }

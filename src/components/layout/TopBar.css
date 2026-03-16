@@ -1,313 +1,294 @@
-/* ============================================
-   TopBar — Editorial Terminal
-   ============================================ */
+/* TopBar.css */
+@layer components {
 
-.topbar {
-    display: flex;
-    align-items: center;
+  .cn-topbar {
     height: var(--topbar-height);
-    background: var(--surface);
-    border-bottom: 2px solid var(--text);
-    z-index: var(--z-topbar);
+    min-height: var(--topbar-height);
+    background: var(--bg-panel);
+    border-bottom: var(--border-heavy) solid var(--border);
+    display: flex;
+    align-items: center;
     position: relative;
-    flex-shrink: 0;
+    z-index: var(--z-topbar);
+    padding: 0 12px;
     -webkit-app-region: drag;
-    gap: 0;
-    padding: 0;
-}
+  }
 
-/* ── Brand ── */
-.topbar__brand {
+  /* ── LEFT ZONE ───────────────────────────────── */
+
+  .cn-topbar__left {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: 0 24px; /* px-6 */
+    gap: 4px;
+    flex: 0 0 auto;
     -webkit-app-region: no-drag;
-    cursor: default;
-    flex-shrink: 0;
-    border-right: 2px solid var(--text);
-    height: 100%;
-    background: var(--text);
-    color: var(--bg);
-}
+  }
 
-.topbar__title {
-    font-family: var(--font-accent);
-    font-size: 13px;
-    font-weight: 900;
-    color: var(--bg);
-    letter-spacing: var(--ls-accent);
-    text-transform: uppercase;
-}
+  /* ── CENTER ZONE — Logo + Section ───────────── */
 
-.topbar__version {
-    font-family: var(--font-label);
-    font-size: var(--fs-label);
-    font-weight: var(--fw-label);
-    color: var(--bg);
-    padding: 1px 6px;
-    border: 2px solid var(--bg);
-    letter-spacing: var(--ls-label);
-    text-transform: uppercase;
-}
-
-/* ── Search Expandable Block ── */
-.topbar__search-wrap {
+  .cn-topbar__center {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
     display: flex;
     align-items: center;
-    height: 100%;
-    width: 56px;
-    background: var(--accent);
-    color: var(--accent-text);
-    border-right: 2px solid var(--text);
-    transition: width var(--t-fast) ease-out;
+    gap: 24px;
+    -webkit-app-region: no-drag;
+  }
+
+  .cn-topbar__brand {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-family: var(--font-display);
+    font-size: var(--fs-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-main);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .cn-topbar__brand-logo {
+    white-space: nowrap;
+  }
+
+  .cn-topbar__section-name {
+    display: inline-block;
     overflow: hidden;
-    flex-shrink: 0;
+    max-width: 0;
+    opacity: 0;
+    white-space: nowrap;
+    transition:
+      max-width var(--t-snap) var(--ease-brutal),
+      opacity var(--t-instant);
+  }
+
+  .cn-topbar__brand--has-section .cn-topbar__section-name {
+    max-width: 300px;
+    opacity: 1;
+  }
+
+  /* ── RIGHT ZONE ─────────────────────────────── */
+
+  .cn-topbar__right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    margin-left: auto;
     -webkit-app-region: no-drag;
-}
+  }
 
-.topbar__search-wrap:hover,
-.topbar__search-wrap:focus-within {
-    width: 300px;
-}
+  /* ── TopBar Buttons ─────────────────────────── */
 
-.topbar__search-icon {
-    flex-shrink: 0;
-    width: 56px;
+  .cn-topbar__btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--accent-text);
-}
-
-.topbar__search-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    color: var(--accent-text);
-    font-family: var(--font-accent);
-    font-size: var(--fs-accent);
-    font-weight: var(--fw-accent);
-    letter-spacing: var(--ls-accent);
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
     text-transform: uppercase;
-    outline: none;
-    padding: 0;
-    min-width: 0;
-}
-
-.topbar__search-input::placeholder {
-    color: var(--accent-text);
-    font-weight: var(--fw-secondary);
-}
-
-/* ── Nav Tabs ── */
-.topbar__nav {
-    display: flex;
-    align-items: stretch;
-    height: 100%;
-    margin-left: var(--space-4);
-    -webkit-app-region: no-drag;
-}
-
-.topbar__tab {
-    font-family: var(--font-accent);
-    font-size: var(--fs-accent);
-    font-weight: var(--fw-accent);
-    letter-spacing: var(--ls-accent);
-    text-transform: uppercase;
-    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    color: var(--text-main);
     background: transparent;
-    border: none;
-    padding: 0 24px;
+    border: var(--border-width) solid transparent;
     cursor: pointer;
-    position: relative;
-    transition: color var(--t-instant) ease-out;
-    white-space: nowrap;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-topbar__btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--border);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+  }
+
+  .cn-topbar__btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  .cn-topbar__btn--active {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--border);
+  }
+
+  .cn-topbar__btn--active svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  /* Section buttons that disappear when active */
+  .cn-topbar__btn--section {
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap) var(--ease-brutal),
+      box-shadow var(--t-snap),
+      opacity var(--t-snap);
+  }
+
+  .cn-topbar__btn--section-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(20px);
+  }
+
+  /* ── Icon-only button variant ───────────────── */
+
+  .cn-topbar__btn--icon {
+    padding: 0;
+    width: 32px;
+  }
+
+  /* ── Window Controls ────────────────────────── */
+
+  .cn-topbar__window-controls {
     display: flex;
     align-items: center;
-    height: 100%;
-}
+    gap: 0;
+    margin-left: 8px;
+    border-left: var(--border-width) solid var(--border);
+    padding-left: 8px;
+  }
 
-.topbar__tab:hover {
-    color: var(--text);
-}
-
-.topbar__tab--active {
-    color: var(--text);
-    font-weight: 700;
-}
-
-.topbar__tab--active::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: var(--accent);
-}
-
-.topbar__tab-icon {
-    margin-right: 6px;
-    font-size: 12px;
-    color: var(--text-muted);
-}
-
-.topbar__tab--active .topbar__tab-icon {
-    color: var(--text);
-}
-
-/* ── MORE Dropdown ── */
-.topbar__more-wrap {
-    position: relative;
-    height: 100%;
+  .cn-topbar__window-btn {
     display: flex;
-    align-items: stretch;
-}
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    color: var(--text-main);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
 
-.topbar__tab--more {
-    gap: 4px;
-}
+  .cn-topbar__window-btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+  }
 
-.topbar__more-arrow {
-    transition: transform var(--t-instant) ease-out;
-    color: var(--text-muted);
-}
+  .cn-topbar__window-btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
 
-.topbar__more-arrow--open {
-    transform: rotate(180deg);
-}
+  .cn-topbar__window-btn--close:hover {
+    background: var(--danger);
+    color: var(--text-main);
+  }
 
-.topbar__dropdown {
+  .cn-topbar__window-btn--close:hover svg {
+    color: var(--text-main);
+    stroke: var(--text-main);
+  }
+
+  /* ── Search Input ───────────────────────────── */
+
+  .cn-topbar__search-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .cn-topbar__search-input {
+    width: 0;
+    padding: 0;
+    border: var(--border-width) solid transparent;
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    height: 32px;
+    overflow: hidden;
+    transition:
+      width var(--t-fast) var(--ease-brutal),
+      padding var(--t-fast),
+      border-color var(--t-fast);
+  }
+
+  .cn-topbar__search-input--open {
+    width: 220px;
+    padding: 0 12px;
+    border-color: var(--border);
+  }
+
+  .cn-topbar__search-input--open:focus {
+    border-color: var(--accent-1);
+  }
+
+  /* ── Dropdown Menu (Sort / Filter) ─────────── */
+
+  .cn-topbar__dropdown-wrapper {
+    position: relative;
+    -webkit-app-region: no-drag;
+  }
+
+  .cn-topbar__dropdown {
     position: absolute;
     top: 100%;
     left: 0;
-    min-width: 200px;
-    background: var(--surface);
-    border: 2px solid var(--text);
-    border-top: 3px solid var(--accent);
-    z-index: calc(var(--z-topbar) + 10);
-    box-shadow: 4px 4px 0px var(--accent);
-    animation: dropdownSlide var(--t-snap) ease-out;
-}
+    z-index: 100;
+    min-width: 160px;
+    margin-top: 4px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    padding: 4px 0;
+  }
 
-@keyframes dropdownSlide {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.topbar__dropdown-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .cn-topbar__dropdown-item {
+    display: block;
     width: 100%;
-    padding: 10px 16px;
-    font-family: var(--font-accent);
-    font-size: var(--fs-accent);
-    font-weight: var(--fw-accent);
-    letter-spacing: var(--ls-accent);
+    padding: 6px 14px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
     text-transform: uppercase;
-    color: var(--text-muted);
-    background: transparent;
-    border: none;
-    cursor: pointer;
+    letter-spacing: 0.04em;
     text-align: left;
-    transition: all var(--t-instant) ease-out;
-}
-
-.topbar__dropdown-item:hover {
-    background: var(--text);
-    color: var(--bg);
-}
-
-.topbar__dropdown-item--active {
-    color: var(--accent);
-    background: var(--accent-dim);
-}
-
-.topbar__dropdown-icon {
-    font-size: 12px;
-    width: 16px;
-    text-align: center;
-}
-
-/* ── Drag region ── */
-.topbar__drag {
-    flex: 1;
-    height: 100%;
-    -webkit-app-region: drag;
-}
-
-/* ── Icon buttons ── */
-.topbar__icon-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 100%;
-    border: none;
+    color: var(--text-main);
     background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    -webkit-app-region: no-drag;
-    transition: color var(--t-instant) ease-out;
-}
-
-.topbar__icon-btn:hover {
-    color: var(--text);
-}
-
-.topbar__icon-btn--danger:hover {
-    color: var(--danger);
-}
-
-/* ── Window Controls ── */
-.topbar__controls {
-    display: flex;
-    height: 100%;
-    -webkit-app-region: no-drag;
-}
-
-.topbar__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 46px;
-    height: 100%;
     border: none;
-    background: transparent;
-    color: var(--text-muted);
     cursor: pointer;
-    transition: background var(--t-instant) ease-out, color var(--t-instant) ease-out;
-}
+    transition: background var(--t-snap), color var(--t-snap);
+    white-space: nowrap;
+  }
 
-.topbar__btn:hover {
-    background: var(--text);
-    color: var(--text);
-}
+  .cn-topbar__dropdown-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
 
-.topbar__btn--close:hover {
-    background: var(--danger);
-    color: var(--bg);
-}
+  .cn-topbar__dropdown-item--active {
+    background: var(--bg-main);
+    color: var(--accent-1);
+  }
 
-/* ── Responsive TopBar ── */
-@media (max-width: 1100px) {
-    .topbar__tab {
-        padding: 0 12px;
-        font-size: 11px;
-    }
-    .topbar__brand {
-        padding: 0 12px;
-    }
-}
+  .cn-topbar__filter-badge {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    padding: 1px 5px;
+    border: 1.5px solid currentColor;
+    margin-left: 2px;
+  }
 
-@media (max-width: 800px) {
-    .topbar__tab {
-        padding: 0 8px;
-        font-size: 10px;
-    }
-    .topbar__brand {
-        padding: 0 8px;
-    }
 }

@@ -1,0 +1,418 @@
+/* ToolRunner.css */
+@layer components {
+
+  .cn-tools-runner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+    background: var(--bg-editor);
+  }
+
+  /* ── Header ──────────────────────────────── */
+
+  .cn-tools-runner__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+    min-height: 40px;
+  }
+
+  .cn-tools-runner__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--accent-1);
+  }
+
+  .cn-tools-runner__spacer { flex: 1; }
+
+  /* ── Body ─────────────────────────────────── */
+
+  .cn-tools-runner__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  /* ── Empty state ─────────────────────────── */
+
+  .cn-tools-runner__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+  /* ── Common button ───────────────────────── */
+
+  .cn-tr__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-tr__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--border);
+  }
+
+  .cn-tr__btn--primary {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-tr__btn--primary:hover {
+    box-shadow: 4px 4px 0 var(--accent-1-text);
+  }
+
+  .cn-tr__btn--wide { width: 100%; justify-content: center; }
+
+  /* ── Copy mini button ────────────────────── */
+
+  .cn-tr__copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-tr__copy-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* ── Clip paste button ───────────────────── */
+
+  .cn-tr__clip-paste {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+    padding: 0 8px;
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-1);
+    background: color-mix(in srgb, var(--accent-1) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-1) 30%, transparent);
+    cursor: pointer;
+    transition: background var(--t-snap);
+  }
+
+  .cn-tr__clip-paste:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* ── Controls area ───────────────────────── */
+
+  .cn-tr__controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cn-tr__control-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cn-tr__control-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    min-width: 70px;
+  }
+
+  .cn-tr__control-value {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--text-main);
+    min-width: 40px;
+    text-align: right;
+  }
+
+  /* ── Slider ──────────────────────────────── */
+
+  .cn-tr__slider {
+    flex: 1;
+    height: 6px;
+    appearance: none;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .cn-tr__slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent-1);
+    border: 2px solid var(--accent-1-text);
+    cursor: pointer;
+  }
+
+  /* ── Toggle button ───────────────────────── */
+
+  .cn-tr__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 12px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-tr__toggle--on {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  /* ── Strength meter ──────────────────────── */
+
+  .cn-tr__strength-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    overflow: hidden;
+  }
+
+  .cn-tr__strength-fill {
+    height: 100%;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  /* ── Results area ────────────────────────── */
+
+  .cn-tr__results {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .cn-tr__out-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+  }
+
+  .cn-tr__out-label {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    min-width: 55px;
+    flex-shrink: 0;
+  }
+
+  .cn-tr__out-value {
+    flex: 1;
+    font-family: var(--font-mono);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    word-break: break-all;
+    user-select: all;
+  }
+
+  .cn-tr__copy-all {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    margin-top: 4px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-tr__copy-all:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* ── Generic input ───────────────────────── */
+
+  .cn-tr__input {
+    width: 100%;
+    min-height: 80px;
+    resize: vertical;
+    padding: 10px 12px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    outline: none;
+  }
+
+  .cn-tr__input::placeholder {
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-tr__input:focus {
+    border-color: var(--accent-1);
+  }
+
+  /* ── Generic output ──────────────────────── */
+
+  .cn-tr__output-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .cn-tr__output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    border-bottom: none;
+  }
+
+  .cn-tr__output {
+    padding: 10px 12px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-all;
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    user-select: all;
+  }
+
+  /* ── Color tool ──────────────────────────── */
+
+  .cn-tr__color-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cn-tr__color-swatch {
+    width: 40px;
+    height: 40px;
+    border: var(--border-width) solid var(--border);
+    box-shadow: 3px 3px 0 var(--border);
+    flex-shrink: 0;
+  }
+
+  .cn-tr__color-hex-input {
+    flex: 1;
+    height: 32px;
+    padding: 0 10px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    outline: none;
+  }
+
+  .cn-tr__color-hex-input:focus {
+    border-color: var(--accent-1);
+  }
+
+  .cn-tr__color-palette {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .cn-tr__color-palette-item {
+    width: 22px;
+    height: 22px;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: transform var(--t-snap), box-shadow var(--t-snap);
+  }
+
+  .cn-tr__color-palette-item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 3px 3px 0 var(--border);
+  }
+
+}

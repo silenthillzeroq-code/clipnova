@@ -1,0 +1,20 @@
+/* catppuccin-latte — Catppuccin Latte (lightest) */
+[data-theme="catppuccin-latte"] {
+  --bg-main:       #e6e9ef;
+  --bg-panel:      #eff1f5;
+  --bg-editor:     #ffffff;
+  --border:        #4c4f69;
+  --text-main:     #4c4f69;
+  --text-muted:    #8c8fa1;
+  --text-invert:   #eff1f5;
+  --accent-1:      #1e66f5;
+  --accent-2:      #d20f39;
+  --accent-3:      #df8e1d;
+  --accent-4:      #40a02b;
+  --accent-1-text: #ffffff;
+  --accent-2-text: #ffffff;
+  --accent-3-text: #4c4f69;
+  --accent-4-text: #ffffff;
+  --danger:        #d20f39;
+  --success:       #40a02b;
+}

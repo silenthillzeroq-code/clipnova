@@ -1,129 +1,74 @@
-/* ============================================
-   Clipnova — Editorial Terminal Design Tokens
-   v2.0 — Zero radii, terminal typography,
-   sharp animations, split-panel layout
-   ============================================ */
+/* tokens.css — All CSS custom properties (DESIGN_SYSTEM_v2 Part 3) */
 
-:root {
-  /* === Spacing Scale === */
-  --space-0: 0px;
-  --space-px: 1px;
-  --space-0\.5: 2px;
-  --space-1: 4px;
-  --space-1\.5: 6px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-20: 80px;
+@layer tokens {
+  :root {
 
-  /* === Radii — ZERO (Editorial Terminal) === */
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-full: 0px;
+    /* ── ФОНЫ ─────────────────────────────────── */
+    --bg-main:      #1a1a1a;
+    --bg-panel:     #1e1e1e;
+    --bg-editor:    #242424;
 
-  /* === Typography System — Terminal/IDE Monospace ===
-     6 categories: PRIMARY, SECONDARY, ACCENT, CODE, UI-LABELS, SYSTEM
-     RULE: No opacity on text. Differentiate via family/weight/size/spacing */
+    /* ── СТРУКТУРА ───────────────────────────── */
+    --border:       #e8e8e8;
 
-  /* ── PRIMARY (main content, clips, data) ── */
-  --font-primary: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  --fw-primary: 400;
-  --fs-primary: 13px;
-  --ls-primary: 0;
+    /* ── ТЕКСТ ───────────────────────────────── */
+    --text-main:    #e8e8e8;
+    --text-muted:   #888888;
+    --text-invert:  #1a1a1a;
 
-  /* ── SECONDARY (labels, timestamps, IDs, hints) ── */
-  --font-secondary: 'JetBrains Mono', 'Fira Code', monospace;
-  --fw-secondary: 300;
-  --fs-secondary: 11px;
-  --ls-secondary: 0.03em;
+    /* ── АКЦЕНТЫ ─────────────────────────────── */
+    --accent-1:          #4a7cff;
+    --accent-2:          #ff4a4a;
+    --accent-3:          #ffb84a;
+    --accent-4:          #4aff8c;
+    --accent-1-text:     #ffffff;
+    --accent-2-text:     #ffffff;
+    --accent-3-text:     #1a1a1a;
+    --accent-4-text:     #1a1a1a;
 
-  /* ── ACCENT (column headers, tabs, active elements) ── */
-  --font-accent: 'Cascadia Code', 'JetBrains Mono', monospace;
-  --fw-accent: 700;
-  --fs-accent: 11px;
-  --ls-accent: 0.08em;
+    /* ── СЕМАНТИЧЕСКИЕ ───────────────────────── */
+    --danger:       #ff3b3b;
+    --success:      #3bff7a;
+    --warning:      var(--accent-3);
 
-  /* ── CODE/SYNTAX (code clip content) ── */
-  --font-code: 'Fira Code', 'JetBrains Mono', monospace;
-  --fw-code: 400;
-  --fs-code: 12px;
-  --ls-code: 0;
+    /* ── ТИПОГРАФИКА — ШРИФТЫ ────────────────── */
+    --font-display:   "IBM Plex Mono", monospace;
+    --font-ui:        "IBM Plex Sans", sans-serif;
+    --font-condensed: "IBM Plex Sans Condensed", sans-serif;
+    --font-data:      "IBM Plex Mono", monospace;
+    --font-content:   "IBM Plex Serif", serif;
 
-  /* ── UI-LABELS (badges, status indicators) ── */
-  --font-label: 'JetBrains Mono', monospace;
-  --fw-label: 800;
-  --fs-label: 10px;
-  --ls-label: 0.12em;
+    /* ── ТИПОГРАФИКА — РАЗМЕРЫ ───────────────── */
+    --fs-micro:    10px;
+    --fs-label:    11px;
+    --fs-ui:       12px;
+    --fs-body:     13px;
+    --fs-title:    15px;
+    --fs-heading:  20px;
+    --fs-display:  24px;
 
-  /* ── SYSTEM (statusbar, system messages) ── */
-  --font-system: 'Cascadia Code', 'Courier New', monospace;
-  --fw-system: 400;
-  --fs-system: 10px;
-  --ls-system: 0.05em;
+    /* ── ГЕОМЕТРИЯ ───────────────────────────── */
+    --border-width:      4px;
+    --border-heavy:      6px;
+    --topbar-height:     48px;
+    --statusbar-height:  32px;
+    --scrollbar-width:   12px;
+    --card-gap:          4px;
 
-  /* Legacy aliases for compatibility */
-  --font-display: var(--font-accent);
-  --font-ui: var(--font-primary);
-  --font-mono: var(--font-primary);
-  --font-serif: var(--font-primary);
+    /* ── АНИМАЦИИ ────────────────────────────── */
+    --t-instant:  50ms;
+    --t-snap:     100ms;
+    --t-fast:     200ms;
+    --t-panel:    500ms;
+    --ease-brutal: cubic-bezier(0.25, 1, 0.5, 1);
+    --ease-snap:   cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* === Font Sizes (legacy compat) === */
-  --fs-xs: 10px;
-  --fs-sm: 11px;
-  --fs-body: 13px;
-  --fs-preview: 13px;
-  --fs-heading: 13px;
-
-  /* === Z-Index Scale === */
-  --z-base: 0;
-  --z-card: 10;
-  --z-sticky: 50;
-  --z-sidebar: 100;
-  --z-topbar: 200;
-  --z-dropdown: 300;
-  --z-overlay: 500;
-  --z-command-palette: 600;
-  --z-toast: 700;
-  --z-tooltip: 800;
-  --z-modal: 900;
-  --z-scanlines: 9999;
-
-  /* === Animation Timings — Sharp & Snappy === */
-  --t-instant: 80ms;
-  --t-snap: 150ms;
-  --t-smooth: 250ms;
-  --t-slow: 400ms;
-  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
-  --ease-out: ease-out;
-
-  /* Legacy transition vars (for compatibility) */
-  --transition-fast: 80ms ease-out;
-  --transition-normal: 150ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-slow: 250ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-bounce: 250ms cubic-bezier(0.2, 0, 0, 1);
-
-  /* === Layout Sizes === */
-  --topbar-height: 48px;
-  --filterbar-height: 40px;
-  --statusbar-height: 28px;
-  --list-min-width: 280px;
-  --preview-min-width: 360px;
-
-  /* Legacy (kept for compatibility with components not yet migrated) */
-  --sidebar-width: 56px;
-  --card-min-width: 280px;
-  --card-max-width: 400px;
-
-  /* === Resize Handle === */
-  --handle-width: 1px;
-  --handle-width-hover: 4px;
-  --handle-width-active: 6px;
+    /* ── Z-ИНДЕКСЫ ───────────────────────────── */
+    --z-base:     0;
+    --z-panel:    10;
+    --z-topbar:   100;
+    --z-dropdown: 200;
+    --z-modal:    300;
+    --z-toast:    400;
+  }
 }

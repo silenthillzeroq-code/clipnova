@@ -1,34 +1,20 @@
-/* Tokyo Night — Calm blue */
-:root[data-theme="tokyo-night"] {
-    --color-bg-base: #1A1B26;
-    --color-bg-elevated: #24283B;
-    --color-bg-glass: rgba(36, 40, 59, 0.8);
-    --color-bg-overlay: rgba(26, 27, 38, 0.88);
-    --color-bg-card-hover: rgba(36, 40, 59, 0.8);
-    --color-primary: #7AA2F7;
-    --color-primary-dim: rgba(122, 162, 247, 0.15);
-    --color-secondary: #BB9AF7;
-    --color-secondary-dim: rgba(187, 154, 247, 0.15);
-    --color-success: #9ECE6A;
-    --color-warning: #E0AF68;
-    --color-danger: #F7768E;
-    --color-text-primary: #C0CAF5;
-    --color-text-secondary: #565F89;
-    --color-text-muted: #7E86AD;
-    --color-text-accent: #7AA2F7;
-    --color-border: rgba(122, 162, 247, 0.1);
-    --color-border-hover: rgba(122, 162, 247, 0.3);
-    --color-border-focus: rgba(122, 162, 247, 0.6);
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
-    --shadow-glow: 0 0 20px rgba(122, 162, 247, 0.15);
-    --shadow-glow-lg: 0 0 40px rgba(122, 162, 247, 0.2);
-    --shadow-accent: 0 0 20px rgba(187, 154, 247, 0.2);
-    --blur-glass: blur(12px) saturate(1.4);
-    --blur-overlay: blur(20px) saturate(1.6);
-    --badge-text: #1A1B26;
-    --badge-image: #F7768E;
-    --badge-link: #9ECE6A;
-    --badge-code: #E0AF68;
-    --badge-file: #BB9AF7;
-    color-scheme: dark;
+/* tokyo-night — Tokyo Night vivid */
+[data-theme="tokyo-night"] {
+  --bg-main:       #1a1b26;
+  --bg-panel:      #1f2030;
+  --bg-editor:     #24283b;
+  --border:        #a9b1d6;
+  --text-main:     #c0caf5;
+  --text-muted:    #565f89;
+  --text-invert:   #1a1b26;
+  --accent-1:      #7aa2f7;
+  --accent-2:      #f7768e;
+  --accent-3:      #e0af68;
+  --accent-4:      #9ece6a;
+  --accent-1-text: #1a1b26;
+  --accent-2-text: #1a1b26;
+  --accent-3-text: #1a1b26;
+  --accent-4-text: #1a1b26;
+  --danger:        #f7768e;
+  --success:       #9ece6a;
 }

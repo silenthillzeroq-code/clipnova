@@ -1,0 +1,181 @@
+/* ComposeToolbar.css */
+@layer components {
+
+  .cn-compose-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+    min-height: 40px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  /* ── Breadcrumb ─────────────────────────── */
+
+  .cn-compose-toolbar__breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .cn-compose-toolbar__breadcrumb-root {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-body);
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .cn-compose-toolbar__breadcrumb-sep {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-muted);
+  }
+
+  .cn-compose-toolbar__breadcrumb-doc {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-body);
+    text-transform: uppercase;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: background var(--t-snap);
+  }
+
+  .cn-compose-toolbar__breadcrumb-doc:hover {
+    background: var(--bg-editor);
+  }
+
+  .cn-compose-toolbar__title-input {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-body);
+    text-transform: uppercase;
+    color: var(--text-main);
+    background: var(--bg-editor);
+    border: var(--border-width) solid var(--accent-1);
+    padding: 2px 6px;
+    outline: none;
+    max-width: 200px;
+    caret-color: var(--accent-1);
+  }
+
+  /* ── Divider ────────────────────────────── */
+
+  .cn-compose-toolbar__divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  /* ── Buttons ─────────────────────────────── */
+
+  .cn-compose-toolbar__btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-compose-toolbar__btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0px 0px var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-compose-toolbar__btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-compose-toolbar__btn--accent {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-compose-toolbar__btn--accent:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 3px 3px 0px 0px var(--border);
+  }
+
+  .cn-compose-toolbar__spacer {
+    flex: 1;
+    min-width: 8px;
+  }
+
+  /* ── Zoom controls ──────────────────────── */
+
+  .cn-compose-toolbar__zoom {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .cn-compose-toolbar__zoom-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    color: var(--text-main);
+    padding: 0;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-compose-toolbar__zoom-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-compose-toolbar__zoom-value {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-main);
+    min-width: 38px;
+    text-align: center;
+  }
+
+  /* ── Info badges ─────────────────────────── */
+
+  .cn-compose-toolbar__info {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+}

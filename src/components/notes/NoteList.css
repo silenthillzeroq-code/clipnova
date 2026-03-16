@@ -1,0 +1,243 @@
+/* NoteList.css */
+@layer components {
+
+  .cn-note-list {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-panel);
+  }
+
+  /* ── Header ──────────────────────────────── */
+
+  .cn-note-list__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+    min-height: 40px;
+  }
+
+  .cn-note-list__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+  }
+
+  .cn-note-list__new-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-note-list__new-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-note-list__new-btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  /* ── Search ──────────────────────────────── */
+
+  .cn-note-list__search {
+    padding: 8px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .cn-note-list__search-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 12px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    background: var(--bg-editor);
+    border: var(--border-width) solid var(--border);
+    outline: none;
+    border-radius: 0;
+    transition: border-color var(--t-snap);
+  }
+
+  .cn-note-list__search-input:focus {
+    border-color: var(--accent-1);
+    outline: var(--border-width) solid var(--accent-1);
+    outline-offset: -8px;
+  }
+
+  .cn-note-list__search-input::placeholder {
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Section label ───────────────────────── */
+
+  .cn-note-list__section-label {
+    padding: 8px 12px 4px;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  /* ── Notes list scrollable area ──────────── */
+
+  .cn-note-list__items {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  /* ── Note item — two-layer hover structure ─ */
+
+  .cn-note-item {
+    cursor: pointer;
+    padding: 2px;
+    margin: -2px;
+  }
+
+  .cn-note-item-visual {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    background: var(--bg-panel);
+    color: var(--text-main);
+    border-bottom: 2px solid var(--border);
+    transform: translate(0, 0);
+    box-shadow: none;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  /* Hover on wrapper → animate visual */
+  .cn-note-item:hover .cn-note-item-visual {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-note-item:hover .cn-note-item-visual * {
+    color: var(--text-invert) !important;
+  }
+
+  .cn-note-item:hover .cn-note-item-visual svg {
+    stroke: var(--text-invert) !important;
+  }
+
+  /* Active: locked in hover position */
+  .cn-note-item--active .cn-note-item-visual {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-note-item--active .cn-note-item-visual * {
+    color: var(--text-invert) !important;
+  }
+
+  .cn-note-item--active .cn-note-item-visual svg {
+    stroke: var(--text-invert) !important;
+  }
+
+  /* ── Note item layout ────────────────────── */
+
+  .cn-note-item__top-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cn-note-item__title {
+    flex: 1;
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cn-note-item__indicators {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .cn-note-item__indicator-icon {
+    color: var(--accent-1);
+  }
+
+  .cn-note-item__bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cn-note-item__date {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+  }
+
+  .cn-note-item__word-count {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+  }
+
+  /* ── Empty state ─────────────────────────── */
+
+  .cn-note-list__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+}

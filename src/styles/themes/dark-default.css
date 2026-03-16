@@ -1,0 +1,20 @@
+/* dark-default — Индустриальный брутализм */
+[data-theme="dark-default"] {
+  --bg-main:       #111111;
+  --bg-panel:      #1a1a1a;
+  --bg-editor:     #222222;
+  --border:        #e8e8e8;
+  --text-main:     #e8e8e8;
+  --text-muted:    #777777;
+  --text-invert:   #111111;
+  --accent-1:      #4a7cff;
+  --accent-2:      #ff4a4a;
+  --accent-3:      #ffd84a;
+  --accent-4:      #4aff8c;
+  --accent-1-text: #ffffff;
+  --accent-2-text: #ffffff;
+  --accent-3-text: #111111;
+  --accent-4-text: #111111;
+  --danger:        #ff3333;
+  --success:       #33ff77;
+}

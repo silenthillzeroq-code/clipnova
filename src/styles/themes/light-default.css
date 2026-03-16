@@ -1,0 +1,20 @@
+/* light-default — Газетный брутализм */
+[data-theme="light-default"] {
+  --bg-main:       #f0f0f0;
+  --bg-panel:      #f8f8f8;
+  --bg-editor:     #ffffff;
+  --border:        #111111;
+  --text-main:     #111111;
+  --text-muted:    #666666;
+  --text-invert:   #f8f8f8;
+  --accent-1:      #0040ff;
+  --accent-2:      #dd0000;
+  --accent-3:      #cc8800;
+  --accent-4:      #007733;
+  --accent-1-text: #ffffff;
+  --accent-2-text: #ffffff;
+  --accent-3-text: #ffffff;
+  --accent-4-text: #ffffff;
+  --danger:        #cc0000;
+  --success:       #006622;
+}

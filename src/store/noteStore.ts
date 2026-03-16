@@ -1,0 +1,167 @@
+import { create } from 'zustand';
+import { invoke } from '@tauri-apps/api/core';
+import type { Note, NoteVersion } from '../lib/types';
+
+interface NoteStore {
+  notes: Note[];
+  activeNote: Note | null;
+  versions: NoteVersion[];
+  isLoading: boolean;
+  searchQuery: string;
+  folderFilter: string | null;
+
+  loadNotes: (folder?: string) => Promise<void>;
+  createNote: (title: string, folder?: string) => Promise<void>;
+  selectNote: (id: string) => Promise<void>;
+  updateNote: (id: string, title: string, content: string, tags?: string[]) => Promise<void>;
+  deleteNote: (id: string) => Promise<void>;
+  toggleFavorite: (id: string) => Promise<void>;
+  togglePinned: (id: string) => Promise<void>;
+  saveVersion: (noteId: string, title: string, content: string, isAuto: boolean) => Promise<void>;
+  restoreVersion: (noteId: string, versionId: string) => Promise<void>;
+  setSearchQuery: (q: string) => void;
+  setFolderFilter: (folder: string | null) => void;
+  deselectNote: () => void;
+}
+
+/** Remove any null/undefined entries from notes array */
+function cleanNotes(notes: Note[]): Note[] {
+  return (notes || []).filter((n): n is Note => n != null && n.id != null);
+}
+
+export const useNoteStore = create<NoteStore>((set) => ({
+  notes: [],
+  activeNote: null,
+  versions: [],
+  isLoading: false,
+  searchQuery: '',
+  folderFilter: null,
+
+  loadNotes: async (folder) => {
+    set({ isLoading: true });
+    try {
+      const raw = await invoke<Note[]>('list_notes', { folder: folder ?? null });
+      set({ notes: cleanNotes(raw), isLoading: false });
+    } catch (error) {
+      console.error('[noteStore] list_notes failed:', error);
+      set({ notes: [], isLoading: false });
+    }
+  },
+
+  createNote: async (title, folder) => {
+    try {
+      const note = await invoke<Note>('create_note', { title, folder: folder ?? null });
+      if (!note || !note.id) return;
+      set((state) => ({
+        notes: [note, ...cleanNotes(state.notes)],
+        activeNote: note,
+        versions: [],
+      }));
+    } catch (error) {
+      console.error('[noteStore] create_note failed:', error);
+    }
+  },
+
+  selectNote: async (id) => {
+    try {
+      const [note, versions] = await Promise.all([
+        invoke<Note>('get_note', { id }),
+        invoke<NoteVersion[]>('list_note_versions', { noteId: id }),
+      ]);
+      if (note) {
+        set({ activeNote: note, versions: versions || [] });
+      }
+    } catch (error) {
+      console.error('[noteStore] select_note failed:', error);
+    }
+  },
+
+  updateNote: async (id, title, content, tags) => {
+    try {
+      const updated = await invoke<Note>('update_note', { id, title, content, tags: tags ?? null });
+      if (!updated) return;
+      set((state) => ({
+        activeNote: state.activeNote?.id === id ? updated : state.activeNote,
+        notes: cleanNotes(state.notes).map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (error) {
+      console.error('[noteStore] update_note failed:', error);
+    }
+  },
+
+  deleteNote: async (id) => {
+    try {
+      await invoke('delete_note', { id });
+      set((state) => ({
+        notes: cleanNotes(state.notes).filter((n) => n.id !== id),
+        activeNote: state.activeNote?.id === id ? null : state.activeNote,
+        versions: state.activeNote?.id === id ? [] : state.versions,
+      }));
+    } catch (error) {
+      console.error('[noteStore] delete_note failed:', error);
+    }
+  },
+
+  toggleFavorite: async (id) => {
+    try {
+      const updated = await invoke<Note>('toggle_note_favorite', { id });
+      if (!updated) return;
+      set((state) => ({
+        activeNote: state.activeNote?.id === id ? updated : state.activeNote,
+        notes: cleanNotes(state.notes).map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (error) {
+      console.error('[noteStore] toggle_note_favorite failed:', error);
+    }
+  },
+
+  togglePinned: async (id) => {
+    try {
+      const updated = await invoke<Note>('toggle_note_pinned', { id });
+      if (!updated) return;
+      set((state) => ({
+        activeNote: state.activeNote?.id === id ? updated : state.activeNote,
+        notes: cleanNotes(state.notes).map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (error) {
+      console.error('[noteStore] toggle_note_pinned failed:', error);
+    }
+  },
+
+  saveVersion: async (noteId, title, content, isAuto) => {
+    try {
+      await invoke('save_note_version', {
+        noteId,
+        title,
+        content,
+        isAuto,
+        maxVersions: 50,
+      });
+      const versions = await invoke<NoteVersion[]>('list_note_versions', { noteId });
+      set({ versions: versions || [] });
+    } catch (error) {
+      console.error('[noteStore] save_note_version failed:', error);
+    }
+  },
+
+  restoreVersion: async (noteId, versionId) => {
+    try {
+      const restored = await invoke<Note>('restore_note_version', { noteId, versionId });
+      if (!restored) return;
+      const versions = await invoke<NoteVersion[]>('list_note_versions', { noteId });
+      set((state) => ({
+        activeNote: restored,
+        versions: versions || [],
+        notes: cleanNotes(state.notes).map((n) => (n.id === noteId ? restored : n)),
+      }));
+    } catch (error) {
+      console.error('[noteStore] restore_note_version failed:', error);
+    }
+  },
+
+  setSearchQuery: (q) => set({ searchQuery: q }),
+
+  setFolderFilter: (folder) => set({ folderFilter: folder }),
+
+  deselectNote: () => set({ activeNote: null, versions: [] }),
+}));

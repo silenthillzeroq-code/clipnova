@@ -1,0 +1,87 @@
+/* BufferHeader.css */
+@layer components {
+
+  .cn-buffer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+    min-height: 40px;
+    gap: 8px;
+  }
+
+  .cn-buffer-header__left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .cn-buffer-header__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+    white-space: nowrap;
+  }
+
+  .cn-buffer-header__count {
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    color: var(--text-muted);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .cn-buffer-header__count-dot {
+    width: 8px;
+    height: 8px;
+    background: var(--accent-4);
+    border-radius: 50% !important;
+    flex-shrink: 0;
+  }
+
+  .cn-buffer-header__right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ── Mode Switcher Buttons ──────────────────── */
+
+  .cn-buffer-header__mode-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer-header__mode-btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+  }
+
+  .cn-buffer-header__mode-btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  .cn-buffer-header__mode-btn--active {
+    color: var(--text-main);
+    background: var(--bg-editor);
+  }
+
+}

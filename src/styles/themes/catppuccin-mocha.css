@@ -1,0 +1,20 @@
+/* catppuccin-mocha — Catppuccin Mocha (darkest) */
+[data-theme="catppuccin-mocha"] {
+  --bg-main:       #1e1e2e;
+  --bg-panel:      #252536;
+  --bg-editor:     #313244;
+  --border:        #cdd6f4;
+  --text-main:     #cdd6f4;
+  --text-muted:    #6c7086;
+  --text-invert:   #1e1e2e;
+  --accent-1:      #89b4fa;
+  --accent-2:      #f38ba8;
+  --accent-3:      #f9e2af;
+  --accent-4:      #a6e3a1;
+  --accent-1-text: #1e1e2e;
+  --accent-2-text: #1e1e2e;
+  --accent-3-text: #1e1e2e;
+  --accent-4-text: #1e1e2e;
+  --danger:        #f38ba8;
+  --success:       #a6e3a1;
+}

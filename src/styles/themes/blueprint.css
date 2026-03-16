@@ -1,0 +1,20 @@
+/* blueprint — Технический чертёж */
+[data-theme="blueprint"] {
+  --bg-main:       #003366;
+  --bg-panel:      #00408a;
+  --bg-editor:     #0050aa;
+  --border:        #ffffff;
+  --text-main:     #ffffff;
+  --text-muted:    #88aadd;
+  --text-invert:   #003366;
+  --accent-1:      #ffffff;
+  --accent-2:      #ffcc00;
+  --accent-3:      #88ddff;
+  --accent-4:      #44ff88;
+  --accent-1-text: #003366;
+  --accent-2-text: #003366;
+  --accent-3-text: #003366;
+  --accent-4-text: #003366;
+  --danger:        #ff4444;
+  --success:       #44ff88;
+}

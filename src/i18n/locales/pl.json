@@ -1,0 +1,226 @@
+{
+  "brand": "CLIPNOVA",
+  "sections": {
+    "compose": "EDYTOR",
+    "notes": "NOTATKI",
+    "tools": "NARZĘDZIA",
+    "settings": "USTAWIENIA",
+    "stats": "STATYSTYKI",
+    "search": "SZUKAJ"
+  },
+  "panels": {
+    "buffer": "BUFOR",
+    "focus": "SKUPIENIE"
+  },
+  "actions": {
+    "copy": "KOPIUJ",
+    "edit": "EDYTUJ",
+    "delete": "USUŃ",
+    "pin": "PRZYPNIJ",
+    "unpin": "ODPNIJ",
+    "favorite": "ULUBIONE",
+    "search": "SZUKAJ",
+    "sort": "SORTUJ",
+    "filter": "FILTRUJ",
+    "import": "IMPORTUJ",
+    "export": "EKSPORTUJ",
+    "cancel": "ANULUJ",
+    "save": "ZAPISZ",
+    "new": "NOWY"
+  },
+  "clip_types": {
+    "text": "TEKST",
+    "code": "KOD",
+    "link": "LINK",
+    "image": "OBRAZ",
+    "file": "PLIK"
+  },
+  "status": {
+    "sync_ok": "SYNC: OK",
+    "sync_err": "SYNC: BŁĄD",
+    "loading": "ŁADOWANIE..."
+  },
+  "settings": {
+    "title": "USTAWIENIA",
+    "tabs": {
+      "appearance": "WYGLĄD",
+      "ai": "SI",
+      "security": "BEZPIECZEŃSTWO",
+      "hotkeys": "SKRÓTY",
+      "storage": "PAMIĘĆ",
+      "sync": "SYNCHRONIZACJA",
+      "excluded_apps": "WYKLUCZONE"
+    },
+    "appearance": {
+      "theme": "MOTYW",
+      "language": "JĘZYK",
+      "current": "OBECNY"
+    },
+    "ai": {
+      "provider": "DOSTAWCA",
+      "api_key": "KLUCZ API",
+      "model": "MODEL",
+      "base_url": "BAZOWY URL",
+      "auto_categorize": "AUTO. KATEGORIE",
+      "auto_summary": "AUTO. PODSUMOWANIE",
+      "validate": "SPRAWDŹ KLUCZ",
+      "save": "ZAPISZ",
+      "valid": "WAŻNY",
+      "invalid": "NIEWAŻNY"
+    },
+    "security": {
+      "pin": "KOD PIN",
+      "set_pin": "USTAW PIN",
+      "remove_pin": "USUŃ PIN",
+      "change_pin": "ZMIEŃ PIN",
+      "pin_set": "PIN USTAWIONY",
+      "no_pin": "BRAK PIN",
+      "clear_on_lock": "CZYŚĆ PO BLOKADZIE",
+      "auto_expire": "AUTO-USUWANIE (GODZ)"
+    },
+    "hotkeys": {
+      "global_hotkey": "ZARZĄDZAJ SKRÓTAMI",
+      "modifiers": "MODYFIKATORY",
+      "key": "KLAWISZ",
+      "apply": "ZASTOSUJ"
+    },
+    "storage": {
+      "cleanup": "USUŃ STARE SCHOWKI",
+      "days": "DNI",
+      "run_cleanup": "ODPAL USUWANIE",
+      "deleted": "USUNIĘTE",
+      "db_stats": "STATYSTYKI BAZY"
+    },
+    "sync": {
+      "webdav_url": "URL WEBDAV",
+      "username": "NAZWA UŻYTKOWNIKA",
+      "password": "HASŁO",
+      "enabled": "WŁĄCZONE",
+      "disabled": "WYŁĄCZONE"
+    },
+    "excluded": {
+      "app_name": "NAZWA APLIKACJI",
+      "add": "DODAJ APLIKACJĘ",
+      "remove": "USUŃ",
+      "no_apps": "BRAK WYKLUCZEŃ"
+    }
+  },
+  "tools": {
+    "uuid": "UUID",
+    "password": "HASŁO",
+    "calc": "KALKULATOR",
+    "date": "DATA",
+    "lorem": "LOREM",
+    "color": "KOLOR",
+    "base64": "BASE64",
+    "hash": "HASH",
+    "timestamp": "CZAS",
+    "counter": "LICZNIK",
+    "case": "WIELKOŚĆ LITER",
+    "url_encode": "URL KOD",
+    "units": "JEDNOSTKI",
+    "date_calc": "KALK. DAT",
+    "translit": "TRANSLIT",
+    "json_fmt": "FORMAT JSON"
+  },
+  "empty_state": {
+    "no_clips": "BRAK ELEMENTÓW",
+    "select_clip": "WYBIERZ SCHOWEK",
+    "hint": "↑↓ nawigacja  •  Enter by wybrać"
+  },
+  "notes": {
+    "title": "NOTATKI",
+    "new_note": "NOWA NOTATKA",
+    "folders": "FOLDERY",
+    "all_notes": "WSZYSTKIE",
+    "favorites": "ULUBIONE",
+    "no_notes": "BRAK NOTATEK",
+    "untitled": "BEZ NAZWY",
+    "versions": "WERSJE",
+    "restore": "PRZYWRÓĆ",
+    "auto_saved": "AUTO",
+    "manual_save": "ZAPISZ WERSJĘ",
+    "search_placeholder": "ZNAJDŹ...",
+    "words": "SŁÓW",
+    "confirm_delete": "USUNĄĆ?",
+    "version_restored": "PRZYWRÓCONA",
+    "select_note": "WYBIERZ NOTATKĘ",
+    "select_hint": "← Wybierz z listy"
+  },
+  "compose": {
+    "title": "EDYTOR",
+    "new_document": "NOWY",
+    "untitled": "BEZ TYTUŁU",
+    "save": "ZAPISZ",
+    "snapshot": "MIGAWKA",
+    "snapshots": "MIGAWKI",
+    "restore_snapshot": "PRZYWRÓĆ",
+    "delete_snapshot": "USUŃ",
+    "blocks": "BLOKI",
+    "connections": "POŁĄCZENIA",
+    "no_documents": "BRAK DOKUMENTÓW",
+    "no_blocks": "PRZECIĄGNIJ BLOKI",
+    "select_document": "WYBIERZ / STWÓRZ",
+    "create_first": "STWÓRZ PIERWSZY!",
+    "last_opened": "OSTATNIE",
+    "open": "OTWÓRZ",
+    "connect_mode": "ŁĄCZ",
+    "connect_hint": "WYBIERZ 2 BLOKI",
+    "delete_block": "USUŃ",
+    "delete_connection": "ROZŁĄCZ",
+    "back_to_list": "WRÓĆ",
+    "add_block": "DODAJ BLOK",
+    "zoom_in": "PRZYBLIŻ",
+    "zoom_out": "ODDAL",
+    "zoom_fit": "DOPASUJ",
+    "snap_grid": "SIATKA",
+    "view_canvas": "WIDOK",
+    "view_list": "LISTA",
+    "document_count": "DOKUMENTY",
+    "block_types": {
+      "text": "TEKST",
+      "code": "KOD",
+      "link": "LINK",
+      "image": "OBRAZ",
+      "heading": "NAGŁÓWEK",
+      "separator": "SEPAR.",
+      "table": "TABELA",
+      "callout": "UWAGA",
+      "equation": "WZÓR",
+      "chart": "WYKRES",
+      "note": "NOTATKA"
+    },
+    "add_block_popup": {
+      "content": "ZAWARTOŚĆ",
+      "structure": "STRUKTURA",
+      "from_clipboard": "ZE SCHOWKA"
+    },
+    "ai_transform": "TRANSFORM. SI",
+    "document_selector": "DOKUMENTY",
+    "edit_title": "ZMIEŃ TYTUŁ",
+    "type_here": "WPISZ..."
+  },
+  "tools_ui": {
+    "title": "NARZĘDZIA",
+    "input_placeholder": "WEJŚCIE...",
+    "output_placeholder": "ZOBACZYSZ WYNIK...",
+    "run": "URUCHOM",
+    "copy_output": "KOPIUJ",
+    "generate": "GENERUJ",
+    "clear": "WYCZYŚĆ",
+    "select_tool": "WYBIERZ Z SIEĆ",
+    "select_hint": "↑ Kliknij powyżej"
+  },
+  "stats": {
+    "title": "STATYSTYKI",
+    "total": "RAZEM",
+    "week": "TYDZ.",
+    "today": "DZIŚ",
+    "types": "TYPY",
+    "top_sources": "TOP",
+    "heatmap": "MAPA CIEPLNA",
+    "heatmap_hint": "365 DNI",
+    "no_data": "BRAK DANYCH",
+    "clips": "ELE"
+  }
+}

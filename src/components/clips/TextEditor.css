@@ -1,0 +1,169 @@
+/* TextEditor.css */
+@layer components {
+
+  .cn-text-editor {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Toolbar ── */
+  .cn-text-editor__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+    background: var(--bg-panel);
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .cn-text-editor__tool-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 26px;
+    min-width: 26px;
+    padding: 0 6px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-text-editor__tool-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-text-editor__tool-btn:hover svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-text-editor__tool-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .cn-text-editor__tool-btn--format {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .cn-text-editor__tool-btn--has-errors {
+    color: #e57373;
+  }
+
+  .cn-text-editor__tool-btn--fix {
+    color: #66bb6a;
+  }
+
+  .cn-text-editor__tool-btn--fix:hover {
+    background: #388e3c;
+    color: #fff;
+    border-color: #2e7d32;
+  }
+
+  .cn-text-editor__error-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: #d32f2f;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .cn-text-editor__lang-badge {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    border: 1.5px solid var(--border);
+    margin-left: 4px;
+  }
+
+  .cn-text-editor__divider {
+    width: 1.5px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  /* ── Spell error bar ── */
+  .cn-text-editor__spell-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 8px;
+    background: color-mix(in srgb, #d32f2f 10%, var(--bg-panel));
+    border-bottom: 2px solid var(--border);
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    flex-shrink: 0;
+  }
+
+  .cn-text-editor__spell-word {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .cn-text-editor__spell-wrong {
+    color: #e57373;
+    text-decoration: line-through;
+  }
+
+  .cn-text-editor__spell-suggest {
+    color: #66bb6a;
+  }
+
+  .cn-text-editor__spell-more {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* ── Textarea ── */
+  .cn-text-editor__textarea {
+    flex: 1;
+    resize: none;
+    border: none;
+    outline: none;
+    padding: 12px;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--editor-font-family, var(--font-data));
+    font-size: var(--editor-font-size, 14px);
+    line-height: 1.6;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    tab-size: 2;
+  }
+
+  .cn-text-editor__textarea::placeholder {
+    color: var(--text-muted);
+  }
+
+  .cn-text-editor__textarea::selection {
+    background: color-mix(in srgb, var(--accent-1) 40%, transparent);
+  }
+}

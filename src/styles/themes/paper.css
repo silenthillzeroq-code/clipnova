@@ -1,0 +1,20 @@
+/* paper — Бежевая бумага */
+[data-theme="paper"] {
+  --bg-main:       #e8e0d0;
+  --bg-panel:      #f2ead8;
+  --bg-editor:     #faf6ee;
+  --border:        #1a1510;
+  --text-main:     #1a1510;
+  --text-muted:    #7a6a55;
+  --text-invert:   #faf6ee;
+  --accent-1:      #1a4a8a;
+  --accent-2:      #aa2200;
+  --accent-3:      #886600;
+  --accent-4:      #226622;
+  --accent-1-text: #faf6ee;
+  --accent-2-text: #faf6ee;
+  --accent-3-text: #faf6ee;
+  --accent-4-text: #faf6ee;
+  --danger:        #aa2200;
+  --success:       #226622;
+}

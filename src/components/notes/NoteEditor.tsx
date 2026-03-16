@@ -1,517 +1,814 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronLeft, Eye, Edit3, History, Save, Bold, Italic, Code, Link, List, CheckSquare, Heading1, Heading2, Quote, Minus, Download } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
-import { AnimatePresence } from 'framer-motion';
-import { useI18n } from '../../i18n';
-import { useNotesStore } from '../../store/notesStore';
-import { getImageOriginal } from '../../lib/tauri';
-import { ClipInsertPreview } from './ClipInsertPreview';
-import { MermaidBlock } from './MermaidBlock';
+// NoteEditor.tsx — Full-featured TipTap WYSIWYG editor
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import 'katex/dist/katex.min.css';
+import Image from '@tiptap/extension-image';
+import Placeholder from '@tiptap/extension-placeholder';
+import { Table } from '@tiptap/extension-table';
+import TableRow from '@tiptap/extension-table-row';
+import TableHeader from '@tiptap/extension-table-header';
+import TableCell from '@tiptap/extension-table-cell';
+import TextAlign from '@tiptap/extension-text-align';
+import { TextStyleKit } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
+import Superscript from '@tiptap/extension-superscript';
+import Subscript from '@tiptap/extension-subscript';
+import Youtube from '@tiptap/extension-youtube';
+
+import {
+  Bold, Italic, Underline as UnderlineIcon, Strikethrough,
+  Heading1, Heading2, Heading3,
+  List, ListOrdered, CheckSquare,
+  Code, Quote, Minus, Undo2, Redo2,
+  Image as ImageIcon, Table as TableIcon,
+  AlignLeft, AlignCenter, AlignRight,
+  Star, Pin, Trash2, Save, ArrowLeft,
+  FileText, Plus, ChevronDown,
+  Highlighter, Palette, Superscript as SuperscriptIcon,
+  Subscript as SubscriptIcon, Youtube as YoutubeIcon,
+  Smile, Search, Replace, X, GitBranch, Sigma,
+} from 'lucide-react';
+import { invoke } from '@tauri-apps/api/core';
+import { useNoteStore } from '../../store/noteStore';
+import { useClipStore } from '../../store/clipStore';
+import type { Clip } from '../../lib/types';
 import './NoteEditor.css';
 
-// Resolves file:// clip IDs to actual images in markdown preview
-function NoteImage({ src, alt, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
-    const [resolved, setResolved] = useState(src || '');
-    useEffect(() => {
-        if (src?.startsWith('file://')) {
-            const clipId = src.replace('file://', '');
-            getImageOriginal(clipId)
-                .then(base64 => {
-                    if (base64) setResolved(base64.startsWith('data:') ? base64 : `data:image/png;base64,${base64}`);
-                })
-                .catch(() => {});
+/* ── Font sizes ── */
+const FONT_SIZES = [
+  { label: '12', value: '12px' },
+  { label: '14', value: '14px' },
+  { label: '16', value: '16px' },
+  { label: '18', value: '18px' },
+  { label: '22', value: '22px' },
+  { label: '28', value: '28px' },
+  { label: '36', value: '36px' },
+  { label: '48', value: '48px' },
+];
+
+/* ── Font categories (all bundled locally via @fontsource) ── */
+const FONT_CATEGORIES = [
+  { label: 'Sans-Serif', fonts: ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Nunito', 'Raleway', 'Work Sans', 'Outfit'] },
+  { label: 'Serif', fonts: ['Merriweather', 'Playfair Display', 'Lora', 'PT Serif', 'Crimson Text', 'Libre Baskerville', 'EB Garamond', 'Cormorant'] },
+  { label: 'Monospace', fonts: ['JetBrains Mono', 'Fira Code', 'Source Code Pro', 'IBM Plex Mono', 'Space Mono', 'Ubuntu Mono'] },
+  { label: '✦ Calligraphy', fonts: [
+    'Alex Brush', 'Allura', 'Pinyon Script', 'Tangerine', 'Marck Script',
+    'Rouge Script', 'Italianno', 'Petit Formal Script', 'Corinthia',
+    'Great Vibes', 'Sacramento',
+  ]},
+  { label: '✎ Handwriting', fonts: [
+    'Caveat', 'Dancing Script', 'Pacifico', 'Satisfy',
+    'Kalam', 'Patrick Hand', 'Indie Flower', 'Shadows Into Light', 'Amatic SC',
+    'Permanent Marker', 'Architects Daughter', 'Handlee', 'Gloria Hallelujah',
+  ]},
+  { label: '♛ Elegant', fonts: [
+    'Cinzel', 'Spectral', 'Abril Fatface',
+    'Yeseva One', 'Poiret One', 'Didact Gothic',
+  ]},
+  { label: '★ Decorative', fonts: [
+    'Lobster', 'Righteous', 'Comfortaa', 'Bungee',
+    'Orbitron', 'Audiowide', 'Monoton',
+  ]},
+  { label: '⌨ Terminal', fonts: ['VT323', 'Press Start 2P', 'Share Tech Mono'] },
+];
+
+/* ── Fonts with Cyrillic (Russian/Ukrainian) support ── */
+const CYRILLIC_FONTS = new Set([
+  'Inter', 'Roboto', 'Open Sans', 'Montserrat', 'Nunito', 'Raleway',
+  'Merriweather', 'Playfair Display', 'Lora', 'PT Serif', 'EB Garamond', 'Cormorant',
+  'JetBrains Mono', 'Fira Code', 'Source Code Pro', 'IBM Plex Mono', 'Ubuntu Mono',
+  'Marck Script', 'Great Vibes', 'Caveat', 'Pacifico', 'Amatic SC',
+  'Spectral', 'Yeseva One', 'Poiret One', 'Didact Gothic',
+  'Lobster', 'Comfortaa', 'Press Start 2P',
+]);
+
+/* ── Color palette ── */
+const COLOR_PALETTE = [
+  '#000000', '#434343', '#666666', '#999999', '#cccccc', '#ffffff',
+  '#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#3949ab', '#1e88e5',
+  '#039be5', '#00acc1', '#00897b', '#43a047', '#7cb342', '#c0ca33',
+  '#fdd835', '#ffb300', '#fb8c00', '#f4511e', '#6d4c41', '#546e7a',
+];
+
+/* ── Emoji categories ── */
+const EMOJI_CATEGORIES = [
+  { label: '😀 Smileys', emojis: ['😀','😃','😄','😁','😅','😂','🤣','😊','😇','🙂','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😮‍💨','🤥','😌','😔','😪','🤤','😴'] },
+  { label: '👋 Hands', emojis: ['👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏'] },
+  { label: '🎉 Objects', emojis: ['🎉','🎊','🎈','🎁','🏆','🥇','⭐','🌟','✨','💫','🔥','💯','❤️','🧡','💛','💚','💙','💜','🖤','✅','❌','⚠️','🚀','💡','📌','📎','✏️','📝','📊','📈','💻','⌨️','🖥️','📱','⏰','🔔','🔑','🔒'] },
+  { label: '🏳️ Symbols', emojis: ['➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','🔄','⏩','⏪','▶️','◀️','🔼','🔽','➕','➖','✖️','➗','♾️','💲','📧','©️','®️','™️'] },
+];
+
+/* ── Slash command items ── */
+const SLASH_COMMANDS = [
+  { label: 'Heading 1', icon: '𝐇₁', command: 'heading1', group: 'Text' },
+  { label: 'Heading 2', icon: '𝐇₂', command: 'heading2', group: 'Text' },
+  { label: 'Heading 3', icon: '𝐇₃', command: 'heading3', group: 'Text' },
+  { label: 'Bullet List', icon: '•', command: 'bulletList', group: 'Lists' },
+  { label: 'Numbered List', icon: '1.', command: 'orderedList', group: 'Lists' },
+  { label: 'Task List', icon: '☑', command: 'taskList', group: 'Lists' },
+  { label: 'Blockquote', icon: '"', command: 'blockquote', group: 'Blocks' },
+  { label: 'Code Block', icon: '</>', command: 'codeBlock', group: 'Blocks' },
+  { label: 'Horizontal Rule', icon: '—', command: 'hr', group: 'Blocks' },
+  { label: 'Table (3×3)', icon: '▦', command: 'table', group: 'Media' },
+  { label: 'Image (URL)', icon: '📷', command: 'image', group: 'Media' },
+  { label: 'YouTube Video', icon: '▶️', command: 'youtube', group: 'Media' },
+  { label: 'Mermaid Diagram', icon: '📊', command: 'mermaid', group: 'Advanced' },
+  { label: 'Math (KaTeX)', icon: 'Σ', command: 'math', group: 'Advanced' },
+];
+
+
+/* ═══════════════════════════════════════════ */
+export function NoteEditor() {
+  useTranslation();
+
+  const activeNote = useNoteStore((s) => s.activeNote);
+  const notes = useNoteStore((s) => s.notes);
+  const updateNote = useNoteStore((s) => s.updateNote);
+  const deleteNote = useNoteStore((s) => s.deleteNote);
+  const toggleFavorite = useNoteStore((s) => s.toggleFavorite);
+  const togglePinned = useNoteStore((s) => s.togglePinned);
+  const saveVersion = useNoteStore((s) => s.saveVersion);
+  const deselectNote = useNoteStore((s) => s.deselectNote);
+  const selectNote = useNoteStore((s) => s.selectNote);
+  const createNote = useNoteStore((s) => s.createNote);
+
+  const selectedClipIds = useClipStore((s) => s.selectedClipIds);
+  const clearSelection = useClipStore((s) => s.clearSelection);
+  const clips = useClipStore((s) => s.clips);
+
+  const [title, setTitle] = useState('');
+  const [showNotesList, setShowNotesList] = useState(false);
+  const [showFontPicker, setShowFontPicker] = useState(false);
+  const [showFontSize, setShowFontSize] = useState(false);
+  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [showSlash, setShowSlash] = useState(false);
+  const [slashFilter, setSlashFilter] = useState('');
+  const [slashPos, setSlashPos] = useState<{ top: number; left: number } | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'saved' | 'saving' | 'idle'>('saved');
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notesListRef = useRef<HTMLDivElement>(null);
+  const fontPickerRef = useRef<HTMLDivElement>(null);
+  const colorPickerRef = useRef<HTMLDivElement>(null);
+  const emojiRef = useRef<HTMLDivElement>(null);
+  const slashRef = useRef<HTMLDivElement>(null);
+  const fontSizeRef = useRef<HTMLDivElement>(null);
+  const autoSaveRef = useRef<((html: string) => void) | null>(null);
+  const [currentFont, setCurrentFont] = useState('');
+  const [currentFontSize, setCurrentFontSize] = useState('');
+
+  // Stable extensions array — prevents editor recreation on re-renders
+  const extensions = useMemo(() => [
+    StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+    Image.configure({ inline: true, allowBase64: true }),
+    Placeholder.configure({ placeholder: 'Start writing... (type / for commands)' }),
+    Table.configure({ resizable: true }),
+    TableRow, TableHeader, TableCell,
+    TextAlign.configure({ types: ['heading', 'paragraph'] }),
+    TextStyleKit,
+    Highlight.configure({ multicolor: true }),
+    TaskList, TaskItem.configure({ nested: true }),
+    Superscript, Subscript,
+    Youtube.configure({ inline: false, ccLanguage: 'en' }),
+  ], []);
+
+  // Helper: extract current marks safely
+  const extractMarks = useCallback((ed: ReturnType<typeof useEditor>) => {
+    try {
+      if (!ed) return;
+      const attrs = ed.getAttributes('textStyle');
+      setCurrentFont(attrs?.fontFamily || '');
+      setCurrentFontSize(attrs?.fontSize || '');
+    } catch { /* editor might be in transition */ }
+  }, []);
+
+  const editor = useEditor({
+    extensions,
+    content: activeNote?.content || '',
+    immediatelyRender: false,
+    onUpdate: ({ editor: ed }) => {
+      try {
+        autoSaveRef.current?.(ed.getHTML());
+      } catch (e) {
+        console.error('[NoteEditor] autoSave in onUpdate failed:', e);
+      }
+
+      // Track marks
+      extractMarks(ed);
+
+      try {
+        // Slash command detection
+        const { from } = ed.state.selection;
+        const textBefore = ed.state.doc.textBetween(Math.max(0, from - 20), from);
+        const match = textBefore.match(/\/([a-zA-Z0-9]*)$/);
+        if (match) {
+          setSlashFilter(match[1].toLowerCase());
+          const coords = ed.view.coordsAtPos(from);
+          const editorEl = ed.view.dom.closest('.cn-notes-view');
+          if (editorEl) {
+            const rect = editorEl.getBoundingClientRect();
+            setSlashPos({ top: coords.bottom - rect.top + 4, left: coords.left - rect.left });
+          } else {
+            setSlashPos({ top: coords.bottom + 4, left: coords.left });
+          }
+          setShowSlash(true);
         } else {
-            setResolved(src || '');
+          setShowSlash(false);
         }
-    }, [src]);
-    return <img src={resolved} alt={alt || ''} {...props} style={{ maxWidth: '100%', borderRadius: 6 }} />;
-}
+      } catch (e) {
+        console.error('[NoteEditor] slash detection in onUpdate failed:', e);
+      }
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      extractMarks(ed);
+    },
+  });
 
-interface NoteEditorProps {
-    onBack: () => void;
-    onShowHistory: () => void;
-}
+  // Sync title when note changes
+  useEffect(() => {
+    if (activeNote) {
+      setTitle(activeNote.title);
+      if (editor && editor.getHTML() !== activeNote.content) {
+        editor.commands.setContent(activeNote.content || '');
+      }
+    }
+  }, [activeNote?.id]);
 
-type ViewMode = 'edit' | 'preview' | 'split';
+  // Close popups on outside click
+  useEffect(() => {
+    const anyOpen = showNotesList || showFontPicker || showColorPicker || showEmoji || showFontSize;
+    if (!anyOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (showNotesList && notesListRef.current && !notesListRef.current.contains(e.target as Node)) setShowNotesList(false);
+      if (showFontPicker && fontPickerRef.current && !fontPickerRef.current.contains(e.target as Node)) setShowFontPicker(false);
+      if (showColorPicker && colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) setShowColorPicker(false);
+      if (showEmoji && emojiRef.current && !emojiRef.current.contains(e.target as Node)) setShowEmoji(false);
+      if (showFontSize && fontSizeRef.current && !fontSizeRef.current.contains(e.target as Node)) setShowFontSize(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [showNotesList, showFontPicker, showColorPicker, showEmoji]);
 
-export function NoteEditor({ onBack, onShowHistory }: NoteEditorProps) {
-    const { t } = useI18n();
-    const { activeNote, saveNote, saveVersion, pendingInsertClip, setPendingInsertClip } = useNotesStore();
+  // Keyboard: Ctrl+F for search
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault();
+        setShowSearch((s) => !s);
+      }
+      if (e.key === 'Escape') {
+        setShowSearch(false);
+        setShowSlash(false);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
 
-    const [title, setTitle] = useState(activeNote?.title ?? '');
-    const [content, setContent] = useState(activeNote?.content ?? '');
-    const [viewMode, setViewMode] = useState<ViewMode>('split');
-    const [saved, setSaved] = useState(true);
-    const [focusMode, setFocusMode] = useState(false);
-    const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => { return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); }; }, []);
 
-    const editorRef = useRef<HTMLTextAreaElement>(null);
-    const exportRef = useRef<HTMLDivElement>(null);
-    const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const lastSavedContent = useRef(activeNote?.content ?? '');
-    const lastSavedTitle = useRef(activeNote?.title ?? '');
-    const cursorPos = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
-    // Sync when activeNote changes
-    useEffect(() => {
-        if (activeNote) {
-            setTitle(activeNote.title);
-            setContent(activeNote.content);
-            lastSavedContent.current = activeNote.content;
-            lastSavedTitle.current = activeNote.title;
-            setSaved(true);
-        }
-    }, [activeNote?.id]);
+  const scheduleAutoSave = useCallback((htmlContent: string) => {
+    if (!activeNote) return;
+    setAutoSaveStatus('idle');
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = setTimeout(async () => {
+      setAutoSaveStatus('saving');
+      try {
+        await updateNote(activeNote.id, title, htmlContent);
+        await saveVersion(activeNote.id, title, htmlContent, true);
+        setAutoSaveStatus('saved');
+      } catch { setAutoSaveStatus('idle'); }
+    }, 2000);
+  }, [activeNote, title, updateNote, saveVersion]);
 
-    // Auto-focus editor textarea on mount and when switching to edit/split mode
-    useEffect(() => {
-        if ((viewMode === 'edit' || viewMode === 'split') && editorRef.current) {
-            requestAnimationFrame(() => editorRef.current?.focus());
-        }
-    }, [viewMode, activeNote?.id]);
+  // Keep ref in sync with latest scheduleAutoSave
+  useEffect(() => {
+    autoSaveRef.current = scheduleAutoSave;
+  }, [scheduleAutoSave]);
 
-    // Focus editor helper — used by shortcuts and after clip insert
-    const focusEditor = useCallback(() => {
-        const el = editorRef.current;
-        if (el) {
-            el.focus();
-            const pos = cursorPos.current.end;
-            el.setSelectionRange(pos, pos);
-        }
-    }, []);
+  const handleManualSave = useCallback(() => {
+    if (!activeNote || !editor) return;
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    const content = editor.getHTML();
+    updateNote(activeNote.id, title, content);
+    saveVersion(activeNote.id, title, content, false);
+    setAutoSaveStatus('saved');
+  }, [activeNote, editor, title, updateNote, saveVersion]);
 
-    // Track unsaved changes
-    useEffect(() => {
-        const changed = content !== lastSavedContent.current || title !== lastSavedTitle.current;
-        setSaved(!changed);
-    }, [content, title]);
+  const handleExit = useCallback(() => {
+    if (activeNote && editor) {
+      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+      updateNote(activeNote.id, title, editor.getHTML());
+    }
+    deselectNote();
+  }, [activeNote, editor, title, updateNote, deselectNote]);
 
-    // Auto-save every 30 seconds
-    useEffect(() => {
-        if (!activeNote) return;
-        autoSaveTimer.current = setInterval(async () => {
-            if (content !== lastSavedContent.current || title !== lastSavedTitle.current) {
-                await doSave(true);
-            }
-        }, 30000);
-        return () => {
-            if (autoSaveTimer.current) clearInterval(autoSaveTimer.current);
-        };
-    }, [activeNote?.id, content, title]);
+  const handleSwitchNote = useCallback((id: string) => {
+    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML());
+    selectNote(id);
+    setShowNotesList(false);
+  }, [activeNote, editor, title, updateNote, selectNote]);
 
-    const doSave = useCallback(async (isAuto = false) => {
-        if (!activeNote) return;
-        await saveNote(activeNote.id, title, content);
-        await saveVersion(activeNote.id, title, content, isAuto);
-        lastSavedContent.current = content;
-        lastSavedTitle.current = title;
-        setSaved(true);
-    }, [activeNote, title, content, saveNote, saveVersion]);
+  const handleCreateNew = useCallback(() => {
+    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML());
+    createNote('Untitled');
+    setShowNotesList(false);
+  }, [activeNote, editor, title, updateNote, createNote]);
 
-    // Track cursor position so toolbar/shortcuts always know where to insert
-    const syncCursor = useCallback(() => {
-        const el = editorRef.current;
-        if (el) cursorPos.current = { start: el.selectionStart, end: el.selectionEnd };
-    }, []);
+  const handleDelete = useCallback(() => {
+    if (activeNote) deleteNote(activeNote.id);
+  }, [activeNote, deleteNote]);
 
-    // Toolbar formatting helpers
-    const insertMarkdown = useCallback((prefix: string, suffix = '', placeholder = '') => {
-        const el = editorRef.current;
-        if (!el) return;
-        // Use live selection if focused, otherwise fallback to saved cursor
-        const start = document.activeElement === el ? el.selectionStart : cursorPos.current.start;
-        const end = document.activeElement === el ? el.selectionEnd : cursorPos.current.end;
-        const selected = content.slice(start, end) || placeholder;
-        const newText = content.slice(0, start) + prefix + selected + suffix + content.slice(end);
-        setContent(newText);
-        const selectStart = start + prefix.length;
-        const selectEnd = selectStart + selected.length;
-        setTimeout(() => {
-            el.focus();
-            el.setSelectionRange(selectStart, selectEnd);
-            cursorPos.current = { start: selectStart, end: selectEnd };
-        }, 0);
-    }, [content]);
+  // Insert clip content
+  const insertClipContent = useCallback(async (clip: Clip) => {
+    if (!editor) return;
+    if (clip.content_type === 'image') {
+      try {
+        const src = await invoke<string>('get_image_original', { id: clip.id });
+        editor.chain().focus().setImage({ src }).run();
+      } catch (e) { console.error('[NoteEditor] insert image:', e); }
+    } else {
+      editor.chain().focus().insertContent(clip.content + '\n').run();
+    }
+  }, [editor]);
 
-    // Tab key: insert tab instead of moving focus
-    const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (e.key === 'Tab') {
-            e.preventDefault();
-            const el = editorRef.current;
-            if (!el) return;
-            const start = el.selectionStart;
-            const end = el.selectionEnd;
-            const newText = content.slice(0, start) + '    ' + content.slice(end);
-            setContent(newText);
-            setTimeout(() => {
-                el.selectionStart = el.selectionEnd = start + 4;
-                cursorPos.current = { start: start + 4, end: start + 4 };
-            }, 0);
-        }
-    }, [content]);
+  const handleInsertSelected = useCallback(async () => {
+    if (!editor || selectedClipIds.size === 0) return;
+    for (const clip of clips.filter(c => selectedClipIds.has(c.id))) {
+      await insertClipContent(clip);
+    }
+    clearSelection();
+  }, [editor, selectedClipIds, clips, insertClipContent, clearSelection]);
 
-    // Save on back — auto-save unsaved changes before navigating away
-    const handleBack = useCallback(async () => {
-        if (activeNote && (content !== lastSavedContent.current || title !== lastSavedTitle.current)) {
-            await saveNote(activeNote.id, title, content);
-            await saveVersion(activeNote.id, title, content, true);
-        }
-        onBack();
-    }, [activeNote, content, title, saveNote, saveVersion, onBack]);
+  // Font family
+  const handleSetFont = useCallback((fontName: string) => {
+    if (!editor) return;
+    try {
+      editor.chain().focus().setFontFamily(fontName).run();
+    } catch (e) {
+      console.error('[NoteEditor] setFontFamily failed:', e);
+    }
+    setShowFontPicker(false);
+  }, [editor]);
 
-    // Keyboard shortcuts
-    useEffect(() => {
-        const handler = (e: KeyboardEvent) => {
-            if (e.ctrlKey && e.key === 's') {
-                e.preventDefault();
-                doSave(false);
-            }
-            if (e.ctrlKey && !e.shiftKey && e.key === 'b') {
-                e.preventDefault();
-                insertMarkdown('**', '**', 'bold');
-            }
-            if (e.ctrlKey && !e.shiftKey && e.key === 'i') {
-                e.preventDefault();
-                insertMarkdown('*', '*', 'italic');
-            }
-            if (e.ctrlKey && !e.shiftKey && e.key === 'k') {
-                e.preventDefault();
-                insertMarkdown('[', '](url)', 'text');
-            }
-            if (e.ctrlKey && e.shiftKey && e.key === 'F') {
-                e.preventDefault();
-                setFocusMode(f => !f);
-            }
-            if (e.ctrlKey && e.shiftKey && e.key === 'H') {
-                e.preventDefault();
-                onShowHistory();
-            }
-            if (e.ctrlKey && e.key === 'p') {
-                e.preventDefault();
-                setViewMode(m => m === 'preview' ? 'edit' : 'preview');
-            }
-            if (e.key === 'Escape') {
-                if (focusMode) setFocusMode(false);
-                else handleBack();
-            }
-            // Alt+Right — focus editor textarea
-            if (e.altKey && e.key === 'ArrowRight') {
-                e.preventDefault();
-                focusEditor();
-            }
-            // Alt+Left — focus clip list panel
-            if (e.altKey && e.key === 'ArrowLeft') {
-                e.preventDefault();
-                const listPanel = document.querySelector('.app__list-panel') as HTMLElement;
-                const focusTarget = listPanel?.querySelector<HTMLElement>('[data-index], .clip-card, input, button');
-                focusTarget?.focus();
-            }
-        };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [doSave, handleBack, onShowHistory, focusMode, insertMarkdown, focusEditor]);
+  // Font size
+  const handleSetFontSize = useCallback((size: string) => {
+    if (!editor) return;
+    try {
+      editor.chain().focus().setFontSize(size).run();
+    } catch (e) {
+      console.error('[NoteEditor] setFontSize failed:', e);
+    }
+    setShowFontSize(false);
+  }, [editor]);
 
-    const toolbarActions: ({ icon: React.ReactNode; action: () => void; title: string } | 'sep')[] = [
-        { icon: <Heading1 size={14} />, action: () => insertMarkdown('# ', '', 'Heading'), title: 'H1' },
-        { icon: <Heading2 size={14} />, action: () => insertMarkdown('## ', '', 'Heading'), title: 'H2' },
-        'sep',
-        { icon: <Bold size={14} />, action: () => insertMarkdown('**', '**', 'bold'), title: 'Bold (Ctrl+B)' },
-        { icon: <Italic size={14} />, action: () => insertMarkdown('*', '*', 'italic'), title: 'Italic (Ctrl+I)' },
-        { icon: <Code size={14} />, action: () => insertMarkdown('`', '`', 'code'), title: 'Inline Code' },
-        { icon: <Link size={14} />, action: () => insertMarkdown('[', '](url)', 'text'), title: 'Link (Ctrl+K)' },
-        'sep',
-        { icon: <List size={14} />, action: () => insertMarkdown('- ', '', 'item'), title: 'List' },
-        { icon: <CheckSquare size={14} />, action: () => insertMarkdown('- [ ] ', '', 'task'), title: 'Checklist' },
-        { icon: <Quote size={14} />, action: () => insertMarkdown('> ', '', 'quote'), title: 'Quote' },
-        { icon: <Minus size={14} />, action: () => insertMarkdown('\n---\n'), title: 'Divider' },
-    ];
 
-    const wordCount = content.split(/\s+/).filter(Boolean).length;
-    const charCount = content.length;
-    const readTime = Math.max(1, Math.ceil(wordCount / 200));
+  // Color
+  const handleSetColor = useCallback((color: string) => {
+    if (!editor) return;
+    editor.chain().focus().setColor(color).run();
+    setShowColorPicker(false);
+  }, [editor]);
 
-    // ─── Export helpers ───
-    const exportMarkdown = useCallback(() => {
-        const blob = new Blob([`# ${title}\n\n${content}`], { type: 'text/markdown;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${title || 'note'}.md`;
-        a.click();
-        URL.revokeObjectURL(url);
-        setExportOpen(false);
-    }, [title, content]);
+  // Table
+  const handleInsertTable = useCallback(() => {
+    editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+  }, [editor]);
 
-    const exportHtml = useCallback(() => {
-        const previewEl = document.querySelector('.note-editor__preview.markdown-body');
-        const bodyHtml = previewEl?.innerHTML ?? `<p>${content}</p>`;
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title || 'Note'}</title>
-<style>
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #333; line-height: 1.6; }
-h1, h2, h3 { color: #111; }
-pre { background: #f5f5f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
-code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-size: 0.9em; }
-blockquote { border-left: 3px solid #ddd; margin-left: 0; padding-left: 16px; color: #666; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-</style>
-</head>
-<body>
-<h1>${title || 'Note'}</h1>
-${bodyHtml}
-</body>
-</html>`;
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${title || 'note'}.html`;
-        a.click();
-        URL.revokeObjectURL(url);
-        setExportOpen(false);
-    }, [title, content]);
+  // YouTube
+  const handleInsertYoutube = useCallback(() => {
+    const url = window.prompt('YouTube URL:');
+    if (url && editor) {
+      editor.chain().focus().setYoutubeVideo({ src: url, width: 640, height: 360 }).run();
+    }
+  }, [editor]);
 
-    const exportPdf = useCallback(() => {
-        const previewEl = document.querySelector('.note-editor__preview.markdown-body');
-        const bodyHtml = previewEl?.innerHTML ?? `<p>${content}</p>`;
-        const printWin = window.open('', '_blank', 'width=800,height=600');
-        if (!printWin) return;
-        printWin.document.write(`<!DOCTYPE html>
-<html><head><title>${title || 'Note'}</title>
-<style>
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 700px; margin: 20px auto; color: #333; line-height: 1.6; }
-h1, h2, h3 { color: #111; }
-pre { background: #f5f5f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
-code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; }
-blockquote { border-left: 3px solid #ddd; margin-left: 0; padding-left: 16px; color: #666; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ddd; padding: 8px; }
-</style></head><body>
-<h1>${title || 'Note'}</h1>
-${bodyHtml}
-</body></html>`);
-        printWin.document.close();
-        printWin.onload = () => { printWin.print(); printWin.close(); };
-        setExportOpen(false);
-    }, [title, content]);
+  // Mermaid — insert as code block with mermaid language class
+  const handleInsertMermaid = useCallback(() => {
+    if (!editor) return;
+    editor.chain().focus().insertContent(
+      '<pre><code class="language-mermaid">graph TD\n  A[Start] --> B{Decision}\n  B -->|Yes| C[OK]\n  B -->|No| D[End]</code></pre>\n<p></p>'
+    ).run();
+  }, [editor]);
 
-    // Close export dropdown on outside click
-    useEffect(() => {
-        if (!exportOpen) return;
-        const handler = (e: MouseEvent) => {
-            if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
-                setExportOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, [exportOpen]);
+  // Math (KaTeX) — insert as code block with math language class
+  const handleInsertMath = useCallback(() => {
+    if (!editor) return;
+    editor.chain().focus().insertContent(
+      '<pre><code class="language-math">E = mc^2</code></pre>\n<p></p>'
+    ).run();
+  }, [editor]);
 
-    const handleInsertFromClip = useCallback((text: string) => {
-        const el = editorRef.current;
-        if (el) {
-            const start = el.selectionStart;
-            const newContent = content.slice(0, start) + text + content.slice(start);
-            setContent(newContent);
-            const newPos = start + text.length;
-            cursorPos.current = { start: newPos, end: newPos };
-            // Use multiple rAF to ensure focus after overlay unmounts
-            setPendingInsertClip(null);
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    el.focus();
-                    el.setSelectionRange(newPos, newPos);
-                });
-            });
-        } else {
-            setContent(prev => prev + text);
-            setPendingInsertClip(null);
-        }
-    }, [content, setPendingInsertClip]);
+  // Emoji
+  const handleInsertEmoji = useCallback((emoji: string) => {
+    if (!editor) return;
+    editor.chain().focus().insertContent(emoji).run();
+    setShowEmoji(false);
+  }, [editor]);
 
-    if (!activeNote) return null;
+  // Slash command execution
+  const handleSlashCommand = useCallback((command: string) => {
+    if (!editor) return;
+    // Delete the /... text
+    const { from } = editor.state.selection;
+    const text = editor.state.doc.textBetween(Math.max(0, from - 20), from);
+    const match = text.match(/\/([a-zA-Z0-9]*)$/);
+    if (match) {
+      editor.chain().focus()
+        .deleteRange({ from: from - match[0].length, to: from })
+        .run();
+    }
+    setShowSlash(false);
 
-    return (
-        <div className={`note-editor ${focusMode ? 'note-editor--focus' : ''}`}>
-            {/* Focus Mode floating bar */}
-            {focusMode && (
-                <div className="note-editor__focus-bar">
-                    <span className="note-editor__focus-label">FOCUS</span>
-                    <span className={`note-editor__save-status ${saved ? '' : 'note-editor__save-status--unsaved'}`}>
-                        {saved ? t('notes.saved') : t('notes.unsaved')}
-                    </span>
-                    <span className="note-editor__focus-stats">{wordCount} {t('notes.words')}</span>
-                    <button className="note-editor__focus-exit" onClick={() => setFocusMode(false)} title="Escape">
-                        ESC
-                    </button>
-                </div>
-            )}
+    switch (command) {
+      case 'heading1': editor.chain().focus().toggleHeading({ level: 1 }).run(); break;
+      case 'heading2': editor.chain().focus().toggleHeading({ level: 2 }).run(); break;
+      case 'heading3': editor.chain().focus().toggleHeading({ level: 3 }).run(); break;
+      case 'bulletList': editor.chain().focus().toggleBulletList().run(); break;
+      case 'orderedList': editor.chain().focus().toggleOrderedList().run(); break;
+      case 'taskList': editor.chain().focus().toggleTaskList().run(); break;
+      case 'blockquote': editor.chain().focus().toggleBlockquote().run(); break;
+      case 'codeBlock': editor.chain().focus().toggleCodeBlock().run(); break;
+      case 'hr': editor.chain().focus().setHorizontalRule().run(); break;
+      case 'table': handleInsertTable(); break;
+      case 'image':
+        const imgUrl = window.prompt('Image URL:');
+        if (imgUrl) editor.chain().focus().setImage({ src: imgUrl }).run();
+        break;
+      case 'youtube': handleInsertYoutube(); break;
+      case 'mermaid': handleInsertMermaid(); break;
+      case 'math': handleInsertMath(); break;
+    }
+  }, [editor, handleInsertTable, handleInsertYoutube, handleInsertMermaid, handleInsertMath]);
 
-            {/* Top Bar */}
-            {!focusMode && (
-                <div className="note-editor__topbar">
-                    <button className="note-editor__back" onClick={handleBack} title="Escape">
-                        <ChevronLeft size={16} />
-                    </button>
-                    <input
-                        className="note-editor__title-input"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder={t('notes.untitled')}
-                    />
-                    <div className="note-editor__topbar-actions">
-                        <span className={`note-editor__save-status ${saved ? '' : 'note-editor__save-status--unsaved'}`}>
-                            {saved ? t('notes.saved') : t('notes.unsaved')}
-                        </span>
-                        <button
-                            className="note-editor__btn"
-                            onClick={() => doSave(false)}
-                            title="Ctrl+S"
-                        >
-                            <Save size={14} />
-                        </button>
-                        <button
-                            className="note-editor__btn"
-                            onClick={onShowHistory}
-                            title="Ctrl+Shift+H"
-                        >
-                            <History size={14} />
-                        </button>
+  // Search & Replace
+  const handleSearchNext = useCallback(() => {
+    if (!editor || !searchText) return;
+    // Simple highlight approach — use browser find
+    const el = editor.view.dom;
+    const text = el.textContent || '';
+    const idx = text.toLowerCase().indexOf(searchText.toLowerCase());
+    if (idx >= 0) {
+      // Use window.find for native highlighting
+      window.getSelection()?.removeAllRanges();
+      (window as unknown as { find: (s: string) => boolean }).find(searchText);
+    }
+  }, [editor, searchText]);
 
-                        <div className="note-editor__export-wrap" ref={exportRef}>
-                            <button
-                                className="note-editor__btn"
-                                onClick={() => setExportOpen(o => !o)}
-                                title={t('notes.export')}
-                            >
-                                <Download size={14} />
-                            </button>
-                            {exportOpen && (
-                                <div className="note-editor__export-dropdown">
-                                    <button onClick={exportMarkdown}>{t('notes.exportMd')}</button>
-                                    <button onClick={exportHtml}>{t('notes.exportHtml')}</button>
-                                    <button onClick={exportPdf}>{t('notes.exportPdf')}</button>
-                                </div>
-                            )}
-                        </div>
+  const handleReplaceNext = useCallback(() => {
+    if (!editor || !searchText) return;
+    const html = editor.getHTML();
+    const regex = new RegExp(searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const newHtml = html.replace(regex, replaceText);
+    if (newHtml !== html) {
+      editor.commands.setContent(newHtml);
+      scheduleAutoSave(newHtml);
+    }
+  }, [editor, searchText, replaceText, scheduleAutoSave]);
 
-                        <div className="note-editor__view-toggle">
-                            <button
-                                className={viewMode === 'edit' ? 'active' : ''}
-                                onClick={() => setViewMode('edit')}
-                                title={t('notes.editMode')}
-                            >
-                                <Edit3 size={12} />
-                            </button>
-                            <button
-                                className={viewMode === 'split' ? 'active' : ''}
-                                onClick={() => setViewMode('split')}
-                                title={t('notes.splitMode')}
-                            >
-                                <span style={{ fontSize: 10, fontWeight: 800 }}>⫿</span>
-                            </button>
-                            <button
-                                className={viewMode === 'preview' ? 'active' : ''}
-                                onClick={() => setViewMode('preview')}
-                                title="Ctrl+P"
-                            >
-                                <Eye size={12} />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+  const handleReplaceAll = useCallback(() => {
+    if (!editor || !searchText) return;
+    const html = editor.getHTML();
+    const regex = new RegExp(searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const newHtml = html.replace(regex, replaceText);
+    if (newHtml !== html) {
+      editor.commands.setContent(newHtml);
+      scheduleAutoSave(newHtml);
+    }
+  }, [editor, searchText, replaceText, scheduleAutoSave]);
 
-            {/* Toolbar */}
-            {(viewMode === 'edit' || viewMode === 'split') && !focusMode && (
-                <div className="note-editor__toolbar">
-                    {toolbarActions.map((item, i) =>
-                        item === 'sep' ? (
-                            <span key={i} className="note-editor__tool-sep" />
-                        ) : (
-                            <button
-                                key={i}
-                                className="note-editor__tool-btn"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={item.action}
-                                title={item.title}
-                            >
-                                {item.icon}
-                            </button>
-                        )
-                    )}
-                </div>
-            )}
+  const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setTitle(e.target.value);
+    if (activeNote && editor) scheduleAutoSave(editor.getHTML());
+  }, [activeNote, editor, scheduleAutoSave]);
 
-            {/* Editor Body */}
-            <div className={`note-editor__body note-editor__body--${viewMode}`}>
-                {(viewMode === 'edit' || viewMode === 'split') && (
-                    <textarea
-                        ref={editorRef}
-                        className="note-editor__textarea"
-                        value={content}
-                        onChange={(e) => setContent(e.target.value)}
-                        onSelect={syncCursor}
-                        onClick={syncCursor}
-                        onKeyUp={syncCursor}
-                        onKeyDown={handleKeyDown}
-                        placeholder={t('notes.startWriting')}
-                        spellCheck
-                    />
-                )}
-                {(viewMode === 'preview' || viewMode === 'split') && (
-                    <div className="note-editor__preview markdown-body">
-                        <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            rehypePlugins={[rehypeHighlight]}
-                            components={{
-                                code({ className, children, ...props }) {
-                                    const lang = className?.replace('language-', '');
-                                    if (lang === 'mermaid') {
-                                        return <MermaidBlock code={String(children).replace(/\n$/, '')} />;
-                                    }
-                                    return <code className={className} {...props}>{children}</code>;
-                                },
-                                img({ src, alt, ...props }) {
-                                    return <NoteImage src={src} alt={alt} {...props} />;
-                                },
-                            }}
-                        >
-                            {content || `*${t('notes.emptyPreview')}*`}
-                        </ReactMarkdown>
-                    </div>
-                )}
-            </div>
-
-            {/* Status Bar */}
-            {!focusMode && (
-                <div className="note-editor__statusbar">
-                    <span>{wordCount} {t('notes.words')}</span>
-                    <span>{charCount} {t('notes.chars')}</span>
-                    <span>~{readTime} {t('notes.minRead')}</span>
-                    <span className="note-editor__statusbar-right">
-                        Ctrl+S {t('notes.toSave')}
-                    </span>
-                </div>
-            )}
-
-            {/* Clip Insert Preview Overlay */}
-            <AnimatePresence>
-                {pendingInsertClip && (
-                    <ClipInsertPreview
-                        clip={pendingInsertClip}
-                        onInsert={handleInsertFromClip}
-                        onClose={() => setPendingInsertClip(null)}
-                    />
-                )}
-            </AnimatePresence>
-        </div>
+  // Filtered slash commands
+  const filteredSlash = useMemo(() => {
+    if (!slashFilter) return SLASH_COMMANDS;
+    return SLASH_COMMANDS.filter(c =>
+      c.label.toLowerCase().includes(slashFilter) ||
+      c.command.toLowerCase().includes(slashFilter)
     );
+  }, [slashFilter]);
+
+  // Word count
+  const wordCount = editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0;
+
+  if (!activeNote) return null;
+
+  return (
+    <div className="cn-notes-view">
+      {/* ── HEADER ── */}
+      <div className="cn-note-editor__header">
+        <div className="cn-note-editor__header-left">
+          <button className="cn-note-editor__back-btn" onClick={handleExit} title="Back">
+            <ArrowLeft size={16} />
+          </button>
+
+          <div ref={notesListRef} className="cn-note-editor__popup-anchor">
+            <button
+              className={`cn-note-editor__notes-btn${showNotesList ? ' cn-note-editor__notes-btn--active' : ''}`}
+              onClick={() => setShowNotesList(!showNotesList)}
+            >
+              <FileText size={13} />
+              <span>NOTES</span>
+              <ChevronDown size={11} />
+            </button>
+            {showNotesList && (
+              <div className="cn-note-editor__notes-popup">
+                <div className="cn-note-editor__notes-popup-header">
+                  <span>ALL NOTES ({notes.length})</span>
+                  <button onClick={handleCreateNew}><Plus size={12} /> NEW</button>
+                </div>
+                <div className="cn-note-editor__notes-popup-list">
+                  {notes.map((n) => (
+                    <button
+                      key={n.id}
+                      className={`cn-note-editor__notes-popup-item${n.id === activeNote.id ? ' cn-note-editor__notes-popup-item--active' : ''}`}
+                      onClick={() => handleSwitchNote(n.id)}
+                    >
+                      <span>{n.title || 'Untitled'}</span>
+                      {n.is_pinned && <Pin size={10} />}
+                      {n.is_favorite && <Star size={10} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <input
+            className="cn-note-editor__title-input"
+            type="text"
+            value={title}
+            onChange={handleTitleChange}
+            placeholder="Untitled"
+          />
+        </div>
+
+        <div className="cn-note-editor__header-right">
+          {selectedClipIds.size > 0 && (
+            <button className="cn-note-editor__insert-btn" onClick={handleInsertSelected}>
+              <Plus size={14} />
+              <span>INSERT {selectedClipIds.size}</span>
+            </button>
+          )}
+          <button className="cn-note-editor__hdr-btn" onClick={() => setShowSearch(s => !s)} title="Find (Ctrl+F)">
+            <Search size={14} />
+          </button>
+          <button className="cn-note-editor__hdr-btn" onClick={handleManualSave} title="Save">
+            <Save size={14} />
+          </button>
+          <button className={`cn-note-editor__hdr-btn${activeNote.is_favorite ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => toggleFavorite(activeNote.id)} title="Favorite">
+            <Star size={14} />
+          </button>
+          <button className={`cn-note-editor__hdr-btn${activeNote.is_pinned ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => togglePinned(activeNote.id)} title="Pin">
+            <Pin size={14} />
+          </button>
+          <button className="cn-note-editor__hdr-btn cn-note-editor__hdr-btn--danger" onClick={handleDelete} title="Delete">
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      {/* ── SEARCH & REPLACE BAR ── */}
+      {showSearch && (
+        <div className="cn-note-editor__search-bar">
+          <div className="cn-note-editor__search-row">
+            <Search size={13} />
+            <input
+              className="cn-note-editor__search-input"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Find..."
+              autoFocus
+              onKeyDown={(e) => { if (e.key === 'Enter') handleSearchNext(); }}
+            />
+            <button className="cn-note-editor__search-btn" onClick={handleSearchNext}>FIND</button>
+          </div>
+          <div className="cn-note-editor__search-row">
+            <Replace size={13} />
+            <input
+              className="cn-note-editor__search-input"
+              value={replaceText}
+              onChange={(e) => setReplaceText(e.target.value)}
+              placeholder="Replace..."
+              onKeyDown={(e) => { if (e.key === 'Enter') handleReplaceNext(); }}
+            />
+            <button className="cn-note-editor__search-btn" onClick={handleReplaceNext}>ONE</button>
+            <button className="cn-note-editor__search-btn" onClick={handleReplaceAll}>ALL</button>
+            <button className="cn-note-editor__search-close" onClick={() => setShowSearch(false)}>
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── TOOLBAR ── */}
+      {editor && (
+        <div className="cn-note-editor__toolbar">
+          {/* History */}
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().undo().run()} title="Undo"><Undo2 size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().redo().run()} title="Redo"><Redo2 size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Headings */}
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 1 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title="H1"><Heading1 size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 2 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="H2"><Heading2 size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 3 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} title="H3"><Heading3 size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Text formatting */}
+          <button className={`cn-note-editor__tb${editor.isActive('bold') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBold().run()} title="Bold"><Bold size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('italic') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleItalic().run()} title="Italic"><Italic size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('underline') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline"><UnderlineIcon size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('strike') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strike"><Strikethrough size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('highlight') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('superscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('subscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('code') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCode().run()} title="Code"><Code size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Color picker */}
+          <div ref={colorPickerRef} className="cn-note-editor__popup-anchor">
+            <button className={`cn-note-editor__tb${showColorPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowColorPicker(!showColorPicker); setShowFontPicker(false); setShowEmoji(false); }} title="Text color">
+              <Palette size={14} />
+            </button>
+            {showColorPicker && (
+              <div className="cn-note-editor__color-popup">
+                <div className="cn-note-editor__color-grid">
+                  {COLOR_PALETTE.map((c) => (
+                    <button
+                      key={c}
+                      className="cn-note-editor__color-swatch"
+                      style={{ background: c }}
+                      onClick={() => handleSetColor(c)}
+                      title={c}
+                    />
+                  ))}
+                </div>
+                <button className="cn-note-editor__color-reset" onClick={() => { editor.chain().focus().unsetColor().run(); setShowColorPicker(false); }}>
+                  Reset color
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Font picker */}
+          <div ref={fontPickerRef} className="cn-note-editor__popup-anchor">
+            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontPicker(!showFontPicker); setShowColorPicker(false); setShowEmoji(false); setShowFontSize(false); }} title="Font">
+              <span className="cn-note-editor__tb-label">{currentFont ? currentFont.split(',')[0].replace(/'/g, '') : 'Font'}</span>
+              <ChevronDown size={10} />
+            </button>
+            {showFontPicker && (
+              <div className="cn-note-editor__font-popup">
+                {FONT_CATEGORIES.map((cat) => (
+                  <div key={cat.label} className="cn-note-editor__font-category">
+                    <div className="cn-note-editor__font-category-label">{cat.label}</div>
+                    {cat.fonts.map((font) => (
+                      <button
+                        key={font}
+                        className={`cn-note-editor__font-item${currentFont.includes(font) ? ' cn-note-editor__font-item--active' : ''}`}
+                        style={{ fontFamily: `'${font}', sans-serif` }}
+                        onClick={() => handleSetFont(font)}
+                      >
+                      {font}
+                        {CYRILLIC_FONTS.has(font) && <span className="cn-note-editor__cyr-badge" title="Supports Cyrillic (RU/UA)">кир</span>}
+                        {currentFont.includes(font) && <span className="cn-note-editor__active-mark">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Font size picker */}
+          <div ref={fontSizeRef} className="cn-note-editor__popup-anchor">
+            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontSize ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontSize(!showFontSize); setShowFontPicker(false); setShowColorPicker(false); setShowEmoji(false); }} title="Font size">
+              <span className="cn-note-editor__tb-label">{currentFontSize ? currentFontSize.replace('px', '') : 'Size'}</span>
+              <ChevronDown size={10} />
+            </button>
+            {showFontSize && (
+              <div className="cn-note-editor__fontsize-popup">
+                {FONT_SIZES.map((s) => (
+                  <button
+                    key={s.value}
+                    className={`cn-note-editor__fontsize-item${currentFontSize === s.value ? ' cn-note-editor__fontsize-item--active' : ''}`}
+                    onClick={() => handleSetFontSize(s.value)}
+                  >
+                    <span style={{ fontSize: s.value }}>{s.label}px</span>
+                    {currentFontSize === s.value && <span className="cn-note-editor__active-mark">✓</span>}
+                  </button>
+                ))}
+                <button className="cn-note-editor__color-reset" onClick={() => { editor.chain().focus().unsetFontSize().run(); setShowFontSize(false); }}>Reset size</button>
+              </div>
+            )}
+          </div>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Lists */}
+          <button className={`cn-note-editor__tb${editor.isActive('bulletList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet list"><List size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('orderedList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleOrderedList().run()} title="Numbered list"><ListOrdered size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('taskList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleTaskList().run()} title="Task list"><CheckSquare size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Blocks */}
+          <button className={`cn-note-editor__tb${editor.isActive('blockquote') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Quote"><Quote size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('codeBlock') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCodeBlock().run()} title="Code block">{'</>'}</button>
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Rule"><Minus size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Media / Advanced */}
+          <button className="cn-note-editor__tb" onClick={handleInsertTable} title="Table"><TableIcon size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={() => { const url = window.prompt('Image URL:'); if (url) editor.chain().focus().setImage({ src: url }).run(); }} title="Image"><ImageIcon size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertYoutube} title="YouTube"><YoutubeIcon size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertMermaid} title="Mermaid diagram"><GitBranch size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertMath} title="Math (KaTeX)"><Sigma size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Alignment */}
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'left' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Left"><AlignLeft size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'center' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Center"><AlignCenter size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'right' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Right"><AlignRight size={14} /></button>
+          <span className="cn-note-editor__tb-sep" />
+
+          {/* Emoji */}
+          <div ref={emojiRef} className="cn-note-editor__popup-anchor">
+            <button className={`cn-note-editor__tb${showEmoji ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowEmoji(!showEmoji); setShowColorPicker(false); setShowFontPicker(false); }} title="Emoji">
+              <Smile size={14} />
+            </button>
+            {showEmoji && (
+              <div className="cn-note-editor__emoji-popup">
+                {EMOJI_CATEGORIES.map((cat) => (
+                  <div key={cat.label} className="cn-note-editor__emoji-category">
+                    <div className="cn-note-editor__emoji-category-label">{cat.label}</div>
+                    <div className="cn-note-editor__emoji-grid">
+                      {cat.emojis.map((em) => (
+                        <button key={em} className="cn-note-editor__emoji-btn" onClick={() => handleInsertEmoji(em)}>{em}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── EDITOR CONTENT ── */}
+      <div className="cn-note-editor__body">
+        <EditorContent editor={editor} className="cn-note-editor__content" />
+
+        {/* Slash command popup */}
+        {showSlash && slashPos && filteredSlash.length > 0 && (
+          <div
+            ref={slashRef}
+            className="cn-note-editor__slash-popup"
+            style={{ top: slashPos.top, left: slashPos.left }}
+          >
+            {(() => {
+              const groups = new Map<string, typeof filteredSlash>();
+              filteredSlash.forEach(c => {
+                const g = groups.get(c.group) || [];
+                g.push(c);
+                groups.set(c.group, g);
+              });
+              return Array.from(groups.entries()).map(([group, cmds]) => (
+                <div key={group}>
+                  <div className="cn-note-editor__slash-group">{group}</div>
+                  {cmds.map((c) => (
+                    <button
+                      key={c.command}
+                      className="cn-note-editor__slash-item"
+                      onClick={() => handleSlashCommand(c.command)}
+                    >
+                      <span className="cn-note-editor__slash-icon">{c.icon}</span>
+                      <span>{c.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ));
+            })()}
+          </div>
+        )}
+      </div>
+
+      {/* ── FOOTER ── */}
+      <div className="cn-note-editor__footer">
+        <span className="cn-note-editor__word-count">{wordCount} words</span>
+        <span className={`cn-note-editor__save-status cn-note-editor__save-status--${autoSaveStatus}`}>
+          {autoSaveStatus === 'saving' ? '● SAVING...' : autoSaveStatus === 'saved' ? '✓ SAVED' : ''}
+        </span>
+      </div>
+    </div>
+  );
 }

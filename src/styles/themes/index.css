@@ -1,0 +1,34 @@
+/* themes/index.css — Theme aggregator */
+
+/* Dark */
+@import "./dark-default.css";
+@import "./terminal-green.css";
+@import "./terminal-amber.css";
+@import "./cyberpunk.css";
+@import "./nord.css";
+@import "./dracula.css";
+@import "./monokai.css";
+@import "./midnight-blue.css";
+@import "./blood-red.css";
+@import "./deep-space.css";
+@import "./obsidian.css";
+@import "./catppuccin-mocha.css";
+@import "./catppuccin-macchiato.css";
+@import "./catppuccin-frappe.css";
+@import "./tokyo-night.css";
+
+/* Light */
+@import "./light-default.css";
+@import "./paper.css";
+@import "./newspaper.css";
+@import "./blueprint.css";
+@import "./sepia.css";
+@import "./arctic.css";
+@import "./rose-quartz.css";
+@import "./catppuccin-latte.css";
+
+/* Special */
+@import "./synthwave.css";
+@import "./forest.css";
+@import "./high-contrast.css";
+@import "./coffee.css";

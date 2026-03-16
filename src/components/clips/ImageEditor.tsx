@@ -1,544 +1,535 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Pen, Type, RotateCw, Eraser, Download, Check, Move } from 'lucide-react';
-import { useClipStore } from '../../store/clipStore';
-import { useI18n } from '../../i18n';
+// ImageEditor.tsx — Canvas-based image editor
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import {
+  Pencil, Type, Crop, Square, MoveRight, Undo2, Redo2,
+  Save, Eye, RotateCcw, Eraser,
+} from 'lucide-react';
 import './ImageEditor.css';
 
-type Tool = 'draw' | 'text' | 'blur' | 'crop' | 'none';
-type DrawPoint = { x: number; y: number };
-
-interface TextOverlay {
-    id: string;
-    x: number;
-    y: number;
-    text: string;
-    fontSize: number;
-    color: string;
-    committed: boolean;
-}
+type Tool = 'draw' | 'text' | 'crop' | 'blur' | 'arrow' | 'eraser';
 
 interface ImageEditorProps {
-    clipId: string;
-    base64: string;
-    onClose: () => void;
+  imageSrc: string;
+  clipId: string;
+  onOcr?: () => void;
 }
 
-export function ImageEditor({ clipId, base64, onClose }: ImageEditorProps) {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const overlayRef = useRef<HTMLCanvasElement>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const wrapRef = useRef<HTMLDivElement>(null);
-    const { updateClipContent } = useClipStore();
-    const { t } = useI18n();
+interface Point { x: number; y: number }
 
-    const [tool, setTool] = useState<Tool>('none');
-    const [drawColor, setDrawColor] = useState('#ff4444');
-    const [drawWidth, setDrawWidth] = useState(3);
-    const [fontSize, setFontSize] = useState(24);
-    const [isDrawing, setIsDrawing] = useState(false);
-    const [rotation, setRotation] = useState(0);
-    const [saving, setSaving] = useState(false);
-    const [history, setHistory] = useState<ImageData[]>([]);
-    const imgRef = useRef<HTMLImageElement | null>(null);
+export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const textInputRef = useRef<HTMLInputElement>(null);
 
-    // Text overlays
-    const [textOverlays, setTextOverlays] = useState<TextOverlay[]>([]);
-    const [activeTextId, setActiveTextId] = useState<string | null>(null);
-    const [dragging, setDragging] = useState<{ id: string; offsetX: number; offsetY: number } | null>(null);
+  const [tool, setTool] = useState<Tool>('draw');
+  const [color, setColor] = useState('#ff0000');
+  const [brushSize, setBrushSize] = useState(4);
+  const [fontSize, setFontSize] = useState(20);
 
-    // Load image
-    useEffect(() => {
-        const img = new Image();
-        const src = base64.startsWith('data:') ? base64 : `data:image/png;base64,${base64}`;
-        img.onload = () => {
-            imgRef.current = img;
-            drawImage(img);
-        };
-        img.src = src;
-    }, [base64]);
+  // History
+  const [history, setHistory] = useState<ImageData[]>([]);
+  const [historyIdx, setHistoryIdx] = useState(-1);
 
-    const drawImage = useCallback((img: HTMLImageElement, rot: number = rotation) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+  // Drawing state
+  const isDrawingRef = useRef(false);
+  const lastPosRef = useRef<Point>({ x: 0, y: 0 });
 
-        const isRotated = rot % 180 !== 0;
-        canvas.width = isRotated ? img.height : img.width;
-        canvas.height = isRotated ? img.width : img.height;
+  // Crop state
+  const [cropRect, setCropRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const cropStartRef = useRef<Point | null>(null);
 
-        // Also resize overlay
-        const overlay = overlayRef.current;
-        if (overlay) {
-            overlay.width = canvas.width;
-            overlay.height = canvas.height;
-        }
+  // Text state
+  const [textPos, setTextPos] = useState<Point | null>(null);
 
-        ctx.save();
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate((rot * Math.PI) / 180);
-        ctx.drawImage(img, -img.width / 2, -img.height / 2);
-        ctx.restore();
+  // Arrow state
+  const arrowStartRef = useRef<Point | null>(null);
 
-        // Save to history
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        setHistory(h => [...h, imageData]);
-    }, [rotation]);
+  // Load image onto canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !imageSrc) return;
 
-    const handleRotate = () => {
-        const newRot = (rotation + 90) % 360;
-        setRotation(newRot);
-        if (imgRef.current) {
-            const canvas = canvasRef.current;
-            if (!canvas) return;
-
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = canvas.width;
-            tempCanvas.height = canvas.height;
-            const tempCtx = tempCanvas.getContext('2d')!;
-            tempCtx.drawImage(canvas, 0, 0);
-
-            canvas.width = tempCanvas.height;
-            canvas.height = tempCanvas.width;
-
-            const overlay = overlayRef.current;
-            if (overlay) {
-                overlay.width = canvas.width;
-                overlay.height = canvas.height;
-            }
-
-            const ctx = canvas.getContext('2d')!;
-            ctx.save();
-            ctx.translate(canvas.width / 2, canvas.height / 2);
-            ctx.rotate(Math.PI / 2);
-            ctx.drawImage(tempCanvas, -tempCanvas.width / 2, -tempCanvas.height / 2);
-            ctx.restore();
-        }
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0);
+      pushHistory(ctx);
     };
+    img.src = imageSrc;
+  }, [imageSrc]);
 
-    const getCanvasPos = (e: React.MouseEvent): DrawPoint => {
-        const canvas = canvasRef.current!;
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        return {
-            x: (e.clientX - rect.left) * scaleX,
-            y: (e.clientY - rect.top) * scaleY,
-        };
+  const pushHistory = useCallback((ctx: CanvasRenderingContext2D) => {
+    const data = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    setHistory((prev) => {
+      const next = prev.slice(0, historyIdx + 1);
+      next.push(data);
+      return next;
+    });
+    setHistoryIdx((prev) => prev + 1);
+  }, [historyIdx]);
+
+  const undo = useCallback(() => {
+    if (historyIdx <= 0) return;
+    const newIdx = historyIdx - 1;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx || !history[newIdx]) return;
+    ctx.putImageData(history[newIdx], 0, 0);
+    setHistoryIdx(newIdx);
+  }, [historyIdx, history]);
+
+  const redo = useCallback(() => {
+    if (historyIdx >= history.length - 1) return;
+    const newIdx = historyIdx + 1;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx || !history[newIdx]) return;
+    ctx.putImageData(history[newIdx], 0, 0);
+    setHistoryIdx(newIdx);
+  }, [historyIdx, history]);
+
+  const resetImage = useCallback(() => {
+    if (history.length === 0) return;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.putImageData(history[0], 0, 0);
+    setHistory([history[0]]);
+    setHistoryIdx(0);
+  }, [history]);
+
+  // — Get canvas coords from mouse event
+  const getCanvasPos = useCallback((e: React.MouseEvent): Point => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
     };
+  }, []);
 
-    // Commit all text overlays to canvas
-    const commitTextOverlays = useCallback(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+  // — Mouse handlers
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    const pos = getCanvasPos(e);
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
 
-        textOverlays.forEach(ov => {
-            if (ov.text.trim()) {
-                ctx.font = `${ov.fontSize}px sans-serif`;
-                ctx.fillStyle = ov.color;
-                ctx.textBaseline = 'top';
-                // Draw multiline
-                const lines = ov.text.split('\n');
-                lines.forEach((line, i) => {
-                    ctx.fillText(line, ov.x, ov.y + i * (ov.fontSize * 1.2));
-                });
-            }
+    switch (tool) {
+      case 'draw':
+      case 'eraser':
+        isDrawingRef.current = true;
+        lastPosRef.current = pos;
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+        break;
+      case 'crop':
+        cropStartRef.current = pos;
+        setCropRect(null);
+        break;
+      case 'arrow':
+        arrowStartRef.current = pos;
+        break;
+      case 'text':
+        setTextPos(pos);
+        setTimeout(() => textInputRef.current?.focus(), 50);
+        break;
+      case 'blur': {
+        isDrawingRef.current = true;
+        lastPosRef.current = pos;
+        break;
+      }
+    }
+  }, [tool, getCanvasPos]);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const pos = getCanvasPos(e);
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+
+    switch (tool) {
+      case 'draw':
+        if (!isDrawingRef.current) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = brushSize;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        break;
+      case 'eraser':
+        if (!isDrawingRef.current) return;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = brushSize * 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        break;
+      case 'crop':
+        if (!cropStartRef.current) return;
+        setCropRect({
+          x: Math.min(cropStartRef.current.x, pos.x),
+          y: Math.min(cropStartRef.current.y, pos.y),
+          w: Math.abs(pos.x - cropStartRef.current.x),
+          h: Math.abs(pos.y - cropStartRef.current.y),
         });
+        break;
+      case 'blur':
+        if (!isDrawingRef.current) return;
+        pixelateArea(ctx, pos.x - 10, pos.y - 10, 20, 20);
+        break;
+    }
+  }, [tool, color, brushSize, getCanvasPos]);
 
-        setTextOverlays([]);
-        setActiveTextId(null);
-    }, [textOverlays]);
+  const handleMouseUp = useCallback(() => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
 
-    const handleMouseDown = (e: React.MouseEvent) => {
-        if (tool === 'none') return;
-        const pos = getCanvasPos(e);
-        const ctx = canvasRef.current?.getContext('2d');
-        if (!ctx) return;
+    if (tool === 'draw' || tool === 'eraser' || tool === 'blur') {
+      if (isDrawingRef.current) {
+        isDrawingRef.current = false;
+        pushHistory(ctx);
+      }
+    }
 
-        if (tool === 'text') {
-            // Commit any existing text overlays first, then add new
-            if (textOverlays.length > 0) {
-                commitTextOverlays();
-            }
-            const id = Date.now().toString();
-            const newOverlay: TextOverlay = {
-                id,
-                x: pos.x,
-                y: pos.y,
-                text: '',
-                fontSize,
-                color: drawColor,
-                committed: false,
-            };
-            setTextOverlays([newOverlay]);
-            setActiveTextId(id);
-            return;
-        }
+    if (tool === 'arrow' && arrowStartRef.current) {
+      // We need the current mouse pos — use lastPosRef as fallback
+      // Arrow is drawn on mouseUp
+    }
+  }, [tool, pushHistory]);
 
-        setIsDrawing(true);
+  // Arrow: draw on canvas on mouseUp
+  const handleCanvasMouseUp = useCallback((e: React.MouseEvent) => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const pos = getCanvasPos(e);
 
-        if (tool === 'draw') {
-            ctx.beginPath();
-            ctx.moveTo(pos.x, pos.y);
-            ctx.strokeStyle = drawColor;
-            ctx.lineWidth = drawWidth;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-        } else if (tool === 'blur') {
-            applyBlur(pos, 20);
-        }
+    if (tool === 'arrow' && arrowStartRef.current) {
+      const start = arrowStartRef.current;
+      drawArrow(ctx, start.x, start.y, pos.x, pos.y, color, brushSize);
+      arrowStartRef.current = null;
+      pushHistory(ctx);
+      return;
+    }
+
+    handleMouseUp();
+  }, [tool, color, brushSize, getCanvasPos, pushHistory, handleMouseUp]);
+
+  // — Apply text
+  const applyText = useCallback((text: string) => {
+    if (!textPos || !text) { setTextPos(null); return; }
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.font = `bold ${fontSize}px sans-serif`;
+    ctx.fillStyle = color;
+    ctx.fillText(text, textPos.x, textPos.y + fontSize);
+    pushHistory(ctx);
+    setTextPos(null);
+  }, [textPos, color, fontSize, pushHistory]);
+
+  // — Apply crop
+  const applyCrop = useCallback(() => {
+    if (!cropRect) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const imageData = ctx.getImageData(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+    canvas.width = cropRect.w;
+    canvas.height = cropRect.h;
+    ctx.putImageData(imageData, 0, 0);
+    setCropRect(null);
+    cropStartRef.current = null;
+    pushHistory(ctx);
+  }, [cropRect, pushHistory]);
+
+  // — Save image back
+  const saveImage = useCallback(async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+    try {
+      await invoke('update_clip_content', { id: clipId, content: dataUrl });
+    } catch (e) {
+      console.error('[ImageEditor] save failed:', e);
+    }
+  }, [clipId]);
+
+  // — Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+      if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }
+      if (e.ctrlKey && e.key === 's') { e.preventDefault(); saveImage(); }
     };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [undo, redo, saveImage]);
 
-    const handleMouseMove = (e: React.MouseEvent) => {
-        if (!isDrawing) return;
-        const pos = getCanvasPos(e);
-        const ctx = canvasRef.current?.getContext('2d');
-        if (!ctx) return;
+  const toolButtons: { id: Tool; icon: typeof Pencil; label: string }[] = [
+    { id: 'draw', icon: Pencil, label: 'Draw' },
+    { id: 'eraser', icon: Eraser, label: 'Eraser' },
+    { id: 'text', icon: Type, label: 'Text' },
+    { id: 'crop', icon: Crop, label: 'Crop' },
+    { id: 'blur', icon: Square, label: 'Blur' },
+    { id: 'arrow', icon: MoveRight, label: 'Arrow' },
+  ];
 
-        if (tool === 'draw') {
-            ctx.lineTo(pos.x, pos.y);
-            ctx.stroke();
-        } else if (tool === 'blur') {
-            applyBlur(pos, 20);
-        }
+  // Get canvas-relative position for overlays
+  const getOverlayStyle = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !cropRect) return {};
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / canvas.width;
+    const scaleY = rect.height / canvas.height;
+    return {
+      left: cropRect.x * scaleX,
+      top: cropRect.y * scaleY,
+      width: cropRect.w * scaleX,
+      height: cropRect.h * scaleY,
     };
+  }, [cropRect]);
 
-    const handleMouseUp = () => {
-        if (isDrawing && tool === 'draw') {
-            const ctx = canvasRef.current?.getContext('2d');
-            if (ctx) ctx.closePath();
-        }
-        setIsDrawing(false);
+  const getTextInputStyle = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !textPos) return {};
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / canvas.width;
+    const scaleY = rect.height / canvas.height;
+    return {
+      left: textPos.x * scaleX,
+      top: textPos.y * scaleY,
+      fontSize: `${fontSize * scaleY}px`,
+      color,
     };
+  }, [textPos, fontSize, color]);
 
-    const applyBlur = (pos: DrawPoint, radius: number) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+  return (
+    <div className="cn-img-editor">
+      {/* ── Toolbar ────────────────────────── */}
+      <div className="cn-img-editor__toolbar">
+        {toolButtons.map((tb) => {
+          const Icon = tb.icon;
+          return (
+            <button
+              key={tb.id}
+              className={`cn-img-editor__tool-btn${tool === tb.id ? ' cn-img-editor__tool-btn--active' : ''}`}
+              onClick={() => { setTool(tb.id); setCropRect(null); setTextPos(null); }}
+              title={tb.label}
+            >
+              <Icon size={14} />
+            </button>
+          );
+        })}
 
-        const x = Math.max(0, pos.x - radius);
-        const y = Math.max(0, pos.y - radius);
-        const w = Math.min(radius * 2, canvas.width - x);
-        const h = Math.min(radius * 2, canvas.height - y);
+        <div className="cn-img-editor__sep" />
 
-        const pixelSize = 8;
-        const imageData = ctx.getImageData(x, y, w, h);
-        const data = imageData.data;
+        <input
+          type="color"
+          className="cn-img-editor__color-input"
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+          title="Color"
+        />
 
-        for (let py = 0; py < h; py += pixelSize) {
-            for (let px = 0; px < w; px += pixelSize) {
-                const i = (py * w + px) * 4;
-                const r = data[i], g = data[i + 1], b = data[i + 2];
-                for (let dy = 0; dy < pixelSize && py + dy < h; dy++) {
-                    for (let dx = 0; dx < pixelSize && px + dx < w; dx++) {
-                        const j = ((py + dy) * w + (px + dx)) * 4;
-                        data[j] = r;
-                        data[j + 1] = g;
-                        data[j + 2] = b;
-                    }
-                }
-            }
-        }
-        ctx.putImageData(imageData, x, y);
-    };
+        <span className="cn-img-editor__size-label">{brushSize}</span>
+        <input
+          type="range"
+          className="cn-img-editor__size-input"
+          min={1}
+          max={20}
+          value={brushSize}
+          onChange={(e) => setBrushSize(Number(e.target.value))}
+          title="Brush Size"
+        />
 
-    const handleUndo = () => {
-        if (history.length > 1) {
-            const ctx = canvasRef.current?.getContext('2d');
-            if (!ctx) return;
-            const prev = history[history.length - 2];
-            ctx.putImageData(prev, 0, 0);
-            setHistory(h => h.slice(0, -1));
-        }
-    };
+        {tool === 'text' && (
+          <>
+            <div className="cn-img-editor__sep" />
+            <span className="cn-img-editor__size-label">{fontSize}px</span>
+            <input
+              type="range"
+              className="cn-img-editor__size-input"
+              min={10}
+              max={72}
+              value={fontSize}
+              onChange={(e) => setFontSize(Number(e.target.value))}
+              title="Font Size"
+            />
+          </>
+        )}
 
-    const handleSave = async () => {
-        if (!canvasRef.current) return;
-        // Commit text overlays before saving
-        if (textOverlays.length > 0) {
-            commitTextOverlays();
-            // Wait for next frame so overlays are committed
-            await new Promise(r => setTimeout(r, 50));
-        }
-        setSaving(true);
-        try {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
-            const b64 = dataUrl.replace(/^data:image\/png;base64,/, '');
-            await updateClipContent(clipId, b64);
-            onClose();
-        } catch (e) {
-            console.error('Save failed:', e);
-        } finally {
-            setSaving(false);
-        }
-    };
+        <div className="cn-img-editor__sep" />
 
-    const handleDownload = () => {
-        // Commit text overlays before download
-        if (textOverlays.length > 0) {
-            commitTextOverlays();
-        }
-        setTimeout(() => {
-            if (!canvasRef.current) return;
-            const link = document.createElement('a');
-            link.download = 'clipnova-edited.png';
-            link.href = canvasRef.current.toDataURL('image/png');
-            link.click();
-        }, 50);
-    };
+        <button
+          className="cn-img-editor__tool-btn"
+          onClick={undo}
+          disabled={historyIdx <= 0}
+          title="Undo (Ctrl+Z)"
+        >
+          <Undo2 size={14} />
+        </button>
+        <button
+          className="cn-img-editor__tool-btn"
+          onClick={redo}
+          disabled={historyIdx >= history.length - 1}
+          title="Redo (Ctrl+Y)"
+        >
+          <Redo2 size={14} />
+        </button>
+        <button
+          className="cn-img-editor__tool-btn"
+          onClick={resetImage}
+          title="Reset"
+        >
+          <RotateCcw size={14} />
+        </button>
 
-    // Handle text overlay dragging
-    const handleOverlayMouseDown = (e: React.MouseEvent, ovId: string) => {
-        e.stopPropagation();
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        const ov = textOverlays.find(o => o.id === ovId);
-        if (!ov) return;
+        <div className="cn-img-editor__sep" />
 
-        const canvasX = (e.clientX - rect.left) * scaleX;
-        const canvasY = (e.clientY - rect.top) * scaleY;
+        <button
+          className="cn-img-editor__tool-btn"
+          onClick={saveImage}
+          title="Save (Ctrl+S)"
+        >
+          <Save size={14} />
+        </button>
+        {onOcr && (
+          <button className="cn-img-editor__tool-btn" onClick={onOcr} title="OCR">
+            <Eye size={14} />
+          </button>
+        )}
+      </div>
 
-        setDragging({
-            id: ovId,
-            offsetX: canvasX - ov.x,
-            offsetY: canvasY - ov.y,
-        });
-        setActiveTextId(ovId);
-    };
+      {/* ── Canvas ─────────────────────────── */}
+      <div ref={wrapRef} className="cn-img-editor__canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          className="cn-img-editor__canvas"
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleCanvasMouseUp}
+          onMouseLeave={handleMouseUp}
+        />
 
-    const handleWrapMouseMove = (e: React.MouseEvent) => {
-        if (!dragging) return;
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-
-        const canvasX = (e.clientX - rect.left) * scaleX;
-        const canvasY = (e.clientY - rect.top) * scaleY;
-
-        setTextOverlays(prev => prev.map(ov =>
-            ov.id === dragging.id
-                ? { ...ov, x: canvasX - dragging.offsetX, y: canvasY - dragging.offsetY }
-                : ov
-        ));
-    };
-
-    const handleWrapMouseUp = () => {
-        setDragging(null);
-    };
-
-    // Convert canvas coords to screen coords for text overlay positioning
-    const canvasToScreen = (cx: number, cy: number) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return { left: 0, top: 0 };
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = rect.width / canvas.width;
-        const scaleY = rect.height / canvas.height;
-        return {
-            left: cx * scaleX,
-            top: cy * scaleY,
-        };
-    };
-
-    const getScreenFontSize = (fs: number) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return fs;
-        const rect = canvas.getBoundingClientRect();
-        return fs * (rect.height / canvas.height);
-    };
-
-    // Handle tool change — commit text overlays when switching away from text tool
-    const handleToolChange = (newTool: Tool) => {
-        if (tool === 'text' && newTool !== 'text' && textOverlays.length > 0) {
-            commitTextOverlays();
-        }
-        setTool(tool === newTool ? 'none' : newTool);
-    };
-
-    const toolDefs: { id: Tool; icon: React.ReactNode; label: string }[] = [
-        { id: 'draw', icon: <Pen size={16} />, label: t('imageEditor.draw') },
-        { id: 'text', icon: <Type size={16} />, label: t('imageEditor.text') },
-        { id: 'blur', icon: <Eraser size={16} />, label: t('imageEditor.blur') },
-    ];
-
-    const colors = ['#ff4444', '#ff9800', '#ffeb3b', '#4caf50', '#2196f3', '#9c27b0', '#ffffff', '#000000'];
-
-    return (
-        <div className="img-editor-overlay" onClick={onClose}>
-            <div className="img-editor" onClick={e => e.stopPropagation()}>
-                {/* Toolbar */}
-                <div className="img-editor__toolbar">
-                    <div className="img-editor__tools">
-                        {toolDefs.map(td => (
-                            <button
-                                key={td.id}
-                                className={`img-editor__tool-btn ${tool === td.id ? 'img-editor__tool-btn--active' : ''}`}
-                                onClick={() => handleToolChange(td.id)}
-                                title={td.label}
-                            >
-                                {td.icon}
-                                <span>{td.label}</span>
-                            </button>
-                        ))}
-
-                        <div className="img-editor__sep" />
-
-                        <button className="img-editor__tool-btn" onClick={handleRotate} title={t('imageEditor.rotate')}>
-                            <RotateCw size={16} />
-                            <span>{t('imageEditor.rotate')}</span>
-                        </button>
-
-                        <button className="img-editor__tool-btn" onClick={handleUndo} title={t('imageEditor.undo')} disabled={history.length <= 1}>
-                            ↩ <span>{t('imageEditor.undo')}</span>
-                        </button>
-                    </div>
-
-                    {(tool === 'draw' || tool === 'text' || tool === 'blur') && (
-                        <div className="img-editor__options">
-                            {(tool === 'draw' || tool === 'text') && (
-                                <div className="img-editor__colors">
-                                    {colors.map(c => (
-                                        <button
-                                            key={c}
-                                            className={`img-editor__color ${drawColor === c ? 'img-editor__color--active' : ''}`}
-                                            style={{ background: c }}
-                                            onClick={() => setDrawColor(c)}
-                                        />
-                                    ))}
-                                </div>
-                            )}
-                            {tool === 'text' ? (
-                                <div className="img-editor__size">
-                                    <span>{t('imageEditor.fontSize')}</span>
-                                    <input
-                                        type="range"
-                                        min="12"
-                                        max="120"
-                                        value={fontSize}
-                                        onChange={e => setFontSize(Number(e.target.value))}
-                                    />
-                                    <span className="img-editor__size-val">{fontSize}px</span>
-                                </div>
-                            ) : (
-                                <div className="img-editor__size">
-                                    <span>{t('imageEditor.size')}</span>
-                                    <input
-                                        type="range"
-                                        min="1"
-                                        max="10"
-                                        value={drawWidth}
-                                        onChange={e => setDrawWidth(Number(e.target.value))}
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <div className="img-editor__actions">
-                        <button className="img-editor__action-btn" onClick={handleDownload} title={t('imageEditor.download')}>
-                            <Download size={16} />
-                        </button>
-                        <button className="img-editor__action-btn img-editor__action-btn--save" onClick={handleSave} disabled={saving}>
-                            <Check size={16} /> {saving ? t('clipDetail.saving') : t('actions.save')}
-                        </button>
-                        <button className="img-editor__action-btn" onClick={onClose}>
-                            <X size={16} />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Canvas */}
-                <div
-                    className="img-editor__canvas-wrap"
-                    ref={wrapRef}
-                    onMouseMove={handleWrapMouseMove}
-                    onMouseUp={handleWrapMouseUp}
-                >
-                    <div className="img-editor__canvas-container" ref={containerRef}>
-                        <canvas
-                            ref={canvasRef}
-                            className="img-editor__canvas"
-                            onMouseDown={handleMouseDown}
-                            onMouseMove={handleMouseMove}
-                            onMouseUp={handleMouseUp}
-                            onMouseLeave={handleMouseUp}
-                            style={{ cursor: tool === 'text' ? 'text' : tool !== 'none' ? 'crosshair' : 'default' }}
-                        />
-                        <canvas ref={overlayRef} className="img-editor__overlay" />
-
-                        {/* Text overlays rendered on top of canvas */}
-                        {textOverlays.map(ov => {
-                            const screenPos = canvasToScreen(ov.x, ov.y);
-                            const screenFs = getScreenFontSize(ov.fontSize);
-                            return (
-                                <div
-                                    key={ov.id}
-                                    className={`img-editor__text-overlay ${activeTextId === ov.id ? 'img-editor__text-overlay--active' : ''}`}
-                                    style={{
-                                        left: screenPos.left,
-                                        top: screenPos.top,
-                                        fontSize: screenFs,
-                                        color: ov.color,
-                                    }}
-                                >
-                                    <div
-                                        className="img-editor__text-drag"
-                                        onMouseDown={e => handleOverlayMouseDown(e, ov.id)}
-                                        title={t('imageEditor.dragToMove')}
-                                    >
-                                        <Move size={12} />
-                                    </div>
-                                    <textarea
-                                        className="img-editor__text-input"
-                                        value={ov.text}
-                                        onChange={e => {
-                                            const val = e.target.value;
-                                            setTextOverlays(prev => prev.map(o =>
-                                                o.id === ov.id ? { ...o, text: val } : o
-                                            ));
-                                        }}
-                                        onFocus={() => setActiveTextId(ov.id)}
-                                        onKeyDown={e => {
-                                            if (e.key === 'Escape') {
-                                                commitTextOverlays();
-                                            }
-                                        }}
-                                        autoFocus
-                                        placeholder={t('imageEditor.typePlaceholder')}
-                                        style={{
-                                            color: ov.color,
-                                            fontSize: screenFs,
-                                            minWidth: Math.max(120, screenFs * 6),
-                                            minHeight: screenFs * 1.5,
-                                        }}
-                                        rows={1}
-                                    />
-                                    <button
-                                        className="img-editor__text-commit"
-                                        onClick={() => commitTextOverlays()}
-                                        title={t('imageEditor.commitText')}
-                                    >
-                                        <Check size={14} />
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {tool === 'text' && textOverlays.length === 0 && (
-                        <div className="img-editor__text-hint">
-                            {t('imageEditor.clickToAddText')}
-                        </div>
-                    )}
-                </div>
+        {/* Crop overlay */}
+        {cropRect && cropRect.w > 5 && cropRect.h > 5 && (
+          <>
+            <div className="cn-img-editor__crop-overlay" style={getOverlayStyle()} />
+            <div className="cn-img-editor__crop-actions">
+              <button className="cn-img-editor__crop-btn" onClick={applyCrop}>
+                <Crop size={12} /> APPLY
+              </button>
+              <button className="cn-img-editor__crop-btn" onClick={() => setCropRect(null)}>
+                CANCEL
+              </button>
             </div>
-        </div>
-    );
+          </>
+        )}
+
+        {/* Text input overlay */}
+        {textPos && (
+          <input
+            ref={textInputRef}
+            className="cn-img-editor__text-input"
+            style={getTextInputStyle()}
+            placeholder="type..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                applyText((e.target as HTMLInputElement).value);
+              }
+              if (e.key === 'Escape') setTextPos(null);
+            }}
+            onBlur={(e) => {
+              if (e.target.value) applyText(e.target.value);
+              else setTextPos(null);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Canvas helper functions ──────────────────
+
+function drawArrow(
+  ctx: CanvasRenderingContext2D,
+  fromX: number, fromY: number,
+  toX: number, toY: number,
+  color: string, lineWidth: number,
+) {
+  const headLen = Math.max(lineWidth * 4, 15);
+  const angle = Math.atan2(toY - fromY, toX - fromX);
+
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(toX, toY);
+  ctx.stroke();
+
+  // Arrowhead
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(
+    toX - headLen * Math.cos(angle - Math.PI / 6),
+    toY - headLen * Math.sin(angle - Math.PI / 6),
+  );
+  ctx.lineTo(
+    toX - headLen * Math.cos(angle + Math.PI / 6),
+    toY - headLen * Math.sin(angle + Math.PI / 6),
+  );
+  ctx.closePath();
+  ctx.fill();
+}
+
+function pixelateArea(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number,
+  w: number, h: number,
+) {
+  const px = 8; // pixel block size
+  const sx = Math.max(0, Math.floor(x));
+  const sy = Math.max(0, Math.floor(y));
+  const sw = Math.min(ctx.canvas.width - sx, Math.ceil(w));
+  const sh = Math.min(ctx.canvas.height - sy, Math.ceil(h));
+  if (sw <= 0 || sh <= 0) return;
+
+  const imageData = ctx.getImageData(sx, sy, sw, sh);
+  const data = imageData.data;
+
+  for (let py = 0; py < sh; py += px) {
+    for (let px2 = 0; px2 < sw; px2 += px) {
+      // Sample center pixel
+      const cx = Math.min(px2 + Math.floor(px / 2), sw - 1);
+      const cy = Math.min(py + Math.floor(px / 2), sh - 1);
+      const idx = (cy * sw + cx) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const a = data[idx + 3];
+
+      // Fill block
+      for (let dy = 0; dy < px && py + dy < sh; dy++) {
+        for (let dx = 0; dx < px && px2 + dx < sw; dx++) {
+          const i = ((py + dy) * sw + (px2 + dx)) * 4;
+          data[i] = r;
+          data[i + 1] = g;
+          data[i + 2] = b;
+          data[i + 3] = a;
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imageData, sx, sy);
 }

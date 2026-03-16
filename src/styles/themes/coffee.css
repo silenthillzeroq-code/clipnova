@@ -1,0 +1,20 @@
+/* coffee — Тёмный эспрессо */
+[data-theme="coffee"] {
+  --bg-main:       #0f0a05;
+  --bg-panel:      #1a1008;
+  --bg-editor:     #22160a;
+  --border:        #c8956a;
+  --text-main:     #e8d5c0;
+  --text-muted:    #7a5535;
+  --text-invert:   #0f0a05;
+  --accent-1:      #c8956a;
+  --accent-2:      #ff6644;
+  --accent-3:      #f0c040;
+  --accent-4:      #88cc88;
+  --accent-1-text: #0f0a05;
+  --accent-2-text: #0f0a05;
+  --accent-3-text: #0f0a05;
+  --accent-4-text: #0f0a05;
+  --danger:        #ff4422;
+  --success:       #88cc44;
+}

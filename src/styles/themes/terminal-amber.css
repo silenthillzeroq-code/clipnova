@@ -1,0 +1,20 @@
+/* terminal-amber — IBM 3278 */
+[data-theme="terminal-amber"] {
+  --bg-main:       #0d0800;
+  --bg-panel:      #150d00;
+  --bg-editor:     #1a1000;
+  --border:        #ffb300;
+  --text-main:     #ffb300;
+  --text-muted:    #7a5500;
+  --text-invert:   #0d0800;
+  --accent-1:      #ffb300;
+  --accent-2:      #ff4400;
+  --accent-3:      #ffe066;
+  --accent-4:      #88ff44;
+  --accent-1-text: #000000;
+  --accent-2-text: #000000;
+  --accent-3-text: #000000;
+  --accent-4-text: #000000;
+  --danger:        #ff3300;
+  --success:       #88ff44;
+}

@@ -1,0 +1,79 @@
+/* ContextMenu.css */
+@layer components {
+
+  .cn-ctx-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 999;
+  }
+
+  .cn-ctx {
+    position: fixed;
+    z-index: 1000;
+    min-width: 180px;
+    max-width: 260px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    padding: 4px 0;
+    user-select: none;
+  }
+
+  .cn-ctx__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 12px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-align: left;
+    white-space: nowrap;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-ctx__item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-ctx__item:hover svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-ctx__item--danger:hover {
+    background: #d32f2f;
+    color: #fff;
+  }
+
+  .cn-ctx__item--danger:hover svg {
+    stroke: #fff;
+  }
+
+  .cn-ctx__sep {
+    height: 1px;
+    margin: 4px 8px;
+    background: var(--border);
+  }
+
+  .cn-ctx__label {
+    padding: 4px 12px 2px;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+}

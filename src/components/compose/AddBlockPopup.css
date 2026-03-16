@@ -1,0 +1,86 @@
+/* AddBlockPopup.css */
+@layer components {
+
+  .cn-add-block-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.3);
+  }
+
+  .cn-add-block-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 300px;
+    max-width: 400px;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 8px 8px 0px 0px var(--border);
+  }
+
+  .cn-add-block-popup__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  /* ── Category label ─────────────────────── */
+
+  .cn-add-block-popup__category {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* ── Block type grid ────────────────────── */
+
+  .cn-add-block-popup__grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .cn-add-block-popup__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 6px;
+    background: var(--bg-editor);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      background var(--t-snap),
+      color var(--t-snap);
+    color: var(--text-main);
+  }
+
+  .cn-add-block-popup__item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 3px 3px 0px 0px var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-add-block-popup__item-label {
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+}

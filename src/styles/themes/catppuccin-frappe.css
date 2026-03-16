@@ -1,0 +1,20 @@
+/* catppuccin-frappe — Catppuccin Frappé */
+[data-theme="catppuccin-frappe"] {
+  --bg-main:       #303446;
+  --bg-panel:      #383c50;
+  --bg-editor:     #414559;
+  --border:        #c6d0f5;
+  --text-main:     #c6d0f5;
+  --text-muted:    #737994;
+  --text-invert:   #303446;
+  --accent-1:      #8caaee;
+  --accent-2:      #e78284;
+  --accent-3:      #e5c890;
+  --accent-4:      #a6d189;
+  --accent-1-text: #303446;
+  --accent-2-text: #303446;
+  --accent-3-text: #303446;
+  --accent-4-text: #303446;
+  --danger:        #e78284;
+  --success:       #a6d189;
+}

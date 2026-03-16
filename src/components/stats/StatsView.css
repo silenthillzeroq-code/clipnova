@@ -1,0 +1,204 @@
+/* StatsView.css */
+@layer components {
+
+  .cn-stats-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px;
+    gap: 12px;
+    background: var(--bg-editor);
+  }
+
+  /* ── Top row: 3 cards ────────────────────── */
+
+  .cn-stats-view__top-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* ── Stats Card ──────────────────────────── */
+
+  .cn-stats-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+  }
+
+  .cn-stats-card__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-muted);
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  /* ── Counter rows ────────────────────────── */
+
+  .cn-stats-card__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cn-stats-card__label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+  }
+
+  .cn-stats-card__value {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--accent-1);
+  }
+
+  /* ── Type bars ───────────────────────────── */
+
+  .cn-stats-card__bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cn-stats-card__bar-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+    min-width: 40px;
+  }
+
+  .cn-stats-card__bar-track {
+    flex: 1;
+    height: 12px;
+    background: var(--bg-main);
+    border: 2px solid var(--border);
+    overflow: hidden;
+  }
+
+  .cn-stats-card__bar-fill {
+    height: 100%;
+    background: var(--accent-1);
+    transition: width var(--t-fast);
+  }
+
+  .cn-stats-card__bar-fill--code {
+    background: var(--accent-2);
+  }
+
+  .cn-stats-card__bar-fill--link {
+    background: var(--accent-3);
+  }
+
+  .cn-stats-card__bar-fill--image {
+    background: var(--text-muted);
+  }
+
+  .cn-stats-card__bar-fill--file {
+    background: var(--border);
+  }
+
+  .cn-stats-card__bar-count {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    min-width: 32px;
+    text-align: right;
+  }
+
+  /* ── Source rows ─────────────────────────── */
+
+  .cn-stats-card__source-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cn-stats-card__source-name {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  .cn-stats-card__source-count {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--accent-1);
+    margin-left: 12px;
+  }
+
+  /* ── Heatmap ─────────────────────────────── */
+
+  .cn-stats-heatmap {
+    padding: 12px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+  }
+
+  .cn-stats-heatmap__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-muted);
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+  }
+
+  .cn-stats-heatmap__grid {
+    display: grid;
+    grid-template-columns: repeat(53, 1fr);
+    gap: 2px;
+  }
+
+  .cn-stats-heatmap__cell {
+    aspect-ratio: 1;
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  .cn-stats-heatmap__cell--l1 {
+    background: var(--accent-1);
+    opacity: 0.3;
+  }
+
+  .cn-stats-heatmap__cell--l2 {
+    background: var(--accent-1);
+    opacity: 0.5;
+  }
+
+  .cn-stats-heatmap__cell--l3 {
+    background: var(--accent-1);
+    opacity: 0.7;
+  }
+
+  .cn-stats-heatmap__cell--l4 {
+    background: var(--accent-1);
+  }
+
+}

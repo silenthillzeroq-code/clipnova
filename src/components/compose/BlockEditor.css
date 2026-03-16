@@ -1,0 +1,150 @@
+/* BlockEditor.css */
+@layer components {
+
+  .cn-block-editor {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cn-block-editor__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+  }
+
+  .cn-block-editor__modal {
+    position: relative;
+    z-index: 1;
+    width: 80vw;
+    height: 80vh;
+    max-width: 1000px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 12px 12px 0 var(--border);
+  }
+
+  /* ── Header ────────────────────────────── */
+
+  .cn-block-editor__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: var(--border-width) solid var(--border);
+    gap: 12px;
+  }
+
+  .cn-block-editor__header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cn-block-editor__type-badge {
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+    padding: 2px 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .cn-block-editor__hint {
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .cn-block-editor__header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cn-block-editor__btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-main);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-block-editor__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-block-editor__btn--close {
+    border: none;
+    padding: 4px;
+  }
+
+  .cn-block-editor__btn--close:hover {
+    background: var(--danger);
+    color: var(--text-invert);
+    border: none;
+  }
+
+  /* ── Body ───────────────────────────────── */
+
+  .cn-block-editor__body {
+    flex: 1;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .cn-block-editor__textarea {
+    width: 100%;
+    height: 100%;
+    padding: 16px 20px;
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: none;
+    outline: none;
+    resize: none;
+  }
+
+  .cn-block-editor__textarea--code {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    tab-size: 2;
+    white-space: pre;
+  }
+
+  /* ── Footer ─────────────────────────────── */
+
+  .cn-block-editor__footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 14px;
+    border-top: var(--border-width) solid var(--border);
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+}

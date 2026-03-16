@@ -1,0 +1,194 @@
+/* ComposeCanvas.css */
+@layer components {
+
+  .cn-compose-canvas {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background-color: var(--bg-main);
+    background-image:
+      radial-gradient(circle, var(--border) 1px, transparent 1px);
+    background-size: calc(24px * var(--canvas-zoom, 1)) calc(24px * var(--canvas-zoom, 1));
+    background-position:
+      calc(var(--canvas-pan-x, 0) * 1px)
+      calc(var(--canvas-pan-y, 0) * 1px);
+    cursor: grab;
+  }
+
+  .cn-compose-canvas:active {
+    cursor: grabbing;
+  }
+
+  .cn-compose-canvas--connect {
+    cursor: crosshair;
+  }
+
+  .cn-compose-canvas--connect:active {
+    cursor: crosshair;
+  }
+
+  /* ── World transform layer ─────────────── */
+
+  .cn-compose-canvas__world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  /* ── SVG connections overlay ──────────────── */
+
+  .cn-compose-canvas__connections {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .cn-compose-canvas__connection-line {
+    stroke: var(--accent-1);
+    stroke-width: 2;
+    fill: none;
+    pointer-events: stroke;
+    cursor: pointer;
+    transition: stroke 0.15s, stroke-width 0.15s;
+  }
+
+  .cn-compose-canvas__connection-line:hover {
+    stroke-width: 3;
+    filter: brightness(1.3);
+  }
+
+  /* Connection type variants */
+  .cn-compose-canvas__connection-line--flow { stroke: var(--accent-1); }
+  .cn-compose-canvas__connection-line--related { stroke: var(--accent-2); }
+  .cn-compose-canvas__connection-line--contains { stroke: var(--text-muted); stroke-dasharray: 6 4; }
+  .cn-compose-canvas__connection-line--contradicts { stroke: var(--danger); stroke-dasharray: 4 3; }
+
+  /* Connection label */
+  .cn-compose-canvas__connection-label {
+    font-family: var(--font-data);
+    font-size: 10px;
+    fill: var(--text-muted);
+    pointer-events: none;
+  }
+
+  /* ── Empty state ─────────────────────────── */
+
+  .cn-compose-canvas__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    inset: 0;
+    gap: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    pointer-events: none;
+    min-height: 400px;
+  }
+
+  /* ── List view ───────────────────────────── */
+
+  .cn-compose-canvas--list {
+    background-image: none;
+    background-color: var(--bg-main);
+    cursor: default;
+    overflow-y: auto;
+  }
+
+  .cn-compose-canvas--list:active {
+    cursor: default;
+  }
+
+  .cn-compose-canvas__list-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* ── Focus block overlay ────────────────────── */
+
+  .cn-compose-canvas__focus-overlay {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg-main) 70%, transparent);
+    z-index: 5;
+    cursor: pointer;
+  }
+
+  .cn-compose-canvas__block--dimmed {
+    opacity: 0.2;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .cn-compose-canvas__block--dimmed .cn-compose-block {
+    filter: grayscale(0.6);
+  }
+
+  /* ── Ghost blocks (drag preview) ───────────── */
+
+  .cn-compose-canvas__ghost-block {
+    position: absolute;
+    border: 2px dashed var(--accent-1);
+    background: color-mix(in srgb, var(--accent-1) 10%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0.6;
+    animation: cn-ghost-pulse 1s ease-in-out infinite;
+  }
+
+  .cn-compose-canvas__ghost-block span {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--accent-1);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  @keyframes cn-ghost-pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 0.7; }
+  }
+
+  /* ── Zen mode indicator ────────────────────── */
+
+  .cn-compose-canvas__zen-indicator {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-muted);
+    opacity: 0.4;
+    letter-spacing: 0.1em;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* ── Groups Underlay ───────────────────────── */
+  .cn-compose-canvas__group {
+    position: absolute;
+    background: rgba(128, 128, 128, 0.05); /* Subtle background */
+    border: var(--border-width) dashed var(--border);
+    border-radius: 8px;
+    z-index: 1; /* Behind blocks */
+    pointer-events: none; /* Let clicks pass through to blocks/canvas */
+  }
+
+}

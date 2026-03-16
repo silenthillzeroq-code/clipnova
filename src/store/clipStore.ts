@@ -1,208 +1,207 @@
 import { create } from 'zustand';
-import { listen, emit } from '@tauri-apps/api/event';
-import type { Clip, ClipStats } from '../lib/types';
-import * as api from '../lib/tauri';
+import { invoke } from '@tauri-apps/api/core';
+import type { Clip, ClipStats, ViewMode } from '../lib/types';
 
-interface ClipState {
-    clips: Clip[];
-    stats: ClipStats | null;
-    loading: boolean;
-    searchQuery: string;
-    contentTypeFilter: string | null;
-    selectedClipId: string | null;
-    pendingEditImage: boolean;
-    selectedIds: Set<string>;
+export type SortKey = 'newest' | 'oldest' | 'app' | 'type';
+export type FilterKey = 'all' | 'text' | 'code' | 'link' | 'image' | 'file' | 'pinned' | 'favorite';
 
-    // Actions
-    setSelectedClipId: (id: string | null) => void;
-    setPendingEditImage: (flag: boolean) => void;
-    toggleSelected: (id: string) => void;
-    clearSelection: () => void;
-    deleteSelected: () => Promise<void>;
-    fetchClips: () => Promise<void>;
-    fetchStats: () => Promise<void>;
-    searchClips: (query: string) => Promise<void>;
-    setContentTypeFilter: (type: string | null) => void;
-    deleteClip: (id: string) => Promise<void>;
-    togglePin: (id: string) => Promise<void>;
-    toggleFavorite: (id: string) => Promise<void>;
-    togglePrivacy: (id: string) => Promise<void>;
-    updateTags: (id: string, tags: string[]) => Promise<void>;
-    updateClipContent: (id: string, content: string) => Promise<void>;
-    clearHistory: () => Promise<void>;
-    addClip: (clip: Clip) => void;
+interface ClipStore {
+  clips: Clip[];
+  activeClip: Clip | null;
+  isLoading: boolean;
+  viewMode: ViewMode;
+  clipCount: number;
+  sortKey: SortKey;
+  filterKey: FilterKey;
+
+  loadClips: (options?: { limit?: number; offset?: number; content_type?: string }) => Promise<void>;
+  searchClips: (query: string) => Promise<void>;
+  setActiveClip: (clip: Clip | null) => void;
+  setViewMode: (mode: ViewMode) => void;
+  setSortKey: (key: SortKey) => void;
+  setFilterKey: (key: FilterKey) => void;
+  togglePin: (id: string) => Promise<void>;
+  toggleFavorite: (id: string) => Promise<void>;
+  togglePrivacy: (id: string) => Promise<void>;
+  deleteClip: (id: string) => Promise<void>;
+  updateTags: (id: string, tags: string[]) => Promise<void>;
+  loadStats: () => Promise<ClipStats | null>;
+  prependClip: (clip: Clip) => void;
+  updateClipInList: (clip: Clip) => void;
+  /** Get clips with current sort + filter applied */
+  getDisplayClips: () => Clip[];
+  /** Multi-select for clip insertion into Notes */
+  selectedClipIds: Set<string>;
+  toggleClipSelection: (id: string) => void;
+  clearSelection: () => void;
 }
 
-export const useClipStore = create<ClipState>((set, get) => ({
-    clips: [],
-    stats: null,
-    loading: false,
-    searchQuery: '',
-    contentTypeFilter: null,
-    selectedClipId: null,
-    pendingEditImage: false,
-    selectedIds: new Set<string>(),
+export const useClipStore = create<ClipStore>((set, get) => ({
+  clips: [],
+  activeClip: null,
+  isLoading: false,
+  viewMode: 'matrix',
+  clipCount: 0,
+  sortKey: 'newest',
+  filterKey: 'all',
 
-    setSelectedClipId: (id) => set({ selectedClipId: id }),
-    setPendingEditImage: (flag) => set({ pendingEditImage: flag }),
+  loadClips: async (options) => {
+    set({ isLoading: true });
+    try {
+      // For content_type filters, pass to backend
+      const filterKey = get().filterKey;
+      const contentType = options?.content_type
+        ?? (['text', 'code', 'link', 'image', 'file'].includes(filterKey) ? filterKey : null);
 
-    toggleSelected: (id) => set((state) => {
-        const next = new Set(state.selectedIds);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return { selectedIds: next };
-    }),
+      const clips = await invoke<Clip[]>('get_clips', {
+        limit: options?.limit ?? 200,
+        offset: options?.offset ?? 0,
+        contentType,
+      });
+      set({ clips, clipCount: clips.length, isLoading: false });
+    } catch (error) {
+      console.error('[clipStore] get_clips failed:', error);
+      set({ clips: [], isLoading: false });
+    }
+  },
 
-    clearSelection: () => set({ selectedIds: new Set() }),
+  searchClips: async (query) => {
+    set({ isLoading: true });
+    try {
+      const clips = await invoke<Clip[]>('search_clips', { query, limit: 200 });
+      set({ clips, clipCount: clips.length, isLoading: false });
+    } catch (error) {
+      console.error('[clipStore] search_clips failed:', error);
+      set({ isLoading: false });
+    }
+  },
 
-    deleteSelected: async () => {
-        const ids = Array.from(get().selectedIds);
-        for (const id of ids) {
-            try { await api.deleteClip(id); } catch { }
-        }
-        set((state) => ({
-            clips: state.clips.filter(c => !state.selectedIds.has(c.id)),
-            selectedIds: new Set(),
-        }));
-    },
+  setActiveClip: (clip) => set({ activeClip: clip }),
 
-    fetchClips: async () => {
-        set({ loading: true });
-        try {
-            const clips = await api.getClips({
-                limit: 200,
-                content_type: get().contentTypeFilter || undefined,
-            });
-            set({ clips, loading: false });
-        } catch (e) {
-            console.error('[Clipnova] Failed to fetch clips:', e);
-            set({ loading: false });
-        }
-    },
+  setViewMode: (mode) => set({ viewMode: mode }),
 
-    fetchStats: async () => {
-        try {
-            const stats = await api.getStats();
-            set({ stats });
-        } catch (e) {
-            console.error('[Clipnova] Failed to fetch stats:', e);
-        }
-    },
+  setSortKey: (key) => set({ sortKey: key }),
 
-    searchClips: async (query) => {
-        set({ searchQuery: query, loading: true });
-        try {
-            if (!query.trim()) {
-                await get().fetchClips();
-                return;
-            }
-            const clips = await api.searchClips(query);
-            set({ clips, loading: false });
-        } catch (e) {
-            console.error('[Clipnova] Search failed:', e);
-            set({ loading: false });
-        }
-    },
+  setFilterKey: (key) => {
+    set({ filterKey: key });
+    // Reload clips to apply content_type filter at backend level
+    setTimeout(() => get().loadClips(), 0);
+  },
 
-    setContentTypeFilter: (type) => {
-        set({ contentTypeFilter: type });
-        get().fetchClips();
-    },
+  togglePin: async (id) => {
+    try {
+      const updated = await invoke<Clip>('toggle_pin', { id });
+      get().updateClipInList(updated);
+      if (get().activeClip?.id === id) set({ activeClip: updated });
+    } catch (error) {
+      console.error('[clipStore] toggle_pin failed:', error);
+    }
+  },
 
-    deleteClip: async (id) => {
-        try {
-            await api.deleteClip(id);
-            set(s => ({ clips: s.clips.filter(c => c.id !== id) }));
-            emit('clip:deleted', { id }).catch(() => { });
-        } catch (e) {
-            console.error('[Clipnova] Delete failed:', e);
-        }
-    },
+  toggleFavorite: async (id) => {
+    try {
+      const updated = await invoke<Clip>('toggle_favorite', { id });
+      get().updateClipInList(updated);
+      if (get().activeClip?.id === id) set({ activeClip: updated });
+    } catch (error) {
+      console.error('[clipStore] toggle_favorite failed:', error);
+    }
+  },
 
-    togglePin: async (id) => {
-        try {
-            const updated = await api.togglePin(id);
-            set(s => ({ clips: s.clips.map(c => c.id === id ? updated : c) }));
-        } catch (e) {
-            console.error('[Clipnova] Toggle pin failed:', e);
-        }
-    },
+  togglePrivacy: async (id) => {
+    try {
+      const updated = await invoke<Clip>('toggle_privacy', { id });
+      get().updateClipInList(updated);
+      if (get().activeClip?.id === id) set({ activeClip: updated });
+    } catch (error) {
+      console.error('[clipStore] toggle_privacy failed:', error);
+    }
+  },
 
-    toggleFavorite: async (id) => {
-        try {
-            const updated = await api.toggleFavorite(id);
-            set(s => ({ clips: s.clips.map(c => c.id === id ? updated : c) }));
-        } catch (e) {
-            console.error('[Clipnova] Toggle favorite failed:', e);
-        }
-    },
+  deleteClip: async (id) => {
+    try {
+      await invoke('delete_clip', { id });
+      set((state) => ({
+        clips: state.clips.filter((c) => c.id !== id),
+        clipCount: state.clipCount - 1,
+        activeClip: state.activeClip?.id === id ? null : state.activeClip,
+      }));
+    } catch (error) {
+      console.error('[clipStore] delete_clip failed:', error);
+    }
+  },
 
-    togglePrivacy: async (id) => {
-        try {
-            const updated = await api.togglePrivacy(id);
-            set(s => ({ clips: s.clips.map(c => c.id === id ? updated : c) }));
-        } catch (e) {
-            console.error('[Clipnova] Toggle privacy failed:', e);
-        }
-    },
+  updateTags: async (id, tags) => {
+    try {
+      const updated = await invoke<Clip>('update_tags', { id, tags });
+      get().updateClipInList(updated);
+      if (get().activeClip?.id === id) set({ activeClip: updated });
+    } catch (error) {
+      console.error('[clipStore] update_tags failed:', error);
+    }
+  },
 
-    updateTags: async (id, tags) => {
-        try {
-            const updated = await api.updateTags(id, tags);
-            set(s => ({ clips: s.clips.map(c => c.id === id ? updated : c) }));
-        } catch (e) {
-            console.error('[Clipnova] Update tags failed:', e);
-        }
-    },
+  loadStats: async () => {
+    try {
+      return await invoke<ClipStats>('get_stats', {});
+    } catch (error) {
+      console.error('[clipStore] get_stats failed:', error);
+      return null;
+    }
+  },
 
-    updateClipContent: async (id, content) => {
-        try {
-            const updated = await api.updateClipContent(id, content);
-            set(s => ({ clips: s.clips.map(c => c.id === id ? updated : c) }));
-        } catch (e) {
-            console.error('[Clipnova] Update content failed:', e);
-        }
-    },
+  prependClip: (clip) => {
+    set((state) => {
+      if (state.clips.some((c) => c.content_hash === clip.content_hash)) {
+        return state;
+      }
+      return {
+        clips: [clip, ...state.clips],
+        clipCount: state.clipCount + 1,
+      };
+    });
+  },
 
-    clearHistory: async () => {
-        try {
-            await api.clearHistory();
-            set({ clips: [] });
-        } catch (e) {
-            console.error('[Clipnova] Clear history failed:', e);
-        }
-    },
+  updateClipInList: (clip) => {
+    set((state) => ({
+      clips: state.clips.map((c) => (c.id === clip.id ? clip : c)),
+    }));
+  },
 
-    addClip: (clip) => {
-        set(s => ({
-            clips: [clip, ...s.clips.filter(c => c.id !== clip.id)],
-        }));
-        // Trigger toast notification
-        if ((window as any).__clipnova_toast) {
-            (window as any).__clipnova_toast(clip);
-        }
-    },
+  getDisplayClips: () => {
+    const { clips, sortKey, filterKey } = get();
+
+    // Client-side filter for pinned/favorite
+    let filtered = clips;
+    if (filterKey === 'pinned') filtered = clips.filter((c) => c.pinned);
+    if (filterKey === 'favorite') filtered = clips.filter((c) => c.favorited);
+
+    // Sort
+    const sorted = [...filtered];
+    switch (sortKey) {
+      case 'newest':
+        sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        break;
+      case 'oldest':
+        sorted.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        break;
+      case 'app':
+        sorted.sort((a, b) => (a.source_app ?? '').localeCompare(b.source_app ?? ''));
+        break;
+      case 'type':
+        sorted.sort((a, b) => a.content_type.localeCompare(b.content_type));
+        break;
+    }
+
+    return sorted;
+  },
+
+  selectedClipIds: new Set<string>(),
+  toggleClipSelection: (id) => set((state) => {
+    const next = new Set(state.selectedClipIds);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return { selectedClipIds: next };
+  }),
+  clearSelection: () => set({ selectedClipIds: new Set<string>() }),
 }));
 
-// Listen for new clips from the Rust backend
-let listenerSetUp = false;
-export function setupClipListener() {
-    if (listenerSetUp) return;
-    listenerSetUp = true;
-
-    listen<Clip>('clip:new', (event) => {
-        useClipStore.getState().addClip(event.payload);
-    });
-
-    // When a URL is attached to a clip by the extension bridge, update it in the store
-    listen<{ clip_id: string; url: string; title?: string }>('clip:url-attached', (event) => {
-        const { clip_id, url, title } = event.payload;
-        useClipStore.setState((state) => ({
-            clips: state.clips.map(c =>
-                c.id === clip_id
-                    ? { ...c, source_url: url, source_title: title || c.source_title }
-                    : c
-            ),
-        }));
-    });
-}

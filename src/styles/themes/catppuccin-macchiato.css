@@ -1,0 +1,20 @@
+/* catppuccin-macchiato — Catppuccin Macchiato */
+[data-theme="catppuccin-macchiato"] {
+  --bg-main:       #24273a;
+  --bg-panel:      #2b2e44;
+  --bg-editor:     #363a4f;
+  --border:        #cad3f5;
+  --text-main:     #cad3f5;
+  --text-muted:    #6e738d;
+  --text-invert:   #24273a;
+  --accent-1:      #8aadf4;
+  --accent-2:      #ed8796;
+  --accent-3:      #eed49f;
+  --accent-4:      #a6da95;
+  --accent-1-text: #24273a;
+  --accent-2-text: #24273a;
+  --accent-3-text: #24273a;
+  --accent-4-text: #24273a;
+  --danger:        #ed8796;
+  --success:       #a6da95;
+}

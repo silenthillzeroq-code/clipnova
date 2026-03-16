@@ -1,0 +1,20 @@
+/* arctic — Ледяной белый */
+[data-theme="arctic"] {
+  --bg-main:       #dce8f5;
+  --bg-panel:      #eaf3fc;
+  --bg-editor:     #f5faff;
+  --border:        #003366;
+  --text-main:     #003366;
+  --text-muted:    #5588bb;
+  --text-invert:   #f5faff;
+  --accent-1:      #0055cc;
+  --accent-2:      #cc3300;
+  --accent-3:      #0099cc;
+  --accent-4:      #006644;
+  --accent-1-text: #f5faff;
+  --accent-2-text: #f5faff;
+  --accent-3-text: #f5faff;
+  --accent-4-text: #f5faff;
+  --danger:        #cc3300;
+  --success:       #006644;
+}

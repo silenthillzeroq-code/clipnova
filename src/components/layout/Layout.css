@@ -1,0 +1,103 @@
+/* Layout.css */
+@layer components {
+
+  .cn-layout {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    background: var(--bg-main);
+  }
+
+  .cn-layout__panels {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ── Panels ─────────────────────────────────── */
+
+  .cn-panel {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-panel);
+    transition:
+      box-shadow var(--t-panel) var(--ease-brutal);
+  }
+
+  .cn-panel--focused {
+    box-shadow: 20px 0px 0px 0px var(--border);
+    z-index: var(--z-panel);
+    position: relative;
+  }
+
+  .cn-panel-left {
+    background: var(--bg-panel);
+  }
+
+  .cn-panel-center {
+    background: var(--bg-editor);
+  }
+
+  .cn-panel-right {
+    background: var(--bg-panel);
+  }
+
+  /* ── Panel Header ───────────────────────────── */
+
+  .cn-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: var(--border-width) solid var(--border);
+    min-height: 40px;
+  }
+
+  .cn-panel__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-title);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+  }
+
+  /* ── Panel Content ──────────────────────────── */
+
+  .cn-panel__content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  /* ── Resizer Handle ─────────────────────────── */
+
+  .cn-resizer {
+    width: var(--border-heavy);
+    min-width: var(--border-heavy);
+    background: var(--border);
+    cursor: col-resize;
+    transition: background var(--t-snap);
+    flex-shrink: 0;
+  }
+
+  .cn-resizer:hover {
+    background: var(--accent-1);
+  }
+
+  /* ── Empty state (center panel) ─────────────── */
+
+  .cn-panel-center__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+  }
+
+}

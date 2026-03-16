@@ -1,0 +1,20 @@
+/* midnight-blue — Ночной электрический синий */
+[data-theme="midnight-blue"] {
+  --bg-main:       #050d1a;
+  --bg-panel:      #0a1628;
+  --bg-editor:     #0d1f35;
+  --border:        #4d9fff;
+  --text-main:     #c8e0ff;
+  --text-muted:    #3a5f8a;
+  --text-invert:   #050d1a;
+  --accent-1:      #4d9fff;
+  --accent-2:      #ff4d6b;
+  --accent-3:      #ffd24d;
+  --accent-4:      #4dffb4;
+  --accent-1-text: #050d1a;
+  --accent-2-text: #050d1a;
+  --accent-3-text: #050d1a;
+  --accent-4-text: #050d1a;
+  --danger:        #ff4d6b;
+  --success:       #4dffb4;
+}

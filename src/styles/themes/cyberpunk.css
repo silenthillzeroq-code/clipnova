@@ -1,34 +1,20 @@
-/* Cyberpunk — Neon pink + teal */
-:root[data-theme="cyberpunk"] {
-    --color-bg-base: #0D0221;
-    --color-bg-elevated: #150430;
-    --color-bg-glass: rgba(21, 4, 48, 0.82);
-    --color-bg-overlay: rgba(13, 2, 33, 0.88);
-    --color-bg-card-hover: rgba(21, 4, 48, 0.85);
-    --color-primary: #FF2E97;
-    --color-primary-dim: rgba(255, 46, 151, 0.15);
-    --color-secondary: #00FFD1;
-    --color-secondary-dim: rgba(0, 255, 209, 0.12);
-    --color-success: #00FFD1;
-    --color-warning: #FFE500;
-    --color-danger: #FF2E97;
-    --color-text-primary: #F0E6FF;
-    --color-text-secondary: #8B6DAE;
-    --color-text-muted: #A07EC4;
-    --color-text-accent: #FF2E97;
-    --color-border: rgba(255, 46, 151, 0.15);
-    --color-border-hover: rgba(255, 46, 151, 0.4);
-    --color-border-focus: rgba(255, 46, 151, 0.7);
-    --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 20px rgba(255, 46, 151, 0.25);
-    --shadow-glow-lg: 0 0 40px rgba(255, 46, 151, 0.35);
-    --shadow-accent: 0 0 20px rgba(0, 255, 209, 0.25);
-    --blur-glass: blur(14px) saturate(1.8);
-    --blur-overlay: blur(22px) saturate(2);
-    --badge-text: #0D0221;
-    --badge-image: #FF6BCA;
-    --badge-link: #00FFD1;
-    --badge-code: #FFE500;
-    --badge-file: #9D4EDD;
-    color-scheme: dark;
+/* cyberpunk — Найт-Сити неон */
+[data-theme="cyberpunk"] {
+  --bg-main:       #0a0a0f;
+  --bg-panel:      #0f0f1a;
+  --bg-editor:     #13131f;
+  --border:        #f5e642;
+  --text-main:     #f5e642;
+  --text-muted:    #6b6420;
+  --text-invert:   #0a0a0f;
+  --accent-1:      #f5e642;
+  --accent-2:      #ff2d6e;
+  --accent-3:      #00f5ff;
+  --accent-4:      #7fff00;
+  --accent-1-text: #0a0a0f;
+  --accent-2-text: #0a0a0f;
+  --accent-3-text: #0a0a0f;
+  --accent-4-text: #0a0a0f;
+  --danger:        #ff2d6e;
+  --success:       #7fff00;
 }

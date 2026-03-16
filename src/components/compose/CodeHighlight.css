@@ -1,0 +1,200 @@
+/* CodeHighlight.css — Syntax highlighted code block styles */
+@layer components {
+
+  .cn-code-highlight {
+    display: flex;
+    flex-direction: column;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+    overflow: hidden;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    line-height: 1.6;
+  }
+
+  /* ── Header bar ────────────────────────────── */
+
+  .cn-code-highlight__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 8px;
+    background: var(--bg-panel);
+    border-bottom: var(--border-width) solid var(--border);
+    min-height: 24px;
+  }
+
+  .cn-code-highlight__lang {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+  }
+
+  .cn-code-highlight__lang-select {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    padding: 1px 4px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-code-highlight__lang-select:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-code-highlight__copy-btn {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid transparent;
+    padding: 1px 6px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-code-highlight__copy-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  /* ── Code body ─────────────────────────────── */
+
+  .cn-code-highlight__body {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 400px;
+  }
+
+  /* ── Line numbers gutter ───────────────────── */
+
+  .cn-code-highlight__gutter {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0;
+    background: var(--bg-panel);
+    border-right: var(--border-width) solid var(--border);
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .cn-code-highlight__line-num {
+    display: block;
+    padding: 0 8px 0 10px;
+    text-align: right;
+    color: var(--text-muted);
+    opacity: 0.5;
+    font-size: inherit;
+    line-height: inherit;
+    min-width: 28px;
+  }
+
+  /* ── Pre/Code ──────────────────────────────── */
+
+  .cn-code-highlight__pre {
+    margin: 0;
+    padding: 8px 12px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cn-code-highlight__pre code {
+    font-family: var(--font-data);
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+    word-break: normal;
+  }
+
+  .cn-code-highlight__pre--wrap code {
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  /* ── highlight.js token colors (theme-aware) ── */
+  /* These use CSS variables so they adapt to any ClipNova theme */
+
+  .cn-code-highlight .hljs {
+    color: var(--text-main);
+    background: transparent;
+  }
+
+  .cn-code-highlight .hljs-comment,
+  .cn-code-highlight .hljs-quote {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .cn-code-highlight .hljs-keyword,
+  .cn-code-highlight .hljs-selector-tag,
+  .cn-code-highlight .hljs-type {
+    color: var(--accent-1);
+    font-weight: 700;
+  }
+
+  .cn-code-highlight .hljs-string,
+  .cn-code-highlight .hljs-regexp,
+  .cn-code-highlight .hljs-addition {
+    color: var(--accent-2);
+  }
+
+  .cn-code-highlight .hljs-number,
+  .cn-code-highlight .hljs-literal,
+  .cn-code-highlight .hljs-built_in {
+    color: var(--accent-1);
+  }
+
+  .cn-code-highlight .hljs-title,
+  .cn-code-highlight .hljs-section,
+  .cn-code-highlight .hljs-name {
+    color: var(--text-main);
+    font-weight: 800;
+  }
+
+  .cn-code-highlight .hljs-attr,
+  .cn-code-highlight .hljs-attribute {
+    color: var(--accent-2);
+  }
+
+  .cn-code-highlight .hljs-variable,
+  .cn-code-highlight .hljs-template-variable {
+    color: var(--text-secondary);
+  }
+
+  .cn-code-highlight .hljs-symbol,
+  .cn-code-highlight .hljs-bullet,
+  .cn-code-highlight .hljs-link {
+    color: var(--accent-1);
+  }
+
+  .cn-code-highlight .hljs-meta,
+  .cn-code-highlight .hljs-meta .hljs-keyword {
+    color: var(--text-muted);
+  }
+
+  .cn-code-highlight .hljs-deletion {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+  }
+
+  .cn-code-highlight .hljs-emphasis {
+    font-style: italic;
+  }
+
+  .cn-code-highlight .hljs-strong {
+    font-weight: 800;
+  }
+
+}

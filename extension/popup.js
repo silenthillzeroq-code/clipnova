@@ -65,6 +65,9 @@ document.addEventListener('DOMContentLoaded', init);
 let refreshInterval = null;
 
 async function init() {
+    // Connect port to background to reset badge
+    chrome.runtime.connect({ name: 'popup' });
+
     const connected = await checkConnection();
     if (connected) {
         await loadPrefs();
@@ -147,6 +150,17 @@ function applyLocale() {
 
 async function loadPrefs() {
     try {
+        // Try chrome.storage first (set by WebSocket bridge)
+        const stored = await chrome.storage.local.get(['clipnova_theme_tokens', 'clipnova_locale']);
+        if (stored.clipnova_theme_tokens) {
+            applyTokensTheme(stored.clipnova_theme_tokens);
+            await loadLocale(stored.clipnova_locale || 'en');
+            return;
+        }
+    } catch {}
+
+    // Fallback to HTTP prefs
+    try {
         const resp = await fetch(`${BRIDGE_URL}/prefs`, { signal: AbortSignal.timeout(2000) });
         if (resp.ok) {
             const prefs = await resp.json();
@@ -158,6 +172,29 @@ async function loadPrefs() {
     }
 }
 
+// Apply theme using CSS variable tokens from Nova (via WebSocket)
+function applyTokensTheme(tokens) {
+    const root = document.documentElement;
+    // Map Nova CSS vars → popup CSS vars
+    if (tokens['--bg-main'])       root.style.setProperty('--bg', tokens['--bg-main']);
+    if (tokens['--bg-panel'])      root.style.setProperty('--surface', tokens['--bg-panel']);
+    if (tokens['--accent-1'])      root.style.setProperty('--primary', tokens['--accent-1']);
+    if (tokens['--text-main'])     root.style.setProperty('--text', tokens['--text-main']);
+    if (tokens['--text-muted'])    root.style.setProperty('--text-muted', tokens['--text-muted']);
+    if (tokens['--border'])        root.style.setProperty('--border', tokens['--border']);
+    if (tokens['--bg-editor'])     root.style.setProperty('--card-bg', tokens['--bg-editor']);
+
+    // Compute glow from accent
+    const primaryHex = tokens['--accent-1'];
+    if (primaryHex) {
+        const rgb = hexToRgb(primaryHex.trim());
+        if (rgb) {
+            root.style.setProperty('--primary-glow', `rgba(${rgb.r},${rgb.g},${rgb.b},0.2)`);
+        }
+    }
+}
+
+// Fallback: apply theme from hardcoded THEME_COLORS map
 function applyTheme(themeId) {
     const colors = THEME_COLORS[themeId] || THEME_COLORS['deep-space'];
     const root = document.documentElement;
@@ -169,17 +206,23 @@ function applyTheme(themeId) {
     root.style.setProperty('--border', colors.border);
     root.style.setProperty('--card-bg', colors.cardBg);
 
-    // Update glow based on primary
     const primaryRgb = hexToRgb(colors.primary);
     if (primaryRgb) {
         root.style.setProperty('--primary-glow', `rgba(${primaryRgb.r},${primaryRgb.g},${primaryRgb.b},0.2)`);
     }
 
-    // Update success color based on mode
     if (colors.mode === 'light') {
         root.style.setProperty('--success', '#16a34a');
     }
 }
+
+// Listen for live theme changes from WS bridge
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.clipnova_theme_tokens) {
+        const tokens = changes.clipnova_theme_tokens.newValue;
+        if (tokens) applyTokensTheme(tokens);
+    }
+});
 
 function hexToRgb(hex) {
     const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);

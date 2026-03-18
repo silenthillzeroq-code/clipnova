@@ -70,6 +70,11 @@ fn test_clip(id: &str, content: &str) -> Clip {
         code_language: None,
         file_name: None,
         file_size: None,
+        favicon: None,
+        og_image: None,
+        og_description: None,
+        page_language: None,
+        via_extension: false,
         tags: vec![],
     }
 }

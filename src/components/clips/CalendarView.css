@@ -1,0 +1,523 @@
+/* CalendarView.css — Calendar popup overlay */
+@layer components {
+
+  /* ── Overlay ── */
+  .cn-cal-popup__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+  }
+
+  /* ── Popup container ── */
+  .cn-cal-popup {
+    display: flex;
+    flex-direction: column;
+    width: 860px;
+    max-width: 94vw;
+    height: 580px;
+    max-height: 85vh;
+    background: var(--bg-panel);
+    border: 3px solid var(--border);
+    box-shadow: 12px 12px 0 var(--border);
+  }
+
+  /* ── Popup header ── */
+  .cn-cal-popup__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 2px solid var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    flex-shrink: 0;
+  }
+
+  .cn-cal-popup__header-title {
+    flex: 1;
+    font-family: var(--font-condensed);
+    font-size: 14px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-cal-popup__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: 1px solid var(--accent-1-text);
+    color: var(--accent-1-text);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.1s;
+  }
+
+  .cn-cal-popup__close:hover {
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  /* ── Body: two columns ── */
+  .cn-cal-popup__body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ── Left: Calendar grid ── */
+  .cn-cal-popup__calendar {
+    width: 300px;
+    min-width: 280px;
+    border-right: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .cn-cal-popup__month-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+  }
+
+  .cn-cal-popup__nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    color: var(--text-main);
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__nav-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  .cn-cal-popup__month-label {
+    flex: 1;
+    font-family: var(--font-condensed);
+    font-size: 16px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+  }
+
+  .cn-cal-popup__today-btn {
+    padding: 2px 8px;
+    height: 20px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__today-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  .cn-cal-popup__weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+  }
+
+  .cn-cal-popup__weekday {
+    text-align: center;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 3px 0;
+  }
+
+  .cn-cal-popup__grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    flex: 1;
+  }
+
+  .cn-cal-popup__day {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    padding: 2px;
+    gap: 0;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__day:hover {
+    border-color: var(--accent-1);
+    z-index: 1;
+  }
+
+  .cn-cal-popup__day--muted { opacity: 0.25; }
+
+  .cn-cal-popup__day--today {
+    border-color: var(--accent-1);
+    border-width: 2px;
+  }
+
+  .cn-cal-popup__day--today .cn-cal-popup__day-num {
+    color: var(--accent-1);
+    font-weight: 900;
+  }
+
+  .cn-cal-popup__day--selected {
+    background: var(--accent-1);
+    border-color: var(--accent-1);
+    z-index: 2;
+  }
+
+  .cn-cal-popup__day--selected .cn-cal-popup__day-num,
+  .cn-cal-popup__day--selected .cn-cal-popup__day-count {
+    color: var(--accent-1-text);
+  }
+
+  .cn-cal-popup__day--has-clips {
+    background: color-mix(in srgb, var(--accent-1) calc(var(--intensity, 0) * 40%), var(--bg-main));
+  }
+
+  .cn-cal-popup__day-num {
+    font-family: var(--font-data);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    line-height: 1;
+  }
+
+  .cn-cal-popup__day-count {
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 700;
+    color: var(--accent-1);
+    line-height: 1;
+  }
+
+  /* ── Right: Clips panel ── */
+  .cn-cal-popup__clips-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .cn-cal-popup__clips-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1.5px solid var(--border);
+    background: var(--bg-panel);
+    flex-shrink: 0;
+  }
+
+  .cn-cal-popup__clips-date {
+    font-family: var(--font-condensed);
+    font-size: 13px;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-cal-popup__clips-count {
+    font-family: var(--font-data);
+    font-size: 11px;
+    color: var(--text-muted);
+    flex: 1;
+  }
+
+  .cn-cal-popup__clips-modes {
+    display: flex;
+    gap: 2px;
+  }
+
+  .cn-cal-popup__mode-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__mode-btn:hover,
+  .cn-cal-popup__mode-btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  .cn-cal-popup__clips-loading,
+  .cn-cal-popup__clips-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-muted);
+    opacity: 0.6;
+  }
+
+  /* ── Clips area (grid + timeline) ── */
+  .cn-cal-popup__clips-area {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* ── Timeline scrubber ── */
+  .cn-cal-popup__timeline {
+    width: 24px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 0;
+    border-left: 1.5px solid var(--border);
+    gap: 1px;
+    overflow-y: auto;
+    order: 2;
+  }
+
+  .cn-cal-popup__timeline-hour {
+    width: 22px;
+    padding: 3px 0;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.1s;
+    text-align: center;
+  }
+
+  .cn-cal-popup__timeline-hour:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  /* ── Cards grid (4-5 cols) ── */
+  .cn-cal-popup__clips-grid {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 4px;
+    align-content: start;
+    order: 1;
+  }
+
+  .cn-cal-popup__clips-grid > div {
+    display: contents;
+  }
+
+  /* ── Hour marker ── */
+  .cn-cal-popup__hour-mark {
+    grid-column: 1 / -1;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--accent-1);
+    padding: 4px 6px 2px;
+    border-bottom: 1px solid var(--accent-1);
+    margin-bottom: 2px;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Clip card ── */
+  .cn-cal-popup__card {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+    border: 1.5px solid var(--border);
+    padding: 6px;
+    cursor: pointer;
+    transition: all 0.1s;
+    min-height: 70px;
+  }
+
+  .cn-cal-popup__card:hover {
+    border-color: var(--accent-1);
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0 var(--border);
+  }
+
+  .cn-cal-popup__card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    gap: 4px;
+  }
+
+  .cn-cal-popup__card-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 14px;
+    padding: 0 4px;
+    font-family: var(--font-ui);
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+    flex-shrink: 0;
+  }
+
+  .cn-cal-popup__card-time {
+    font-family: var(--font-data);
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  .cn-cal-popup__card-content {
+    flex: 1;
+    font-family: var(--font-data);
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--text-main);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+  }
+
+  .cn-cal-popup__card-actions {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+
+  .cn-cal-popup__card:hover .cn-cal-popup__card-actions,
+  .cn-cal-popup__list-row:hover .cn-cal-popup__card-actions {
+    opacity: 1;
+  }
+
+  .cn-cal-popup__card-actions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__card-actions button:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-cal-popup__card-actions button.active {
+    color: var(--accent-1);
+  }
+
+  .cn-cal-popup__card-actions button.danger:hover {
+    background: #d32f2f;
+    color: #fff;
+  }
+
+  /* ── List view ── */
+  .cn-cal-popup__clips-list {
+    flex: 1;
+    overflow-y: auto;
+    order: 1;
+  }
+
+  .cn-cal-popup__clips-list > div {
+    display: contents;
+  }
+
+  .cn-cal-popup__list-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .cn-cal-popup__list-row:hover {
+    background: color-mix(in srgb, var(--accent-1) 12%, var(--bg-panel));
+  }
+
+  .cn-cal-popup__list-content {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-cal-popup__list-time {
+    font-family: var(--font-data);
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+}

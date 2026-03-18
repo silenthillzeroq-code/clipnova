@@ -32,3 +32,18 @@
 @import "./forest.css";
 @import "./high-contrast.css";
 @import "./coffee.css";
+
+/* Low-Fatigue Pack — Light */
+@import "./thermal-paper.css";
+@import "./tracing-paper.css";
+@import "./manila-folder.css";
+
+/* Low-Fatigue Pack — Dark */
+@import "./phosphor-fade.css";
+@import "./vga-silt.css";
+@import "./submarine.css";
+
+/* Low-Fatigue Pack — Mid-tone */
+@import "./e-ink.css";
+@import "./cardboard.css";
+@import "./concrete.css";

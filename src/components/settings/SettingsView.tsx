@@ -1,17 +1,17 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { Shield, Trash2, Plus, Check, X } from 'lucide-react';
+import { IconShield, IconDelete, IconPlus, IconCheck, IconClose } from '../common/BrutalIcons';
 import i18n from '../../i18n';
 import './SettingsView.css';
 
-type SettingsTab = 'appearance' | 'ai' | 'security' | 'hotkeys' | 'storage' | 'sync' | 'excluded_apps';
+type SettingsTab = 'appearance' | 'language' | 'ai' | 'security' | 'hotkeys' | 'storage' | 'sync' | 'excluded_apps' | 'extension';
 
-const TABS: SettingsTab[] = ['appearance', 'ai', 'security', 'hotkeys', 'storage', 'sync', 'excluded_apps'];
+const TABS: SettingsTab[] = ['appearance', 'language', 'ai', 'security', 'hotkeys', 'storage', 'sync', 'excluded_apps', 'extension'];
 
-const THEMES = [
+const THEMES: { id: string; name: string; colors: string[]; category?: string }[] = [
   // Dark (15)
-  { id: 'dark-default', name: 'DARK', colors: ['#111111', '#1a1a1a', '#4a7cff'] },
+  { id: 'dark-default', name: 'DARK', colors: ['#111111', '#1a1a1a', '#4a7cff'], category: 'DARK' },
   { id: 'terminal-green', name: 'TERMINAL', colors: ['#000000', '#001400', '#00ff41'] },
   { id: 'terminal-amber', name: 'AMBER', colors: ['#0d0800', '#150d00', '#ffb300'] },
   { id: 'cyberpunk', name: 'CYBERPUNK', colors: ['#0a0a0f', '#0f0f1a', '#f5e642'] },
@@ -27,7 +27,7 @@ const THEMES = [
   { id: 'catppuccin-frappe', name: 'FRAPPÉ', colors: ['#303446', '#383c50', '#8caaee'] },
   { id: 'tokyo-night', name: 'TOKYO', colors: ['#1a1b26', '#1f2030', '#7aa2f7'] },
   // Light (8)
-  { id: 'light-default', name: 'LIGHT', colors: ['#f0f0f0', '#f8f8f8', '#0040ff'] },
+  { id: 'light-default', name: 'LIGHT', colors: ['#f0f0f0', '#f8f8f8', '#0040ff'], category: 'LIGHT' },
   { id: 'paper', name: 'PAPER', colors: ['#e8e0d0', '#f2ead8', '#1a4a8a'] },
   { id: 'newspaper', name: 'NEWSPAPER', colors: ['#e0ddd8', '#ebebeb', '#000000'] },
   { id: 'blueprint', name: 'BLUEPRINT', colors: ['#003366', '#00408a', '#ffffff'] },
@@ -36,10 +36,20 @@ const THEMES = [
   { id: 'rose-quartz', name: 'ROSE', colors: ['#f0d8dc', '#f8e4e8', '#cc2255'] },
   { id: 'catppuccin-latte', name: 'LATTE', colors: ['#e6e9ef', '#eff1f5', '#1e66f5'] },
   // Special (4)
-  { id: 'synthwave', name: 'SYNTHWAVE', colors: ['#0d0015', '#150025', '#ff71ce'] },
+  { id: 'synthwave', name: 'SYNTHWAVE', colors: ['#0d0015', '#150025', '#ff71ce'], category: 'SPECIAL' },
   { id: 'forest', name: 'FOREST', colors: ['#070f07', '#0d1a0d', '#55cc55'] },
   { id: 'high-contrast', name: 'HI-CONTRAST', colors: ['#000000', '#000000', '#ffffff'] },
   { id: 'coffee', name: 'COFFEE', colors: ['#0f0a05', '#1a1008', '#c8956a'] },
+  // Low-Fatigue Pack (9)
+  { id: 'thermal-paper', name: 'THERMAL PAPER', colors: ['#F5F2EB', '#EDE9E0', '#C07060'], category: 'LOW-FATIGUE' },
+  { id: 'tracing-paper', name: 'TRACING PAPER', colors: ['#E8EEF2', '#DDE5EB', '#6A98A1'] },
+  { id: 'manila-folder', name: 'MANILA FOLDER', colors: ['#EFE3D4', '#E5D8C8', '#A67C52'] },
+  { id: 'phosphor-fade', name: 'PHOSPHOR FADE', colors: ['#1E2120', '#262928', '#4A6B53'] },
+  { id: 'vga-silt', name: 'VGA SILT', colors: ['#2A2726', '#322F2D', '#8C6A50'] },
+  { id: 'submarine', name: 'SUBMARINE', colors: ['#1A2229', '#222A32', '#4F738A'] },
+  { id: 'e-ink', name: 'E-INK', colors: ['#D6D6D6', '#CACACA', '#555555'] },
+  { id: 'cardboard', name: 'CARDBOARD', colors: ['#BCAAA4', '#B09E98', '#8D6E63'] },
+  { id: 'concrete', name: 'CONCRETE', colors: ['#90A4AE', '#8498A2', '#546E7A'] },
 ];
 
 const LANGUAGES = [
@@ -92,6 +102,12 @@ export function SettingsView() {
   const [excludedApps, setExcludedApps] = useState<string[]>([]);
   const [newAppName, setNewAppName] = useState('');
 
+  // Extension state
+  const [extStatus, setExtStatus] = useState<{ connected: number; browsers: string[] }>({ connected: 0, browsers: [] });
+  const [autoTagRules, setAutoTagRules] = useState<{ id: string; domain_pattern: string; tag: string }[]>([]);
+  const [newRuleDomain, setNewRuleDomain] = useState('');
+  const [newRuleTag, setNewRuleTag] = useState('');
+
   // Theme state
   const [currentTheme, setCurrentTheme] = useState(
     () => localStorage.getItem('clipnova_theme') || 'dark-default'
@@ -135,6 +151,27 @@ export function SettingsView() {
     setCurrentTheme(themeId);
     document.documentElement.setAttribute('data-theme', themeId);
     localStorage.setItem('clipnova_theme', themeId);
+
+    // Sync theme to extension via both HTTP (fallback) and WebSocket (live)
+    const locale = localStorage.getItem('clipnova_locale') || i18n.language || 'en';
+    invoke('sync_extension_prefs', { themeId, locale }).catch(() => {});
+
+    // Broadcast theme tokens to extension via WebSocket
+    requestAnimationFrame(() => {
+      const cs = getComputedStyle(document.documentElement);
+      const tokens: Record<string, string> = {};
+      const vars = [
+        '--bg-main', '--bg-panel', '--bg-editor', '--border',
+        '--text-main', '--text-muted', '--text-invert',
+        '--accent-1', '--accent-1-text', '--accent-2', '--accent-3',
+        '--font-ui', '--font-data', '--font-condensed', '--font-content',
+      ];
+      for (const v of vars) {
+        tokens[v] = cs.getPropertyValue(v).trim();
+      }
+      tokens['theme-id'] = themeId;
+      invoke('broadcast_theme_to_extension', { tokens }).catch(() => {});
+    });
   }, []);
 
   const handleLanguageChange = useCallback((lang: string) => {
@@ -257,37 +294,47 @@ export function SettingsView() {
         <div className="cn-settings__group-title">{t('settings.appearance.theme')}</div>
         <div className="cn-settings__theme-grid">
           {THEMES.map((theme) => (
-            <div
-              key={theme.id}
-              className={`cn-settings__theme-card${currentTheme === theme.id ? ' cn-settings__theme-card--active' : ''}`}
-              onClick={() => handleThemeChange(theme.id)}
-            >
-              <div className="cn-settings__theme-preview">
-                {theme.colors.map((color, i) => (
-                  <div key={i} className="cn-settings__theme-preview-swatch" style={{ background: color }} />
-                ))}
+            <>
+              {theme.category && (
+                <div key={`cat-${theme.category}`} className="cn-settings__theme-category">
+                  {theme.category}
+                </div>
+              )}
+              <div
+                key={theme.id}
+                className={`cn-settings__theme-card${currentTheme === theme.id ? ' cn-settings__theme-card--active' : ''}`}
+                onClick={() => handleThemeChange(theme.id)}
+              >
+                <div className="cn-settings__theme-preview">
+                  {theme.colors.map((color, i) => (
+                    <div key={i} className="cn-settings__theme-preview-swatch" style={{ background: color }} />
+                  ))}
+                </div>
+                <span className="cn-settings__theme-name">{theme.name}</span>
               </div>
-              <span className="cn-settings__theme-name">{theme.name}</span>
-            </div>
+            </>
           ))}
         </div>
       </div>
-      <div className="cn-settings__group">
-        <div className="cn-settings__group-title">{t('settings.appearance.language')}</div>
-        {LANGUAGES.map((lang) => (
-          <div key={lang.code} className="cn-settings__row">
-            <span className="cn-settings__label">{lang.name}</span>
-            <button
-              className={`cn-settings__btn${i18n.language === lang.code ? '' : ''}`}
-              onClick={() => handleLanguageChange(lang.code)}
-            >
-              {i18n.language === lang.code ? <Check size={12} /> : null}
-              <span>{i18n.language === lang.code ? t('settings.appearance.current') : ''}</span>
-            </button>
-          </div>
-        ))}
-      </div>
     </>
+  );
+
+  const renderLanguage = () => (
+    <div className="cn-settings__group">
+      <div className="cn-settings__group-title">{t('settings.appearance.language')}</div>
+      {LANGUAGES.map((lang) => (
+        <div key={lang.code} className="cn-settings__row">
+          <span className="cn-settings__label">{lang.name}</span>
+          <button
+            className={`cn-settings__btn${i18n.language === lang.code ? '' : ''}`}
+            onClick={() => handleLanguageChange(lang.code)}
+          >
+            {i18n.language === lang.code ? <IconCheck size={12} /> : null}
+            <span>{i18n.language === lang.code ? t('settings.appearance.current') : ''}</span>
+          </button>
+        </div>
+      ))}
+    </div>
   );
 
   const renderAi = () => (
@@ -352,7 +399,7 @@ export function SettingsView() {
         </div>
         <div className="cn-settings__row">
           <button className="cn-settings__btn" onClick={handleValidateAiKey}>
-            <Shield size={12} />
+            <IconShield size={12} />
             <span>{t('settings.ai.validate')}</span>
           </button>
           {aiKeyValid !== null && (
@@ -465,7 +512,7 @@ export function SettingsView() {
       </div>
       <div className="cn-settings__row">
         <button className="cn-settings__btn cn-settings__btn--danger" onClick={handleCleanup}>
-          <Trash2 size={12} />
+          <IconDelete size={12} />
           <span>{t('settings.storage.run_cleanup')}</span>
         </button>
         {cleanupResult !== null && (
@@ -516,7 +563,7 @@ export function SettingsView() {
           placeholder={t('settings.excluded.app_name')}
         />
         <button className="cn-settings__btn" onClick={handleAddExcludedApp}>
-          <Plus size={12} />
+          <IconPlus size={12} />
           <span>{t('settings.excluded.add')}</span>
         </button>
       </div>
@@ -527,7 +574,7 @@ export function SettingsView() {
           <div key={app} className="cn-settings__app-item">
             <span className="cn-settings__app-name">{app}</span>
             <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleRemoveExcludedApp(app)}>
-              <X size={12} />
+              <IconClose size={12} />
             </button>
           </div>
         ))
@@ -535,14 +582,126 @@ export function SettingsView() {
     </div>
   );
 
+  // ── EXTENSION ────────────────────────────
+
+  const loadExtensionStatus = useCallback(async () => {
+    try {
+      const status = await invoke<{ connected_clients: number; browsers: { browser: string; version: string }[] }>('get_extension_status', {});
+      setExtStatus({
+        connected: status.connected_clients,
+        browsers: status.browsers.map(b => `${b.browser} ${b.version}`),
+      });
+    } catch { setExtStatus({ connected: 0, browsers: [] }); }
+  }, []);
+
+  const loadAutoTagRules = useCallback(async () => {
+    try {
+      const rules = await invoke<{ id: string; domain_pattern: string; tag: string }[]>('list_auto_tag_rules', {});
+      setAutoTagRules(rules);
+    } catch { setAutoTagRules([]); }
+  }, []);
+
+  const handleAddAutoTagRule = useCallback(async () => {
+    if (!newRuleDomain.trim() || !newRuleTag.trim()) return;
+    try {
+      await invoke('create_auto_tag_rule', { domainPattern: newRuleDomain.trim(), tag: newRuleTag.trim() });
+      setNewRuleDomain('');
+      setNewRuleTag('');
+      loadAutoTagRules();
+    } catch (e) { console.error('[Settings] add auto-tag rule:', e); }
+  }, [newRuleDomain, newRuleTag, loadAutoTagRules]);
+
+  const handleDeleteAutoTagRule = useCallback(async (id: string) => {
+    try {
+      await invoke('delete_auto_tag_rule', { id });
+      loadAutoTagRules();
+    } catch (e) { console.error('[Settings] delete auto-tag rule:', e); }
+  }, [loadAutoTagRules]);
+
+  // Load extension data when tab is selected
+  useEffect(() => {
+    if (activeTab === 'extension') {
+      loadExtensionStatus();
+      loadAutoTagRules();
+    }
+  }, [activeTab, loadExtensionStatus, loadAutoTagRules]);
+
+  const renderExtension = () => (
+    <div className="cn-settings__section">
+      {/* WS Connection Status */}
+      <span className="cn-settings__section-title">{t('settings.extension.connection')}</span>
+      <div className="cn-settings__row">
+        <span className="cn-settings__label">{t('settings.extension.status')}:</span>
+        <span className={`cn-settings__ext-status${extStatus.connected > 0 ? ' cn-settings__ext-status--ok' : ''}`}>
+          {extStatus.connected > 0
+            ? `${t('settings.extension.connected')} (${extStatus.connected})`
+            : t('settings.extension.disconnected')
+          }
+        </span>
+        <button className="cn-settings__btn" onClick={loadExtensionStatus}>
+          <span>{t('settings.extension.refresh')}</span>
+        </button>
+      </div>
+      {extStatus.browsers.length > 0 && (
+        <div className="cn-settings__ext-browsers">
+          {extStatus.browsers.map((b, i) => (
+            <span key={i} className="cn-settings__ext-browser">{b}</span>
+          ))}
+        </div>
+      )}
+
+      {/* Auto-Tag Rules */}
+      <span className="cn-settings__section-title">{t('settings.extension.auto_tag_rules')}</span>
+      <span className="cn-settings__label">{t('settings.extension.auto_tag_desc')}</span>
+      <div className="cn-settings__row">
+        <input
+          className="cn-settings__input"
+          value={newRuleDomain}
+          onChange={(e) => setNewRuleDomain(e.target.value)}
+          placeholder={t('settings.extension.domain_placeholder')}
+        />
+        <input
+          className="cn-settings__input"
+          value={newRuleTag}
+          onChange={(e) => setNewRuleTag(e.target.value)}
+          placeholder={t('settings.extension.tag_placeholder')}
+        />
+        <button className="cn-settings__btn" onClick={handleAddAutoTagRule}>
+          <IconPlus size={12} />
+          <span>{t('settings.extension.add_rule')}</span>
+        </button>
+      </div>
+      {autoTagRules.length === 0 ? (
+        <span className="cn-settings__label">{t('settings.extension.no_rules')}</span>
+      ) : (
+        autoTagRules.map((rule) => (
+          <div key={rule.id} className="cn-settings__app-item">
+            <span className="cn-settings__app-name">{rule.domain_pattern} → {rule.tag}</span>
+            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleDeleteAutoTagRule(rule.id)}>
+              <IconClose size={12} />
+            </button>
+          </div>
+        ))
+      )}
+
+      {/* WebSocket Port */}
+      <div className="cn-settings__row" style={{ marginTop: '12px' }}>
+        <span className="cn-settings__label">WebSocket:</span>
+        <span className="cn-settings__label">ws://localhost:59210</span>
+      </div>
+    </div>
+  );
+
   const TAB_RENDERERS: Record<SettingsTab, () => React.ReactNode> = {
     appearance: renderAppearance,
+    language: renderLanguage,
     ai: renderAi,
     security: renderSecurity,
     hotkeys: renderHotkeys,
     storage: renderStorage,
     sync: renderSync,
     excluded_apps: renderExcludedApps,
+    extension: renderExtension,
   };
 
   return (

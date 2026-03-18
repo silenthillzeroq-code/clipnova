@@ -1,10 +1,11 @@
 // NotesView.tsx — Single-panel Notes: Grid ↔ Editor with Error Boundary
 import { useEffect, useMemo, useCallback, useState, Component } from 'react';
 import type { ReactNode, ErrorInfo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
-  Plus, Search, Star, Pin, FileText,
-  Clock, ChevronRight, AlertTriangle,
-} from 'lucide-react';
+  IconPlus, IconSearch, IconStar, IconPin, IconNotes as IconFileText,
+  IconClock, IconChevronRight, IconWarning,
+} from '../common/BrutalIcons';
 import { useNoteStore } from '../../store/noteStore';
 import { NoteEditor } from './NoteEditor';
 import './NotesView.css';
@@ -31,7 +32,7 @@ class EditorErrorBoundary extends Component<EBProps, EBState> {
     if (this.state.hasError) {
       return (
         <div className="cn-notes-view" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '40px' }}>
-          <AlertTriangle size={48} strokeWidth={1} style={{ color: 'var(--accent-1)' }} />
+          <IconWarning size={48} strokeWidth={1} style={{ color: 'var(--accent-1)' }} />
           <span style={{ fontFamily: 'var(--font-condensed)', fontWeight: 900, fontSize: '16px', textTransform: 'uppercase', color: 'var(--text-main)' }}>
             EDITOR ERROR
           </span>
@@ -63,6 +64,7 @@ class EditorErrorBoundary extends Component<EBProps, EBState> {
 
 /* ── NotesView ── */
 export function NotesView() {
+  const { t } = useTranslation();
   const notes = useNoteStore((s) => s.notes);
   const activeNote = useNoteStore((s) => s.activeNote);
   const isLoading = useNoteStore((s) => s.isLoading);
@@ -134,32 +136,32 @@ export function NotesView() {
   return (
     <div className="cn-notes-view">
       <div className="cn-notes-view__header">
-        <span className="cn-notes-view__title">NOTES</span>
+        <span className="cn-notes-view__title">{t('labels.notes')}</span>
         <span className="cn-notes-view__count">■ {safeCount}</span>
         <div className="cn-notes-view__header-actions">
           <button
             className="cn-notes-view__icon-btn"
             onClick={() => setShowSearch(!showSearch)}
-            title="Search"
+            title={t('tooltips.search')}
           >
-            <Search size={14} />
+            <IconSearch size={14} />
           </button>
-          <button className="cn-notes-view__new-btn" onClick={handleCreate} title="New Note">
-            <Plus size={14} />
-            <span>NEW</span>
+          <button className="cn-notes-view__new-btn" onClick={handleCreate} title={t('tooltips.new_note')}>
+            <IconPlus size={14} />
+            <span>{t('actions.new_note')}</span>
           </button>
         </div>
       </div>
 
       {showSearch && (
         <div className="cn-notes-view__search-bar">
-          <Search size={13} />
+          <IconSearch size={13} />
           <input
             className="cn-notes-view__search-input"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search notes..."
+            placeholder={`${t('actions.search')}...`}
             autoFocus
           />
         </div>
@@ -170,7 +172,7 @@ export function NotesView() {
           <div className="cn-notes-view__loading">Loading...</div>
         ) : filteredNotes.length === 0 ? (
           <div className="cn-notes-view__empty">
-            <FileText size={48} strokeWidth={1} />
+            <IconFileText size={48} strokeWidth={1} />
             <span className="cn-notes-view__empty-title">
               {safeCount === 0 ? 'No notes yet' : 'No matches'}
             </span>
@@ -179,8 +181,8 @@ export function NotesView() {
             </span>
             {safeCount === 0 && (
               <button className="cn-notes-view__create-big-btn" onClick={handleCreate}>
-                <Plus size={20} />
-                <span>CREATE NOTE</span>
+                <IconPlus size={20} />
+                <span>{t("actions.create_note", "CREATE NOTE")}</span>
               </button>
             )}
           </div>
@@ -193,20 +195,20 @@ export function NotesView() {
             >
               <div className="cn-notes-view__card-header">
                 <span className="cn-notes-view__card-title">{note.title || 'Untitled'}</span>
-                <ChevronRight size={14} className="cn-notes-view__card-arrow" />
+                <IconChevronRight size={14} className="cn-notes-view__card-arrow" />
               </div>
               <div className="cn-notes-view__card-preview">{getPreview(note.content || '')}</div>
               <div className="cn-notes-view__card-footer">
                 <div className="cn-notes-view__card-date">
-                  <Clock size={11} />
+                  <IconClock size={11} />
                   <span>{formatDate(note.updated_at || '')}</span>
                 </div>
                 <div className="cn-notes-view__card-meta">
                   {(note.word_count || 0) > 0 && (
                     <span className="cn-notes-view__card-words">{note.word_count}w</span>
                   )}
-                  {note.is_favorite && <Star size={11} />}
-                  {note.is_pinned && <Pin size={11} />}
+                  {note.is_favorite && <IconStar size={11} />}
+                  {note.is_pinned && <IconPin size={11} />}
                 </div>
               </div>
             </div>

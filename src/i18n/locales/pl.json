@@ -1,23 +1,40 @@
 {
   "brand": "CLIPNOVA",
   "sections": {
-    "compose": "EDYTOR",
+    "compose": "TWÓRZ",
     "notes": "NOTATKI",
     "tools": "NARZĘDZIA",
     "settings": "USTAWIENIA",
     "stats": "STATYSTYKI",
-    "search": "SZUKAJ"
+    "search": "SZUKAJ",
+    "collections": "KOLEKCJE"
+  },
+  "selection": {
+    "selected": "wybrano",
+    "create_note": "Utwórz notatkę",
+    "note": "NOTATKA",
+    "create_compose": "Utwórz dokument",
+    "compose": "TWÓRZ",
+    "add_to_collection": "Do kolekcji",
+    "collection": "KOLEKCJA",
+    "merge": "Połącz klipy",
+    "merge_btn": "POŁĄCZ",
+    "select_all": "Zaznacz wszystko",
+    "all": "WSZYSTKO",
+    "clear": "Wyczyść",
+    "generate_snippet": "Utwórz snippet",
+    "snippet": "SNIPPET"
   },
   "panels": {
     "buffer": "BUFOR",
-    "focus": "SKUPIENIE"
+    "focus": "OBSZAR SKUPIENIA"
   },
   "actions": {
     "copy": "KOPIUJ",
     "edit": "EDYTUJ",
     "delete": "USUŃ",
     "pin": "PRZYPNIJ",
-    "unpin": "ODPNIJ",
+    "unpin": "ODEPNIJ",
     "favorite": "ULUBIONE",
     "search": "SZUKAJ",
     "sort": "SORTUJ",
@@ -26,7 +43,37 @@
     "export": "EKSPORTUJ",
     "cancel": "ANULUJ",
     "save": "ZAPISZ",
-    "new": "NOWY"
+    "new": "NOWE",
+    "find": "Znajdź...",
+    "replace": "Zamień...",
+    "label": "Etykieta...",
+    "type_here": "wpisz...",
+    "untitled": "Bez tytułu",
+    "generate": "GENERUJ",
+    "copy_all": "KOPIUJ WSZYSTKO",
+    "pick": "WYBIERZ",
+    "new_document": "NOWY DOKUMENT",
+    "duplicate": "DUPLIKUJ",
+    "split": "PODZIEL",
+    "extract_code": "WYODRĘBNIJ KOD",
+    "toggle_line_numbers": "NUMERY LINII",
+    "toggle_word_wrap": "ZAWIJANIE TEKSTU",
+    "format_json": "FORMATUJ JSON",
+    "minify_json": "MINIFIKUJ JSON",
+    "pin_as_footnote": "PRZYPNIJ JAKO PRZYPIS",
+    "connect_action": "POŁĄCZ",
+    "replace_one": "JEDEN",
+    "replace_all": "WSZYSTKO",
+    "find_duplicates": "ZNAJDŹ DUPLIKATY",
+    "import_json": "IMPORTUJ JSON",
+    "export_json": "EKSPORTUJ JSON",
+    "export_csv": "EKSPORTUJ CSV",
+    "cleanup_old": "WYCZYŚĆ STARE",
+    "new_note": "NOWA",
+    "create_note": "UTWÓRZ NOTATKĘ",
+    "import_csv": "IMPORTUJ CSV",
+    "format": "FORMATUJ",
+    "run_workflows": "URUCHOM REGUŁY"
   },
   "clip_types": {
     "text": "TEKST",
@@ -38,7 +85,18 @@
   "status": {
     "sync_ok": "SYNC: OK",
     "sync_err": "SYNC: BŁĄD",
-    "loading": "ŁADOWANIE..."
+    "loading": "ŁADOWANIE...",
+    "hint_buffer": "↑↓ NAW · Enter KOPIUJ · Del USUŃ · Ctrl+F SZUKAJ",
+    "hint_compose": "Tab BLOKI · Ctrl+Z COFNIJ · Ctrl+S ZAPISZ",
+    "hint_notes": "Ctrl+S ZAPISZ · Ctrl+P PODGLĄD · Ctrl+Shift+F FOKUS",
+    "hint_tools": "↑↓ WYBIERZ · Enter URUCHOM · Tab PRZEŁĄCZ",
+    "hint_settings": "Tab SEKCJE",
+    "hint_stats": "ANALITYKA I WGLĄDY",
+    "clips": "KLIPÓW",
+    "chars": "ZN",
+    "words": "SŁÓW",
+    "lines": "LINII",
+    "hint_search": "@APP FILTR · AI PRZEŁĄCZ · Ctrl+A WSZYSTKO"
   },
   "settings": {
     "title": "USTAWIENIA",
@@ -49,7 +107,9 @@
       "hotkeys": "SKRÓTY",
       "storage": "PAMIĘĆ",
       "sync": "SYNCHRONIZACJA",
-      "excluded_apps": "WYKLUCZONE"
+      "excluded_apps": "WYKLUCZONE AP",
+      "language": "JĘZYK",
+      "extension": "ROZSZERZENIE"
     },
     "appearance": {
       "theme": "MOTYW",
@@ -61,8 +121,8 @@
       "api_key": "KLUCZ API",
       "model": "MODEL",
       "base_url": "BAZOWY URL",
-      "auto_categorize": "AUTO. KATEGORIE",
-      "auto_summary": "AUTO. PODSUMOWANIE",
+      "auto_categorize": "AUTO KATEGORIE",
+      "auto_summary": "AUTO PODSUMOWANIE",
       "validate": "SPRAWDŹ KLUCZ",
       "save": "ZAPISZ",
       "valid": "WAŻNY",
@@ -74,35 +134,48 @@
       "remove_pin": "USUŃ PIN",
       "change_pin": "ZMIEŃ PIN",
       "pin_set": "PIN USTAWIONY",
-      "no_pin": "BRAK PIN",
-      "clear_on_lock": "CZYŚĆ PO BLOKADZIE",
-      "auto_expire": "AUTO-USUWANIE (GODZ)"
+      "no_pin": "BRAK PIN-U",
+      "clear_on_lock": "CZYSZCZĘ PO BLOKADZIE",
+      "auto_expire": "AUTO WYGASANIE (GODZ.)"
     },
     "hotkeys": {
-      "global_hotkey": "ZARZĄDZAJ SKRÓTAMI",
+      "global_hotkey": "GLOBALNY SKRÓT",
       "modifiers": "MODYFIKATORY",
       "key": "KLAWISZ",
       "apply": "ZASTOSUJ"
     },
     "storage": {
-      "cleanup": "USUŃ STARE SCHOWKI",
+      "cleanup": "USUŃ STARE KLIPY",
       "days": "DNI",
-      "run_cleanup": "ODPAL USUWANIE",
-      "deleted": "USUNIĘTE",
+      "run_cleanup": "URUCHOM CZYSZCZENIE",
+      "deleted": "USUNIĘTO",
       "db_stats": "STATYSTYKI BAZY"
     },
     "sync": {
-      "webdav_url": "URL WEBDAV",
-      "username": "NAZWA UŻYTKOWNIKA",
+      "webdav_url": "ADRES WEBDAV",
+      "username": "UŻYTKOWNIK",
       "password": "HASŁO",
       "enabled": "WŁĄCZONE",
       "disabled": "WYŁĄCZONE"
     },
     "excluded": {
       "app_name": "NAZWA APLIKACJI",
-      "add": "DODAJ APLIKACJĘ",
+      "add": "DODAJ AP',",
       "remove": "USUŃ",
-      "no_apps": "BRAK WYKLUCZEŃ"
+      "no_apps": "BRAK WYKLUCZONYCH APLIKACJI"
+    },
+    "extension": {
+      "connection": "POŁĄCZENIE",
+      "status": "STATUS",
+      "connected": "POŁĄCZONO",
+      "disconnected": "ROZŁĄCZONO",
+      "refresh": "ODŚWIEŻ",
+      "auto_tag_rules": "REGUŁY AUTO-TAGÓW",
+      "auto_tag_desc": "Taguj klipy z domen automatycznie",
+      "domain_placeholder": "domena (np. github.com)",
+      "tag_placeholder": "tag",
+      "add_rule": "DODAJ REGUŁĘ",
+      "no_rules": "BRAK REGUŁ TAGÓW"
     }
   },
   "tools": {
@@ -114,67 +187,91 @@
     "color": "KOLOR",
     "base64": "BASE64",
     "hash": "HASH",
-    "timestamp": "CZAS",
+    "timestamp": "ZNACZNIK CZASU",
     "counter": "LICZNIK",
-    "case": "WIELKOŚĆ LITER",
-    "url_encode": "URL KOD",
+    "case": "M/m",
+    "url_encode": "URL ENC",
     "units": "JEDNOSTKI",
     "date_calc": "KALK. DAT",
-    "translit": "TRANSLIT",
-    "json_fmt": "FORMAT JSON"
+    "translit": "TRANSLITERACJA",
+    "json_fmt": "JSON FMT",
+    "history": "HISTORIA",
+    "from_clip": "Z KLIPU",
+    "output": "WYNIK",
+    "count": "ILOSC",
+    "dashes": "MYŚLNIKI",
+    "length": "DŁUGOŚĆ",
+    "strength": "SIŁA",
+    "lines": "LINIE",
+    "encode": "ZAKODUJ",
+    "other": "INNE",
+    "ph_calc": "Działanie matematyczne: 2+2,...",
+    "ph_json_fmt": "Wklej tu JSON...",
+    "ph_hash": "Tekst do hash...",
+    "ph_base64": "Tekst do kodowania/dekodowania...",
+    "ph_url_encode": "Tekst do URL encode/decode...",
+    "ph_translit": "Tekst do transliteracji...",
+    "ph_case": "Tekst do zmiany wielkości...",
+    "ph_counter": "Wklej tekst do zliczenia...",
+    "ph_units": "Wpisz: 5km, 100f, 2.5gb...",
+    "ph_date_calc": "Wpisz: +30, 25.12.2025 albo puste",
+    "ph_regex_test": "/wzór/ tekst do wyszukania",
+    "ph_timestamp": "Unix znaczn. czasowy (lub pusty)",
+    "ph_color": "#ff5733 albo rgb(255, 87, 51)",
+    "ph_default": "Wprowadź..."
   },
   "empty_state": {
-    "no_clips": "BRAK ELEMENTÓW",
-    "select_clip": "WYBIERZ SCHOWEK",
-    "hint": "↑↓ nawigacja  •  Enter by wybrać"
+    "no_clips": "BRAK KLIPÓW",
+    "select_clip": "WYBIERZ KLIP",
+    "hint": "↑↓ aby nawigować  •  Enter by wybrać"
   },
   "notes": {
     "title": "NOTATKI",
     "new_note": "NOWA NOTATKA",
     "folders": "FOLDERY",
-    "all_notes": "WSZYSTKIE",
+    "all_notes": "WSZYSTKIE NOTATKI",
     "favorites": "ULUBIONE",
-    "no_notes": "BRAK NOTATEK",
-    "untitled": "BEZ NAZWY",
+    "no_notes": "JESZCZE BRAK NOTATEK",
+    "untitled": "BEZ TYTUŁU",
     "versions": "WERSJE",
     "restore": "PRZYWRÓĆ",
     "auto_saved": "AUTO",
     "manual_save": "ZAPISZ WERSJĘ",
-    "search_placeholder": "ZNAJDŹ...",
+    "search_placeholder": "SZUKAJ NOTATEK...",
     "words": "SŁÓW",
-    "confirm_delete": "USUNĄĆ?",
-    "version_restored": "PRZYWRÓCONA",
+    "confirm_delete": "USUNĄĆ TĘ NOTATKĘ?",
+    "version_restored": "PRZYWRÓCONO WERSJĘ",
     "select_note": "WYBIERZ NOTATKĘ",
-    "select_hint": "← Wybierz z listy"
+    "select_hint": "← Wybierz notatkę z listy"
   },
   "compose": {
-    "title": "EDYTOR",
-    "new_document": "NOWY",
+    "title": "TWÓRZ",
+    "new_document": "NOWY DOKUMENT",
     "untitled": "BEZ TYTUŁU",
     "save": "ZAPISZ",
-    "snapshot": "MIGAWKA",
+    "snapshot": "ZDJĘCIE",
     "snapshots": "MIGAWKI",
     "restore_snapshot": "PRZYWRÓĆ",
     "delete_snapshot": "USUŃ",
     "blocks": "BLOKI",
     "connections": "POŁĄCZENIA",
     "no_documents": "BRAK DOKUMENTÓW",
-    "no_blocks": "PRZECIĄGNIJ BLOKI",
-    "select_document": "WYBIERZ / STWÓRZ",
-    "create_first": "STWÓRZ PIERWSZY!",
-    "last_opened": "OSTATNIE",
+    "no_blocks": "PRZECIĄGNIJ KLIPY LUB DODAJ BLOKI",
+    "select_document": "WYBIERZ DOKUMENT",
+    "create_first": "UTWÓRZ PIERWSZY DOKUMENT",
+    "last_opened": "OSTATNIO OTWIERANE",
     "open": "OTWÓRZ",
-    "connect_mode": "ŁĄCZ",
-    "connect_hint": "WYBIERZ 2 BLOKI",
-    "delete_block": "USUŃ",
-    "delete_connection": "ROZŁĄCZ",
+    "connect_mode": "POŁĄCZ",
+    "connect_hint": "KLIKNIJ DWA BLOKI ABY POŁĄCZYĆ",
+    "delete_block": "USUŃ BLOK",
+    "delete_connection": "USUŃ POŁĄCZENIE",
     "back_to_list": "WRÓĆ",
     "add_block": "DODAJ BLOK",
     "zoom_in": "PRZYBLIŻ",
     "zoom_out": "ODDAL",
-    "zoom_fit": "DOPASUJ",
+    "zoom_fit": "DOPASUJ P",
     "snap_grid": "SIATKA",
-    "view_canvas": "WIDOK",
+    "view_canvas": "PŁÓTNO",
     "view_list": "LISTA",
     "document_count": "DOKUMENTY",
     "block_types": {
@@ -183,10 +280,10 @@
       "link": "LINK",
       "image": "OBRAZ",
       "heading": "NAGŁÓWEK",
-      "separator": "SEPAR.",
+      "separator": "SEPARATOR",
       "table": "TABELA",
-      "callout": "UWAGA",
-      "equation": "WZÓR",
+      "callout": "WYRÓŻNIENIE",
+      "equation": "RÓWNANIE",
       "chart": "WYKRES",
       "note": "NOTATKA"
     },
@@ -195,32 +292,521 @@
       "structure": "STRUKTURA",
       "from_clipboard": "ZE SCHOWKA"
     },
-    "ai_transform": "TRANSFORM. SI",
+    "ai_transform": "TRANSFORMACJA SI",
     "document_selector": "DOKUMENTY",
-    "edit_title": "ZMIEŃ TYTUŁ",
-    "type_here": "WPISZ..."
+    "edit_title": "EDYTUJ TYTUŁ",
+    "type_here": "PISZ TUTAJ...",
+    "connection_type": "TYP"
   },
   "tools_ui": {
     "title": "NARZĘDZIA",
     "input_placeholder": "WEJŚCIE...",
-    "output_placeholder": "ZOBACZYSZ WYNIK...",
+    "output_placeholder": "WYNIK POJAWI SIĘ TUTAJ",
     "run": "URUCHOM",
     "copy_output": "KOPIUJ",
     "generate": "GENERUJ",
     "clear": "WYCZYŚĆ",
-    "select_tool": "WYBIERZ Z SIEĆ",
-    "select_hint": "↑ Kliknij powyżej"
+    "select_tool": "WYBIERZ NARZĘDZIE",
+    "select_hint": "↑ Wybierz element z siatki"
   },
   "stats": {
     "title": "STATYSTYKI",
-    "total": "RAZEM",
-    "week": "TYDZ.",
+    "total": "ŁĄCZNIE",
+    "week": "TYDZIEŃ",
     "today": "DZIŚ",
     "types": "TYPY",
-    "top_sources": "TOP",
+    "top_sources": "NAJLEPSZE ŹRÓDŁA",
     "heatmap": "MAPA CIEPLNA",
     "heatmap_hint": "365 DNI",
     "no_data": "BRAK DANYCH",
-    "clips": "ELE"
+    "clips": "KLIPY"
+  },
+  "tooltips": {
+    "copy": "Kopiuj",
+    "copy_all": "Kopiuj wszystko",
+    "paste_clip": "Wklej aktywny klip",
+    "pick_color": "Pobierz kolor z ekranu",
+    "close": "Zamknij",
+    "close_esc": "Zamknij (Esc)",
+    "find": "Znajdź (Ctrl+F)",
+    "find_ph": "Znajdź...",
+    "replace_ph": "Zamień...",
+    "label_ph": "Etykieta...",
+    "undo": "Cofnij",
+    "redo": "Ponów",
+    "bold": "Pogrubienie",
+    "italic": "Kursywa",
+    "underline": "Podkreślenie",
+    "strike": "Przekreślenie",
+    "highlight": "Wyróżnienie",
+    "superscript": "Indeks górny",
+    "subscript": "Indeks dolny",
+    "code": "Kod",
+    "text_color": "Kolor tekstu",
+    "font": "Czcionka",
+    "font_size": "Rozmiar tekstu",
+    "bullet_list": "Lista wypunktowana",
+    "number_list": "Lista numerowana",
+    "task_list": "Zadania",
+    "quote": "Cytuj",
+    "code_block": "Blok kodu",
+    "rule": "Linia",
+    "table": "Tabela",
+    "image": "Obraz",
+    "youtube": "YouTube",
+    "mermaid": "Diagram",
+    "math": "Matematyka (KaTeX)",
+    "align_left": "Do lewej",
+    "align_center": "Wyśrodkuj",
+    "align_right": "Do prawej",
+    "emoji": "Emoji",
+    "cyrillic": "Cyrylica włączona",
+    "delete_version": "Usuń wersję",
+    "search_blocks": "Szukaj bloków...",
+    "search_notes": "Szukaj notatek...",
+    "replace_with": "Zamień z...",
+    "h1": "H1",
+    "h2": "H2",
+    "h3": "H3",
+    "cyrillic_support": "Wspiera Cyrylicę",
+    "numbered_list": "Numerowana lista",
+    "justify": "Wyjustuj",
+    "ordered_list": "Uporządkowana",
+    "link": "Link",
+    "insert_table": "Wstaw tabelę",
+    "add_column": "Dodaj kolumnę",
+    "delete_column": "Usuń kolumnę",
+    "add_row": "Dodaj wiersz",
+    "delete_row": "Usuń wiersz",
+    "delete_table": "Usuń tabelę",
+    "bold_markdown": "Grubo (**tekst**)",
+    "italic_markdown": "Kursywa (*tekst*)",
+    "underline_markdown": "Podkreśl (++tekst++)",
+    "strikethrough_markdown": "Przekreśl (~~tekst~~)",
+    "heading_1": "Nagłówek 1",
+    "heading_2": "Nagłówek 2",
+    "heading_3": "Nagłówek 3",
+    "checklist": "Lista kontrolna",
+    "blockquote": "Cytat blokowy",
+    "inline_code": "Kod liniowy",
+    "link_markdown": "Link [tekst](url)",
+    "document": "Dokument",
+    "outline": "Zarys",
+    "presentation": "Prezentacja",
+    "visual_settings": "Opcje wizualne",
+    "print_preview": "Podgląd druku",
+    "save": "Zapisz",
+    "favorite": "Do ulubionych",
+    "pin": "Przypnij",
+    "delete": "Usuń",
+    "expand": "Rozwiń",
+    "connect_blocks": "Połącz klocki",
+    "version_history": "Spis wersji",
+    "generate_toc": "Generuj TOC",
+    "auto_layout": "Auto układ",
+    "export_md": "Eksport MD",
+    "rich_text_copy": "Kopiowanie ze stylami",
+    "export_pptx": "Eksport PPTX",
+    "ai_suggest_connections": "Połączenia wg AI",
+    "preview": "Podgląd",
+    "case_sensitive": "Wielkość liter",
+    "find_replace": "Znajdź i zamień",
+    "previous": "Poprzednie",
+    "next": "Następny",
+    "replace_current": "Zamień ten",
+    "replace_all": "Zamień wszystkie",
+    "auto_format": "Auto-format",
+    "spell_check": "Pisownia",
+    "fix_spelling": "Popraw błędy",
+    "color": "Kolor",
+    "brush_size": "Wielkość",
+    "reset": "Reset",
+    "ocr": "Tłumacz z obrazu",
+    "source_info": "Info o źródle",
+    "ai_meta": "Metadane SI",
+    "ai": "SI",
+    "related": "Podobne",
+    "copy_code": "Skopiuj kod",
+    "matrix_view": "Macierz",
+    "list_view": "Lista",
+    "calendar_view": "Kalendarz",
+    "save_ctrl_s": "Zapis (Ctrl+S)",
+    "font_family": "Rodzaj czcionki",
+    "indent": "Zwiększ wcięcie",
+    "outdent": "Zmniejsz wcięcie",
+    "line_spacing": "Odstęp linii",
+    "move_row_up": "Przesuń element w górę",
+    "move_row_down": "Przesuń element w dół",
+    "move_column_left": "Kolumna w lewo",
+    "move_column_right": "Kolumna w prawo",
+    "text_transform_tools": "Przekształcenia"
+  },
+  "labels": {
+    "history": "HISTORIA",
+    "from_clip": "Z KLIPÓW",
+    "output": "WYNIK CAŁKOWITY",
+    "count": "LICZNIK",
+    "dashes": "KRZESKI",
+    "length": "DŁUGOŚĆ",
+    "strength": "SIŁA HASEŁ",
+    "notes": "NOTKI",
+    "buffer_actions": "AKCJE",
+    "theme": "MOTYW",
+    "footnotes": "PRZYPISY",
+    "version_history": "HISTORIA ZMIAN WERSJI",
+    "type": "TYP",
+    "clip": "SCHOWEK",
+    "source_clip": "KLIP ŻRÓDŁA",
+    "templates": "SZABLONIKI",
+    "calendar_view": "KALENDARZ W",
+    "src": "ŹRÓDEŁKO",
+    "source": "ŹRÓDŁO",
+    "ai": "AI SI",
+    "ai_meta": "METADANE SI",
+    "pinned_clips": "PRZYPIĘTE",
+    "ext": "ROZ",
+    "related": "POWIĄZANE",
+    "no_related": "BRAK POWIĄZANYCH KLIPÓW"
+  },
+  "welcome": {
+    "skip": "Pomiń tę część",
+    "next": "DALEJ",
+    "get_started": "ZACZYNAJMY",
+    "slide1_title": "Bystry Schowek",
+    "slide1_desc": "Twój unikalny menedżer na teksty, kody i zdjęcia bez trudu.",
+    "slide1_tip": "Poproś kiedykolwiek na ekranie za pomocą ALT i V",
+    "slide2_title": "Sortowanie inteligentne",
+    "slide2_desc": "Nie zgub żadnych informacji w potężnej wyszukiwarce domyślnej po czasie i aplikacji.",
+    "slide2_tip": "Szukasz? Pisz po użyciu lupy i spacji łapiąc Ctrl-F",
+    "slide3_title": "Budowanie Folderów i Katalogu Notatek",
+    "slide3_desc": "Niczego nie pomijaj, zbierz swoje linki razem lub twórz zapiski",
+    "slide3_tip": "Do zaznaczania wykorzystano klawisz Ctrl na stałe",
+    "slide4_title": "Tryb Mapy myśli na ścianie",
+    "slide4_desc": "Tylko przeciąganie i układanie myśli jest najważniejsze. Do formatów sieciowych MD i PPT.",
+    "slide4_tip": "Kopia MS Whiteboard stworzona.",
+    "slide5_title": "Osobiste Narzędzia w Pracy",
+    "slide5_desc": "Wiesz że jest kalkulator bez sieci? Lub farba do kodu na ekranie... Są tu wszystkie formaty koderskie",
+    "slide5_tip": "Wszystko w oparciu o offline 0 ms zapóźnienia",
+    "slide6_title": "Stylowy Modernizm Szat",
+    "slide6_desc": "Dopasuj jasny letni motyw albo ciemny hackujący z neonami.",
+    "slide6_tip": "Poznaj w zakładce ekranów w zębatce"
+  },
+  "quickpaste": {
+    "title": "SZYBKIE WKLEJANIE",
+    "tools": "SKRZYNKA",
+    "tabs": {
+      "recent": "ŚWIEŻE",
+      "pinned": "WISZĄCE",
+      "smart": "CHYTRE",
+      "snippets": "MAŁE CZĘŚCI"
+    },
+    "search": "Zgaduj i szukaj...",
+    "search_tools": "Zawęź poszukiwania narz...",
+    "no_clips": "Gdzie tu klipy?",
+    "no_snippets": "Urywek pusty",
+    "private_content": "Poufny tajniak",
+    "hint_nav": "skacz",
+    "hint_paste": "rzucaj",
+    "hint_remove": "kasuj",
+    "hint_close": "znikaj",
+    "hint_plain": "zwykły",
+    "hint_preview": "okoliczne",
+    "grid_view": "Siateczka",
+    "list_view": "Sznureczek",
+    "filter": {
+      "all": "DOWOLNY",
+      "text": "NAPIS",
+      "code": "SKRYPT",
+      "link": "URL",
+      "image": "GRAFIKA",
+      "file": "DOKUMENT P"
+    },
+    "preview": {
+      "title": "SZCZEGÓŁY",
+      "chars": "Znak",
+      "lines": "Wierszy",
+      "words": "Wyrazy",
+      "source": "Miejsce",
+      "created": "Urodzono",
+      "tags": "H-Tagi"
+    },
+    "transform": {
+      "title": "METAMORFOZA",
+      "apply": "RÓB TO",
+      "applying": "MYŚLI I WALCZY..."
+    },
+    "tool_input": "Złóż to tu...",
+    "tool_run": "STARTUJ W BÓJ",
+    "ocr_processing": "Maszyna skanuje matrycę tekstu...",
+    "ocr_copied": "Już przejęto tekst obrazka",
+    "hint_rmb_unpin": "Prawek odczepia",
+    "selected": "DOTKNIĘTO WRAZ:",
+    "sel_paste": "Połącz całą bazę na zewnątrz",
+    "sel_merge": "Zrośnięte zbiory",
+    "sel_copy": "Sklonuj pliki",
+    "sel_snippet": "Biały list do użytku potem stały",
+    "sel_collection": "Włóż do segregatora swego",
+    "sel_all": "Wszyscy za wszystkich!",
+    "sel_clear": "Zdemaskowanie",
+    "sel_delete": "Wydaj rozkaz ognia",
+    "snippet_created": "Fragment zapisany pomyślnie!",
+    "added_to_collection": "Pomyślnie dodane to!",
+    "collections_title": "PRZYTULENIE DO...",
+    "no_collections": "Zero w zbiorach",
+    "context": {
+      "paste": "ODDAJ TAKIE SAMO",
+      "paste_plain": "TYLKO CZYSTO NAGO TEKSTEM",
+      "copy": "KOPIA KSERO",
+      "pin": "POWIEŚ GWÓŹDŹ",
+      "unpin": "WYRWIJ GWÓŹDŹ",
+      "favorite": "POKOCHAJ",
+      "unfavorite": "ZNIENAWIDZ",
+      "transform": "CUDA PRZEMIANY",
+      "ocr": "OBRAZO-TEKST SKAN",
+      "open_main": "PRZENIEŚ TAM I POKAŻ",
+      "edit_image": "NARYSUJ FARBĄ",
+      "delete": "DOPIEC ZARAZ",
+      "quick_tools": "SŁUŻBA GOTOWA",
+      "create_snippet": "NIECH ŻYJE URYWKA",
+      "add_collection": "DO KATALOGUSÓW"
+    },
+    "help": {
+      "shortcuts": "PULA KLAWISZOWA",
+      "key_nav": "Sterowanie kołem",
+      "key_paste": "Wylewaj",
+      "key_plain": "Zmywaj formy i laj",
+      "key_preview": "Bądź we wszystkim pewny",
+      "key_transform": "Baw się danym kształtem",
+      "key_grid": "Zmieniaj punkt orientacji",
+      "key_delete": "Czyściutko niczego",
+      "key_tab": "Spaceruj tam dalej po liści",
+      "key_tools": "Budka drwala",
+      "key_quick": "Ekspres kofeina",
+      "key_esc": "Furtka tyłów",
+      "key_rmb": "Klik z prawej",
+      "key_context": "Dyskretnych Opcji menu",
+      "features": "W BOGACTWIE OFERTY",
+      "feat_tabs": "Karty zwojów menu",
+      "feat_tabs_desc": "Tam są przypięcia, świeżo zdobyte lub sprytne sztuczki sztucznych",
+      "feat_filter": "Woda przez sito filtrami",
+      "feat_filter_desc": "Przejdź od kłębowiska do szukanego w 4 zakładkach",
+      "feat_tools": "Narzędzia ze stali",
+      "feat_tools_desc": "Och 16 małych braciszków gotowych dla cię w sekunde mordo.",
+      "feat_pin": "Gwoździe mocy w dole ramy",
+      "feat_pin_desc": "Klik w dołu wyrzucisz prawym",
+      "feat_ctx": "Inteligenta lista decyzji ukryta za pociągnięciem myszki",
+      "feat_ctx_desc": "Hashy lub Encodery po prawym ruszaniu palcem",
+      "feat_preview": "Super Ekran Boczny Widma",
+      "feat_preview_desc": "Lekko trzepiesz Space to widać wielkości bazy itp",
+      "icons": "WIEŻA BABEL SYMBOLI",
+      "icon_pin": "Tu zostaję zaklepane",
+      "icon_star": "Najdroższa dla mnie tu część",
+      "icon_private": "Ciiii ucisz pan...",
+      "icon_grid": "Rozstaw na boki",
+      "icon_list": "Ułóż to jak długi pas",
+      "icon_tools": "Robią co karzesz skubańce",
+      "icon_transform": "Abrakadabra czary tekstu",
+      "icon_help": "Jak mi brak ratunku"
+    },
+    "help_title": "PORADNIK"
+  },
+  "help_panel": {
+    "buffer": {
+      "title": "Baza Środkowa Główna",
+      "items": [
+        {
+          "label": "Tylko lewy na środek karty bazy schowka",
+          "shortcut": "Click"
+        },
+        {
+          "label": "Strzel w wiele miejsc",
+          "shortcut": "Ctrl+Click"
+        },
+        {
+          "label": "Trzymaj szeroko shiftuje",
+          "shortcut": "Shift+Click"
+        },
+        {
+          "label": "Pchasz pinezkę góry"
+        },
+        {
+          "label": "Najwyższa warstwa czucie"
+        },
+        {
+          "label": "Sokole w poszukiwaniu znaków"
+        },
+        {
+          "label": "Wydłubuj kody na szaro"
+        },
+        {
+          "label": "Paczka wycieczkowa klasówka"
+        },
+        {
+          "label": "Dokument budowania"
+        }
+      ]
+    },
+    "notes": {
+      "title": "Dokumentalne Notatki",
+      "items": [
+        {
+          "label": "Dostajesz wizualne opcje ci robi"
+        },
+        {
+          "label": "Skośny pośpiech z opcjami listową ramą",
+          "shortcut": "/"
+        },
+        {
+          "label": "Paleta piękna pędzle"
+        },
+        {
+          "label": "Rury zdjęć z jutuba tuby"
+        },
+        {
+          "label": "Poza mury pęka wyjściowo HTMLowo"
+        },
+        {
+          "label": "Robot ochronny zapisuje stany pliku!"
+        },
+        {
+          "label": "Bierz drag drop ze stodoły z lewa! puszka!"
+        }
+      ]
+    },
+    "compose": {
+      "title": "Płótna Kompozytów Mapy",
+      "items": [
+        {
+          "label": "Zrzuć obiekty rozsyp bez granic w nieskończoność krawędzi kart"
+        },
+        {
+          "label": "Wiązanie wezłów rurek w mózgowej",
+          "shortcut": "Link mode"
+        },
+        {
+          "label": "Cyklop czasowy mrozi ramy obrazowe postępu czasów!"
+        },
+        {
+          "label": "Pion i pion łam go z lewa"
+        },
+        {
+          "label": "Eksport wielki na slajdy lub wtyczki!"
+        },
+        {
+          "label": "Mózg elektronu widzi jak budujesz powiązane ze"
+        },
+        {
+          "label": "TOC menu spadochron aut układ siłą myśli."
+        }
+      ]
+    },
+    "tools": {
+      "title": "Szybkie Machiny Napraw",
+      "items": [
+        {
+          "label": "Generacji id maszyny zamknieto kłódki hasłowania w."
+        },
+        {
+          "label": "Policzy kilometry kalkulatory stany"
+        },
+        {
+          "label": "Wyrówna ramy dat dniowe roczne!"
+        },
+        {
+          "label": "Spije barwy z kropelem i potasuje hexy!"
+        },
+        {
+          "label": "Pobrudzi ci testowy pościgi Loremsowe."
+        },
+        {
+          "label": "Zmieni Wielkie Mniejsze Litery W Opad!"
+        },
+        {
+          "label": "Niesie paczki linki bazy i enkodery bez ustanku!"
+        }
+      ]
+    },
+    "collections": {
+      "title": "Taczki Zbierackie",
+      "items": [
+        {
+          "label": "Zrób własne półki u szczytu"
+        },
+        {
+          "label": "Przytwierdź buźki obrazkowo piktograf!"
+        },
+        {
+          "label": "Wołaj zmianą pism imion swych folderków!"
+        },
+        {
+          "label": "Dla konkret pustej szkatułki odnajdywanie swych latorośli."
+        },
+        {
+          "label": "Zaznacz całą rzekę przy dodawanku paskowym z menu!"
+        }
+      ]
+    },
+    "settings": {
+      "title": "Mechaniki Opcji Kontrola",
+      "items": [
+        {
+          "label": "Załóż 28 innych strojów pancerza grafiki ekranowe!"
+        },
+        {
+          "label": "Opowiedz mu o swym bracie Open AI kluczem w port API."
+        },
+        {
+          "label": "Twierdza kodu numerowego zamkniętej krat. Ubezpieczaj puste."
+        },
+        {
+          "label": "Wybij swój palec u boku i krzycz klawisze swych kombinowań globalniutko."
+        },
+        {
+          "label": "Szambo czyść na dni równe rachunkiem na odświeżenia DB!"
+        }
+      ]
+    },
+    "stats": {
+      "title": "Statystyki Analityka",
+      "items": [
+        {
+          "label": "Miej oko na góry zysków po klikach form typy grafio."
+        },
+        {
+          "label": "Zieleńszy jak u git huba rozrost pracy cało w roku w 365..."
+        },
+        {
+          "label": "Dniowy chód rozłamany."
+        },
+        {
+          "label": "Matki aplikacje jak gogle z jakich brałeś najchętniejsz czerpie."
+        }
+      ]
+    }
+  },
+  "tips": {
+    "first_clip": "📋 Tłum: Masz to! Pierwszy strzał zapisano. Rzuć złotą gwiazdkę lub powbijaj szpikulca do tablicy. Zostanie z Tobą na lat wiele.",
+    "multi_select": "✅ Dobrad: Ctrl przytrzym z lewym, rzucisz to w wory, zbijesz to w formę długą na papier i masz robotę z głowy chłopie.",
+    "search_tip": "🔍 Poradz. Chcesz znać gdzieś to widziałeś? Przepis w pole poszukiwań apkę chrom, a zrzecze co ukrywa. Nawet domyśli w umys",
+    "theme_tip": "🎨 Wiesz. Możesz pobrać czerń brutalizmu na krawędzie w szatni panelowej u spodu list. Try Harder!",
+    "tools_tip": "🛠️ Uff. O 21 zechcesz wstawiać Lorem albo przeliczać kilobajty z palca. Machnij w panelik narzędzi, szanuj swój sen na kodowaniu byku..."
+  },
+  "spotlight": {
+    "placeholder": "SZUKAJ WE WSZYSTKICH KLIPACH...",
+    "results": "WYNIKÓW",
+    "no_results": "NIE ZNALEZIONO WYNIKÓW",
+    "start_typing": "ZACZNIJ PISAĆ ABY SZUKAĆ",
+    "selected": "ZAZNACZONO",
+    "just_now": "TERAZ",
+    "hint_nav": "NAW",
+    "hint_select": "WYBIERZ",
+    "hint_all": "WSZYST.",
+    "hint_close": "ZAMKNIJ",
+    "favorite": "ULUBIONE",
+    "to_note": "DO NOTATKI",
+    "to_collection": "DO KOLEKCJI",
+    "select_all": "ZAZNACZ WSZYSTKO",
+    "clear": "WYCZYŚĆ",
+    "ai_search": "SZUKANIE AI"
   }
 }

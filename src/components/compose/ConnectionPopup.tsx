@@ -1,7 +1,7 @@
 // ConnectionPopup.tsx — Context menu for a connection (type, label, delete)
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2, Tag } from 'lucide-react';
+import { IconDelete, IconTag } from '../common/BrutalIcons';
 import type { ComposeConnection } from '../../lib/types';
 import { useComposeStore } from '../../store/composeStore';
 import { invoke } from '@tauri-apps/api/core';
@@ -100,7 +100,7 @@ export function ConnectionPopup({ connection, x, y, onClose }: ConnectionPopupPr
       <span className="cn-conn-popup__title">{t('compose.connections')}</span>
       <div className="cn-conn-popup__divider" />
 
-      <span className="cn-conn-popup__label">TYPE</span>
+      <span className="cn-conn-popup__label">{t("compose.connection_type", "TYPE")}</span>
       {CONNECTION_TYPES.map(({ id, label }) => (
         <button
           key={id}
@@ -133,21 +133,21 @@ export function ConnectionPopup({ connection, x, y, onClose }: ConnectionPopupPr
               if (e.key === 'Enter') handleLabelSave();
               if (e.key === 'Escape') setShowLabelInput(false);
             }}
-            placeholder="Label..."
+            placeholder={t('actions.label')}
             autoFocus
           />
         </div>
       ) : (
         <button className="cn-conn-popup__btn" onClick={() => setShowLabelInput(true)}>
-          <Tag size={12} />
-          <span>{connection.label || 'ADD LABEL'}</span>
+          <IconTag size={12} />
+          <span>{connection.label || t('actions.new')}</span>
         </button>
       )}
 
       <div className="cn-conn-popup__divider" />
 
       <button className="cn-conn-popup__btn cn-conn-popup__btn--danger" onClick={handleDelete}>
-        <Trash2 size={12} />
+        <IconDelete size={12} />
         <span>{t('compose.delete_connection')}</span>
       </button>
     </div>

@@ -1,16 +1,33 @@
 {
   "brand": "CLIPNOVA",
   "sections": {
-    "compose": "编辑器",
+    "compose": "编排",
     "notes": "笔记",
     "tools": "工具",
     "settings": "设置",
     "stats": "统计",
-    "search": "搜索"
+    "search": "搜索",
+    "collections": "集合"
+  },
+  "selection": {
+    "selected": "已选择",
+    "create_note": "创建笔记",
+    "note": "笔记",
+    "create_compose": "创建文档",
+    "compose": "编排",
+    "add_to_collection": "加入集合",
+    "collection": "集合",
+    "merge": "合并剪贴",
+    "merge_btn": "合并",
+    "select_all": "全选",
+    "all": "全部",
+    "clear": "清除选择",
+    "generate_snippet": "生成片段",
+    "snippet": "片段"
   },
   "panels": {
-    "buffer": "内容区",
-    "focus": "焦点区"
+    "buffer": "矩阵视图",
+    "focus": "焦点区域"
   },
   "actions": {
     "copy": "复制",
@@ -26,7 +43,37 @@
     "export": "导出",
     "cancel": "取消",
     "save": "保存",
-    "new": "新建"
+    "new": "新建",
+    "find": "查找...",
+    "replace": "替换...",
+    "label": "标签...",
+    "type_here": "输入...",
+    "untitled": "无标题",
+    "generate": "生成",
+    "copy_all": "复制全部",
+    "pick": "提取",
+    "new_document": "新文档",
+    "duplicate": "复制",
+    "split": "拆分",
+    "extract_code": "提取代码",
+    "toggle_line_numbers": "显示行号",
+    "toggle_word_wrap": "自动换行",
+    "format_json": "格式化 JSON",
+    "minify_json": "压缩 JSON",
+    "pin_as_footnote": "设为脚注",
+    "connect_action": "连接",
+    "replace_one": "替换",
+    "replace_all": "全部替换",
+    "find_duplicates": "查找重复项",
+    "import_json": "导入 JSON",
+    "export_json": "导出 JSON",
+    "export_csv": "导出 CSV",
+    "cleanup_old": "清理旧数据",
+    "new_note": "新建",
+    "create_note": "创建笔记",
+    "import_csv": "导入 CSV",
+    "format": "格式化",
+    "run_workflows": "运行工作流"
   },
   "clip_types": {
     "text": "文本",
@@ -36,9 +83,20 @@
     "file": "文件"
   },
   "status": {
-    "sync_ok": "同步: 正常",
-    "sync_err": "同步: 错误",
-    "loading": "加载中..."
+    "sync_ok": "同步正常",
+    "sync_err": "同步错误",
+    "loading": "加载中...",
+    "hint_buffer": "↑↓ 导航 · Enter 复制 · Del 删除 · Ctrl+F 搜索",
+    "hint_compose": "Tab 块 · Ctrl+Z 撤销 · Ctrl+S 保存",
+    "hint_notes": "Ctrl+S 保存 · Ctrl+P 预览 · Ctrl+Shift+F 专注",
+    "hint_tools": "↑↓ 选择 · Enter 运行 · Tab 切换",
+    "hint_settings": "Tab 各节",
+    "hint_stats": "分析与洞察",
+    "clips": "个剪贴",
+    "chars": "字符",
+    "words": "词",
+    "lines": "行",
+    "hint_search": "@应用 过滤 · AI 切换 · Ctrl+A 全部"
   },
   "settings": {
     "title": "设置",
@@ -49,7 +107,9 @@
       "hotkeys": "快捷键",
       "storage": "存储",
       "sync": "同步",
-      "excluded_apps": "排除应用"
+      "excluded_apps": "排除的应用程序",
+      "language": "语言",
+      "extension": "浏览器扩展"
     },
     "appearance": {
       "theme": "主题",
@@ -57,14 +117,14 @@
       "current": "当前"
     },
     "ai": {
-      "provider": "服务商",
+      "provider": "供应商",
       "api_key": "API 密钥",
       "model": "模型",
       "base_url": "基础 URL",
       "auto_categorize": "自动分类",
       "auto_summary": "自动摘要",
-      "validate": "校验密钥",
-      "save": "保存设置",
+      "validate": "验证密钥",
+      "save": "保存配置",
       "valid": "有效",
       "invalid": "无效"
     },
@@ -72,10 +132,10 @@
       "pin": "PIN 码",
       "set_pin": "设置 PIN",
       "remove_pin": "移除 PIN",
-      "change_pin": "修改 PIN",
-      "pin_set": "已设置 PIN",
-      "no_pin": "未设置 PIN",
-      "clear_on_lock": "锁定时清空",
+      "change_pin": "密码更改",
+      "pin_set": "PIN 已设置",
+      "no_pin": "无 PIN",
+      "clear_on_lock": "锁定时清理",
       "auto_expire": "自动过期 (小时)"
     },
     "hotkeys": {
@@ -86,141 +146,667 @@
     },
     "storage": {
       "cleanup": "清理旧剪贴记录",
-      "days": "天数",
-      "run_cleanup": "执行清理",
+      "days": "天",
+      "run_cleanup": "运行清理",
       "deleted": "已删除",
       "db_stats": "数据库统计"
     },
     "sync": {
-      "webdav_url": "WEBDAV URL",
+      "webdav_url": "WEBDAV 地址",
       "username": "用户名",
       "password": "密码",
       "enabled": "已启用",
       "disabled": "已禁用"
     },
     "excluded": {
-      "app_name": "应用程序名称",
-      "add": "添加应用",
+      "app_name": "应用程序名",
+      "add": "添加程序",
       "remove": "移除",
-      "no_apps": "无排除项"
+      "no_apps": "无排除的程序"
+    },
+    "extension": {
+      "connection": "连接状态",
+      "status": "状态",
+      "connected": "已连接",
+      "disconnected": "已断开",
+      "refresh": "刷新",
+      "auto_tag_rules": "自动标签规则",
+      "auto_tag_desc": "在特定的域名下复制自动打上标签",
+      "domain_placeholder": "域名 (如 github.com)",
+      "tag_placeholder": "标签",
+      "add_rule": "添加规则",
+      "no_rules": "没有自动标签规则"
     }
   },
   "tools": {
     "uuid": "UUID",
-    "password": "密码",
+    "password": "密码发生器",
     "calc": "计算器",
-    "date": "日期",
-    "lorem": "LOREM",
-    "color": "颜色",
-    "base64": "BASE64",
-    "hash": "哈希",
+    "date": "日期与时间",
+    "lorem": "乱数假文",
+    "color": "调色板",
+    "base64": "Base64转换",
+    "hash": "哈希值",
     "timestamp": "时间戳",
-    "counter": "计数器",
-    "case": "大小写",
+    "counter": "字数统计",
+    "case": "大小写转换",
     "url_encode": "URL编码",
-    "units": "单位",
+    "units": "单位换算",
     "date_calc": "日期计算",
-    "translit": "拼音",
-    "json_fmt": "JSON格式化"
+    "translit": "拼音转写",
+    "json_fmt": "JSON格式",
+    "history": "历史记录",
+    "from_clip": "来自剪贴板",
+    "output": "输出结果",
+    "count": "计数",
+    "dashes": "连字符",
+    "length": "长度",
+    "strength": "强度",
+    "lines": "代码行数",
+    "encode": "编码",
+    "other": "其余工具",
+    "ph_calc": "数学表达式：2+2,...",
+    "ph_json_fmt": "在此粘贴 JSON...",
+    "ph_hash": "要哈希的文本...",
+    "ph_base64": "要编码/解码的文本...",
+    "ph_url_encode": "要 URL 编码/解码的文本...",
+    "ph_translit": "要音译的文本...",
+    "ph_case": "大小写转换的文本...",
+    "ph_counter": "粘贴要计数的文本...",
+    "ph_units": "输入：5km, 100f, 2.5gb...",
+    "ph_date_calc": "输入：+30, 25.12.2025 或留空",
+    "ph_regex_test": "/模式/ 搜索文本",
+    "ph_timestamp": "Unix 时间戳（或留空）",
+    "ph_color": "#ff5733 或 rgb(255, 87, 51)",
+    "ph_default": "请输入..."
   },
   "empty_state": {
-    "no_clips": "暂无记录",
+    "no_clips": "暂无剪贴记录",
     "select_clip": "选择一条记录",
-    "hint": "↑↓ 导航  •  Enter 确认"
+    "hint": "↑↓ 导航  •  按 Enter 选取"
   },
   "notes": {
     "title": "笔记",
     "new_note": "新建笔记",
     "folders": "文件夹",
     "all_notes": "所有笔记",
-    "favorites": "收藏",
-    "no_notes": "暂无笔记",
+    "favorites": "收藏夹",
+    "no_notes": "还没有任何笔记",
     "untitled": "无标题",
-    "versions": "版本",
+    "versions": "历史版本",
     "restore": "恢复",
     "auto_saved": "自动保存",
     "manual_save": "保存版本",
     "search_placeholder": "搜索笔记...",
     "words": "字数",
-    "confirm_delete": "确定删除？",
+    "confirm_delete": "确定删除这个笔记吗？",
     "version_restored": "版本已恢复",
-    "select_note": "选择笔记",
-    "select_hint": "← 从列表中选择笔记"
+    "select_note": "选择一条笔记",
+    "select_hint": "← 从列表中选择阅读"
   },
   "compose": {
-    "title": "编辑器",
-    "new_document": "新建文档",
+    "title": "编排",
+    "new_document": "新白板",
     "untitled": "无标题",
     "save": "保存",
     "snapshot": "快照",
-    "snapshots": "所有快照",
+    "snapshots": "快照历史",
     "restore_snapshot": "恢复",
     "delete_snapshot": "删除",
-    "blocks": "块",
-    "connections": "连接",
-    "no_documents": "暂无文档",
-    "no_blocks": "拖拽或添加块",
-    "select_document": "选择或新建",
-    "create_first": "创建第一份文档",
-    "last_opened": "最近打开",
+    "blocks": "区块",
+    "connections": "连线",
+    "no_documents": "没有文档",
+    "no_blocks": "请在这里拖入剪贴板元素",
+    "select_document": "选择一项白板文档",
+    "create_first": "请建立新文档",
+    "last_opened": "最后打开",
     "open": "打开",
     "connect_mode": "连接模式",
-    "connect_hint": "点击两个块进行连接",
-    "delete_block": "删除该块",
-    "delete_connection": "删除连接",
+    "connect_hint": "点击两个模块互相连通",
+    "delete_block": "移除此块",
+    "delete_connection": "移除连接",
     "back_to_list": "返回列表",
-    "add_block": "添加块",
+    "add_block": "增加区块元素",
     "zoom_in": "放大",
     "zoom_out": "缩小",
-    "zoom_fit": "适应屏幕",
-    "snap_grid": "对齐网格",
-    "view_canvas": "画布视图",
-    "view_list": "列表视图",
+    "zoom_fit": "适合屏幕",
+    "snap_grid": "网格对齐",
+    "view_canvas": "画布",
+    "view_list": "列表",
     "document_count": "文档数",
     "block_types": {
-      "text": "文本",
+      "text": "普通文本",
       "code": "代码",
-      "link": "链接",
-      "image": "图像",
-      "heading": "标题",
+      "link": "外部链接",
+      "image": "图像元素",
+      "heading": "大标题",
       "separator": "分割线",
       "table": "表格",
-      "callout": "标注",
-      "equation": "公式",
-      "chart": "图表",
-      "note": "便签"
+      "callout": "强调信息",
+      "equation": "数学运算式",
+      "chart": "流程图",
+      "note": "随想记录"
     },
     "add_block_popup": {
       "content": "内容",
-      "structure": "结构",
-      "from_clipboard": "来自剪贴板"
+      "structure": "组织结构",
+      "from_clipboard": "从最近的剪贴板"
     },
-    "ai_transform": "AI 转换",
+    "ai_transform": "AI智能加工",
     "document_selector": "文档列表",
-    "edit_title": "编辑标题",
-    "type_here": "在此输入..."
+    "edit_title": "修改名字",
+    "type_here": "输入你想说的...",
+    "connection_type": "分类性质"
   },
   "tools_ui": {
-    "title": "工具箱",
-    "input_placeholder": "输入内容...",
-    "output_placeholder": "结果将显示在此",
-    "run": "运行",
-    "copy_output": "复制结果",
-    "generate": "生成",
-    "clear": "清空",
-    "select_tool": "选择工具",
-    "select_hint": "↑ 从上方选择所需工具"
+    "title": "开发工具箱",
+    "input_placeholder": "在此输入...",
+    "output_placeholder": "输出将在此显示",
+    "run": "运行计算",
+    "copy_output": "拷贝答案",
+    "generate": "立刻生成",
+    "clear": "清理",
+    "select_tool": "选择一个工具使用",
+    "select_hint": "↑ 上方九宫格"
   },
   "stats": {
-    "title": "统计数据",
-    "total": "总计",
-    "week": "本周",
-    "today": "今日",
-    "types": "类型分布",
+    "title": "统计中心",
+    "total": "总计次数",
+    "week": "过去一周",
+    "today": "当天",
+    "types": "数据分布类型",
     "top_sources": "常用来源",
-    "heatmap": "活跃热力图",
-    "heatmap_hint": "过去 365 天",
-    "no_data": "暂无数据",
-    "clips": "条记录"
+    "heatmap": "活动热力图",
+    "heatmap_hint": "全景 365天 统计记录",
+    "no_data": "还没有足够的记录分析",
+    "clips": "复制行为"
+  },
+  "tooltips": {
+    "copy": "复制",
+    "copy_all": "复制一切",
+    "paste_clip": "使用选择区的内容",
+    "pick_color": "吸取屏幕色",
+    "close": "关闭窗口",
+    "close_esc": "关闭 (Esc)",
+    "find": "查找 (Ctrl+F)",
+    "find_ph": "找什么...",
+    "replace_ph": "换成...",
+    "label_ph": "名称...",
+    "undo": "撤销",
+    "redo": "重做",
+    "bold": "加粗",
+    "italic": "倾斜",
+    "underline": "下划线",
+    "strike": "删除线",
+    "highlight": "文本高亮",
+    "superscript": "上标文字",
+    "subscript": "下标文字",
+    "code": "代码块内嵌",
+    "text_color": "字体颜色变种",
+    "font": "选择字体",
+    "font_size": "调整大小",
+    "bullet_list": "点状列表",
+    "number_list": "序号列表",
+    "task_list": "要做清单",
+    "quote": "书籍引用",
+    "code_block": "编程黑盒",
+    "rule": "一条线",
+    "table": "插入Table",
+    "image": "网络或本地图片",
+    "youtube": "YT视频插入",
+    "mermaid": "生成图床架构",
+    "math": "Latex指令",
+    "align_left": "靠左",
+    "align_center": "居中",
+    "align_right": "靠右",
+    "emoji": "特殊符号表情",
+    "cyrillic": "俄文字符",
+    "delete_version": "毁坏此记忆状态",
+    "search_blocks": "全盘搜索你的画布...",
+    "search_notes": "全盘笔记排查...",
+    "replace_with": "替换并写入...",
+    "h1": "头条新闻 H1",
+    "h2": "次标题 H2",
+    "h3": "段落核心 H3",
+    "cyrillic_support": "西里尔拼音支持能力",
+    "numbered_list": "自动序号",
+    "justify": "左右对整齐",
+    "ordered_list": "数字123",
+    "link": "嵌入超文本链接",
+    "insert_table": "新的四方格表",
+    "add_column": "右边增加一列空位",
+    "delete_column": "剪掉整个竖条列",
+    "add_row": "底部新添加横向一行",
+    "delete_row": "毁去整行数据",
+    "delete_table": "销毁这个表结构",
+    "bold_markdown": "Markdown黑体 (**text**)",
+    "italic_markdown": "Markdown倾体 (*text*)",
+    "underline_markdown": "Markdown底纹 (++text++)",
+    "strikethrough_markdown": "Markdown消掉 (~~text~~)",
+    "heading_1": "一级分类",
+    "heading_2": "二级下放",
+    "heading_3": "三级结构点",
+    "checklist": "核对项目",
+    "blockquote": "话语录音引用",
+    "inline_code": "小块码",
+    "link_markdown": "链接 [text](url)",
+    "document": "文档载入",
+    "outline": "大纲结构视图",
+    "presentation": "幻灯片播放器",
+    "visual_settings": "UI界面表现调整",
+    "print_preview": "PDF/A4印刷模式预看",
+    "save": "落笔并储存记忆",
+    "favorite": "加入收藏柜",
+    "pin": "钉子死定顶层",
+    "delete": "彻底放弃并删除",
+    "expand": "展开折叠的视窗",
+    "connect_blocks": "把他们连起来吧",
+    "version_history": "时光机穿梭版本",
+    "generate_toc": "长文档生成目录菜单",
+    "auto_layout": "AI自动排版理清思绪",
+    "export_md": "输出 .md扩展名",
+    "rich_text_copy": "连同样式全盘Copy",
+    "export_pptx": "转出PPT进行报告演讲",
+    "ai_suggest_connections": "让AI替我想想",
+    "preview": "预览成果",
+    "case_sensitive": "大小写需匹配完全一样",
+    "find_replace": "全域搜捕与代换 (Ctrl+H)",
+    "previous": "找往上方的那个 (Shift+Enter)",
+    "next": "找往下的那个 (Enter)",
+    "replace_current": "确定代换这一个目标",
+    "replace_all": "确定代换包含在内的所以隐现",
+    "auto_format": "规范化代码文本与标点",
+    "spell_check": "英文单词纠正体系",
+    "fix_spelling": "一键修复",
+    "color": "色彩调整",
+    "brush_size": "画笔粗细",
+    "reset": "复位原点",
+    "ocr": "图片提取其内部文本",
+    "source_info": "追溯谁造出来的记录",
+    "ai_meta": "AI推得出的元数据标签",
+    "ai": "人工智能运算",
+    "related": "或许你也会需要这些",
+    "copy_code": "拷走所有的逻辑与函数",
+    "matrix_view": "大矩阵平摊式欣赏",
+    "list_view": "轻便简练行行欣赏",
+    "calendar_view": "日历回想岁月流金",
+    "save_ctrl_s": "保持安全习惯永远不要忘记Ctrl加上一个S",
+    "font_family": "字体调整",
+    "indent": "靠前距离缩进量增加量",
+    "outdent": "减少并靠向回拉的缩进尺度",
+    "line_spacing": "拥挤度调节距离隔度",
+    "move_row_up": "抬高此行身位向上",
+    "move_row_down": "降低此行排位向下",
+    "move_column_left": "将这列信息挪近向左",
+    "move_column_right": "将这列推远离心向右方",
+    "text_transform_tools": "工具"
+  },
+  "labels": {
+    "history": "历史操作记录表单",
+    "from_clip": "来自内存堆栈",
+    "output": "运算终端输出",
+    "count": "结果反馈次数计算",
+    "dashes": "连接断点间隔",
+    "length": "尺量宽度衡量",
+    "strength": "安全性硬骨与结实评级",
+    "notes": "手抄本记录留档",
+    "buffer_actions": "动作执行与反应",
+    "theme": "整体皮肤更换选拔",
+    "footnotes": "页面脚部补充资讯",
+    "version_history": "流转与时态的回合变化",
+    "type": "归属什么阵营类型",
+    "clip": "短剪辑文字片段",
+    "source_clip": "追踪回溯到原始祖根块",
+    "templates": "标准化预制件范本",
+    "calendar_view": "日程光阴轮",
+    "src": "根来源",
+    "source": "探明渠道",
+    "ai": "思考脑体",
+    "ai_meta": "神经思考补充",
+    "pinned_clips": "钉在墙上的便利贴",
+    "ext": "延伸附加模块支持点",
+    "related": "相关",
+    "no_related": "无相关剪贴"
+  },
+  "welcome": {
+    "skip": "略过向导",
+    "next": "前进",
+    "get_started": "立刻启用",
+    "slide1_title": "智能的剪贴板大脑",
+    "slide1_desc": "不管你截取的是文字、网络影像、还是代码。都自动分盘分类保留好。",
+    "slide1_tip": "遇到问题？按住 Alt再点一下V 呼唤浮空帮助",
+    "slide2_title": "过滤与极速定位",
+    "slide2_desc": "一转眼找出三天前随手在浏览器复制的邮箱密码，靠它的记忆定位。",
+    "slide2_tip": "任何时候，敲击键盘中下部的 Ctrl和F 会非常方便。",
+    "slide3_title": "集合及自由发挥笔录",
+    "slide3_desc": "不用杂乱堆在一起。我们有整理夹和专用于文本梳理加工的功能。",
+    "slide3_tip": "不要忘记它也支持多项同时被拖拉！",
+    "slide4_title": "头脑风暴白板",
+    "slide4_desc": "在无穷画卷拉取之前的所见灵感进行排版组织并连接知识网络。",
+    "slide4_tip": "这就是搭建你灵魂堡垒的方法",
+    "slide5_title": "开发者伴生物",
+    "slide5_desc": "不用打开其他APP或网页便可以使用色盘、正则、随机乱序等十六样插件",
+    "slide5_tip": "一切轻巧化存在",
+    "slide6_title": "皮肤随心改换",
+    "slide6_desc": "极具个性的新粗体设计主义外观配合大量的亮暗色变幻组合呈现",
+    "slide6_tip": "到最后页左侧图标改改看氛围"
+  },
+  "quickpaste": {
+    "title": "快捷贴弹窗",
+    "tools": "实用工坊集萃",
+    "tabs": {
+      "recent": "近况",
+      "pinned": "锚点物",
+      "smart": "慧选识别",
+      "snippets": "模版快捷键组"
+    },
+    "search": "摸索看看...",
+    "search_tools": "筛选想要的功能...",
+    "no_clips": "还空空的，快去别处按Ctrl+C",
+    "no_snippets": "暂未保存",
+    "private_content": "隐私密文已被遮挡",
+    "hint_nav": "走动",
+    "hint_paste": "上屏去吧",
+    "hint_remove": "杀掉",
+    "hint_close": "再见",
+    "hint_plain": "化简",
+    "hint_preview": "细看",
+    "grid_view": "格子模式",
+    "list_view": "条列模式",
+    "filter": {
+      "all": "无论什么",
+      "text": "汉字",
+      "code": "C++或其它",
+      "link": "网址",
+      "image": "图片图",
+      "file": "档案系统资料"
+    },
+    "preview": {
+      "title": "细节看",
+      "chars": "单字母长度",
+      "lines": "折痕数",
+      "words": "词流",
+      "source": "取自哪家",
+      "created": "何时建好",
+      "tags": "印记"
+    },
+    "transform": {
+      "title": "异化功能",
+      "apply": "执行改变",
+      "applying": "魔法过程发生中..."
+    },
+    "tool_input": "提供你的变量...",
+    "tool_run": "按下开动",
+    "ocr_processing": "光学识别启动分析",
+    "ocr_copied": "图表文字摘取并已放置",
+    "hint_rmb_unpin": "鼠右钮摘掉",
+    "selected": "已挑选的",
+    "sel_paste": "整体释放到输入框",
+    "sel_merge": "混合揉在一起",
+    "sel_copy": "复印它们回本身",
+    "sel_snippet": "当作永远固定常用的话",
+    "sel_collection": "放到箱子内分类好",
+    "sel_all": "抓紧每个",
+    "sel_clear": "放手不论",
+    "sel_delete": "摧毁他们全员",
+    "snippet_created": "保存捷径达成",
+    "added_to_collection": "归类归档操作入册",
+    "collections_title": "放置地",
+    "no_collections": "没开过任何抽屉哦",
+    "context": {
+      "paste": "执行原样复述",
+      "paste_plain": "抹去漂亮衣服复述",
+      "copy": "二次复刻",
+      "pin": "镇山之锚",
+      "unpin": "扯掉镇山锚",
+      "favorite": "深爱",
+      "unfavorite": "割爱",
+      "transform": "转生魔法",
+      "ocr": "提取照片字",
+      "open_main": "让它出来说话",
+      "edit_image": "画点图像",
+      "delete": "再也不见",
+      "quick_tools": "常用瑞士军刀",
+      "create_snippet": "设作一键金刚短语",
+      "add_collection": "收入藏品集"
+    },
+    "help": {
+      "shortcuts": "键盘侠秘辛",
+      "key_nav": "游走指令方向",
+      "key_paste": "丢出剪切板核心",
+      "key_plain": "以普通纯白体态去格式出击",
+      "key_preview": "详查面板激活机制",
+      "key_transform": "变化态启动命令",
+      "key_grid": "陈列展览形态改变器",
+      "key_delete": "毁灭指定信息",
+      "key_tab": "页面滑动换气",
+      "key_tools": "工具箱唤出或消失",
+      "key_quick": "全局快捷瞬移启动口令集",
+      "key_esc": "终点、退出防线",
+      "key_rmb": "右边侧边按压触发",
+      "key_context": "扩展的法术辅助选项列表",
+      "features": "本领概览揭示",
+      "feat_tabs": "层叠卷宗库",
+      "feat_tabs_desc": "四大项卷宗随意穿越翻转",
+      "feat_filter": "去沙留金手段",
+      "feat_filter_desc": "从文字到网址进行淘洗剥离",
+      "feat_tools": "军刀随身带功能",
+      "feat_tools_desc": "提供超过十六个内置的神器的帮助",
+      "feat_pin": "固定工具架与便捷",
+      "feat_pin_desc": "随选随定永不飘落的助手栏目",
+      "feat_ctx": "智慧判断菜单呈现系统",
+      "feat_ctx_desc": "鼠标悬停下探见缝插针的高级命令集",
+      "feat_preview": "显微镜侦查界面",
+      "feat_preview_desc": "拍下键盘的空格就看见它的根基骨骼组成",
+      "icons": "涂鸦图腾理解解析学",
+      "icon_pin": "安上了木钉的卡牌",
+      "icon_star": "标星星的重视物件",
+      "icon_private": "闭上眼隐藏的东西",
+      "icon_grid": "正正方方的田地阵型",
+      "icon_list": "长长的一根面条摆法",
+      "icon_tools": "修筑工程的随身工具手提包",
+      "icon_transform": "变仙女的仙女魔杖棒棒",
+      "icon_help": "能看到这条的真理之书导航器"
+    },
+    "help_title": "指南"
+  },
+  "help_panel": {
+    "buffer": {
+      "title": "缓存记忆海",
+      "items": [
+        {
+          "label": "点点看发生了啥",
+          "shortcut": "Click"
+        },
+        {
+          "label": "多个选项进行操纵法",
+          "shortcut": "Ctrl+Click"
+        },
+        {
+          "label": "大面积圈地动作",
+          "shortcut": "Shift+Click"
+        },
+        {
+          "label": "留置头牌"
+        },
+        {
+          "label": "收藏星标"
+        },
+        {
+          "label": "追查出处和蛛丝马迹搜"
+        },
+        {
+          "label": "类别提纯滤光镜"
+        },
+        {
+          "label": "抱团进到专门类库"
+        },
+        {
+          "label": "变成可以改写的大手记章"
+        }
+      ]
+    },
+    "notes": {
+      "title": "手记大全录本",
+      "items": [
+        {
+          "label": "无约束的所见即所得打字机"
+        },
+        {
+          "label": "神谕命令快捷召唤",
+          "shortcut": "/"
+        },
+        {
+          "label": "笔迹和体格定制化改动"
+        },
+        {
+          "label": "加入影像图形并画框"
+        },
+        {
+          "label": "导出流通到别处"
+        },
+        {
+          "label": "永保平安的自动落锁和追忆时间线"
+        },
+        {
+          "label": "扔进来就融入的奇效功能"
+        }
+      ]
+    },
+    "compose": {
+      "title": "构造文档天工仪",
+      "items": [
+        {
+          "label": "毫无边际宇宙排布和撒放"
+        },
+        {
+          "label": "拉出一条丝线绑定逻辑脉络",
+          "shortcut": "Link mode"
+        },
+        {
+          "label": "保存过去的状态切片"
+        },
+        {
+          "label": "严丝合缝的吸附到网格节点"
+        },
+        {
+          "label": "输出PPT讲座等功能转换外导"
+        },
+        {
+          "label": "云端算力的大脑帮你想办法"
+        },
+        {
+          "label": "AI理科生强行自动化对齐规划化"
+        }
+      ]
+    },
+    "tools": {
+      "title": "神机百炼工具库",
+      "items": [
+        {
+          "label": "密码安全防护器机制和代号发报机"
+        },
+        {
+          "label": "数字计算推敲以及物理单位长度对冲"
+        },
+        {
+          "label": "时空光阴变换器和日子计量尺"
+        },
+        {
+          "label": "色彩捕捉吸尘器和解析管"
+        },
+        {
+          "label": "充字数大法以及解析机器代码美颜术"
+        },
+        {
+          "label": "英文大与小翻转器还有斯拉夫语破译者"
+        },
+        {
+          "label": "网址链接解析器与最伟大的二进制包裹打包术"
+        }
+      ]
+    },
+    "collections": {
+      "title": "珍品收藏展示柜",
+      "items": [
+        {
+          "label": "分门别类按家族来聚集存放"
+        },
+        {
+          "label": "颜艺表情化作标示符识别物"
+        },
+        {
+          "label": "随时修改招牌名字"
+        },
+        {
+          "label": "翻箱倒柜式搜索查找遗失物"
+        },
+        {
+          "label": "一次性导入大量片段入库手续动作"
+        }
+      ]
+    },
+    "settings": {
+      "title": "总指挥设制部",
+      "items": [
+        {
+          "label": "28种视觉色彩表现力与暗黑霓虹风味的选择器"
+        },
+        {
+          "label": "硅基生命的接入口和钥匙管理者中心"
+        },
+        {
+          "label": "安保级别的隐私防御墙体搭建中心锁死"
+        },
+        {
+          "label": "按键热键响应定义体系中心"
+        },
+        {
+          "label": "空间腾挪数据库压缩还有导游搬家管理处所"
+        }
+      ]
+    },
+    "stats": {
+      "title": "星盘算计分析器",
+      "items": [
+        {
+          "label": "一眼到底各项属性比例统计饼状分布"
+        },
+        {
+          "label": "一年四季辛勤劳动全貌总呈递地图块"
+        },
+        {
+          "label": "七天内使用高峰低谷变化预测曲线"
+        },
+        {
+          "label": "排行榜单最爱利用源头应用发源地"
+        }
+      ]
+    }
+  },
+  "tips": {
+    "first_clip": "📋 新手村好！剪贴一切会自动收集哦。怕忘了可以摁个红色的星星。",
+    "multi_select": "✅ 快手小道消息：你可以一手压 Ctrl 不放然后再挑上好多内容块的。",
+    "search_tip": "🔍 这个放大镜真的很好用，甚至模糊的意图也可以理解寻找。",
+    "theme_tip": "🎨 快去左下的总控制台换一身拉风黑客的皮囊颜色！",
+    "tools_tip": "🛠️ 工具箱不用下载，这一个程序本身就像瑞士军刀一样！"
+  },
+  "spotlight": {
+    "placeholder": "搜索所有剪贴...",
+    "results": "结果",
+    "no_results": "未找到结果",
+    "start_typing": "输入关键词开始搜索",
+    "selected": "已选择",
+    "just_now": "刚刚",
+    "hint_nav": "导航",
+    "hint_select": "选取",
+    "hint_all": "全部",
+    "hint_close": "关闭",
+    "favorite": "收藏",
+    "to_note": "转笔记",
+    "to_collection": "加集合",
+    "select_all": "全选",
+    "clear": "清除",
+    "ai_search": "AI搜索"
   }
 }

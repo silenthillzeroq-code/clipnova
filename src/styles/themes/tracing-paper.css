@@ -1,0 +1,21 @@
+/* tracing-paper — LOW-FATIGUE: Калька / Инженерный драфт */
+[data-theme="tracing-paper"] {
+  --bg-main:       #E8EEF2;
+  --bg-panel:      #DDE5EB;
+  --bg-editor:     #EEF3F6;
+  --border:        #5C6B73;
+  --text-main:     #5C6B73;
+  --text-muted:    #8A99A1;
+  --text-invert:   #E8EEF2;
+  --accent-1:      #6A98A1;
+  --accent-2:      #8A7060;
+  --accent-3:      #A0A868;
+  --accent-4:      #7A6898;
+  --accent-1-text: #F0F4F7;
+  --accent-2-text: #F0F4F7;
+  --accent-3-text: #5C6B73;
+  --accent-4-text: #F0F4F7;
+  --danger:        #A06060;
+  --success:       #6A9878;
+  --text-secondary:#6E7D85;
+}

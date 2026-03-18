@@ -66,8 +66,12 @@
   /* Connection type variants */
   .cn-compose-canvas__connection-line--flow { stroke: var(--accent-1); }
   .cn-compose-canvas__connection-line--related { stroke: var(--accent-2); }
-  .cn-compose-canvas__connection-line--contains { stroke: var(--text-muted); stroke-dasharray: 6 4; }
-  .cn-compose-canvas__connection-line--contradicts { stroke: var(--danger); stroke-dasharray: 4 3; }
+  .cn-compose-canvas__connection-line--contains { stroke: var(--text-muted); stroke-dasharray: 6 4; animation: cn-dash-march 1.5s linear infinite; }
+  .cn-compose-canvas__connection-line--contradicts { stroke: var(--danger); stroke-dasharray: 4 3; animation: cn-dash-march 1s linear infinite reverse; }
+
+  @keyframes cn-dash-march {
+    to { stroke-dashoffset: -20; }
+  }
 
   /* Connection label */
   .cn-compose-canvas__connection-label {
@@ -189,6 +193,77 @@
     border-radius: 8px;
     z-index: 1; /* Behind blocks */
     pointer-events: none; /* Let clicks pass through to blocks/canvas */
+  }
+
+  /* ── List View ──────────────────────────────── */
+
+  .cn-compose-canvas--list {
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  .cn-compose-canvas__list-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 900px;
+    margin: 0 auto;
+    animation: cn-list-stagger 0.3s ease-out;
+  }
+
+  @keyframes cn-list-stagger {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .cn-compose-canvas__list-row {
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+  }
+
+  .cn-compose-canvas__list-row-cell {
+    min-width: 0;
+  }
+
+  .cn-compose-canvas__list-row-cell .cn-compose-block {
+    height: 100%;
+  }
+
+  /* ── Resize handle between cells ─────────── */
+
+  .cn-compose-canvas__resize-handle {
+    flex: 0 0 6px;
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+    z-index: 5;
+    transition: background 0.12s ease;
+  }
+
+  .cn-compose-canvas__resize-handle::after {
+    content: '';
+    position: absolute;
+    top: 20%;
+    left: 2px;
+    width: 2px;
+    height: 60%;
+    background: var(--border);
+    opacity: 0.3;
+    transition: opacity 0.12s ease;
+  }
+
+  .cn-compose-canvas__resize-handle:hover {
+    background: color-mix(in srgb, var(--accent-1) 15%, transparent);
+  }
+
+  .cn-compose-canvas__resize-handle:hover::after {
+    opacity: 1;
+    background: var(--accent-1);
+  }
+
+  .cn-compose-canvas__resize-handle:active {
+    background: color-mix(in srgb, var(--accent-1) 25%, transparent);
   }
 
 }

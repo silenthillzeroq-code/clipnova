@@ -1,7 +1,8 @@
 // BlockSearch.tsx — Ctrl+F search overlay AND Ctrl+H Find & Replace for blocks
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Search, X, ChevronUp, ChevronDown, Replace, ReplaceAll } from 'lucide-react';
+import { IconSearch, IconClose, IconChevronUp, IconChevronDown, IconReplace, IconReplaceAll } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
+import { useTranslation } from 'react-i18next';
 import './BlockSearch.css';
 
 interface BlockSearchProps {
@@ -10,6 +11,7 @@ interface BlockSearchProps {
 }
 
 export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearchProps) {
+  const { t } = useTranslation();
   const blocks = useComposeStore((s) => s.blocks);
   const selectBlock = useComposeStore((s) => s.selectBlock);
   const updateBlock = useComposeStore((s) => s.updateBlock);
@@ -129,14 +131,14 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
     <div className={`cn-block-search${showReplace ? ' cn-block-search--replace' : ''}`}>
       {/* Search row */}
       <div className="cn-block-search__row">
-        <Search size={13} className="cn-block-search__icon" />
+        <IconSearch size={13} className="cn-block-search__icon" />
         <input
           ref={inputRef}
           className="cn-block-search__input"
           value={query}
           onChange={(e) => { setQuery(e.target.value); setMatchIndex(0); }}
           onKeyDown={handleKeyDown}
-          placeholder="Search blocks..."
+          placeholder={`${t('actions.search')}...`}
           spellCheck={false}
         />
         {query && (
@@ -149,32 +151,32 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
         <button
           className={`cn-block-search__toggle${caseSensitive ? ' cn-block-search__toggle--active' : ''}`}
           onClick={() => setCaseSensitive((p) => !p)}
-          title="Case sensitive"
+          title={t('tooltips.case_sensitive')}
         >
           Aa
         </button>
         <button
           className={`cn-block-search__toggle${showReplace ? ' cn-block-search__toggle--active' : ''}`}
           onClick={() => { setShowReplace((p) => !p); setTimeout(() => replaceRef.current?.focus(), 50); }}
-          title="Find & Replace (Ctrl+H)"
+          title={t('tooltips.find_replace')}
         >
-          <Replace size={12} />
+          <IconReplace size={12} />
         </button>
-        <button className="cn-block-search__nav" onClick={() => setMatchIndex((p) => (p > 0 ? p - 1 : Math.max(0, matches.length - 1)))} title="Previous (Shift+Enter)">
-          <ChevronUp size={13} />
+        <button className="cn-block-search__nav" onClick={() => setMatchIndex((p) => (p > 0 ? p - 1 : Math.max(0, matches.length - 1)))} title={t('tooltips.previous')}>
+          <IconChevronUp size={13} />
         </button>
-        <button className="cn-block-search__nav" onClick={() => setMatchIndex((p) => (p < matches.length - 1 ? p + 1 : 0))} title="Next (Enter)">
-          <ChevronDown size={13} />
+        <button className="cn-block-search__nav" onClick={() => setMatchIndex((p) => (p < matches.length - 1 ? p + 1 : 0))} title={t('tooltips.next')}>
+          <IconChevronDown size={13} />
         </button>
-        <button className="cn-block-search__close" onClick={onClose} title="Close (Esc)">
-          <X size={13} />
+        <button className="cn-block-search__close" onClick={onClose} title={t('tooltips.close_esc')}>
+          <IconClose size={13} />
         </button>
       </div>
 
       {/* Replace row */}
       {showReplace && (
         <div className="cn-block-search__row cn-block-search__row--replace">
-          <Replace size={13} className="cn-block-search__icon" />
+          <IconReplace size={13} className="cn-block-search__icon" />
           <input
             ref={replaceRef}
             className="cn-block-search__input"
@@ -184,13 +186,13 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
               if (e.key === 'Escape') onClose();
               if (e.key === 'Enter') handleReplaceCurrent();
             }}
-            placeholder="Replace with..."
+            placeholder={t('actions.replace')}
             spellCheck={false}
           />
           <button
             className="cn-block-search__replace-btn"
             onClick={handleReplaceCurrent}
-            title="Replace current"
+            title={t('tooltips.replace_current')}
             disabled={matches.length === 0}
           >
             REPLACE
@@ -198,10 +200,10 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
           <button
             className="cn-block-search__replace-btn cn-block-search__replace-btn--all"
             onClick={handleReplaceAll}
-            title="Replace all"
+            title={t('tooltips.replace_all')}
             disabled={matches.length === 0}
           >
-            <ReplaceAll size={12} />
+            <IconReplaceAll size={12} />
             ALL
           </button>
         </div>

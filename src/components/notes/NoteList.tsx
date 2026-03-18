@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Star, Pin } from 'lucide-react';
+import { IconPlus, IconSearch, IconStar, IconPin } from '../common/BrutalIcons';
 import { useNoteStore } from '../../store/noteStore';
 import './NoteList.css';
 
@@ -67,7 +67,7 @@ export function NoteList() {
           onClick={handleCreateNote}
           title={t('notes.new_note')}
         >
-          <Plus size={14} />
+          <IconPlus size={14} />
           <span>{t('actions.new')}</span>
         </button>
       </div>
@@ -92,7 +92,7 @@ export function NoteList() {
       <div className="cn-note-list__items">
         {filteredNotes.length === 0 ? (
           <div className="cn-note-list__empty">
-            <Search size={24} />
+            <IconSearch size={24} />
             <span>{t('notes.no_notes')}</span>
           </div>
         ) : (
@@ -109,10 +109,10 @@ export function NoteList() {
                   </span>
                   <div className="cn-note-item__indicators">
                     {note.is_favorite && (
-                      <Star size={12} className="cn-note-item__indicator-icon" />
+                      <IconStar size={12} className="cn-note-item__indicator-icon" />
                     )}
                     {note.is_pinned && (
-                      <Pin size={12} className="cn-note-item__indicator-icon" />
+                      <IconPin size={12} className="cn-note-item__indicator-icon" />
                     )}
                   </div>
                 </div>

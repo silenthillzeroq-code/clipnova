@@ -230,6 +230,23 @@
     gap: 6px;
   }
 
+  .cn-settings__theme-category {
+    grid-column: 1 / -1;
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-micro);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    padding: 8px 0 2px 8px;
+    border-left: 3px solid var(--accent-1);
+    margin-top: 4px;
+  }
+
+  .cn-settings__theme-category:first-child {
+    margin-top: 0;
+  }
+
   .cn-settings__theme-card {
     display: flex;
     flex-direction: column;
@@ -322,6 +339,49 @@
     font-family: var(--font-data);
     font-size: var(--fs-body);
     color: var(--text-main);
+  }
+
+  /* ── Extension Status ────────────────────── */
+
+  .cn-settings__ext-status {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: #f44336;
+    text-transform: uppercase;
+  }
+
+  .cn-settings__ext-status::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50% !important;
+    background: #f44336;
+    margin-right: 6px;
+  }
+
+  .cn-settings__ext-status--ok {
+    color: #4caf50;
+  }
+
+  .cn-settings__ext-status--ok::before {
+    background: #4caf50;
+  }
+
+  .cn-settings__ext-browsers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 0;
+  }
+
+  .cn-settings__ext-browser {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
   }
 
 }

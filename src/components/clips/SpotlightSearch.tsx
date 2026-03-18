@@ -1,0 +1,494 @@
+// SpotlightSearch.tsx — Full-screen Spotlight search overlay (Ctrl+F)
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
+import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain } from '../common/BrutalIcons';
+import type { Clip } from '../../lib/types';
+import './SpotlightSearch.css';
+
+type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
+type SearchMode = 'fts' | 'ai';
+type SearchResult = Clip & { snippet: string | null };
+
+interface SpotlightSearchProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSelectClip?: (clip: Clip) => void;
+  onCreateNote?: (clipIds: string[]) => void;
+  onAddToCollection?: (clipIds: string[]) => void;
+}
+
+const FILTERS: { key: ContentFilter; label: string }[] = [
+  { key: 'all', label: 'ALL' },
+  { key: 'text', label: 'TXT' },
+  { key: 'code', label: 'CODE' },
+  { key: 'link', label: 'LINK' },
+  { key: 'image', label: 'IMG' },
+  { key: 'file', label: 'FILE' },
+];
+
+export function SpotlightSearch({
+  isOpen,
+  onClose,
+  onSelectClip,
+  onCreateNote,
+  onAddToCollection,
+}: SpotlightSearchProps) {
+  const { t } = useTranslation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Clip[]>([]);
+  const [snippets, setSnippets] = useState<Map<string, string>>(new Map());
+  const [isSearching, setIsSearching] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<ContentFilter>('all');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [focusedIdx, setFocusedIdx] = useState(-1);
+  const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
+  const [searchMode, setSearchMode] = useState<SearchMode>('fts');
+
+  // Debounced search
+  const debounceRef = useRef<number>(0);
+
+  const doSearch = useCallback(async (q: string) => {
+    if (!q.trim()) {
+      // Show recent clips when empty
+      try {
+        const clips = await invoke<Clip[]>('get_clips', { limit: 100 });
+        setResults(clips);
+        setSnippets(new Map());
+      } catch { setResults([]); }
+      setIsSearching(false);
+      return;
+    }
+
+    // Parse source operator: @domain or src:app
+    let actualQuery = q;
+    let sourceFilter: string | null = null;
+    const srcMatch = q.match(/^(?:@|src:)(\S+)\s*(.*)/i);
+    if (srcMatch) {
+      sourceFilter = srcMatch[1].toLowerCase();
+      actualQuery = srcMatch[2] || '';
+    }
+
+    setIsSearching(true);
+    try {
+      let clips: Clip[];
+
+      if (searchMode === 'ai' && actualQuery.trim()) {
+        // AI-powered search
+        clips = await invoke<Clip[]>('ai_smart_search', { query: actualQuery });
+        setSnippets(new Map());
+      } else if (actualQuery.trim()) {
+        // Standard FTS search
+        try {
+          const raw = await invoke<SearchResult[]>('search_clips_highlighted', { query: actualQuery, limit: 100 });
+          clips = raw.map(({ snippet: _s, ...clip }) => clip as Clip);
+          const snipMap = new Map<string, string>();
+          for (const r of raw) {
+            if (r.snippet) snipMap.set(r.id, r.snippet);
+          }
+          setSnippets(snipMap);
+        } catch {
+          clips = await invoke<Clip[]>('search_clips', { query: actualQuery, limit: 100 });
+          setSnippets(new Map());
+        }
+      } else {
+        // No text query — just show all clips (source filter will apply)
+        clips = await invoke<Clip[]>('get_clips', { limit: 100 });
+        setSnippets(new Map());
+      }
+
+      // Apply source filter if present
+      if (sourceFilter) {
+        clips = clips.filter(c => {
+          const app = (c.source_app || '').toLowerCase();
+          const url = (c.source_url || c.content || '').toLowerCase();
+          return app.includes(sourceFilter!) || url.includes(sourceFilter!);
+        });
+      }
+
+      setResults(clips);
+    } catch {
+      setResults([]);
+      setSnippets(new Map());
+    }
+    setIsSearching(false);
+  }, [searchMode]);
+
+  // Handle input change with debounce
+  const handleInput = useCallback((val: string) => {
+    setQuery(val);
+    setFocusedIdx(-1);
+    clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => doSearch(val), 200);
+  }, [doSearch]);
+
+  // Filter results client-side
+  const filteredResults = useMemo(() => {
+    if (activeFilter === 'all') return results;
+    return results.filter(c => c.content_type === activeFilter);
+  }, [results, activeFilter]);
+
+  // Focus input on open
+  useEffect(() => {
+    if (isOpen) {
+      setQuery('');
+      setResults([]);
+      setSnippets(new Map());
+      setSelectedIds(new Set());
+      setFocusedIdx(-1);
+      setActiveFilter('all');
+      // Load recent clips
+      doSearch('');
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [isOpen, doSearch]);
+
+  // Load thumbnails for visible image clips
+  useEffect(() => {
+    const imageClips = filteredResults.filter(c => c.content_type === 'image' && !thumbCache.has(c.id));
+    if (imageClips.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      for (const clip of imageClips.slice(0, 20)) {
+        if (cancelled) break;
+        try {
+          const src = await invoke<string>('get_image_thumbnail', { id: clip.id });
+          if (!cancelled) {
+            setThumbCache(prev => new Map(prev).set(clip.id, src));
+          }
+        } catch { /* skip */ }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [filteredResults, thumbCache]);
+
+  // ── Toggle selection ─────────────────────
+  const toggleSelect = useCallback((id: string, e?: React.MouseEvent) => {
+    if (e?.ctrlKey || e?.metaKey || e?.shiftKey) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+      });
+    } else if (selectedIds.size > 0) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+      });
+    } else {
+      // Single click = select clip and close
+      const clip = filteredResults.find(c => c.id === id);
+      if (clip && onSelectClip) {
+        onSelectClip(clip);
+        onClose();
+      }
+    }
+  }, [selectedIds, filteredResults, onSelectClip, onClose]);
+
+  // ── Quick actions on selection ──────────
+  const handleCopySelected = useCallback(async () => {
+    const selected = filteredResults.filter(c => selectedIds.has(c.id));
+    const text = selected.map(c => c.content).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch { /* fallback */ }
+    setSelectedIds(new Set());
+  }, [filteredResults, selectedIds]);
+
+  const handleDeleteSelected = useCallback(async () => {
+    for (const id of selectedIds) {
+      try { await invoke('delete_clip', { id }); } catch { /* skip */ }
+    }
+    setResults(prev => prev.filter(c => !selectedIds.has(c.id)));
+    setSelectedIds(new Set());
+  }, [selectedIds]);
+
+  const handlePinSelected = useCallback(async () => {
+    for (const id of selectedIds) {
+      try { await invoke('toggle_pin', { id }); } catch { /* skip */ }
+    }
+  }, [selectedIds]);
+
+  const handleFavSelected = useCallback(async () => {
+    for (const id of selectedIds) {
+      try { await invoke('toggle_favorite', { id }); } catch { /* skip */ }
+    }
+  }, [selectedIds]);
+
+  const handleCreateNote = useCallback(() => {
+    if (onCreateNote && selectedIds.size > 0) {
+      onCreateNote(Array.from(selectedIds));
+      setSelectedIds(new Set());
+      onClose();
+    }
+  }, [onCreateNote, selectedIds, onClose]);
+
+  const handleAddToCollection = useCallback(() => {
+    if (onAddToCollection && selectedIds.size > 0) {
+      onAddToCollection(Array.from(selectedIds));
+      setSelectedIds(new Set());
+      onClose();
+    }
+  }, [onAddToCollection, selectedIds, onClose]);
+
+  const handleSelectAll = useCallback(() => {
+    setSelectedIds(new Set(filteredResults.map(c => c.id)));
+  }, [filteredResults]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  // ── Keyboard navigation ────────────────
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedIds.size > 0) {
+          setSelectedIds(new Set());
+        } else {
+          onClose();
+        }
+        e.preventDefault();
+        return;
+      }
+      const total = filteredResults.length;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocusedIdx(prev => prev < total - 1 ? prev + 1 : 0);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedIdx(prev => prev > 0 ? prev - 1 : total - 1);
+      } else if (e.key === 'Enter' && focusedIdx >= 0 && focusedIdx < total) {
+        e.preventDefault();
+        const clip = filteredResults[focusedIdx];
+        if (e.ctrlKey || e.metaKey) {
+          toggleSelect(clip.id);
+        } else if (selectedIds.size > 0) {
+          toggleSelect(clip.id);
+        } else if (onSelectClip) {
+          onSelectClip(clip);
+          onClose();
+        }
+      } else if (e.ctrlKey && e.key === 'a') {
+        e.preventDefault();
+        handleSelectAll();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, filteredResults, focusedIdx, selectedIds, onClose, onSelectClip, toggleSelect, handleSelectAll]);
+
+  // Scroll focused item into view
+  useEffect(() => {
+    if (focusedIdx < 0) return;
+    const el = gridRef.current?.querySelector(`[data-spot-idx="${focusedIdx}"]`);
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [focusedIdx]);
+
+  // ── Time formatting ────────────────────
+  const timeAgo = useCallback((ts: string | number) => {
+    try {
+      const d = new Date(ts);
+      const diff = Date.now() - d.getTime();
+      const min = Math.floor(diff / 60000);
+      if (min < 1) return t('spotlight.just_now', 'NOW');
+      if (min < 60) return `${min}m`;
+      const hrs = Math.floor(min / 60);
+      if (hrs < 24) return `${hrs}h`;
+      const days = Math.floor(hrs / 24);
+      return `${days}d`;
+    } catch { return ''; }
+  }, [t]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="cn-spotlight" onClick={onClose}>
+      <div className="cn-spotlight__container" onClick={e => e.stopPropagation()}>
+
+        {/* ── Header: Search Input ── */}
+        <div className="cn-spotlight__header">
+          <div className="cn-spotlight__search-wrap">
+            <IconSearch size={18} className="cn-spotlight__search-icon" />
+            <input
+              ref={inputRef}
+              className="cn-spotlight__input"
+              type="text"
+              placeholder={t('spotlight.placeholder', 'SEARCH ALL CLIPS...')}
+              value={query}
+              onChange={e => handleInput(e.target.value)}
+              autoFocus
+            />
+            {query && (
+              <button className="cn-spotlight__clear" onClick={() => handleInput('')}>
+                <IconClose size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Type filters + AI toggle */}
+          <div className="cn-spotlight__filters">
+            {FILTERS.map(f => (
+              <button
+                key={f.key}
+                className={`cn-spotlight__filter ${activeFilter === f.key ? 'cn-spotlight__filter--active' : ''}`}
+                onClick={() => setActiveFilter(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+            <span className="cn-spotlight__filter-divider" />
+            <button
+              className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
+              onClick={() => { setSearchMode(prev => prev === 'fts' ? 'ai' : 'fts'); if (query) doSearch(query); }}
+              title={t('spotlight.ai_search', 'AI SEARCH')}
+            >
+              <IconBrain size={12} />
+              <span>AI</span>
+            </button>
+          </div>
+
+          {/* Result count + keyboard hints */}
+          <div className="cn-spotlight__meta">
+            <span className="cn-spotlight__count">
+              {isSearching ? t('status.loading', 'SEARCHING...') : `${filteredResults.length} ${t('spotlight.results', 'RESULTS')}`}
+            </span>
+            <span className="cn-spotlight__hints">
+              ↑↓ {t('spotlight.hint_nav', 'NAV')} · Enter {t('spotlight.hint_select', 'SELECT')} · Ctrl+A {t('spotlight.hint_all', 'ALL')} · Esc {t('spotlight.hint_close', 'CLOSE')}
+            </span>
+          </div>
+        </div>
+
+        {/* ── Results Grid ── */}
+        <div className="cn-spotlight__body">
+          <div className="cn-spotlight__grid" ref={gridRef}>
+            {filteredResults.length === 0 && !isSearching ? (
+              <div className="cn-spotlight__empty">
+                <span className="cn-spotlight__empty-icon">[ ? ]</span>
+                <span>{query ? t('spotlight.no_results', 'NO RESULTS') : t('spotlight.start_typing', 'START TYPING TO SEARCH')}</span>
+              </div>
+            ) : (
+              filteredResults.map((clip, i) => {
+                const isSelected = selectedIds.has(clip.id);
+                const isFocused = i === focusedIdx;
+                const snip = snippets.get(clip.id);
+                const isImage = clip.content_type === 'image';
+
+                return (
+                  <div
+                    key={clip.id}
+                    data-spot-idx={i}
+                    className={`cn-spotlight__card${isFocused ? ' cn-spotlight__card--focused' : ''}${isSelected ? ' cn-spotlight__card--selected' : ''}`}
+                    onClick={e => toggleSelect(clip.id, e)}
+                    onMouseEnter={() => setFocusedIdx(i)}
+                  >
+                    {/* Badge */}
+                    <div className="cn-spotlight__card-header">
+                      <span className="cn-spotlight__card-badge">
+                        {clip.content_type === 'text' ? 'TXT' :
+                         clip.content_type === 'code' ? 'CODE' :
+                         clip.content_type === 'link' ? 'LINK' :
+                         clip.content_type === 'image' ? 'IMG' : 'FILE'}
+                      </span>
+                      {clip.source_app && (
+                        <span className="cn-spotlight__card-source">{clip.source_app}</span>
+                      )}
+                      <span className="cn-spotlight__card-time">{timeAgo(clip.created_at)}</span>
+                      {/* Status dots */}
+                      <span className="cn-spotlight__card-status">
+                        {clip.pinned && <span className="cn-spotlight__dot cn-spotlight__dot--pin" />}
+                        {clip.favorited && <span className="cn-spotlight__dot cn-spotlight__dot--fav" />}
+                      </span>
+                    </div>
+
+                    {/* Content */}
+                    <div className="cn-spotlight__card-content">
+                      {isImage ? (
+                        thumbCache.has(clip.id) ? (
+                          <img className="cn-spotlight__card-img" src={thumbCache.get(clip.id)} alt="" />
+                        ) : (
+                          <span className="cn-spotlight__card-img-placeholder">IMG</span>
+                        )
+                      ) : snip ? (
+                        <span
+                          className="cn-spotlight__card-text cn-spotlight__card-text--highlighted"
+                          dangerouslySetInnerHTML={{ __html: snip }}
+                        />
+                      ) : (
+                        <span className="cn-spotlight__card-text">
+                          {clip.content.slice(0, 200)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Tags */}
+                    {clip.tags.length > 0 && (
+                      <div className="cn-spotlight__card-tags">
+                        {clip.tags.slice(0, 3).map(tag => (
+                          <span key={tag} className="cn-spotlight__tag">#{tag}</span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Selected checkmark */}
+                    {isSelected && <span className="cn-spotlight__checkmark">✓</span>}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* ── Selection Actions Sidebar ── */}
+          {selectedIds.size > 0 && (
+            <div className="cn-spotlight__actions">
+              <div className="cn-spotlight__actions-header">
+                <span className="cn-spotlight__actions-count">{selectedIds.size}</span>
+                <span>{t('spotlight.selected', 'SELECTED')}</span>
+              </div>
+              <div className="cn-spotlight__actions-list">
+                <button className="cn-spotlight__action-btn" onClick={handleCopySelected}>
+                  <IconCopy size={14} />
+                  <span>{t('actions.copy', 'COPY')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn" onClick={handlePinSelected}>
+                  <IconPin size={14} />
+                  <span>{t('actions.pin', 'PIN')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn" onClick={handleFavSelected}>
+                  <IconStar size={14} />
+                  <span>{t('spotlight.favorite', 'FAVORITE')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn" onClick={handleCreateNote}>
+                  <IconNotes size={14} />
+                  <span>{t('spotlight.to_note', 'NOTE')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn" onClick={handleAddToCollection}>
+                  <IconCollection size={14} />
+                  <span>{t('spotlight.to_collection', 'COLLECTION')}</span>
+                </button>
+                <div className="cn-spotlight__actions-sep" />
+                <button className="cn-spotlight__action-btn" onClick={handleSelectAll}>
+                  <IconCompose size={14} />
+                  <span>{t('spotlight.select_all', 'ALL')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn" onClick={handleClearSelection}>
+                  <IconClose size={14} />
+                  <span>{t('spotlight.clear', 'CLEAR')}</span>
+                </button>
+                <button className="cn-spotlight__action-btn cn-spotlight__action-btn--danger" onClick={handleDeleteSelected}>
+                  <IconDelete size={14} />
+                  <span>{t('actions.delete', 'DELETE')}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

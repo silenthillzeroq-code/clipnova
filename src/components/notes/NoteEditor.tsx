@@ -1,7 +1,7 @@
 // NoteEditor.tsx — Full-featured TipTap WYSIWYG editor
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, EditorContent, Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import 'katex/dist/katex.min.css';
 import Image from '@tiptap/extension-image';
@@ -20,22 +20,22 @@ import Subscript from '@tiptap/extension-subscript';
 import Youtube from '@tiptap/extension-youtube';
 
 import {
-  Bold, Italic, Underline as UnderlineIcon, Strikethrough,
-  Heading1, Heading2, Heading3,
-  List, ListOrdered, CheckSquare,
-  Code, Quote, Minus, Undo2, Redo2,
-  Image as ImageIcon, Table as TableIcon,
-  AlignLeft, AlignCenter, AlignRight,
-  Star, Pin, Trash2, Save, ArrowLeft,
-  FileText, Plus, ChevronDown,
-  Highlighter, Palette, Superscript as SuperscriptIcon,
-  Subscript as SubscriptIcon, Youtube as YoutubeIcon,
-  Smile, Search, Replace, X, GitBranch, Sigma,
-} from 'lucide-react';
+  IconBold, IconItalic, IconUnderline, IconStrikethrough,
+  IconHeading1, IconHeading2, IconHeading3,
+  IconListIcon, IconListOrdered, IconCheckSquare,
+  IconCode2, IconQuote, IconMinus, IconUndo, IconRedo,
+  IconImageIcon, IconTable,
+  IconAlignLeft, IconAlignCenter, IconAlignRight,
+  IconStar, IconPin, IconDelete, IconSave, IconArrowLeft,
+  IconNotes, IconPlus, IconChevronDown, IconShare2, IconDownload, IconMail,
+  IconHighlighter, IconPalette, IconSuperscript,
+  IconSubscript, IconYoutube,
+  IconSmile, IconSearch, IconReplace, IconClose, IconGitBranch, IconSigma,
+} from '../common/BrutalIcons';
 import { invoke } from '@tauri-apps/api/core';
 import { useNoteStore } from '../../store/noteStore';
 import { useClipStore } from '../../store/clipStore';
-import type { Clip } from '../../lib/types';
+import { useDragClipStore } from '../../store/dragClipStore';
 import './NoteEditor.css';
 
 /* ── Font sizes ── */
@@ -123,7 +123,7 @@ const SLASH_COMMANDS = [
 
 /* ═══════════════════════════════════════════ */
 export function NoteEditor() {
-  useTranslation();
+  const { t } = useTranslation();
 
   const activeNote = useNoteStore((s) => s.activeNote);
   const notes = useNoteStore((s) => s.notes);
@@ -135,6 +135,8 @@ export function NoteEditor() {
   const deselectNote = useNoteStore((s) => s.deselectNote);
   const selectNote = useNoteStore((s) => s.selectNote);
   const createNote = useNoteStore((s) => s.createNote);
+  const registerEditorInsert = useNoteStore((s) => s.registerEditorInsert);
+  const unregisterEditorInsert = useNoteStore((s) => s.unregisterEditorInsert);
 
   const selectedClipIds = useClipStore((s) => s.selectedClipIds);
   const clearSelection = useClipStore((s) => s.clearSelection);
@@ -147,6 +149,7 @@ export function NoteEditor() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [replaceText, setReplaceText] = useState('');
   const [showSlash, setShowSlash] = useState(false);
@@ -161,6 +164,7 @@ export function NoteEditor() {
   const slashRef = useRef<HTMLDivElement>(null);
   const fontSizeRef = useRef<HTMLDivElement>(null);
   const autoSaveRef = useRef<((html: string) => void) | null>(null);
+  const editorBodyRef = useRef<HTMLDivElement>(null);
   const [currentFont, setCurrentFont] = useState('');
   const [currentFontSize, setCurrentFontSize] = useState('');
 
@@ -193,7 +197,7 @@ export function NoteEditor() {
     extensions,
     content: activeNote?.content || '',
     immediatelyRender: false,
-    onUpdate: ({ editor: ed }) => {
+    onUpdate: ({ editor: ed }: { editor: Editor }) => {
       try {
         autoSaveRef.current?.(ed.getHTML());
       } catch (e) {
@@ -226,8 +230,8 @@ export function NoteEditor() {
         console.error('[NoteEditor] slash detection in onUpdate failed:', e);
       }
     },
-    onSelectionUpdate: ({ editor: ed }) => {
-      extractMarks(ed);
+    onSelectionUpdate: ({ editor: ed }: { editor: Editor }) => {
+      extractMarks(ed as any);
     },
   });
 
@@ -328,7 +332,7 @@ export function NoteEditor() {
   }, [activeNote, deleteNote]);
 
   // Insert clip content
-  const insertClipContent = useCallback(async (clip: Clip) => {
+  const insertClipContent = useCallback(async (clip: { id: string; content: string; content_type: string }) => {
     if (!editor) return;
     if (clip.content_type === 'image') {
       try {
@@ -339,6 +343,51 @@ export function NoteEditor() {
       editor.chain().focus().insertContent(clip.content + '\n').run();
     }
   }, [editor]);
+
+  // Register insertClipContent into noteStore so BufferMatrix can call it
+  useEffect(() => {
+    if (editor && activeNote) {
+      registerEditorInsert(insertClipContent);
+    }
+    return () => { unregisterEditorInsert(); };
+  }, [editor, activeNote, insertClipContent, registerEditorInsert, unregisterEditorInsert]);
+
+  // ── Drop zone: handle drag-and-drop from BufferMatrix ──
+  useEffect(() => {
+    const el = editorBodyRef.current;
+    if (!el || !editor) return;
+
+    const onMouseUp = async (e: MouseEvent) => {
+      const store = useDragClipStore.getState();
+      if (!store.isDragging) return;
+
+      const rect = el.getBoundingClientRect();
+      if (
+        e.clientX < rect.left || e.clientX > rect.right ||
+        e.clientY < rect.top || e.clientY > rect.bottom
+      ) return;
+
+      const clips = store.endDrag();
+      if (clips.length === 0) return;
+
+      // Move cursor to drop position using ProseMirror posAtCoords
+      const pos = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
+      if (pos) {
+        editor.commands.focus();
+        editor.chain().setTextSelection(pos.pos).run();
+      } else {
+        // Fallback: focus at end
+        editor.commands.focus('end');
+      }
+
+      for (const clip of clips) {
+        await insertClipContent(clip);
+      }
+    };
+
+    el.addEventListener('mouseup', onMouseUp);
+    return () => el.removeEventListener('mouseup', onMouseUp);
+  }, [editor, insertClipContent]);
 
   const handleInsertSelected = useCallback(async () => {
     if (!editor || selectedClipIds.size === 0) return;
@@ -509,8 +558,8 @@ export function NoteEditor() {
       {/* ── HEADER ── */}
       <div className="cn-note-editor__header">
         <div className="cn-note-editor__header-left">
-          <button className="cn-note-editor__back-btn" onClick={handleExit} title="Back">
-            <ArrowLeft size={16} />
+          <button className="cn-note-editor__back-btn" onClick={handleExit} title={t('tooltips.back')}>
+            <IconArrowLeft size={16} />
           </button>
 
           <div ref={notesListRef} className="cn-note-editor__popup-anchor">
@@ -518,15 +567,15 @@ export function NoteEditor() {
               className={`cn-note-editor__notes-btn${showNotesList ? ' cn-note-editor__notes-btn--active' : ''}`}
               onClick={() => setShowNotesList(!showNotesList)}
             >
-              <FileText size={13} />
-              <span>NOTES</span>
-              <ChevronDown size={11} />
+              <IconNotes size={13} />
+              <span>{t('labels.notes')}</span>
+              <IconChevronDown size={11} />
             </button>
             {showNotesList && (
               <div className="cn-note-editor__notes-popup">
                 <div className="cn-note-editor__notes-popup-header">
-                  <span>ALL NOTES ({notes.length})</span>
-                  <button onClick={handleCreateNew}><Plus size={12} /> NEW</button>
+                  <span>{t('actions.replace_all')} {t('labels.notes')} ({notes.length})</span>
+                  <button onClick={handleCreateNew}><IconPlus size={12} /> {t('actions.new_note')}</button>
                 </div>
                 <div className="cn-note-editor__notes-popup-list">
                   {notes.map((n) => (
@@ -536,8 +585,8 @@ export function NoteEditor() {
                       onClick={() => handleSwitchNote(n.id)}
                     >
                       <span>{n.title || 'Untitled'}</span>
-                      {n.is_pinned && <Pin size={10} />}
-                      {n.is_favorite && <Star size={10} />}
+                      {n.is_pinned && <IconPin size={10} />}
+                      {n.is_favorite && <IconStar size={10} />}
                     </button>
                   ))}
                 </div>
@@ -550,31 +599,120 @@ export function NoteEditor() {
             type="text"
             value={title}
             onChange={handleTitleChange}
-            placeholder="Untitled"
+            placeholder={t('actions.untitled')}
           />
         </div>
 
         <div className="cn-note-editor__header-right">
           {selectedClipIds.size > 0 && (
             <button className="cn-note-editor__insert-btn" onClick={handleInsertSelected}>
-              <Plus size={14} />
+              <IconPlus size={14} />
               <span>INSERT {selectedClipIds.size}</span>
             </button>
           )}
-          <button className="cn-note-editor__hdr-btn" onClick={() => setShowSearch(s => !s)} title="Find (Ctrl+F)">
-            <Search size={14} />
+          <button className="cn-note-editor__hdr-btn" onClick={() => setShowSearch(s => !s)} title={t('tooltips.find')}>
+            <IconSearch size={14} />
           </button>
-          <button className="cn-note-editor__hdr-btn" onClick={handleManualSave} title="Save">
-            <Save size={14} />
+          <button className="cn-note-editor__hdr-btn" onClick={handleManualSave} title={t('tooltips.save')}>
+            <IconSave size={14} />
           </button>
-          <button className={`cn-note-editor__hdr-btn${activeNote.is_favorite ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => toggleFavorite(activeNote.id)} title="Favorite">
-            <Star size={14} />
+
+          {/* Share dropdown */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className={`cn-note-editor__hdr-btn${showShare ? ' cn-note-editor__hdr-btn--active' : ''}`}
+              onClick={() => setShowShare(!showShare)}
+              title={t('notes.share', 'Share')}
+            >
+              <IconShare2 size={14} />
+            </button>
+            {showShare && (
+              <div className="cn-note-editor__share-menu">
+                <button
+                  className="cn-note-editor__share-item"
+                  onClick={() => {
+                    if (!editor) return;
+                    const text = editor.getText();
+                    const subject = encodeURIComponent(title || 'Note');
+                    const body = encodeURIComponent(text.slice(0, 2000));
+                    window.open(`mailto:?subject=${subject}&body
+=${body}`);
+                    setShowShare(false);
+                  }}
+                >
+                  <IconMail size={12} /> EMAIL
+                </button>
+                <div className="cn-note-editor__share-divider" />
+                <button
+                  className="cn-note-editor__share-item"
+                  onClick={async () => {
+                    if (!editor) return;
+                    const md = `# ${title || 'Untitled'}\n\n` + editor.getText();
+                    await navigator.clipboard.writeText(md);
+                    setShowShare(false);
+                  }}
+                >
+                  <IconDownload size={12} /> COPY AS MARKDOWN
+                </button>
+                <button
+                  className="cn-note-editor__share-item"
+                  onClick={async () => {
+                    if (!editor) return;
+                    await navigator.clipboard.writeText(editor.getText());
+                    setShowShare(false);
+                  }}
+                >
+                  <IconDownload size={12} /> COPY AS TEXT
+                </button>
+                <div className="cn-note-editor__share-divider" />
+                <button
+                  className="cn-note-editor__share-item"
+                  onClick={() => {
+                    if (!editor) return;
+                    const md = `# ${title || 'Untitled'}\n\n` + editor.getText();
+                    const blob = new Blob([md], { type: 'text/markdown' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${title || 'note'}.md`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setShowShare(false);
+                  }}
+                >
+                  <IconDownload size={12} /> SAVE .MD
+                </button>
+                <button
+                  className="cn-note-editor__share-item"
+                  onClick={() => {
+                    if (!editor) return;
+                    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title || 'Note'}</title>
+<style>body{font-family:system-ui;max-width:800px;margin:2rem auto;padding:0 1rem;line-height:1.6}</style>
+</head><body><h1>${title || 'Note'}</h1>${editor.getHTML()}</body></html>`;
+                    const blob = new Blob([html], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${title || 'note'}.html`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setShowShare(false);
+                  }}
+                >
+                  <IconDownload size={12} /> SAVE .HTML
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button className={`cn-note-editor__hdr-btn${activeNote.is_favorite ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => toggleFavorite(activeNote.id)} title={t('tooltips.favorite')}>
+            <IconStar size={14} />
           </button>
-          <button className={`cn-note-editor__hdr-btn${activeNote.is_pinned ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => togglePinned(activeNote.id)} title="Pin">
-            <Pin size={14} />
+          <button className={`cn-note-editor__hdr-btn${activeNote.is_pinned ? ' cn-note-editor__hdr-btn--active' : ''}`} onClick={() => togglePinned(activeNote.id)} title={t('tooltips.pin')}>
+            <IconPin size={14} />
           </button>
-          <button className="cn-note-editor__hdr-btn cn-note-editor__hdr-btn--danger" onClick={handleDelete} title="Delete">
-            <Trash2 size={14} />
+          <button className="cn-note-editor__hdr-btn cn-note-editor__hdr-btn--danger" onClick={handleDelete} title={t('tooltips.delete')}>
+            <IconDelete size={14} />
           </button>
         </div>
       </div>
@@ -583,30 +721,30 @@ export function NoteEditor() {
       {showSearch && (
         <div className="cn-note-editor__search-bar">
           <div className="cn-note-editor__search-row">
-            <Search size={13} />
+            <IconSearch size={13} />
             <input
               className="cn-note-editor__search-input"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Find..."
+              placeholder={t('actions.find')}
               autoFocus
               onKeyDown={(e) => { if (e.key === 'Enter') handleSearchNext(); }}
             />
-            <button className="cn-note-editor__search-btn" onClick={handleSearchNext}>FIND</button>
+            <button className="cn-note-editor__search-btn" onClick={handleSearchNext}>{t('actions.find')}</button>
           </div>
           <div className="cn-note-editor__search-row">
-            <Replace size={13} />
+            <IconReplace size={13} />
             <input
               className="cn-note-editor__search-input"
               value={replaceText}
               onChange={(e) => setReplaceText(e.target.value)}
-              placeholder="Replace..."
+              placeholder={t('actions.replace')}
               onKeyDown={(e) => { if (e.key === 'Enter') handleReplaceNext(); }}
             />
-            <button className="cn-note-editor__search-btn" onClick={handleReplaceNext}>ONE</button>
-            <button className="cn-note-editor__search-btn" onClick={handleReplaceAll}>ALL</button>
+            <button className="cn-note-editor__search-btn" onClick={handleReplaceNext}>{t('actions.replace_one')}</button>
+            <button className="cn-note-editor__search-btn" onClick={handleReplaceAll}>{t('actions.replace_all')}</button>
             <button className="cn-note-editor__search-close" onClick={() => setShowSearch(false)}>
-              <X size={12} />
+              <IconClose size={12} />
             </button>
           </div>
         </div>
@@ -616,31 +754,31 @@ export function NoteEditor() {
       {editor && (
         <div className="cn-note-editor__toolbar">
           {/* History */}
-          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().undo().run()} title="Undo"><Undo2 size={14} /></button>
-          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().redo().run()} title="Redo"><Redo2 size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().undo().run()} title={t('tooltips.undo')}><IconUndo size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().redo().run()} title={t('tooltips.redo')}><IconRedo size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Headings */}
-          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 1 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title="H1"><Heading1 size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 2 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="H2"><Heading2 size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 3 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} title="H3"><Heading3 size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 1 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title={t('tooltips.h1')}><IconHeading1 size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 2 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title={t('tooltips.h2')}><IconHeading2 size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('heading', { level: 3 }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} title={t('tooltips.h3')}><IconHeading3 size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Text formatting */}
-          <button className={`cn-note-editor__tb${editor.isActive('bold') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBold().run()} title="Bold"><Bold size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('italic') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleItalic().run()} title="Italic"><Italic size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('underline') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleUnderline().run()} title="Underline"><UnderlineIcon size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('strike') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleStrike().run()} title="Strike"><Strikethrough size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('highlight') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHighlight().run()} title="Highlight"><Highlighter size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('superscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSuperscript().run()} title="Superscript"><SuperscriptIcon size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('subscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSubscript().run()} title="Subscript"><SubscriptIcon size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('code') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCode().run()} title="Code"><Code size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('bold') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBold().run()} title={t('tooltips.bold')}><IconBold size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('italic') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleItalic().run()} title={t('tooltips.italic')}><IconItalic size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('underline') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleUnderline().run()} title={t('tooltips.underline')}><IconUnderline size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('strike') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleStrike().run()} title={t('tooltips.strike')}><IconStrikethrough size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('highlight') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleHighlight().run()} title={t('tooltips.highlight')}><IconHighlighter size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('superscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSuperscript().run()} title={t('tooltips.superscript')}><IconSuperscript size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('subscript') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleSubscript().run()} title={t('tooltips.subscript')}><IconSubscript size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('code') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCode().run()} title={t('tooltips.code')}><IconCode2 size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Color picker */}
           <div ref={colorPickerRef} className="cn-note-editor__popup-anchor">
-            <button className={`cn-note-editor__tb${showColorPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowColorPicker(!showColorPicker); setShowFontPicker(false); setShowEmoji(false); }} title="Text color">
-              <Palette size={14} />
+            <button className={`cn-note-editor__tb${showColorPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowColorPicker(!showColorPicker); setShowFontPicker(false); setShowEmoji(false); }} title={t('tooltips.text_color')}>
+              <IconPalette size={14} />
             </button>
             {showColorPicker && (
               <div className="cn-note-editor__color-popup">
@@ -664,9 +802,9 @@ export function NoteEditor() {
 
           {/* Font picker */}
           <div ref={fontPickerRef} className="cn-note-editor__popup-anchor">
-            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontPicker(!showFontPicker); setShowColorPicker(false); setShowEmoji(false); setShowFontSize(false); }} title="Font">
+            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontPicker ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontPicker(!showFontPicker); setShowColorPicker(false); setShowEmoji(false); setShowFontSize(false); }} title={t('tooltips.font')}>
               <span className="cn-note-editor__tb-label">{currentFont ? currentFont.split(',')[0].replace(/'/g, '') : 'Font'}</span>
-              <ChevronDown size={10} />
+              <IconChevronDown size={10} />
             </button>
             {showFontPicker && (
               <div className="cn-note-editor__font-popup">
@@ -681,7 +819,7 @@ export function NoteEditor() {
                         onClick={() => handleSetFont(font)}
                       >
                       {font}
-                        {CYRILLIC_FONTS.has(font) && <span className="cn-note-editor__cyr-badge" title="Supports Cyrillic (RU/UA)">кир</span>}
+                        {CYRILLIC_FONTS.has(font) && <span className="cn-note-editor__cyr-badge" title={t('tooltips.cyrillic_support')}>кир</span>}
                         {currentFont.includes(font) && <span className="cn-note-editor__active-mark">✓</span>}
                       </button>
                     ))}
@@ -693,9 +831,9 @@ export function NoteEditor() {
 
           {/* Font size picker */}
           <div ref={fontSizeRef} className="cn-note-editor__popup-anchor">
-            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontSize ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontSize(!showFontSize); setShowFontPicker(false); setShowColorPicker(false); setShowEmoji(false); }} title="Font size">
+            <button className={`cn-note-editor__tb cn-note-editor__tb--wide${showFontSize ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowFontSize(!showFontSize); setShowFontPicker(false); setShowColorPicker(false); setShowEmoji(false); }} title={t('tooltips.font_size')}>
               <span className="cn-note-editor__tb-label">{currentFontSize ? currentFontSize.replace('px', '') : 'Size'}</span>
-              <ChevronDown size={10} />
+              <IconChevronDown size={10} />
             </button>
             {showFontSize && (
               <div className="cn-note-editor__fontsize-popup">
@@ -716,35 +854,35 @@ export function NoteEditor() {
           <span className="cn-note-editor__tb-sep" />
 
           {/* Lists */}
-          <button className={`cn-note-editor__tb${editor.isActive('bulletList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet list"><List size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('orderedList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleOrderedList().run()} title="Numbered list"><ListOrdered size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('taskList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleTaskList().run()} title="Task list"><CheckSquare size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('bulletList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBulletList().run()} title={t('tooltips.bullet_list')}><IconListIcon size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('orderedList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleOrderedList().run()} title={t('tooltips.numbered_list')}><IconListOrdered size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('taskList') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleTaskList().run()} title={t('tooltips.task_list')}><IconCheckSquare size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Blocks */}
-          <button className={`cn-note-editor__tb${editor.isActive('blockquote') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Quote"><Quote size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive('codeBlock') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCodeBlock().run()} title="Code block">{'</>'}</button>
-          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Rule"><Minus size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('blockquote') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBlockquote().run()} title={t('tooltips.quote')}><IconQuote size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive('codeBlock') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCodeBlock().run()} title={t('tooltips.code_block')}>{'</>'}</button>
+          <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().setHorizontalRule().run()} title={t('tooltips.rule')}><IconMinus size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Media / Advanced */}
-          <button className="cn-note-editor__tb" onClick={handleInsertTable} title="Table"><TableIcon size={14} /></button>
-          <button className="cn-note-editor__tb" onClick={() => { const url = window.prompt('Image URL:'); if (url) editor.chain().focus().setImage({ src: url }).run(); }} title="Image"><ImageIcon size={14} /></button>
-          <button className="cn-note-editor__tb" onClick={handleInsertYoutube} title="YouTube"><YoutubeIcon size={14} /></button>
-          <button className="cn-note-editor__tb" onClick={handleInsertMermaid} title="Mermaid diagram"><GitBranch size={14} /></button>
-          <button className="cn-note-editor__tb" onClick={handleInsertMath} title="Math (KaTeX)"><Sigma size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertTable} title={t('tooltips.table')}><IconTable size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={() => { const url = window.prompt('Image URL:'); if (url) editor.chain().focus().setImage({ src: url }).run(); }} title={t('tooltips.image')}><IconImageIcon size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertYoutube} title={t('tooltips.youtube')}><IconYoutube size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertMermaid} title={t('tooltips.mermaid')}><IconGitBranch size={14} /></button>
+          <button className="cn-note-editor__tb" onClick={handleInsertMath} title={t('tooltips.math')}><IconSigma size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Alignment */}
-          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'left' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('left').run()} title="Left"><AlignLeft size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'center' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('center').run()} title="Center"><AlignCenter size={14} /></button>
-          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'right' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('right').run()} title="Right"><AlignRight size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'left' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('left').run()} title={t('tooltips.align_left')}><IconAlignLeft size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'center' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('center').run()} title={t('tooltips.align_center')}><IconAlignCenter size={14} /></button>
+          <button className={`cn-note-editor__tb${editor.isActive({ textAlign: 'right' }) ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().setTextAlign('right').run()} title={t('tooltips.align_right')}><IconAlignRight size={14} /></button>
           <span className="cn-note-editor__tb-sep" />
 
           {/* Emoji */}
           <div ref={emojiRef} className="cn-note-editor__popup-anchor">
-            <button className={`cn-note-editor__tb${showEmoji ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowEmoji(!showEmoji); setShowColorPicker(false); setShowFontPicker(false); }} title="Emoji">
-              <Smile size={14} />
+            <button className={`cn-note-editor__tb${showEmoji ? ' cn-note-editor__tb--active' : ''}`} onClick={() => { setShowEmoji(!showEmoji); setShowColorPicker(false); setShowFontPicker(false); }} title={t('tooltips.emoji')}>
+              <IconSmile size={14} />
             </button>
             {showEmoji && (
               <div className="cn-note-editor__emoji-popup">
@@ -765,7 +903,7 @@ export function NoteEditor() {
       )}
 
       {/* ── EDITOR CONTENT ── */}
-      <div className="cn-note-editor__body">
+      <div className="cn-note-editor__body" ref={editorBodyRef}>
         <EditorContent editor={editor} className="cn-note-editor__content" />
 
         {/* Slash command popup */}

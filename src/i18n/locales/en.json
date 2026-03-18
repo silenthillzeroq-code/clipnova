@@ -6,7 +6,24 @@
     "tools": "TOOLS",
     "settings": "SETTINGS",
     "stats": "STATS",
-    "search": "SEARCH"
+    "search": "SEARCH",
+    "collections": "COLLECTIONS"
+  },
+  "selection": {
+    "selected": "selected",
+    "create_note": "Create Note",
+    "note": "NOTE",
+    "create_compose": "Create Compose",
+    "compose": "COMPOSE",
+    "add_to_collection": "Add to Collection",
+    "collection": "COLLECTION",
+    "merge": "Merge Clips",
+    "merge_btn": "MERGE",
+    "select_all": "Select All",
+    "all": "ALL",
+    "clear": "Clear Selection",
+    "generate_snippet": "Generate Snippet",
+    "snippet": "SNIPPET"
   },
   "panels": {
     "buffer": "BUFFER_MATRIX",
@@ -26,7 +43,37 @@
     "export": "EXPORT",
     "cancel": "CANCEL",
     "save": "SAVE",
-    "new": "NEW"
+    "new": "NEW",
+    "find": "Find...",
+    "replace": "Replace...",
+    "label": "Label...",
+    "type_here": "type...",
+    "untitled": "Untitled",
+    "generate": "GENERATE",
+    "copy_all": "COPY ALL",
+    "pick": "PICK",
+    "new_document": "NEW DOCUMENT",
+    "duplicate": "DUPLICATE",
+    "split": "SPLIT",
+    "extract_code": "EXTRACT CODE",
+    "toggle_line_numbers": "TOGGLE LINE NUMBERS",
+    "toggle_word_wrap": "TOGGLE WORD WRAP",
+    "format_json": "FORMAT JSON",
+    "minify_json": "MINIFY JSON",
+    "pin_as_footnote": "PIN AS FOOTNOTE",
+    "connect_action": "CONNECT",
+    "replace_one": "ONE",
+    "replace_all": "ALL",
+    "find_duplicates": "FIND DUPLICATES",
+    "import_json": "IMPORT JSON",
+    "export_json": "EXPORT JSON",
+    "export_csv": "EXPORT CSV",
+    "cleanup_old": "CLEANUP OLD",
+    "new_note": "NEW",
+    "create_note": "CREATE NOTE",
+    "import_csv": "IMPORT CSV",
+    "format": "FORMAT",
+    "run_workflows": "RUN WORKFLOWS"
   },
   "clip_types": {
     "text": "TEXT",
@@ -38,7 +85,18 @@
   "status": {
     "sync_ok": "SYNC: OK",
     "sync_err": "SYNC: ERR",
-    "loading": "LOADING..."
+    "loading": "LOADING...",
+    "hint_buffer": "↑↓ NAV · Enter COPY · Del REMOVE · Ctrl+F SEARCH",
+    "hint_compose": "Tab BLOCKS · Ctrl+Z UNDO · Ctrl+S SAVE",
+    "hint_notes": "Ctrl+S SAVE · Ctrl+P PREVIEW · Ctrl+Shift+F FOCUS",
+    "hint_tools": "↑↓ SELECT · Enter RUN · Tab SWITCH",
+    "hint_settings": "Tab SECTIONS",
+    "hint_stats": "ANALYTICS & INSIGHTS",
+    "clips": "CLIPS",
+    "chars": "CHARS",
+    "words": "WORDS",
+    "lines": "LINES",
+    "hint_search": "@APP FILTER · AI TOGGLE · Ctrl+A ALL"
   },
   "settings": {
     "title": "SETTINGS",
@@ -49,7 +107,9 @@
       "hotkeys": "HOTKEYS",
       "storage": "STORAGE",
       "sync": "SYNC",
-      "excluded_apps": "EXCL.APPS"
+      "excluded_apps": "EXCL.APPS",
+      "language": "LANGUAGE",
+      "extension": "EXTENSION"
     },
     "appearance": {
       "theme": "THEME",
@@ -103,6 +163,19 @@
       "add": "ADD APP",
       "remove": "REMOVE",
       "no_apps": "NO EXCLUDED APPS"
+    },
+    "extension": {
+      "connection": "CONNECTION",
+      "status": "STATUS",
+      "connected": "CONNECTED",
+      "disconnected": "DISCONNECTED",
+      "refresh": "REFRESH",
+      "auto_tag_rules": "AUTO-TAG RULES",
+      "auto_tag_desc": "Automatically tag clips from specific domains",
+      "domain_placeholder": "domain (e.g. github.com)",
+      "tag_placeholder": "tag",
+      "add_rule": "ADD RULE",
+      "no_rules": "NO AUTO-TAG RULES"
     }
   },
   "tools": {
@@ -121,7 +194,31 @@
     "units": "UNITS",
     "date_calc": "DATE CALC",
     "translit": "TRANSLIT",
-    "json_fmt": "JSON FMT"
+    "json_fmt": "JSON FMT",
+    "history": "HISTORY",
+    "from_clip": "FROM CLIP",
+    "output": "OUTPUT",
+    "count": "COUNT",
+    "dashes": "DASHES",
+    "length": "LENGTH",
+    "strength": "STRENGTH",
+    "lines": "LINES",
+    "encode": "ENCODE",
+    "other": "OTHER",
+    "ph_calc": "Math expression: 2+2, (5*3)^2, 100/7...",
+    "ph_json_fmt": "Paste JSON here...",
+    "ph_hash": "Text to hash...",
+    "ph_base64": "Text to encode/decode...",
+    "ph_url_encode": "Text to URL encode/decode...",
+    "ph_translit": "Text to transliterate...",
+    "ph_case": "Text to convert case...",
+    "ph_counter": "Paste text to count...",
+    "ph_units": "Enter value + unit: 5km, 100f, 2.5gb...",
+    "ph_date_calc": "Enter: +30, 25.12.2025, or leave empty",
+    "ph_regex_test": "/pattern/ text to search",
+    "ph_timestamp": "Unix timestamp (or leave empty)",
+    "ph_color": "#ff5733 or rgb(255, 87, 51)",
+    "ph_default": "Enter input..."
   },
   "empty_state": {
     "no_clips": "NO CLIPS YET",
@@ -198,7 +295,8 @@
     "ai_transform": "AI TRANSFORM",
     "document_selector": "DOCUMENTS",
     "edit_title": "EDIT TITLE",
-    "type_here": "TYPE HERE..."
+    "type_here": "TYPE HERE...",
+    "connection_type": "TYPE"
   },
   "tools_ui": {
     "title": "TOOLS",
@@ -222,5 +320,493 @@
     "heatmap_hint": "365 DAYS",
     "no_data": "NO DATA YET",
     "clips": "CLIPS"
+  },
+  "tooltips": {
+    "copy": "Copy",
+    "copy_all": "Copy all",
+    "paste_clip": "Paste from active clip",
+    "pick_color": "Pick color from screen",
+    "close": "Close",
+    "close_esc": "Close (Esc)",
+    "find": "Find (Ctrl+F)",
+    "find_ph": "Find...",
+    "replace_ph": "Replace...",
+    "label_ph": "Label...",
+    "undo": "Undo",
+    "redo": "Redo",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strike",
+    "highlight": "Highlight",
+    "superscript": "Superscript",
+    "subscript": "Subscript",
+    "code": "Code",
+    "text_color": "Text Color",
+    "font": "Font",
+    "font_size": "Font Size",
+    "bullet_list": "Bullet List",
+    "number_list": "Numbered list",
+    "task_list": "Task List",
+    "quote": "Quote",
+    "code_block": "Code Block",
+    "rule": "Rule",
+    "table": "Table",
+    "image": "Image",
+    "youtube": "YouTube",
+    "mermaid": "Mermaid diagram",
+    "math": "Math (KaTeX)",
+    "align_left": "Align Left",
+    "align_center": "Align Center",
+    "align_right": "Align Right",
+    "emoji": "Emoji",
+    "cyrillic": "Supports Cyrillic (RU/UA)",
+    "delete_version": "Delete this version",
+    "search_blocks": "Search blocks...",
+    "search_notes": "Search notes...",
+    "replace_with": "Replace with...",
+    "h1": "H1",
+    "h2": "H2",
+    "h3": "H3",
+    "cyrillic_support": "Supports Cyrillic",
+    "numbered_list": "Numbered List",
+    "justify": "Justify",
+    "ordered_list": "Ordered list",
+    "link": "Link",
+    "insert_table": "Insert Table",
+    "add_column": "Add Column",
+    "delete_column": "Delete Column",
+    "add_row": "Add Row",
+    "delete_row": "Delete Row",
+    "delete_table": "Delete Table",
+    "bold_markdown": "Bold (**text**)",
+    "italic_markdown": "Italic (*text*)",
+    "underline_markdown": "Underline (++text++)",
+    "strikethrough_markdown": "Strikethrough (~~text~~)",
+    "heading_1": "Heading 1",
+    "heading_2": "Heading 2",
+    "heading_3": "Heading 3",
+    "checklist": "Checklist",
+    "blockquote": "Blockquote",
+    "inline_code": "Inline code",
+    "link_markdown": "Link [text](url)",
+    "document": "Document",
+    "outline": "Outline",
+    "presentation": "Presentation",
+    "visual_settings": "Visual Settings",
+    "print_preview": "Print Preview A4",
+    "save": "Save",
+    "favorite": "Favorite",
+    "pin": "Pin",
+    "delete": "Delete",
+    "expand": "Expand",
+    "connect_blocks": "Connect blocks",
+    "version_history": "Version History",
+    "generate_toc": "Generate Auto-TOC",
+    "auto_layout": "Auto-layout",
+    "export_md": "Export .md",
+    "rich_text_copy": "Rich Text Copy",
+    "export_pptx": "Export .pptx",
+    "ai_suggest_connections": "AI Suggest Connections",
+    "preview": "Preview",
+    "case_sensitive": "Case sensitive",
+    "find_replace": "Find & Replace (Ctrl+H)",
+    "previous": "Previous (Shift+Enter)",
+    "next": "Next (Enter)",
+    "replace_current": "Replace current",
+    "replace_all": "Replace all",
+    "auto_format": "Auto-format text",
+    "spell_check": "Spell Check",
+    "fix_spelling": "Fix all spelling errors",
+    "color": "Color",
+    "brush_size": "Brush Size",
+    "reset": "Reset",
+    "ocr": "OCR",
+    "source_info": "Source info",
+    "ai_meta": "AI meta",
+    "ai": "AI",
+    "related": "Related",
+    "copy_code": "Copy code",
+    "matrix_view": "Matrix",
+    "list_view": "List",
+    "calendar_view": "Calendar",
+    "save_ctrl_s": "Save (Ctrl+S)",
+    "font_family": "Font Family",
+    "indent": "Indent",
+    "outdent": "Outdent",
+    "line_spacing": "Line Spacing",
+    "move_row_up": "Move Row Up",
+    "move_row_down": "Move Row Down",
+    "move_column_left": "Move Column Left",
+    "move_column_right": "Move Column Right",
+    "text_transform_tools": "Text transform tools"
+  },
+  "labels": {
+    "history": "HISTORY",
+    "from_clip": "FROM CLIP",
+    "output": "OUTPUT",
+    "count": "COUNT",
+    "dashes": "DASHES",
+    "length": "LENGTH",
+    "strength": "STRENGTH",
+    "notes": "NOTES",
+    "buffer_actions": "BUFFER ACTIONS",
+    "theme": "THEME",
+    "footnotes": "FOOTNOTES",
+    "version_history": "VERSION HISTORY",
+    "type": "TYPE",
+    "clip": "CLIP",
+    "source_clip": "SOURCE CLIP",
+    "templates": "TEMPLATES",
+    "calendar_view": "CALENDAR VIEW",
+    "src": "SRC",
+    "source": "SOURCE",
+    "ai": "AI",
+    "ai_meta": "AI META",
+    "pinned_clips": "PINNED CLIPS",
+    "ext": "EXT",
+    "related": "RELATED",
+    "no_related": "NO RELATED CLIPS"
+  },
+  "welcome": {
+    "skip": "Skip intro",
+    "next": "NEXT",
+    "get_started": "GET STARTED",
+    "slide1_title": "Smart Clipboard",
+    "slide1_desc": "Everything you copy is saved automatically. Texts, images, links, code — all organized and searchable.",
+    "slide1_tip": "Press Alt+V for Quick Paste window anywhere!",
+    "slide2_title": "Search & Filter",
+    "slide2_desc": "Find any clip instantly. Filter by type, date, or source app. Smart search understands context.",
+    "slide2_tip": "Use the search icon or Ctrl+F to search.",
+    "slide3_title": "Collections & Notes",
+    "slide3_desc": "Organize clips into collections. Create rich notes. Drag & drop clips directly into collections.",
+    "slide3_tip": "Multi-select clips with Ctrl+Click, then choose an action!",
+    "slide4_title": "Compose Canvas",
+    "slide4_desc": "Arrange clips on a free-form canvas. Connect blocks, snap to grid, export to MD/HTML.",
+    "slide4_tip": "Think of it as a visual document builder for your clips.",
+    "slide5_title": "Quick Tools",
+    "slide5_desc": "UUID generator, password maker, calculator, color picker, JSON formatter — 16 tools built in.",
+    "slide5_tip": "Open Tools from the toolbar — no extra apps needed!",
+    "slide6_title": "Themes & Customization",
+    "slide6_desc": "28+ themes from dark to cyberpunk. Spatial Brutalism design with sharp edges and bold typography.",
+    "slide6_tip": "Settings → Appearance to explore all themes!"
+  },
+  "quickpaste": {
+    "title": "QUICK PASTE",
+    "tools": "TOOLS",
+    "tabs": {
+      "recent": "RECENT",
+      "pinned": "PINNED",
+      "smart": "SMART",
+      "snippets": "SNIPPETS"
+    },
+    "search": "Search...",
+    "search_tools": "Filter tools...",
+    "no_clips": "No clips yet",
+    "no_snippets": "No snippets",
+    "private_content": "••••••",
+    "hint_nav": "nav",
+    "hint_paste": "paste",
+    "hint_remove": "remove",
+    "hint_close": "close",
+    "hint_plain": "plain",
+    "hint_preview": "preview",
+    "grid_view": "Grid view",
+    "list_view": "List view",
+    "filter": {
+      "all": "ALL",
+      "text": "TXT",
+      "code": "CODE",
+      "link": "LINK",
+      "image": "IMG",
+      "file": "FILE"
+    },
+    "preview": {
+      "title": "PREVIEW",
+      "chars": "chars",
+      "lines": "lines",
+      "words": "words",
+      "source": "SOURCE",
+      "created": "CREATED",
+      "tags": "TAGS"
+    },
+    "transform": {
+      "title": "TRANSFORM",
+      "apply": "APPLY",
+      "applying": "APPLYING..."
+    },
+    "tool_input": "Input...",
+    "tool_run": "RUN",
+    "ocr_processing": "Processing OCR...",
+    "ocr_copied": "OCR text copied!",
+    "hint_rmb_unpin": "RMB to unpin",
+    "selected": "SELECTED",
+    "sel_paste": "Paste all",
+    "sel_merge": "Merge",
+    "sel_copy": "Copy all",
+    "sel_snippet": "Save as snippet",
+    "sel_collection": "Add to collection",
+    "sel_all": "Select all",
+    "sel_clear": "Clear selection",
+    "sel_delete": "Delete selected",
+    "snippet_created": "Snippet created!",
+    "added_to_collection": "Added to collection!",
+    "collections_title": "ADD TO COLLECTION",
+    "no_collections": "No collections yet",
+    "context": {
+      "paste": "PASTE",
+      "paste_plain": "PASTE PLAIN",
+      "copy": "COPY",
+      "pin": "PIN",
+      "unpin": "UNPIN",
+      "favorite": "FAVORITE",
+      "unfavorite": "UNFAVORITE",
+      "transform": "TRANSFORM",
+      "ocr": "OCR",
+      "open_main": "OPEN IN APP",
+      "edit_image": "EDIT IMAGE",
+      "delete": "DELETE",
+      "quick_tools": "QUICK TOOLS",
+      "create_snippet": "SAVE AS SNIPPET",
+      "add_collection": "ADD TO COLLECTION"
+    },
+    "help": {
+      "shortcuts": "KEYBOARD SHORTCUTS",
+      "key_nav": "Navigate",
+      "key_paste": "Paste clip",
+      "key_plain": "Paste plain",
+      "key_preview": "Preview panel",
+      "key_transform": "Transform",
+      "key_grid": "Grid / List",
+      "key_delete": "Delete clip",
+      "key_tab": "Cycle tabs",
+      "key_tools": "Toggle tools",
+      "key_quick": "Quick paste",
+      "key_esc": "Close / Back",
+      "key_rmb": "RMB",
+      "key_context": "Context menu",
+      "features": "FEATURES",
+      "feat_tabs": "Tabs",
+      "feat_tabs_desc": "Recent, Pinned, Smart, Snippets — switch with Tab key or click",
+      "feat_filter": "Content Filters",
+      "feat_filter_desc": "Filter clips by type: text, code, link, image, file",
+      "feat_tools": "Quick Tools",
+      "feat_tools_desc": "16 built-in tools. Pin your favorites to the footer for one-click access",
+      "feat_pin": "Pinnable Tools",
+      "feat_pin_desc": "Pin/unpin tools in the grid. Pinned tools appear in footer. RMB on footer tool to unpin",
+      "feat_ctx": "Smart Context Menu",
+      "feat_ctx_desc": "Right-click any clip for actions + type-specific quick tools (hash, case, base64...)",
+      "feat_preview": "Preview Panel",
+      "feat_preview_desc": "Press Space to see full content, stats, source app, tags, and quick actions",
+      "icons": "ICON LEGEND",
+      "icon_pin": "Pinned clip",
+      "icon_star": "Favorite clip",
+      "icon_private": "Private / hidden",
+      "icon_grid": "Grid view",
+      "icon_list": "List view",
+      "icon_tools": "Quick tools",
+      "icon_transform": "Transform / Paste",
+      "icon_help": "This guide"
+    },
+    "help_title": "GUIDE"
+  },
+  "help_panel": {
+    "buffer": {
+      "title": "Buffer Matrix",
+      "items": [
+        {
+          "label": "Click a clip to view details",
+          "shortcut": "Click"
+        },
+        {
+          "label": "Multi-select clips",
+          "shortcut": "Ctrl+Click"
+        },
+        {
+          "label": "Range select clips",
+          "shortcut": "Shift+Click"
+        },
+        {
+          "label": "Pin clip to keep at top"
+        },
+        {
+          "label": "Favorite for quick access"
+        },
+        {
+          "label": "Search by content, app, or type"
+        },
+        {
+          "label": "Filter by type: text, code, link, image"
+        },
+        {
+          "label": "Add selected clips to a collection"
+        },
+        {
+          "label": "Create note from selected clips"
+        }
+      ]
+    },
+    "notes": {
+      "title": "Notes",
+      "items": [
+        {
+          "label": "Full WYSIWYG editor with formatting"
+        },
+        {
+          "label": "Slash commands for quick insert",
+          "shortcut": "/"
+        },
+        {
+          "label": "Change fonts, sizes, colors"
+        },
+        {
+          "label": "Insert tables, images, YouTube"
+        },
+        {
+          "label": "Share via email, MD, HTML export"
+        },
+        {
+          "label": "Auto-save with version history"
+        },
+        {
+          "label": "Drag clips from Buffer into editor"
+        }
+      ]
+    },
+    "compose": {
+      "title": "Compose",
+      "items": [
+        {
+          "label": "Drag blocks on a free-form canvas"
+        },
+        {
+          "label": "Connect blocks with lines",
+          "shortcut": "Link mode"
+        },
+        {
+          "label": "Save snapshots for version control"
+        },
+        {
+          "label": "Snap to grid for alignment"
+        },
+        {
+          "label": "Export as MD, TXT, HTML, PPTX"
+        },
+        {
+          "label": "AI: suggest connections between blocks"
+        },
+        {
+          "label": "Auto-layout and auto-TOC generation"
+        }
+      ]
+    },
+    "tools": {
+      "title": "Quick Tools",
+      "items": [
+        {
+          "label": "UUID, Password, Hash generators"
+        },
+        {
+          "label": "Calculator, Unit converter"
+        },
+        {
+          "label": "Date tools, Timestamp converter"
+        },
+        {
+          "label": "Color picker and converter"
+        },
+        {
+          "label": "Lorem ipsum, JSON formatter"
+        },
+        {
+          "label": "Case converter, Transliteration"
+        },
+        {
+          "label": "Base64, URL encode/decode"
+        }
+      ]
+    },
+    "collections": {
+      "title": "Collections",
+      "items": [
+        {
+          "label": "Organize clips into named collections"
+        },
+        {
+          "label": "Custom emoji icons for each collection"
+        },
+        {
+          "label": "Rename collections inline"
+        },
+        {
+          "label": "Search within a collection"
+        },
+        {
+          "label": "Add clips via multi-select toolbar"
+        }
+      ]
+    },
+    "settings": {
+      "title": "Settings",
+      "items": [
+        {
+          "label": "Choose from 28+ themes"
+        },
+        {
+          "label": "Configure AI provider & API key"
+        },
+        {
+          "label": "Set PIN protection for private clips"
+        },
+        {
+          "label": "Customize global hotkey"
+        },
+        {
+          "label": "Storage cleanup & export/import"
+        }
+      ]
+    },
+    "stats": {
+      "title": "Statistics",
+      "items": [
+        {
+          "label": "Dashboard with clip counts by type"
+        },
+        {
+          "label": "365-day activity heatmap"
+        },
+        {
+          "label": "Weekly trends & insights"
+        },
+        {
+          "label": "Top apps and usage patterns"
+        }
+      ]
+    }
+  },
+  "tips": {
+    "first_clip": "📋 Your first clip! ClipNova auto-saves everything you copy. Pin important clips with the ⭐ button.",
+    "multi_select": "✅ Tip: Hold Ctrl and click clips to multi-select, then create notes, compose docs, or add to collections!",
+    "search_tip": "🔍 Tip: Use the search bar to find clips by content, source app, or type. AI search understands context!",
+    "theme_tip": "🎨 Tip: Try a new theme! Go to Settings → Appearance to choose from 28+ color schemes.",
+    "tools_tip": "🛠️ Tip: Need a quick UUID or password? Check out Quick Tools — 16 utilities built right in!"
+  },
+  "spotlight": {
+    "placeholder": "SEARCH ALL CLIPS...",
+    "results": "RESULTS",
+    "no_results": "NO RESULTS FOUND",
+    "start_typing": "START TYPING TO SEARCH",
+    "selected": "SELECTED",
+    "just_now": "NOW",
+    "hint_nav": "NAV",
+    "hint_select": "SELECT",
+    "hint_all": "ALL",
+    "hint_close": "CLOSE",
+    "favorite": "FAVORITE",
+    "to_note": "TO NOTE",
+    "to_collection": "TO COLLECTION",
+    "select_all": "SELECT ALL",
+    "clear": "CLEAR",
+    "ai_search": "AI SEARCH"
   }
 }

@@ -1,0 +1,21 @@
+/* cardboard — LOW-FATIGUE: Гофрокартон */
+[data-theme="cardboard"] {
+  --bg-main:       #BCAAA4;
+  --bg-panel:      #B09E98;
+  --bg-editor:     #C8B8B0;
+  --border:        #4E342E;
+  --text-main:     #4E342E;
+  --text-muted:    #7A6A62;
+  --text-invert:   #BCAAA4;
+  --accent-1:      #8D6E63;
+  --accent-2:      #6A7A5A;
+  --accent-3:      #A08850;
+  --accent-4:      #5A6A7A;
+  --accent-1-text: #EEE4DE;
+  --accent-2-text: #E4EEE0;
+  --accent-3-text: #4E342E;
+  --accent-4-text: #DEE4EE;
+  --danger:        #7A4040;
+  --success:       #4A7A4A;
+  --text-secondary:#5E4E48;
+}

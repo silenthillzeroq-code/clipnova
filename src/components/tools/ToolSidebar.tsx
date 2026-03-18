@@ -2,10 +2,10 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Fingerprint, KeyRound, TextCursorInput, Calculator, Palette, ArrowLeftRight,
-  CalendarDays, Clock, Hash, AlignLeft, Type as TypeIcon, Globe2,
-  Languages, Braces, Search, Regex, Zap, ArrowDownUp, Wrench, FileText,
-} from 'lucide-react';
+  IconFingerprint, IconKey, IconTextInput, IconCalc, IconPalette, IconSwap,
+  IconCalendar, IconClock, IconHash, IconAlignLeft, IconType, IconGlobe2,
+  IconTranslate, IconBraces, IconSearch, IconRegex, IconZap, IconArrowUpDown, IconTools, IconNotes,
+} from '../common/BrutalIcons';
 import './ToolSidebar.css';
 
 export const TOOL_IDS = [
@@ -19,40 +19,40 @@ export type ToolId = (typeof TOOL_IDS)[number];
 
 interface ToolDef {
   id: ToolId;
-  icon: typeof Zap;
+  icon: typeof IconZap;
   category: 'generate' | 'convert' | 'dev' | 'text';
 }
 
 const TOOLS: ToolDef[] = [
   // ⚡ Generate
-  { id: 'uuid',      icon: Fingerprint,      category: 'generate' },
-  { id: 'password',  icon: KeyRound,          category: 'generate' },
-  { id: 'lorem',     icon: TextCursorInput,   category: 'generate' },
-  { id: 'date',      icon: CalendarDays,      category: 'generate' },
+  { id: 'uuid',      icon: IconFingerprint,      category: 'generate' },
+  { id: 'password',  icon: IconKey,          category: 'generate' },
+  { id: 'lorem',     icon: IconTextInput,   category: 'generate' },
+  { id: 'date',      icon: IconCalendar,      category: 'generate' },
   // 🔄 Convert
-  { id: 'units',      icon: ArrowLeftRight,   category: 'convert' },
-  { id: 'timestamp',  icon: Clock,            category: 'convert' },
-  { id: 'base64',     icon: ArrowDownUp,      category: 'convert' },
-  { id: 'url_encode', icon: Globe2,           category: 'convert' },
-  { id: 'translit',   icon: Languages,        category: 'convert' },
-  { id: 'case',       icon: TypeIcon,         category: 'convert' },
+  { id: 'units',      icon: IconSwap,   category: 'convert' },
+  { id: 'timestamp',  icon: IconClock,            category: 'convert' },
+  { id: 'base64',     icon: IconArrowUpDown,      category: 'convert' },
+  { id: 'url_encode', icon: IconGlobe2,           category: 'convert' },
+  { id: 'translit',   icon: IconTranslate,        category: 'convert' },
+  { id: 'case',       icon: IconType,         category: 'convert' },
   // 🔧 Dev
-  { id: 'calc',       icon: Calculator,       category: 'dev' },
-  { id: 'json_fmt',   icon: Braces,           category: 'dev' },
-  { id: 'hash',       icon: Hash,             category: 'dev' },
-  { id: 'regex_test', icon: Regex,            category: 'dev' },
+  { id: 'calc',       icon: IconCalc,       category: 'dev' },
+  { id: 'json_fmt',   icon: IconBraces,           category: 'dev' },
+  { id: 'hash',       icon: IconHash,             category: 'dev' },
+  { id: 'regex_test', icon: IconRegex,            category: 'dev' },
   // 📝 Text
-  { id: 'counter',    icon: AlignLeft,        category: 'text' },
-  { id: 'color',      icon: Palette,          category: 'text' },
-  { id: 'date_calc',  icon: CalendarDays,     category: 'text' },
+  { id: 'counter',    icon: IconAlignLeft,        category: 'text' },
+  { id: 'color',      icon: IconPalette,          category: 'text' },
+  { id: 'date_calc',  icon: IconCalendar,     category: 'text' },
 ];
 
 const CATEGORIES = [
-  { key: 'all',      label: 'ALL',      icon: Wrench },
-  { key: 'generate', label: '⚡',       icon: Zap },
-  { key: 'convert',  label: '🔄',       icon: ArrowDownUp },
-  { key: 'dev',      label: '🔧',       icon: Braces },
-  { key: 'text',     label: '📝',       icon: FileText },
+  { key: 'all',      label: 'ALL',      icon: IconTools },
+  { key: 'generate', label: '⚡',       icon: IconZap },
+  { key: 'convert',  label: '🔄',       icon: IconArrowUpDown },
+  { key: 'dev',      label: '🔧',       icon: IconBraces },
+  { key: 'text',     label: '📝',       icon: IconNotes },
 ] as const;
 
 interface ToolSidebarProps {
@@ -82,12 +82,12 @@ export function ToolSidebar({ activeTool, onSelectTool }: ToolSidebarProps) {
     <div className="cn-tool-sidebar">
       {/* Search */}
       <div className="cn-tool-sidebar__search">
-        <Search size={12} />
+        <IconSearch size={12} />
         <input
           className="cn-tool-sidebar__search-input"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
+          placeholder={`${t('actions.search')}...`}
         />
       </div>
 

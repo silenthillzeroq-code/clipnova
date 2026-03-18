@@ -5,6 +5,7 @@ mod ai;
 mod http_bridge;
 mod quick_paste_window;
 mod session_lock;
+pub mod ws_bridge;
 
 use database::Database;
 use std::sync::Arc;
@@ -23,14 +24,20 @@ pub fn run() {
                 Database::new(app_data).expect("Failed to initialize database")
             );
 
-            // Start clipboard monitor
-            clipboard::start_monitor(app.handle().clone(), db.clone());
+            // Start WebSocket bridge for real-time extension communication (before clipboard monitor)
+            let ws_state = ws_bridge::start_ws_bridge(db.clone(), app.handle().clone());
+
+            // Start clipboard monitor (with WS state for extension metadata correlation)
+            clipboard::start_monitor(app.handle().clone(), db.clone(), ws_state.clone());
 
             // Start session lock listener (clear on lock)
             session_lock::start_lock_listener(app.handle().clone(), db.clone());
 
             // Start HTTP bridge for Chrome extension
             http_bridge::start_bridge(db.clone(), app.handle().clone());
+
+            // Manage state for Tauri commands
+            app.manage(ws_state);
 
             // Make DB accessible via Tauri state
             app.manage(db);
@@ -251,6 +258,7 @@ pub fn run() {
             commands::get_clips,
             commands::get_clips_predictive,
             commands::search_clips,
+            commands::search_clips_highlighted,
             commands::delete_clip,
             commands::toggle_pin,
             commands::toggle_favorite,
@@ -363,6 +371,11 @@ pub fn run() {
             commands::update_expander,
             commands::delete_expander,
             commands::expand_trigger,
+            commands::list_auto_tag_rules,
+            commands::create_auto_tag_rule,
+            commands::delete_auto_tag_rule,
+            commands::get_extension_status,
+            commands::broadcast_theme_to_extension,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

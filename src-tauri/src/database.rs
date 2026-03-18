@@ -23,6 +23,11 @@ pub struct Clip {
     pub code_language: Option<String>,
     pub file_name: Option<String>,
     pub file_size: Option<String>,
+    pub favicon: Option<String>,
+    pub og_image: Option<String>,
+    pub og_description: Option<String>,
+    pub page_language: Option<String>,
+    pub via_extension: bool,
     pub tags: Vec<String>,
 }
 
@@ -77,6 +82,11 @@ impl Database {
                 code_language TEXT,
                 file_name TEXT,
                 file_size TEXT,
+                favicon TEXT,
+                og_image TEXT,
+                og_description TEXT,
+                page_language TEXT,
+                via_extension INTEGER DEFAULT 0,
                 tags TEXT DEFAULT '[]'
             );
 
@@ -269,6 +279,23 @@ impl Database {
         // Migration: add icon column to collections for existing DBs
         let _ = conn.execute("ALTER TABLE collections ADD COLUMN icon TEXT NOT NULL DEFAULT ''", []);
 
+        // Migration: add extension metadata columns to clips for existing DBs
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN favicon TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN og_image TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN og_description TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN page_language TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN via_extension INTEGER DEFAULT 0", []);
+
+        // Extension auto-tag rules
+        conn.execute_batch("
+            CREATE TABLE IF NOT EXISTS extension_auto_tag_rules (
+                id TEXT PRIMARY KEY,
+                domain_pattern TEXT NOT NULL,
+                tag TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+        ").map_err(|e| e.to_string())?;
+
         // Sync FTS index on startup (populate if empty)
         let fts_count: i64 = conn.query_row(
             "SELECT COUNT(*) FROM clips_fts", [], |row| row.get(0)
@@ -289,8 +316,16 @@ impl Database {
         })
     }
 
+    /// Standard column list for all clip SELECT queries.
+    /// MUST match the order in row_to_clip. 24 columns total.
+    const CLIP_COLUMNS: &'static str =
+        "id, content, content_type, content_hash, created_at, updated_at, \
+         pinned, favorited, privacy_flag, deleted, source_app, source_url, \
+         source_title, ai_category, ai_summary, code_language, file_name, \
+         file_size, favicon, og_image, og_description, page_language, via_extension, tags";
+
     fn row_to_clip(row: &rusqlite::Row<'_>) -> rusqlite::Result<Clip> {
-        let tags_str: String = row.get(18)?;
+        let tags_str: String = row.get(23)?;
         let tags: Vec<String> = serde_json::from_str(&tags_str).unwrap_or_default();
 
         Ok(Clip {
@@ -312,6 +347,11 @@ impl Database {
             code_language: row.get(15)?,
             file_name: row.get(16)?,
             file_size: row.get(17)?,
+            favicon: row.get(18)?,
+            og_image: row.get(19)?,
+            og_description: row.get(20)?,
+            page_language: row.get(21)?,
+            via_extension: row.get::<_, i32>(22)? != 0,
             tags,
         })
     }
@@ -324,8 +364,9 @@ impl Database {
             "INSERT OR IGNORE INTO clips
              (id, content, content_type, content_hash, created_at, updated_at, pinned,
               favorited, privacy_flag, deleted, source_app, source_url, source_title,
-              ai_category, ai_summary, code_language, file_name, file_size, tags)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+              ai_category, ai_summary, code_language, file_name, file_size,
+              favicon, og_image, og_description, page_language, via_extension, tags)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
             params![
                 clip.id, clip.content, clip.content_type, clip.content_hash,
                 clip.created_at, clip.updated_at,
@@ -334,6 +375,8 @@ impl Database {
                 clip.source_app, clip.source_url, clip.source_title,
                 clip.ai_category, clip.ai_summary,
                 clip.code_language, clip.file_name, clip.file_size,
+                clip.favicon, clip.og_image, clip.og_description, clip.page_language,
+                clip.via_extension as i32,
                 tags_json,
             ],
         ).map_err(|e| e.to_string())?;
@@ -351,18 +394,50 @@ impl Database {
         Ok(count > 0)
     }
 
+    /// Bump an existing clip to the top by updating its timestamps to NOW.
+    /// Returns the updated clip if found.
+    pub fn bump_clip_to_top(&self, hash: &str) -> Result<Option<Clip>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp_millis();
+
+        // Update timestamps of the most recent clip with this hash
+        let updated = conn.execute(
+            "UPDATE clips SET created_at = ?1, updated_at = ?1
+             WHERE id = (SELECT id FROM clips WHERE content_hash = ?2 AND deleted = 0
+                         ORDER BY created_at DESC LIMIT 1)",
+            params![now, hash],
+        ).map_err(|e| e.to_string())?;
+
+        if updated == 0 {
+            return Ok(None);
+        }
+
+        // Fetch the updated clip
+        let sql = format!(
+            "SELECT {} FROM clips WHERE content_hash = ?1 AND deleted = 0
+             ORDER BY created_at DESC LIMIT 1",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        match stmt.query_row(params![hash], Self::row_to_clip) {
+            Ok(clip) => Ok(Some(clip)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
     pub fn get_clips(&self, limit: i64, offset: i64, content_type: Option<String>) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let sql_filtered = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                         pinned, favorited, privacy_flag, deleted, source_app, source_url,
                         source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, tags
+                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
                  FROM clips WHERE deleted = 0 AND content_type = ?1
                  ORDER BY pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3";
         let sql_all = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                         pinned, favorited, privacy_flag, deleted, source_app, source_url,
                         source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, tags
+                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
                  FROM clips WHERE deleted = 0
                  ORDER BY pinned DESC, created_at DESC LIMIT ?1 OFFSET ?2";
 
@@ -392,7 +467,8 @@ impl Database {
                 "SELECT c.id, c.content, c.content_type, c.content_hash, c.created_at, c.updated_at,
                         c.pinned, c.favorited, c.privacy_flag, c.deleted, c.source_app, c.source_url,
                         c.source_title, c.ai_category, c.ai_summary, c.code_language, c.file_name,
-                        c.file_size, c.tags
+                        c.file_size, c.favicon, c.og_image, c.og_description, c.page_language,
+                        c.via_extension, c.tags
                  FROM clips c
                  INNER JOIN clips_fts fts ON c.rowid = fts.rowid
                  WHERE clips_fts MATCH ?1 AND c.deleted = 0
@@ -415,7 +491,7 @@ impl Database {
             "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE deleted = 0
              AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
                   OR source_title LIKE ?1 OR ai_category LIKE ?1)
@@ -425,6 +501,81 @@ impl Database {
             .map_err(|e| e.to_string())?;
         let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
         Ok(clips)
+    }
+
+    /// Search with highlighted snippets via FTS5 snippet().
+    /// Returns (Clip, highlighted_content_snippet) tuples.
+    pub fn search_clips_highlighted(&self, query: &str, limit: i64) -> Result<Vec<(Clip, Option<String>)>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+
+        if query.len() >= 2 {
+            let fts_query = format!("\"{}\"*", query.replace('"', ""));
+            let mut stmt = conn.prepare(
+                "SELECT c.id, c.content, c.content_type, c.content_hash, c.created_at, c.updated_at,
+                        c.pinned, c.favorited, c.privacy_flag, c.deleted, c.source_app, c.source_url,
+                        c.source_title, c.ai_category, c.ai_summary, c.code_language, c.file_name,
+                        c.file_size, c.favicon, c.og_image, c.og_description, c.page_language,
+                        c.via_extension, c.tags,
+                        snippet(clips_fts, 0, '<mark>', '</mark>', '…', 48) as snip
+                 FROM clips c
+                 INNER JOIN clips_fts fts ON c.rowid = fts.rowid
+                 WHERE clips_fts MATCH ?1 AND c.deleted = 0
+                 ORDER BY fts.rank
+                 LIMIT ?2"
+            ).map_err(|e| e.to_string())?;
+
+            let rows = stmt.query_map(params![fts_query, limit], |row| {
+                let clip = Self::row_to_clip(row)?;
+                let snippet: Option<String> = row.get(24).ok();
+                Ok((clip, snippet))
+            }).map_err(|e| e.to_string())?;
+
+            let results: Vec<(Clip, Option<String>)> = rows.filter_map(|r| r.ok()).collect();
+            if !results.is_empty() {
+                return Ok(results);
+            }
+        }
+
+        // LIKE fallback — manually add <mark> tags around matches
+        let search = format!("%{}%", query);
+        let mut stmt = conn.prepare(
+            "SELECT id, content, content_type, content_hash, created_at, updated_at,
+                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
+                    source_title, ai_category, ai_summary, code_language, file_name,
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
+             FROM clips WHERE deleted = 0
+             AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
+                  OR source_title LIKE ?1 OR ai_category LIKE ?1)
+             ORDER BY created_at DESC LIMIT ?2"
+        ).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map(params![search, limit], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+        let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
+
+        // Generate simple highlight for LIKE results
+        let query_lower = query.to_lowercase();
+        let results = clips.into_iter().map(|clip| {
+            let content_lower = clip.content.to_lowercase();
+            let snippet = if let Some(pos) = content_lower.find(&query_lower) {
+                let start = pos.saturating_sub(40);
+                let end = (pos + query.len() + 40).min(clip.content.len());
+                let raw = &clip.content[start..end];
+                // Wrap matched part with <mark> tags
+                let raw_lower = raw.to_lowercase();
+                if let Some(match_pos) = raw_lower.find(&query_lower) {
+                    let before = &raw[..match_pos];
+                    let matched = &raw[match_pos..match_pos + query.len()];
+                    let after = &raw[match_pos + query.len()..];
+                    Some(format!("{}…<mark>{}</mark>{}…", before, matched, after))
+                } else {
+                    Some(format!("…{}…", raw))
+                }
+            } else {
+                None
+            };
+            (clip, snippet)
+        }).collect();
+        Ok(results)
     }
 
     pub fn delete_clip(&self, id: &str) -> Result<(), String> {
@@ -446,7 +597,7 @@ impl Database {
             "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE id = ?1",
             params![id],
             Self::row_to_clip,
@@ -464,7 +615,7 @@ impl Database {
             "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE id = ?1",
             params![id],
             Self::row_to_clip,
@@ -482,7 +633,7 @@ impl Database {
             "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE id = ?1",
             params![id],
             Self::row_to_clip,
@@ -501,7 +652,7 @@ impl Database {
             "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE id = ?1",
             params![id],
             Self::row_to_clip,
@@ -574,50 +725,27 @@ impl Database {
         Ok(affected)
     }
 
-    /// Find duplicate clips (same content_hash, multiple entries)
     pub fn find_duplicates(&self) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT c.* FROM clips c
+        // Qualify all column names with 'c.' to avoid ambiguity with the subquery
+        let qualified_columns = Self::CLIP_COLUMNS
+            .split(", ")
+            .map(|col| format!("c.{}", col.trim()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT {} FROM clips c
              INNER JOIN (
                  SELECT content_hash FROM clips
                  WHERE deleted = 0
                  GROUP BY content_hash HAVING COUNT(*) > 1
              ) d ON c.content_hash = d.content_hash
              WHERE c.deleted = 0
-             ORDER BY c.content_hash, c.created_at DESC"
-        ).map_err(|e| e.to_string())?;
-
-        let clips = stmt.query_map([], |row| {
-            let tags_str: String = row.get(17).unwrap_or_default();
-            let tags: Vec<String> = if tags_str.is_empty() {
-                vec![]
-            } else {
-                tags_str.split(',').map(|s| s.to_string()).collect()
-            };
-            Ok(Clip {
-                id: row.get(0)?,
-                content: row.get(1)?,
-                content_type: row.get(2)?,
-                content_hash: row.get(3)?,
-                created_at: row.get(4)?,
-                updated_at: row.get(5)?,
-                pinned: row.get(6)?,
-                favorited: row.get(7)?,
-                privacy_flag: row.get(8)?,
-                deleted: row.get(9)?,
-                source_app: row.get(10)?,
-                source_url: row.get(11)?,
-                source_title: row.get(12)?,
-                ai_category: row.get(13)?,
-                ai_summary: row.get(14)?,
-                code_language: row.get(15)?,
-                file_name: row.get(16)?,
-                file_size: row.get(18)?,
-                tags,
-            })
-        }).map_err(|e| e.to_string())?;
-
+             ORDER BY c.content_hash, c.created_at DESC",
+            qualified_columns
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let clips = stmt.query_map([], Self::row_to_clip).map_err(|e| e.to_string())?;
         clips.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
     }
 
@@ -715,80 +843,26 @@ impl Database {
                     cl.created_at, cl.updated_at, cl.pinned, cl.favorited,
                     cl.privacy_flag, cl.deleted, cl.source_app, cl.source_url,
                     cl.source_title, cl.ai_category, cl.ai_summary,
-                    cl.code_language, cl.file_name, cl.file_size, cl.tags
+                    cl.code_language, cl.file_name, cl.file_size,
+                    cl.favicon, cl.og_image, cl.og_description, cl.page_language,
+                    cl.via_extension, cl.tags
              FROM clips cl
              INNER JOIN collection_clips cc ON cc.clip_id = cl.id
              WHERE cc.collection_id = ?1 AND cl.deleted = 0
              ORDER BY cc.added_at DESC"
         ).map_err(|e| e.to_string())?;
-
-        let rows = stmt.query_map([collection_id], |row| {
-            let tags_json: String = row.get(18)?;
-            let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
-
-            Ok(Clip {
-                id: row.get(0)?,
-                content: row.get(1)?,
-                content_type: row.get(2)?,
-                content_hash: row.get(3)?,
-                created_at: row.get(4)?,
-                updated_at: row.get(5)?,
-                pinned: row.get(6)?,
-                favorited: row.get(7)?,
-                privacy_flag: row.get(8)?,
-                deleted: row.get(9)?,
-                source_app: row.get(10)?,
-                source_url: row.get(11)?,
-                source_title: row.get(12)?,
-                ai_category: row.get(13)?,
-                ai_summary: row.get(14)?,
-                code_language: row.get(15)?,
-                file_name: row.get(16)?,
-                file_size: row.get(17)?,
-                tags,
-            })
-        }).map_err(|e| e.to_string())?;
-
+        let rows = stmt.query_map([collection_id], Self::row_to_clip).map_err(|e| e.to_string())?;
         rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
     }
 
-    /// Get a single clip by ID
     pub fn get_clip_by_id(&self, clip_id: &str) -> Result<Clip, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT id, content, content_type, content_hash,
-                    created_at, updated_at, pinned, favorited,
-                    privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary,
-                    code_language, file_name, file_size, tags
-             FROM clips WHERE id = ?1"
-        ).map_err(|e| e.to_string())?;
-
-        stmt.query_row([clip_id], |row| {
-            let tags_json: String = row.get(18)?;
-            let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
-            Ok(Clip {
-                id: row.get(0)?,
-                content: row.get(1)?,
-                content_type: row.get(2)?,
-                content_hash: row.get(3)?,
-                created_at: row.get(4)?,
-                updated_at: row.get(5)?,
-                pinned: row.get(6)?,
-                favorited: row.get(7)?,
-                privacy_flag: row.get(8)?,
-                deleted: row.get(9)?,
-                source_app: row.get(10)?,
-                source_url: row.get(11)?,
-                source_title: row.get(12)?,
-                ai_category: row.get(13)?,
-                ai_summary: row.get(14)?,
-                code_language: row.get(15)?,
-                file_name: row.get(16)?,
-                file_size: row.get(17)?,
-                tags,
-            })
-        }).map_err(|e| format!("Clip not found: {}", e))
+        let sql = format!(
+            "SELECT {} FROM clips WHERE id = ?1",
+            Self::CLIP_COLUMNS
+        );
+        conn.query_row(&sql, [clip_id], Self::row_to_clip)
+            .map_err(|e| format!("Clip not found: {}", e))
     }
 
     /// Update AI-generated metadata for a clip
@@ -808,13 +882,89 @@ impl Database {
         Ok(())
     }
 
-    /// Update source URL for a clip (used by browser extension bridge)
-    pub fn update_source_url(&self, clip_id: &str, url: &str, title: Option<&str>, _favicon: Option<&str>) -> Result<(), String> {
+    /// Update source URL and extension metadata for a clip (used by browser extension bridge)
+    pub fn update_source_url(&self, clip_id: &str, url: &str, title: Option<&str>, favicon: Option<&str>) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "UPDATE clips SET source_url = ?1, source_title = COALESCE(?2, source_title), updated_at = ?3 WHERE id = ?4",
-            rusqlite::params![url, title, chrono::Utc::now().timestamp_millis(), clip_id],
+            "UPDATE clips SET source_url = ?1, source_title = COALESCE(?2, source_title),
+             favicon = COALESCE(?3, favicon), updated_at = ?4 WHERE id = ?5",
+            rusqlite::params![url, title, favicon, chrono::Utc::now().timestamp_millis(), clip_id],
         ).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Update full source metadata from extension (favicon, og_image, og_description, page_language)
+    pub fn update_source_metadata(
+        &self,
+        clip_id: &str,
+        url: Option<&str>,
+        title: Option<&str>,
+        favicon: Option<&str>,
+        og_image: Option<&str>,
+        og_description: Option<&str>,
+        page_language: Option<&str>,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE clips SET
+             source_url = COALESCE(?1, source_url),
+             source_title = COALESCE(?2, source_title),
+             favicon = COALESCE(?3, favicon),
+             og_image = COALESCE(?4, og_image),
+             og_description = COALESCE(?5, og_description),
+             page_language = COALESCE(?6, page_language),
+             via_extension = 1,
+             updated_at = ?7
+             WHERE id = ?8",
+            rusqlite::params![url, title, favicon, og_image, og_description, page_language, chrono::Utc::now().timestamp_millis(), clip_id],
+        ).map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Count clips from a specific domain
+    pub fn count_clips_by_domain(&self, domain: &str) -> Result<i64, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let pattern = format!("%{}%", domain);
+        conn.query_row(
+            "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND source_url LIKE ?1",
+            [&pattern],
+            |row| row.get(0),
+        ).map_err(|e| e.to_string())
+    }
+
+    // ──── Extension Auto-Tag Rules ────
+
+    pub fn list_auto_tag_rules(&self) -> Result<Vec<serde_json::Value>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(
+            "SELECT id, domain_pattern, tag, created_at FROM extension_auto_tag_rules ORDER BY created_at DESC"
+        ).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([], |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, String>(0)?,
+                "domain_pattern": row.get::<_, String>(1)?,
+                "tag": row.get::<_, String>(2)?,
+                "created_at": row.get::<_, i64>(3)?,
+            }))
+        }).map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
+
+    pub fn create_auto_tag_rule(&self, domain_pattern: &str, tag: &str) -> Result<String, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().timestamp_millis();
+        conn.execute(
+            "INSERT INTO extension_auto_tag_rules (id, domain_pattern, tag, created_at) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![id, domain_pattern, tag, now],
+        ).map_err(|e| e.to_string())?;
+        Ok(id)
+    }
+
+    pub fn delete_auto_tag_rule(&self, id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM extension_auto_tag_rules WHERE id = ?1", [id])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -845,7 +995,7 @@ impl Database {
         let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE deleted = 0 AND content_hash = ?1 AND created_at > ?2
              ORDER BY created_at DESC LIMIT 1";
         let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
@@ -876,7 +1026,7 @@ impl Database {
         let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE deleted = 0 AND content_type != 'image' AND content LIKE ?1 ESCAPE '\\' AND created_at > ?2
              ORDER BY created_at DESC LIMIT 1";
         let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
@@ -898,7 +1048,7 @@ impl Database {
         let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1 AND (
                 LOWER(source_app) IN ('chrome.exe', 'firefox.exe', 'msedge.exe', 'opera.exe', 'brave.exe', 'vivaldi.exe', 'browser.exe', 'waterfox.exe', 'yandex.exe')
                 OR LOWER(source_app) LIKE '%chrome%'
@@ -922,7 +1072,7 @@ impl Database {
         let fallback_sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
                     pinned, favorited, privacy_flag, deleted, source_app, source_url,
                     source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, tags
+                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
              FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1
              ORDER BY created_at DESC LIMIT 1";
         let mut stmt2 = conn.prepare(fallback_sql).map_err(|e| e.to_string())?;
@@ -1016,44 +1166,15 @@ impl Database {
     /// Get all clips for a specific date (YYYY-MM-DD)
     pub fn get_clips_for_date(&self, date: &str) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT id, content, content_type, content_hash,
-                    created_at, updated_at, pinned, favorited,
-                    privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary,
-                    code_language, file_name, file_size, tags
-             FROM clips
+        let sql = format!(
+            "SELECT {} FROM clips
              WHERE deleted = 0
              AND date(created_at / 1000, 'unixepoch') = ?1
-             ORDER BY created_at DESC"
-        ).map_err(|e| e.to_string())?;
-
-        let rows = stmt.query_map([date], |row| {
-            let tags_json: String = row.get(18)?;
-            let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
-            Ok(Clip {
-                id: row.get(0)?,
-                content: row.get(1)?,
-                content_type: row.get(2)?,
-                content_hash: row.get(3)?,
-                created_at: row.get(4)?,
-                updated_at: row.get(5)?,
-                pinned: row.get(6)?,
-                favorited: row.get(7)?,
-                privacy_flag: row.get(8)?,
-                deleted: row.get(9)?,
-                source_app: row.get(10)?,
-                source_url: row.get(11)?,
-                source_title: row.get(12)?,
-                ai_category: row.get(13)?,
-                ai_summary: row.get(14)?,
-                code_language: row.get(15)?,
-                file_name: row.get(16)?,
-                file_size: row.get(17)?,
-                tags,
-            })
-        }).map_err(|e| e.to_string())?;
-
+             ORDER BY created_at DESC",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt.query_map([date], Self::row_to_clip).map_err(|e| e.to_string())?;
         rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
     }
 
@@ -1151,7 +1272,7 @@ impl Database {
                 "SELECT id, content, content_type, content_hash, created_at, updated_at,
                         pinned, favorited, privacy_flag, deleted, source_app, source_url,
                         source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, tags
+                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
                  FROM clips WHERE id = ?1"
             ).map_err(|e| e.to_string())?;
             let clip = clip_stmt.query_row(rusqlite::params![clip_id], Self::row_to_clip);
@@ -1846,6 +1967,11 @@ mod tests {
             code_language: None,
             file_name: None,
             file_size: None,
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            via_extension: false,
             tags: vec![],
         }
     }

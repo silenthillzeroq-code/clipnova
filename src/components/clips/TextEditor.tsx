@@ -1,8 +1,9 @@
 // TextEditor.tsx — Plain text editor with FORMAT + SPELL tools
 import { useRef, useCallback, useState } from 'react';
 import {
-  Sparkles, Undo2, Redo2, SpellCheck, Wand2,
-} from 'lucide-react';
+  IconSparkles, IconUndo, IconRedo, IconSpellCheck, IconWand,
+} from '../common/BrutalIcons';
+import { useTranslation } from 'react-i18next';
 import { checkText, fixAll, detectLang, type SpellError, type SpellLang } from '../../lib/spellcheck';
 import './TextEditor.css';
 
@@ -26,6 +27,7 @@ function autoFormat(text: string): string {
 }
 
 export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
+  const { t } = useTranslation();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [history, setHistory] = useState<string[]>([value]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -115,18 +117,18 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
   return (
     <div className="cn-text-editor">
       <div className="cn-text-editor__toolbar">
-        <button className="cn-text-editor__tool-btn" onClick={handleUndo} title="Undo (Ctrl+Z)">
-          <Undo2 size={14} />
+        <button className="cn-text-editor__tool-btn" onClick={handleUndo} title={t('tooltips.undo')}>
+          <IconUndo size={14} />
         </button>
-        <button className="cn-text-editor__tool-btn" onClick={handleRedo} title="Redo (Ctrl+Shift+Z)">
-          <Redo2 size={14} />
+        <button className="cn-text-editor__tool-btn" onClick={handleRedo} title={t('tooltips.redo')}>
+          <IconRedo size={14} />
         </button>
 
         <span className="cn-text-editor__divider" />
 
-        <button className="cn-text-editor__tool-btn cn-text-editor__tool-btn--format" onClick={handleAutoFormat} title="Auto-format text">
-          <Sparkles size={14} />
-          <span>FORMAT</span>
+        <button className="cn-text-editor__tool-btn cn-text-editor__tool-btn--format" onClick={handleAutoFormat} title={t('tooltips.auto_format')}>
+          <IconSparkles size={14} />
+          <span>{t("actions.format", "FORMAT")}</span>
         </button>
 
         <span className="cn-text-editor__divider" />
@@ -135,9 +137,9 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
           className={`cn-text-editor__tool-btn${spellErrors.length > 0 ? ' cn-text-editor__tool-btn--has-errors' : ''}`}
           onClick={handleSpellCheck}
           disabled={isChecking}
-          title="Spell Check"
+          title={t('tooltips.spell_check')}
         >
-          <SpellCheck size={14} />
+          <IconSpellCheck size={14} />
           <span>{isChecking ? '...' : 'SPELL'}</span>
           {spellErrors.length > 0 && (
             <span className="cn-text-editor__error-badge">{spellErrors.length}</span>
@@ -149,9 +151,9 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
             className="cn-text-editor__tool-btn cn-text-editor__tool-btn--fix"
             onClick={handleFixAll}
             disabled={isFixing}
-            title="Fix all spelling errors"
+            title={t('tooltips.fix_spelling')}
           >
-            <Wand2 size={14} />
+            <IconWand size={14} />
             <span>{isFixing ? '...' : 'FIX ALL'}</span>
           </button>
         )}

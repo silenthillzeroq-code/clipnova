@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useCallback } from 'react';
 import { ToolSidebar } from './ToolSidebar';
 import type { ToolId } from './ToolSidebar';
@@ -5,6 +6,7 @@ import { ToolRunner } from './ToolRunner';
 import './ToolsView.css';
 
 export function ToolsView() {
+  const { t } = useTranslation();
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
   const [history, setHistory] = useState<{ tool: string; value: string; time: number }[]>([]);
 
@@ -29,7 +31,7 @@ export function ToolsView() {
       {/* History strip */}
       {history.length > 0 && (
         <div className="cn-tools-view__history">
-          <span className="cn-tools-view__history-label">HISTORY</span>
+          <span className="cn-tools-view__history-label">{t('tools.history', 'HISTORY')}</span>
           <div className="cn-tools-view__history-items">
             {history.map((h, i) => (
               <button

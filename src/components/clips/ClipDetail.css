@@ -226,6 +226,84 @@
     padding: 1px 6px;
   }
 
+  /* ── Web Source Header (favicon + hostname in popup) ── */
+
+  .cn-detail__web-source-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cn-detail__web-source-header--clickable {
+    cursor: pointer;
+  }
+
+  .cn-detail__web-source-header--clickable:hover .cn-detail__web-hostname {
+    color: var(--accent-1);
+    text-decoration: underline;
+  }
+
+  .cn-detail__web-favicon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+
+  .cn-detail__web-favicon-icon {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+
+  .cn-detail__web-hostname {
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-detail__via-ext-badge {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 4px;
+    background: var(--accent-3, #9c27b0);
+    color: var(--accent-1-text);
+    letter-spacing: 0.06em;
+    flex-shrink: 0;
+  }
+
+  .cn-detail__source-value--link {
+    cursor: pointer;
+    word-break: break-all;
+  }
+
+  .cn-detail__source-value--link:hover {
+    color: var(--accent-1);
+    text-decoration: underline;
+  }
+
+  /* ── OG Image Preview ── */
+
+  .cn-detail__og-preview {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  .cn-detail__og-image {
+    width: 100%;
+    max-height: 120px;
+    object-fit: cover;
+    display: block;
+  }
+
   /* ── EDITOR AREA (fills remaining space) ── */
   .cn-detail__editor-area {
     flex: 1;
@@ -387,5 +465,85 @@
     color: var(--text-muted);
     font-family: var(--font-data);
     font-size: var(--fs-body);
+  }
+
+  /* ── Related Clips Popup ── */
+
+  .cn-detail__popup--related {
+    min-width: 280px;
+    max-width: 400px;
+    right: 0;
+    left: auto;
+  }
+
+  .cn-detail__related-loading,
+  .cn-detail__related-empty {
+    padding: 12px 6px;
+    text-align: center;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-detail__related-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  .cn-detail__related-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    transition: background var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-detail__related-item:hover {
+    background: var(--accent-1);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-detail__related-item:hover .cn-detail__related-content {
+    color: var(--accent-1-text);
+  }
+
+  .cn-detail__related-item:hover .cn-detail__related-badge {
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-detail__related-badge {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border: 1.5px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .cn-detail__related-content {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-main);
+    line-height: 1.4;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 }

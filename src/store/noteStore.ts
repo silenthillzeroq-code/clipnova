@@ -10,6 +10,9 @@ interface NoteStore {
   searchQuery: string;
   folderFilter: string | null;
 
+  /** Callback registered by NoteEditor — inserts a clip into the active TipTap editor */
+  editorInsertClip: ((clip: { id: string; content: string; content_type: string }) => Promise<void>) | null;
+
   loadNotes: (folder?: string) => Promise<void>;
   createNote: (title: string, folder?: string) => Promise<void>;
   selectNote: (id: string) => Promise<void>;
@@ -22,6 +25,8 @@ interface NoteStore {
   setSearchQuery: (q: string) => void;
   setFolderFilter: (folder: string | null) => void;
   deselectNote: () => void;
+  registerEditorInsert: (fn: (clip: { id: string; content: string; content_type: string }) => Promise<void>) => void;
+  unregisterEditorInsert: () => void;
 }
 
 /** Remove any null/undefined entries from notes array */
@@ -36,6 +41,7 @@ export const useNoteStore = create<NoteStore>((set) => ({
   isLoading: false,
   searchQuery: '',
   folderFilter: null,
+  editorInsertClip: null,
 
   loadNotes: async (folder) => {
     set({ isLoading: true });
@@ -164,4 +170,7 @@ export const useNoteStore = create<NoteStore>((set) => ({
   setFolderFilter: (folder) => set({ folderFilter: folder }),
 
   deselectNote: () => set({ activeNote: null, versions: [] }),
+
+  registerEditorInsert: (fn) => set({ editorInsertClip: fn }),
+  unregisterEditorInsert: () => set({ editorInsertClip: null }),
 }));

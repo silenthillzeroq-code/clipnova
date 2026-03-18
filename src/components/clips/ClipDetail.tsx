@@ -2,9 +2,9 @@ import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Copy, Bot, Link2, Pin, Star, Trash2, Save, Eye,
-  Info, Brain, Zap, X,
-} from 'lucide-react';
+  IconCopy, IconBot, IconLink, IconPin, IconStar, IconDelete, IconSave, IconEye,
+  IconInfo, IconBrain, IconZap, IconClose, IconGlobe,
+} from '../common/BrutalIcons';
 import type { Clip } from '../../lib/types';
 import { useClipStore } from '../../store/clipStore';
 import { ImageEditor } from './ImageEditor';
@@ -43,8 +43,12 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   // — Popups
   const [showSource, setShowSource] = useState(false);
   const [showAiMeta, setShowAiMeta] = useState(false);
+  const [showRelated, setShowRelated] = useState(false);
+  const [relatedClips, setRelatedClips] = useState<Clip[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
   const sourceRef = useRef<HTMLDivElement>(null);
   const aiMetaRef = useRef<HTMLDivElement>(null);
+  const relatedRef = useRef<HTMLDivElement>(null);
 
   // — Visual presets
   const [paperBg, setPaperBg] = useState<PaperBg>('plain');
@@ -100,14 +104,15 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
   // Close popups on outside click
   useEffect(() => {
-    if (!showSource && !showAiMeta) return;
+    if (!showSource && !showAiMeta && !showRelated) return;
     const handler = (e: MouseEvent) => {
       if (showSource && sourceRef.current && !sourceRef.current.contains(e.target as Node)) setShowSource(false);
       if (showAiMeta && aiMetaRef.current && !aiMetaRef.current.contains(e.target as Node)) setShowAiMeta(false);
+      if (showRelated && relatedRef.current && !relatedRef.current.contains(e.target as Node)) setShowRelated(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [showSource, showAiMeta]);
+  }, [showSource, showAiMeta, showRelated]);
 
   const shortId = useMemo(() => {
     if (!clip) return '';
@@ -165,6 +170,30 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     } catch (e) { console.error('[ClipDetail] OCR:', e); }
   }, [clip]);
 
+  const handleToggleRelated = useCallback(async () => {
+    if (!clip) return;
+    if (showRelated) { setShowRelated(false); return; }
+    setShowRelated(true);
+    setShowSource(false);
+    setShowAiMeta(false);
+    setRelatedLoading(true);
+    try {
+      const results = await invoke<Clip[]>('find_related_clips', { clipId: clip.id });
+      setRelatedClips(results);
+    } catch (e) {
+      console.error('[ClipDetail] find_related_clips:', e);
+      setRelatedClips([]);
+    }
+    setRelatedLoading(false);
+  }, [clip, showRelated]);
+
+  const handleSelectRelated = useCallback(async (relatedClip: Clip) => {
+    try {
+      await navigator.clipboard.writeText(relatedClip.content);
+    } catch { /* fallback */ }
+    setShowRelated(false);
+  }, []);
+
   const hasAiMeta = clip && (clip.ai_category || clip.ai_summary || clip.tags.length > 0);
 
   // Empty state
@@ -206,33 +235,101 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             <button
               className={`cn-detail__info-btn${showSource ? ' cn-detail__info-btn--active' : ''}`}
               onClick={() => { setShowSource(!showSource); setShowAiMeta(false); }}
-              title="Source info"
+              title={t('tooltips.source_info')}
             >
-              <Info size={13} />
-              <span>SRC</span>
+              <IconInfo size={13} />
+              <span>{t('labels.src', 'SRC')}</span>
             </button>
             {showSource && (
               <div className="cn-detail__popup">
                 <div className="cn-detail__popup-header">
-                  <span>SOURCE</span>
-                  <button className="cn-detail__popup-close" onClick={() => setShowSource(false)}><X size={12} /></button>
+                  <span>{t('labels.source', 'SOURCE')}</span>
+                  <button className="cn-detail__popup-close" onClick={() => setShowSource(false)}><IconClose size={12} /></button>
                 </div>
+
+                {/* Web source with favicon */}
+                {clip.source_url && (
+                  <div
+                    className="cn-detail__web-source-header cn-detail__web-source-header--clickable"
+                    onClick={() => {
+                      const url = clip.source_url || (clip.content_type === 'link' ? clip.content.trim() : '');
+                      if (!url) return;
+                      const shortUrl = url.length > 60 ? url.slice(0, 57) + '...' : url;
+                      if (window.confirm(`Open in browser?\n\n${shortUrl}`)) {
+                        invoke('plugin:shell|open', { path: url }).catch(() => window.open(url, '_blank'));
+                      }
+                    }}
+                    title={clip.source_url || ''}
+                  >
+                    {clip.favicon ? (
+                      <img
+                        src={clip.favicon}
+                        alt=""
+                        className="cn-detail__web-favicon"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    ) : (
+                      <IconGlobe size={12} className="cn-detail__web-favicon-icon" />
+                    )}
+                    <span className="cn-detail__web-hostname">
+                      {(() => { try { return new URL(clip.source_url!).hostname.replace(/^www\./, ''); } catch { return clip.source_url; } })()}
+                    </span>
+                    {clip.via_extension && (
+                      <span className="cn-detail__via-ext-badge">{t("labels.ext", "EXT")}</span>
+                    )}
+                  </div>
+                )}
+
                 {clip.source_app && (
                   <div className="cn-detail__source-row">
-                    <span className="cn-detail__source-label">APP:</span>
+                    <span className="cn-detail__source-label">{t('labels.app', 'APP:')}</span>
                     <span className="cn-detail__source-value">{clip.source_app}</span>
                   </div>
                 )}
                 {clip.source_url && (
                   <div className="cn-detail__source-row">
-                    <span className="cn-detail__source-label">URL:</span>
-                    <span className="cn-detail__source-value">{clip.source_url}</span>
+                    <span className="cn-detail__source-label">{t('labels.url', 'URL:')}</span>
+                    <span
+                      className="cn-detail__source-value cn-detail__source-value--link"
+                      onClick={() => {
+                        const url = clip.source_url!;
+                        const shortUrl = url.length > 60 ? url.slice(0, 57) + '...' : url;
+                        if (window.confirm(`${t('actions.open_in_browser', 'Open in browser?')}\n\n${shortUrl}`)) {
+                          invoke('plugin:shell|open', { path: url }).catch(() => window.open(url, '_blank'));
+                        }
+                      }}
+                      title={clip.source_url}
+                    >{clip.source_url}</span>
+                  </div>
+                )}
+                {clip.og_description && (
+                  <div className="cn-detail__source-row">
+                    <span className="cn-detail__source-label">{t('labels.desc', 'DESC:')}</span>
+                    <span className="cn-detail__source-value">{clip.og_description}</span>
+                  </div>
+                )}
+                {clip.page_language && (
+                  <div className="cn-detail__source-row">
+                    <span className="cn-detail__source-label">{t('labels.lang', 'LANG:')}</span>
+                    <span className="cn-detail__source-value">{clip.page_language.toUpperCase()}</span>
                   </div>
                 )}
                 <div className="cn-detail__source-row">
-                  <span className="cn-detail__source-label">TIME:</span>
+                  <span className="cn-detail__source-label">{t('labels.time', 'TIME:')}</span>
                   <span className="cn-detail__source-value">{timeStr}</span>
                 </div>
+
+                {/* OG image preview */}
+                {clip.og_image && (
+                  <div className="cn-detail__og-preview">
+                    <img
+                      src={clip.og_image}
+                      alt=""
+                      className="cn-detail__og-image"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -243,26 +340,26 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               <button
                 className={`cn-detail__info-btn${showAiMeta ? ' cn-detail__info-btn--active' : ''}`}
                 onClick={() => { setShowAiMeta(!showAiMeta); setShowSource(false); }}
-                title="AI meta"
+                title={t('tooltips.ai_meta')}
               >
-                <Brain size={13} />
-                <span>AI</span>
+                <IconBrain size={13} />
+                <span>{t('labels.ai', 'AI')}</span>
               </button>
               {showAiMeta && (
                 <div className="cn-detail__popup">
                   <div className="cn-detail__popup-header">
-                    <span>AI META</span>
-                    <button className="cn-detail__popup-close" onClick={() => setShowAiMeta(false)}><X size={12} /></button>
+                    <span>{t('labels.ai_meta', 'AI META')}</span>
+                    <button className="cn-detail__popup-close" onClick={() => setShowAiMeta(false)}><IconClose size={12} /></button>
                   </div>
                   {clip.ai_category && (
                     <div className="cn-detail__source-row">
-                      <span className="cn-detail__source-label">CATEGORY:</span>
+                      <span className="cn-detail__source-label">{t('labels.category', 'CATEGORY:')}</span>
                       <span className="cn-detail__source-value">{clip.ai_category}</span>
                     </div>
                   )}
                   {clip.ai_summary && (
                     <div className="cn-detail__source-row">
-                      <span className="cn-detail__source-label">SUMMARY:</span>
+                      <span className="cn-detail__source-label">{t('labels.summary', 'SUMMARY:')}</span>
                       <span className="cn-detail__source-value">{clip.ai_summary}</span>
                     </div>
                   )}
@@ -282,40 +379,78 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         {/* Action buttons (was ACTIONS section) */}
         <div className="cn-detail__header-right">
           {isDirty && (
-            <button className="cn-detail__save-btn" onClick={saveContent} title="Save (Ctrl+S)">
-              <Save size={14} />
+            <button className="cn-detail__save-btn" onClick={saveContent} title={t('tooltips.save_ctrl_s')}>
+              <IconSave size={14} />
             </button>
           )}
           <button className="cn-detail__hdr-btn" onClick={handleCopy} title={t('actions.copy')}>
-            <Copy size={14} />
+            <IconCopy size={14} />
           </button>
           {clip.content_type === 'image' && (
-            <button className="cn-detail__hdr-btn" onClick={handleOcr} title="OCR">
-              <Eye size={14} />
+            <button className="cn-detail__hdr-btn" onClick={handleOcr} title={t('tooltips.ocr')}>
+              <IconEye size={14} />
             </button>
           )}
-          <button className="cn-detail__hdr-btn" title="AI"><Bot size={14} /></button>
-          <button className="cn-detail__hdr-btn" title="Related"><Link2 size={14} /></button>
+          <button className="cn-detail__hdr-btn" title={t('tooltips.ai')}><IconBot size={14} /></button>
+
+          {/* Related clips button + popup */}
+          <div ref={relatedRef} className="cn-detail__popup-anchor">
+            <button
+              className={`cn-detail__hdr-btn${showRelated ? ' cn-detail__hdr-btn--active' : ''}`}
+              onClick={handleToggleRelated}
+              title={t('tooltips.related')}
+            >
+              <IconLink size={14} />
+            </button>
+            {showRelated && (
+              <div className="cn-detail__popup cn-detail__popup--related">
+                <div className="cn-detail__popup-header">
+                  <span>{t('labels.related', 'RELATED')}</span>
+                  <button className="cn-detail__popup-close" onClick={() => setShowRelated(false)}><IconClose size={12} /></button>
+                </div>
+                {relatedLoading ? (
+                  <div className="cn-detail__related-loading">{t('status.loading', 'LOADING...')}</div>
+                ) : relatedClips.length === 0 ? (
+                  <div className="cn-detail__related-empty">{t('labels.no_related', 'NO RELATED CLIPS')}</div>
+                ) : (
+                  <div className="cn-detail__related-list">
+                    {relatedClips.map((rc) => (
+                      <button
+                        key={rc.id}
+                        className="cn-detail__related-item"
+                        onClick={() => handleSelectRelated(rc)}
+                      >
+                        <span className="cn-detail__related-badge">
+                          {rc.content_type === 'text' ? 'TXT' : rc.content_type === 'code' ? 'CODE' : rc.content_type === 'link' ? 'LINK' : rc.content_type === 'image' ? 'IMG' : 'FILE'}
+                        </span>
+                        <span className="cn-detail__related-content">{rc.content.slice(0, 80)}{rc.content.length > 80 ? '…' : ''}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <button
             className={`cn-detail__hdr-btn${clip.pinned ? ' cn-detail__hdr-btn--active' : ''}`}
             onClick={() => togglePin(clip.id)}
-            title="Pin"
+            title={t('tooltips.pin')}
           >
-            <Pin size={14} />
+            <IconPin size={14} />
           </button>
           <button
             className={`cn-detail__hdr-btn${clip.favorited ? ' cn-detail__hdr-btn--active' : ''}`}
             onClick={() => toggleFavorite(clip.id)}
-            title="Favorite"
+            title={t('tooltips.favorite')}
           >
-            <Star size={14} />
+            <IconStar size={14} />
           </button>
           <button
             className="cn-detail__hdr-btn cn-detail__hdr-btn--danger"
             onClick={() => deleteClip(clip.id)}
-            title="Delete"
+            title={t('tooltips.delete')}
           >
-            <Trash2 size={14} />
+            <IconDelete size={14} />
           </button>
         </div>
       </div>
@@ -372,7 +507,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                     onClick={() => handleTransform(tr.id)}
                     title={tr.requires_ai ? '⚡ AI' : tr.name}
                   >
-                    {tr.requires_ai && <Zap size={10} />}
+                    {tr.requires_ai && <IconZap size={10} />}
                     <span>{tr.name}</span>
                   </button>
                 ))}
@@ -386,7 +521,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             imageSrc ? (
               <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={handleOcr} />
             ) : (
-              <div className="cn-detail__loading">Loading image...</div>
+              <div className="cn-detail__loading">{t('status.loading', 'Loading image...')}</div>
             )
           ) : clip.content_type === 'code' ? (
             <CodeEditor

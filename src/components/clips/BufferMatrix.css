@@ -238,41 +238,11 @@
     stroke: var(--accent-1-text);
   }
 
-  /* ── Load More ──────────────────────────────── */
+  /* ── Infinite scroll sentinel ─────────────── */
 
-  .cn-buffer__load-more {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-  }
-
-  .cn-buffer__load-more-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 16px;
-    border: var(--border-width) solid var(--border);
-    font-family: var(--font-ui);
-    font-size: var(--fs-ui);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-main);
-    background: transparent;
-    cursor: pointer;
-    transition:
-      background var(--t-snap),
-      color var(--t-snap),
-      transform var(--t-snap),
-      box-shadow var(--t-snap);
-  }
-
-  .cn-buffer__load-more-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 4px 4px 0px 0px var(--border);
-    background: var(--border);
-    color: var(--text-invert);
+  .cn-buffer__sentinel {
+    height: 1px;
+    width: 100%;
   }
 
   /* ── Empty State ────────────────────────────── */
@@ -336,6 +306,18 @@
   .cn-buffer__list-item--selected .cn-buffer__list-id {
     color: var(--accent-1-text) !important;
     opacity: 0.85;
+  }
+
+  /* ── Keyboard-focused state ────────────────── */
+
+  .cn-buffer__list-item--focused {
+    outline: 2px dashed var(--accent-1);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--accent-1) 15%, var(--bg-panel));
+  }
+
+  .cn-buffer__list-item--focused .cn-buffer__list-actions {
+    opacity: 1;
   }
 
 }

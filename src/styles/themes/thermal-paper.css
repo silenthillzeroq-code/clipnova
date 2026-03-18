@@ -1,0 +1,21 @@
+/* thermal-paper — LOW-FATIGUE: Кассовый чек */
+[data-theme="thermal-paper"] {
+  --bg-main:       #F5F2EB;
+  --bg-panel:      #EDE9E0;
+  --bg-editor:     #F9F6EF;
+  --border:        #4A4F55;
+  --text-main:     #4A4F55;
+  --text-muted:    #8A8E93;
+  --text-invert:   #F5F2EB;
+  --accent-1:      #C07060;
+  --accent-2:      #7A9E7E;
+  --accent-3:      #B8A040;
+  --accent-4:      #5B7FA5;
+  --accent-1-text: #F5F2EB;
+  --accent-2-text: #F5F2EB;
+  --accent-3-text: #4A4F55;
+  --accent-4-text: #F5F2EB;
+  --danger:        #B85450;
+  --success:       #6A9E6E;
+  --text-secondary:#6B6F75;
+}

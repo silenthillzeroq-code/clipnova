@@ -166,4 +166,32 @@
     color: var(--text-invert);
   }
 
+  /* ── Clip count ─────────────────────────────── */
+
+  .cn-statusbar__clip-count {
+    font-weight: 700;
+    color: var(--text-muted);
+    font-size: var(--fs-micro);
+    letter-spacing: 0.05em;
+    margin-left: 4px;
+  }
+
+  /* ── Contextual hints ───────────────────────── */
+
+  .cn-statusbar__hint {
+    color: var(--text-muted);
+    font-size: var(--fs-micro);
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+  }
+
+  /* ── Focus stats (chars/words/lines) ─────────── */
+
+  .cn-statusbar__focus-stats {
+    color: var(--accent-1);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
 }

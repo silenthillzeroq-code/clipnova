@@ -142,6 +142,52 @@ fn handle_request(
             (200, prefs.to_string())
         }
 
+        // Receive CLIP_META from extension via HTTP (fallback when WS not connected)
+        ("POST", "/save-meta") => {
+            match read_request_body(request) {
+                Ok(body_str) => {
+                    match serde_json::from_str::<serde_json::Value>(&body_str) {
+                        Ok(json) => {
+                            let copied_at = json["copied_at"].as_u64().unwrap_or(0);
+                            let url = json["url"].as_str().map(|s| s.to_string());
+                            let title = json["title"].as_str().map(|s| s.to_string());
+                            let favicon = json["favicon"].as_str().map(|s| s.to_string());
+                            let og_image = json["og_image"].as_str().map(|s| s.to_string());
+                            let og_description = json["og_description"].as_str().map(|s| s.to_string());
+                            let page_language = json["page_language"].as_str().map(|s| s.to_string());
+
+                            if copied_at == 0 {
+                                return (400, r#"{"error":"copied_at required"}"#.to_string());
+                            }
+
+                            // Queue it in the WS bridge pending meta (same as WS CLIP_META)
+                            use tauri::Manager;
+                            let ws_state = app_handle.state::<crate::ws_bridge::WsState>().inner().clone();
+                            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
+                            if let Ok(rt) = rt {
+                                rt.block_on(async {
+                                    let mut state: tokio::sync::MutexGuard<'_, crate::ws_bridge::WsBridgeState> = ws_state.lock().await;
+                                    state.add_pending_meta(
+                                        copied_at,
+                                        url,
+                                        title,
+                                        favicon,
+                                        og_image,
+                                        og_description,
+                                        page_language,
+                                    );
+                                });
+                            }
+
+                            (200, r#"{"status":"ok"}"#.to_string())
+                        }
+                        Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+                    }
+                }
+                Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
         // Receive URL from extension
         ("POST", "/clip-url") => {
             match read_request_body(request) {
@@ -297,6 +343,11 @@ fn handle_request(
                                 code_language: None,
                                 file_name: None,
                                 file_size: None,
+                                favicon: None,
+                                og_image: None,
+                                og_description: None,
+                                page_language: None,
+                                via_extension: true,
                                 tags: vec![],
                             };
 

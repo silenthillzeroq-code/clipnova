@@ -6,7 +6,8 @@
     "tools": "ІНСТРУМЕНТИ",
     "settings": "НАЛАШТУВАННЯ",
     "stats": "СТАТИСТИКА",
-    "search": "ПОШУК"
+    "search": "ПОШУК",
+    "collections": "КОЛЕКЦІЇ"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -26,7 +27,37 @@
     "export": "ЕКСПОРТ",
     "cancel": "СКАСУВАТИ",
     "save": "ЗБЕРЕГТИ",
-    "new": "СТВОРИТИ"
+    "new": "СТВОРИТИ",
+    "find": "Find...",
+    "replace": "Replace...",
+    "label": "Label...",
+    "type_here": "type...",
+    "untitled": "Untitled",
+    "generate": "ЗГЕНЕРУВАТИ",
+    "copy_all": "СКОПІЮВАТИ ВСЕ",
+    "pick": "ОБРАТИ",
+    "new_document": "NEW DOCUMENT",
+    "duplicate": "ДУБЛЮВАТИ",
+    "split": "РОЗДІЛИТИ",
+    "extract_code": "ВИТЯГНУТИ КОД",
+    "toggle_line_numbers": "НОМЕРИ РЯДКІВ",
+    "toggle_word_wrap": "ПЕРЕНОС СЛІВ",
+    "format_json": "ФОРМАТУВАТИ JSON",
+    "minify_json": "МІНІФІКУВАТИ JSON",
+    "pin_as_footnote": "ЗАКРІПИТИ ЯК ЗНОСКУ",
+    "connect_action": "CONNECT",
+    "replace_one": "ONE",
+    "replace_all": "ALL",
+    "find_duplicates": "FIND DUPLICATES",
+    "import_json": "IMPORT JSON",
+    "export_json": "EXPORT JSON",
+    "export_csv": "ЕКСПОРТ В CSV",
+    "cleanup_old": "CLEANUP OLD",
+    "new_note": "NEW",
+    "create_note": "СТВОРИТИ НОТАТКУ",
+    "import_csv": "ІМПОРТ З CSV",
+    "format": "ФОРМАТУВАТИ",
+    "run_workflows": "ЗАПУСТИТИ ПРАВИЛА"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -38,7 +69,18 @@
   "status": {
     "sync_ok": "СИНХР: OK",
     "sync_err": "СИНХР: ПОМИЛКА",
-    "loading": "ЗАВАНТАЖЕННЯ..."
+    "loading": "ЗАВАНТАЖЕННЯ...",
+    "hint_buffer": "↑↓ НАВ · Enter КОПІЮВ · Del ВИДАЛИТИ · Ctrl+F ПОШУК",
+    "hint_compose": "Tab БЛОКИ · Ctrl+Z ВІДМІНА · Ctrl+S ЗБЕРЕГТИ",
+    "hint_notes": "Ctrl+S ЗБЕРЕГТИ · Ctrl+P ПЕРЕГЛЯД · Ctrl+Shift+F ФОКУС",
+    "hint_tools": "↑↓ ВИБІР · Enter ЗАПУСК · Tab ПЕРЕМКН",
+    "hint_settings": "Tab РОЗДІЛИ",
+    "hint_stats": "АНАЛІТИКА ТА ВИСНОВКИ",
+    "clips": "КЛІПІВ",
+    "chars": "СИМВ",
+    "words": "СЛІВ",
+    "lines": "РЯДКІВ",
+    "hint_search": "@ДОДАТОК ФІЛЬТР · AI ПЕРЕМКН · Ctrl+A ВСІ"
   },
   "settings": {
     "title": "НАЛАШТУВАННЯ",
@@ -49,7 +91,9 @@
       "hotkeys": "ГАРЯЧІ КЛАВІШІ",
       "storage": "СХОВИЩЕ",
       "sync": "СИНХРОНІЗАЦІЯ",
-      "excluded_apps": "ВИКЛ. ПРОГРАМИ"
+      "excluded_apps": "ВИКЛ. ПРОГРАМИ",
+      "language": "МОВА",
+      "extension": "РОЗШИРЕННЯ"
     },
     "appearance": {
       "theme": "ТЕМА",
@@ -103,6 +147,19 @@
       "add": "ДОДАТИ ПРОГРАМУ",
       "remove": "ВИДАЛИТИ",
       "no_apps": "НЕМАЄ ВИКЛЮЧЕНЬ"
+    },
+    "extension": {
+      "connection": "З'ЄДНАННЯ",
+      "status": "СТАТУС",
+      "connected": "ПІДКЛЮЧЕНО",
+      "disconnected": "ВІДКЛЮЧЕНО",
+      "refresh": "ОНОВИТИ",
+      "auto_tag_rules": "АВТО-ТЕГИ",
+      "auto_tag_desc": "Автоматичне маркування кліпів за доменом",
+      "domain_placeholder": "домен (напр. github.com)",
+      "tag_placeholder": "тег",
+      "add_rule": "ДОДАТИ",
+      "no_rules": "НЕМАЄ ПРАВИЛ"
     }
   },
   "tools": {
@@ -121,7 +178,31 @@
     "units": "ОДИНИЦІ",
     "date_calc": "КАЛЬК. ДАТ",
     "translit": "ТРАНСЛІТ",
-    "json_fmt": "JSON ФОРМАТ"
+    "json_fmt": "JSON ФОРМАТ",
+    "history": "ІСТОРІЯ",
+    "from_clip": "З БУФЕРА",
+    "output": "РЕЗУЛЬТАТ",
+    "count": "КІЛЬКІСТЬ",
+    "dashes": "ДЕФІСИ",
+    "length": "ДОВЖИНА",
+    "strength": "НАДІЙНІСТЬ",
+    "lines": "РЯДКИ",
+    "encode": "КОДУВАННЯ",
+    "other": "ІНШЕ",
+    "ph_calc": "Мат. вираз: 2+2, (5*3)^2, 100/7...",
+    "ph_json_fmt": "Вставте JSON сюди...",
+    "ph_hash": "Текст для хешування...",
+    "ph_base64": "Текст для encode/decode...",
+    "ph_url_encode": "Текст для URL encode/decode...",
+    "ph_translit": "Текст для транслітерації...",
+    "ph_case": "Текст для конвертації регістру...",
+    "ph_counter": "Вставте текст для підрахунку...",
+    "ph_units": "Введіть: 5km, 100f, 2.5gb...",
+    "ph_date_calc": "Введіть: +30, 25.12.2025 або порожньо",
+    "ph_regex_test": "/pattern/ текст для пошуку",
+    "ph_timestamp": "Unix timestamp (або порожньо)",
+    "ph_color": "#ff5733 або rgb(255, 87, 51)",
+    "ph_default": "Введіть дані..."
   },
   "empty_state": {
     "no_clips": "НЕМАЄ КЛІПІВ",
@@ -198,7 +279,8 @@
     "ai_transform": "ШІ ПЕРЕТВОРЕННЯ",
     "document_selector": "ДОКУМЕНТИ",
     "edit_title": "ЗМІНИТИ НАЗВУ",
-    "type_here": "ВВОДЬТЕ ТУТ..."
+    "type_here": "ВВОДЬТЕ ТУТ...",
+    "connection_type": "ТИП"
   },
   "tools_ui": {
     "title": "ІНСТРУМЕНТИ",
@@ -222,5 +304,509 @@
     "heatmap_hint": "365 ДНІВ",
     "no_data": "НЕМАЄ ДАНИХ",
     "clips": "КЛІПИ"
+  },
+  "tooltips": {
+    "copy": "Копіювати",
+    "copy_all": "Копіювати все",
+    "paste_clip": "Вставити з активного кліпу",
+    "pick_color": "Взяти колір з екрану",
+    "close": "Закрити",
+    "close_esc": "Закрити (Esc)",
+    "find": "Знайти (Ctrl+F)",
+    "find_ph": "Знайти...",
+    "replace_ph": "Замінити...",
+    "label_ph": "Мітка...",
+    "undo": "Скасувати",
+    "redo": "Повторити",
+    "bold": "Жирний",
+    "italic": "Курсив",
+    "underline": "Підкреслений",
+    "strike": "Закреслений",
+    "highlight": "Виділення",
+    "superscript": "Надрядковий",
+    "subscript": "Підрядковий",
+    "code": "Код",
+    "text_color": "Колір тексту",
+    "font": "Шрифт",
+    "font_size": "Розмір шрифту",
+    "bullet_list": "Маркований список",
+    "number_list": "Нумерований список",
+    "task_list": "Список завдань",
+    "quote": "Цитата",
+    "code_block": "Блок коду",
+    "rule": "Роздільник",
+    "table": "Таблиця",
+    "image": "Зображення",
+    "youtube": "YouTube",
+    "mermaid": "Діаграма Mermaid",
+    "math": "Формула (KaTeX)",
+    "align_left": "По лівому краю",
+    "align_center": "По центру",
+    "align_right": "По правому краю",
+    "emoji": "Емодзі",
+    "cyrillic": "Підтримує кирилицю (RU/UA)",
+    "delete_version": "Видалити цю версію",
+    "search_blocks": "Пошук блоків...",
+    "search_notes": "Пошук нотаток...",
+    "replace_with": "Замінити на...",
+    "h1": "H1",
+    "h2": "H2",
+    "h3": "H3",
+    "cyrillic_support": "Supports Cyrillic",
+    "numbered_list": "Нумерований список",
+    "justify": "По ширині",
+    "ordered_list": "Ordered list",
+    "link": "Посилання",
+    "insert_table": "Вставити таблицю",
+    "add_column": "Додати стовпець",
+    "delete_column": "Видалити стовпець",
+    "add_row": "Додати рядок",
+    "delete_row": "Видалити рядок",
+    "delete_table": "Видалити таблицю",
+    "bold_markdown": "Bold (**text**)",
+    "italic_markdown": "Italic (*text*)",
+    "underline_markdown": "Underline (++text++)",
+    "strikethrough_markdown": "Strikethrough (~~text~~)",
+    "heading_1": "Заголовок 1",
+    "heading_2": "Заголовок 2",
+    "heading_3": "Заголовок 3",
+    "checklist": "Checklist",
+    "blockquote": "Blockquote",
+    "inline_code": "Inline code",
+    "link_markdown": "Link [text](url)",
+    "document": "Document",
+    "outline": "Outline",
+    "presentation": "Presentation",
+    "visual_settings": "Visual Settings",
+    "print_preview": "Print Preview A4",
+    "save": "Save",
+    "favorite": "Favorite",
+    "pin": "Pin",
+    "delete": "Delete",
+    "expand": "Expand",
+    "connect_blocks": "Connect blocks",
+    "version_history": "Version History",
+    "generate_toc": "Generate Auto-TOC",
+    "auto_layout": "Auto-layout",
+    "export_md": "Export .md",
+    "rich_text_copy": "Rich Text Copy",
+    "export_pptx": "Export .pptx",
+    "ai_suggest_connections": "AI Suggest Connections",
+    "preview": "Preview",
+    "case_sensitive": "Case sensitive",
+    "find_replace": "Find & Replace (Ctrl+H)",
+    "previous": "Previous (Shift+Enter)",
+    "next": "Next (Enter)",
+    "replace_current": "Replace current",
+    "replace_all": "Replace all",
+    "auto_format": "Auto-format text",
+    "spell_check": "Spell Check",
+    "fix_spelling": "Fix all spelling errors",
+    "color": "Color",
+    "brush_size": "Brush Size",
+    "reset": "Reset",
+    "ocr": "OCR",
+    "source_info": "Source info",
+    "ai_meta": "AI meta",
+    "ai": "AI",
+    "related": "Related",
+    "copy_code": "Copy code",
+    "matrix_view": "Matrix",
+    "list_view": "List",
+    "calendar_view": "Calendar",
+    "save_ctrl_s": "Save (Ctrl+S)",
+    "font_family": "Шрифт",
+    "indent": "Збільшити відступ",
+    "outdent": "Зменшити відступ",
+    "line_spacing": "Міжрядковий інтервал",
+    "move_row_up": "Перемістити рядок вгору",
+    "move_row_down": "Перемістити рядок вниз",
+    "move_column_left": "Перемістити стовпець вліво",
+    "move_column_right": "Перемістити стовпець вправо",
+    "text_transform_tools": "Інструменти роботи з текстом"
+  },
+  "labels": {
+    "history": "HISTORY",
+    "from_clip": "FROM CLIP",
+    "output": "OUTPUT",
+    "count": "COUNT",
+    "dashes": "DASHES",
+    "length": "LENGTH",
+    "strength": "STRENGTH",
+    "notes": "NOTES",
+    "buffer_actions": "BUFFER ACTIONS",
+    "theme": "THEME",
+    "footnotes": "FOOTNOTES",
+    "version_history": "VERSION HISTORY",
+    "type": "TYPE",
+    "clip": "КЛІП",
+    "source_clip": "ВИХІДНИЙ КЛІП",
+    "templates": "TEMPLATES",
+    "calendar_view": "CALENDAR VIEW",
+    "src": "SRC",
+    "source": "SOURCE",
+    "ai": "ШІ",
+    "ai_meta": "ШІ МЕТА",
+    "pinned_clips": "ЗАКРІПЛЕНІ",
+    "ext": "РОЗШИРЕННЯ",
+    "related": "СХОЖІ",
+    "no_related": "НЕМАЄ СХОЖИХ КЛІПІВ"
+  },
+  "welcome": {
+    "skip": "Пропустити",
+    "next": "ДАЛІ",
+    "get_started": "ПОЧАТИ",
+    "slide1_title": "Розумний буфер обміну",
+    "slide1_desc": "Все, що ви копіюєте, зберігається автоматично. Тексти, зображення, посилання, код — все організовано.",
+    "slide1_tip": "Натисніть Alt+V для вікна швидкої вставки!",
+    "slide2_title": "Пошук і фільтри",
+    "slide2_desc": "Знаходьте будь-який кліп миттєво. Фільтр за типом, датою або програмою.",
+    "slide2_tip": "Натисніть іконку пошуку або Ctrl+F.",
+    "slide3_title": "Колекції та нотатки",
+    "slide3_desc": "Організуйте кліпи у колекції. Створюйте нотатки. Перетягуйте кліпи.",
+    "slide3_tip": "Обирайте кілька кліпів через Ctrl+Click!",
+    "slide4_title": "Холст Compose",
+    "slide4_desc": "Розміщуйте кліпи на вільному холсті. З'єднуйте блоки, прив'язка до сітки, експорт у MD/HTML.",
+    "slide4_tip": "Візуальний конструктор документів з ваших кліпів.",
+    "slide5_title": "Швидкі інструменти",
+    "slide5_desc": "Генератор UUID, паролів, калькулятор, вибір кольору, форматування JSON — 16 інструментів.",
+    "slide5_tip": "Інструменти на панелі — без додаткових програм!",
+    "slide6_title": "Теми та налаштування",
+    "slide6_desc": "28+ тем від темної до cyberpunk. Дизайн Spatial Brutalism з гострими кутами.",
+    "slide6_tip": "Налаштування → Зовнішній вигляд для вибору теми!"
+  },
+  "quickpaste": {
+    "title": "ШВИДКА ВСТАВКА",
+    "tools": "ІНСТРУМЕНТИ",
+    "tabs": {
+      "recent": "НЕЩОДАВНІ",
+      "pinned": "ЗАКРІПЛЕНІ",
+      "smart": "РОЗУМНИЙ",
+      "snippets": "СНІПЕТИ"
+    },
+    "search": "Пошук...",
+    "search_tools": "Фільтр інструментів...",
+    "no_clips": "Немає кліпів",
+    "no_snippets": "Немає сніпетів",
+    "private_content": "••••••",
+    "hint_nav": "навігація",
+    "hint_paste": "вставити",
+    "hint_remove": "видалити",
+    "hint_close": "закрити",
+    "hint_plain": "текст",
+    "hint_preview": "перегляд",
+    "grid_view": "Сітка",
+    "list_view": "Список",
+    "context": {
+      "paste": "ВСТАВИТИ",
+      "paste_plain": "ВСТАВИТИ ТЕКСТОМ",
+      "copy": "КОПІЮВАТИ",
+      "pin": "ЗАКРІПИТИ",
+      "unpin": "ВІДКРІПИТИ",
+      "favorite": "У ДОБІРНЕ",
+      "unfavorite": "З ДОБІРНОГО",
+      "transform": "ПЕРЕТВОРИТИ",
+      "ocr": "OCR",
+      "open_main": "ВІДКРИТИ У ПРОГРАМІ",
+      "edit_image": "РЕДАГУВАТИ",
+      "delete": "ВИДАЛИТИ",
+      "quick_tools": "ІНСТРУМЕНТИ",
+      "create_snippet": "ЗБЕРЕГТИ ЯК СНІПЕТ",
+      "add_collection": "ДО КОЛЕКЦІЇ"
+    },
+    "filter": {
+      "all": "ВСІ",
+      "text": "ТЕКСТ",
+      "code": "КОД",
+      "link": "ПОСИЛ.",
+      "image": "ФОТО",
+      "file": "ФАЙЛИ"
+    },
+    "preview": {
+      "title": "ПЕРЕГЛЯД",
+      "chars": "символів",
+      "lines": "рядків",
+      "words": "слів",
+      "source": "ДЖЕРЕЛО",
+      "created": "СТВОРЕНО",
+      "tags": "ТЕГИ"
+    },
+    "transform": {
+      "title": "ПЕРЕТВОРЕННЯ",
+      "apply": "ЗАСТОСУВАТИ",
+      "applying": "ЗАСТОСОВУЄТЬСЯ..."
+    },
+    "tool_input": "Введення...",
+    "tool_run": "ЗАПУСК",
+    "ocr_processing": "Розпізнавання...",
+    "ocr_copied": "Текст OCR скопійовано!",
+    "hint_rmb_unpin": "ПКМ для відкріп.",
+    "selected": "ВИБРАНО",
+    "sel_paste": "Вставити все",
+    "sel_merge": "Об'єднати",
+    "sel_copy": "Копіюв. все",
+    "sel_snippet": "Збер. як сніпет",
+    "sel_collection": "До колекції",
+    "sel_all": "Вибрати все",
+    "sel_clear": "Зняти виділення",
+    "sel_delete": "Видалити вибрані",
+    "snippet_created": "Сніпет створено!",
+    "added_to_collection": "Додано до колекції!",
+    "collections_title": "ДО КОЛЕКЦІЇ",
+    "no_collections": "Колекцій поки немає",
+    "help_title": "ДОВІДКА",
+    "help": {
+      "shortcuts": "ГАРЯЧІ КЛАВІШІ",
+      "key_nav": "Навігація",
+      "key_paste": "Вставити",
+      "key_plain": "Вставити текст",
+      "key_preview": "Передперегляд",
+      "key_transform": "Трансформація",
+      "key_grid": "Сітка / Список",
+      "key_delete": "Видалити кліп",
+      "key_tab": "Змінити вкладку",
+      "key_tools": "Інструменти",
+      "key_quick": "Швидка вставка",
+      "key_esc": "Закрити / Назад",
+      "key_rmb": "ПКМ",
+      "key_context": "Контекстне меню",
+      "features": "ФУНКЦІЇ",
+      "feat_tabs": "Вкладки",
+      "feat_tabs_desc": "Нещодавні, Закріплені, Розумний, Сніпети — перемикайте Tab або кліком",
+      "feat_filter": "Фільтри",
+      "feat_filter_desc": "Фільтр за типом: текст, код, посилання, зображення, файл",
+      "feat_tools": "Швидкі інструменти",
+      "feat_tools_desc": "16 вбудованих інструментів. Закріпіть улюблені у панелі швидкого доступу",
+      "feat_pin": "Закріплювані інструменти",
+      "feat_pin_desc": "Закріплюйте/відкріплюйте у сітці. Закріплені — у підвалі. ПКМ — відкріпити",
+      "feat_ctx": "Розумне контекстне меню",
+      "feat_ctx_desc": "ПКМ на кліпі — дії + інструменти за типом контенту (hash, case, base64...)",
+      "feat_preview": "Панель передперегляду",
+      "feat_preview_desc": "Пробіл — повний текст, статистика, програма, теги та швидкі дії",
+      "icons": "ЗНАЧКИ",
+      "icon_pin": "Закріплений",
+      "icon_star": "Улюблений",
+      "icon_private": "Прихований / приватний",
+      "icon_grid": "Сітка",
+      "icon_list": "Список",
+      "icon_tools": "Інструменти",
+      "icon_transform": "Трансформація",
+      "icon_help": "Ця довідка"
+    }
+  },
+  "help_panel": {
+    "buffer": {
+      "title": "МАТРИЦЯ БУФЕРА",
+      "items": [
+        {
+          "label": "Клік на кліп для перегляду",
+          "shortcut": "Click"
+        },
+        {
+          "label": "Мульти-вибір кліпів",
+          "shortcut": "Ctrl+Click"
+        },
+        {
+          "label": "Вибір діапазону кліпів",
+          "shortcut": "Shift+Click"
+        },
+        {
+          "label": "Закріпити кліп нагорі"
+        },
+        {
+          "label": "В обране для швидкого доступу"
+        },
+        {
+          "label": "Пошук за змістом, додатком або типом"
+        },
+        {
+          "label": "Фільтр за типом: текст, код, посилання, фото"
+        },
+        {
+          "label": "Додати вибрані в колекцію"
+        },
+        {
+          "label": "Створити нотатку з вибраних"
+        }
+      ]
+    },
+    "notes": {
+      "title": "НОТАТКИ",
+      "items": [
+        {
+          "label": "Повноцінний WYSIWYG редактор"
+        },
+        {
+          "label": "Слеш-команди для швидкої вставки",
+          "shortcut": "/"
+        },
+        {
+          "label": "Зміна шрифтів, розмірів, кольорів"
+        },
+        {
+          "label": "Вставка таблиць, фото, YouTube"
+        },
+        {
+          "label": "Поділитися через email, експорт MD, HTML"
+        },
+        {
+          "label": "Автозбереження з історією версій"
+        },
+        {
+          "label": "Перетягування кліпів з Буфера"
+        }
+      ]
+    },
+    "compose": {
+      "title": "РЕДАКТОР COMPOSE",
+      "items": [
+        {
+          "label": "Перетягування блоків на вільному полотні"
+        },
+        {
+          "label": "З'єднання блоків лініями",
+          "shortcut": "Link mode"
+        },
+        {
+          "label": "Збереження знімків для контролю версій"
+        },
+        {
+          "label": "Прив'язка до сітки для вирівнювання"
+        },
+        {
+          "label": "Експорт в MD, TXT, HTML, PPTX"
+        },
+        {
+          "label": "ШІ: пропозиції зв'язків між блоками"
+        },
+        {
+          "label": "Авто-розташування та генерація змісту"
+        }
+      ]
+    },
+    "tools": {
+      "title": "ШВИДКІ ІНСТРУМЕНТИ",
+      "items": [
+        {
+          "label": "Генератори UUID, паролів, хешів"
+        },
+        {
+          "label": "Калькулятор, конвертер величин"
+        },
+        {
+          "label": "Інструменти дат, конвертер часу"
+        },
+        {
+          "label": "Вибір та конвертер кольорів"
+        },
+        {
+          "label": "Lorem ipsum, форматування JSON"
+        },
+        {
+          "label": "Зміна регістру, транслітерація"
+        },
+        {
+          "label": "Base64, кодування URL"
+        }
+      ]
+    },
+    "collections": {
+      "title": "КОЛЕКЦІЇ",
+      "items": [
+        {
+          "label": "Організація кліпів за назвами"
+        },
+        {
+          "label": "Свої іконки/емодзі для колекцій"
+        },
+        {
+          "label": "Перейменування на місці"
+        },
+        {
+          "label": "Пошук всередині колекції"
+        },
+        {
+          "label": "Додавання кліпів із панелі вибору"
+        }
+      ]
+    },
+    "settings": {
+      "title": "НАЛАШТУВАННЯ",
+      "items": [
+        {
+          "label": "Вибір з 28+ тем оформлення"
+        },
+        {
+          "label": "Налаштування ШІ та API-ключів"
+        },
+        {
+          "label": "Захист PIN-кодом приватних кліпів"
+        },
+        {
+          "label": "Налаштування глобальних гарячих клавіш"
+        },
+        {
+          "label": "Очищення сховища та експорт/імпорт"
+        }
+      ]
+    },
+    "stats": {
+      "title": "СТАТИСТИКА",
+      "items": [
+        {
+          "label": "Дашборд з підрахунком кліпів за типами"
+        },
+        {
+          "label": "Тепловая карта активності за 365 днів"
+        },
+        {
+          "label": "Тижневі тренди та аналітика"
+        },
+        {
+          "label": "Популярні додатки та історія"
+        }
+      ]
+    }
+  },
+  "tips": {
+    "first_clip": "📋 Ваш перший кліп! ClipNova автоматично зберігає все, що ви копіюєте. Закріплюйте важливі кліпи кнопкою ⭐.",
+    "multi_select": "✅ Підказка: Утримуйте Ctrl і клікайте по кліпах для мульти-вибору, щоб створювати нотатки, документи або колекції!",
+    "search_tip": "🔍 Підказка: Використовуйте пошук, щоб знайти кліпи за контентом, додатком або типом.",
+    "theme_tip": "🎨 Підказка: Спробуйте нову тему! Зайдіть у Налаштування → Зовнішній вигляд (28+ тем оформлення).",
+    "tools_tip": "🛠️ Підказка: Потрібен швидкий UUID або пароль? Зазирніть у Швидкі інструменти — 16 вбудованих утиліт!"
+  },
+  "spotlight": {
+    "placeholder": "ПОШУК ПО ВСІХ КЛІПАХ...",
+    "results": "РЕЗУЛЬТАТІВ",
+    "no_results": "НІЧОГО НЕ ЗНАЙДЕНО",
+    "start_typing": "ПОЧНІТЬ ДРУКУВАТИ ДЛЯ ПОШУКУ",
+    "selected": "ОБРАНО",
+    "just_now": "ЗАРАЗ",
+    "hint_nav": "НАВІГАЦІЯ",
+    "hint_select": "ОБРАТИ",
+    "hint_all": "ВСІ",
+    "hint_close": "ЗАКРИТИ",
+    "favorite": "ОБРАНЕ",
+    "to_note": "У НОТАТКУ",
+    "to_collection": "У КОЛЕКЦІЮ",
+    "select_all": "ОБРАТИ ВСЕ",
+    "clear": "СКИНУТИ",
+    "ai_search": "AI ПОШУК"
+  },
+  "selection": {
+    "selected": "обрано",
+    "create_note": "Створити нотатку",
+    "note": "НОТАТКА",
+    "create_compose": "Створити документ",
+    "compose": "COMPOSE",
+    "add_to_collection": "У колекцію",
+    "collection": "КОЛЕКЦІЯ",
+    "merge": "Об'єднати кліпи",
+    "merge_btn": "ОБ'ЄДНАТИ",
+    "select_all": "Обрати все",
+    "all": "ВСІ",
+    "clear": "Скинути вибір",
+    "generate_snippet": "Створити сніпет",
+    "snippet": "СНІПЕТ"
   }
 }

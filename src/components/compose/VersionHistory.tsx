@@ -1,8 +1,9 @@
 // VersionHistory.tsx — Timeline UI for document snapshots
 import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, RotateCcw, Trash2, Camera, Clock, CheckCircle2 } from 'lucide-react';
+import { IconClose, IconRotate, IconDelete, IconCamera, IconClock, IconCheckCircle } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
+import { useTranslation } from 'react-i18next';
 import './VersionHistory.css';
 
 interface VersionHistoryProps {
@@ -10,6 +11,7 @@ interface VersionHistoryProps {
 }
 
 export function VersionHistory({ onClose }: VersionHistoryProps) {
+  const { t } = useTranslation();
   const snapshots = useComposeStore((s) => s.snapshots);
   const deleteSnapshot = useComposeStore((s) => s.deleteSnapshot);
   const restoreSnapshot = useComposeStore((s) => s.restoreSnapshot);
@@ -58,23 +60,23 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
         {/* Header */}
         <div className="cn-vh-header">
           <div className="cn-vh-header-title">
-            <Clock size={16} />
-            <span>VERSION HISTORY</span>
+            <IconClock size={16} />
+            <span>{t('labels.version_history', 'VERSION HISTORY')}</span>
           </div>
-          <button className="cn-vh-close" onClick={onClose} title="Close (Esc)">
-            <X size={16} />
+          <button className="cn-vh-close" onClick={onClose} title={t('tooltips.close')}>
+            <IconClose size={16} />
           </button>
         </div>
 
         {/* Current State / Save New */}
         <div className="cn-vh-current">
           <div className="cn-vh-current-info">
-            <span className="cn-vh-current-label">Current State</span>
-            <span className="cn-vh-current-desc">Unsaved changes will be lost if you restore a previous version.</span>
+            <span className="cn-vh-current-label">{t('compose.current_state', 'Current State')}</span>
+            <span className="cn-vh-current-desc">{t('compose.unsaved_changes_warning', 'Unsaved changes will be lost if you restore a previous version.')}</span>
           </div>
           <button className="cn-vh-save-btn" onClick={handleManualSave}>
-            <Camera size={14} />
-            SAVE NOW
+            <IconCamera size={14} />
+            {t('compose.save_now', 'SAVE NOW')}
           </button>
         </div>
 
@@ -82,8 +84,8 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
         <div className="cn-vh-timeline">
           {sortedSnapshots.length === 0 ? (
             <div className="cn-vh-empty">
-              <Clock size={32} strokeWidth={1} style={{ opacity: 0.2, marginBottom: 8 }} />
-              NO SNAPSHOTS YET
+              <IconClock size={32} strokeWidth={1} style={{ opacity: 0.2, marginBottom: 8 }} />
+              {t('compose.no_snapshots', 'NO SNAPSHOTS YET')}
             </div>
           ) : (
             sortedSnapshots.map((snap, index) => {
@@ -120,7 +122,7 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
                   <div className="cn-vh-card">
                     <div className="cn-vh-card-header">
                       <div className="cn-vh-card-title">
-                        {isAuto ? <Clock size={12} /> : <CheckCircle2 size={12} />}
+                        {isAuto ? <IconClock size={12} /> : <IconCheckCircle size={12} />}
                         <span className="cn-vh-name">{snap.name}</span>
                       </div>
                       <div className="cn-vh-card-time">
@@ -129,7 +131,7 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
                     </div>
 
                     <div className="cn-vh-card-details">
-                      {blockCount > 0 ? `${blockCount} blocks` : 'Snapshot'}
+                      {blockCount > 0 ? t('compose.block_count', '{{count}} blocks', { count: blockCount }) : t('compose.snapshot', 'Snapshot')}
                     </div>
 
                     <div className="cn-vh-card-actions">
@@ -137,15 +139,15 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
                         className="cn-vh-btn cn-vh-btn--restore"
                         onClick={() => handleRestore(snap.id)}
                       >
-                        <RotateCcw size={12} />
-                        RESTORE
+                        <IconRotate size={12} />
+                        {t('compose.restore', 'RESTORE')}
                       </button>
                       <button
                         className="cn-vh-btn cn-vh-btn--delete"
                         onClick={() => handleDelete(snap.id)}
-                        title="Delete this version"
+                        title={t('tooltips.delete')}
                       >
-                        <Trash2 size={12} />
+                        <IconDelete size={12} />
                       </button>
                     </div>
                   </div>

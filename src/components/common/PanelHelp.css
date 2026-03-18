@@ -1,0 +1,123 @@
+/* PanelHelp.css */
+@layer components {
+
+  .cn-panel-help {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .cn-panel-help__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.1s;
+    opacity: 0.5;
+  }
+
+  .cn-panel-help__trigger:hover,
+  .cn-panel-help__trigger--active {
+    opacity: 1;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  .cn-panel-help__popup {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    right: 0;
+    z-index: 300;
+    width: 280px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 8px -8px 0 var(--border);
+  }
+
+  .cn-panel-help__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 2px solid var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-panel-help__title {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-panel-help__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    background: transparent;
+    border: 1px solid var(--accent-1-text);
+    color: var(--accent-1-text);
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.1s;
+  }
+
+  .cn-panel-help__close:hover {
+    background: rgba(0, 0, 0, 0.2);
+  }
+
+  .cn-panel-help__items {
+    padding: 6px 0;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .cn-panel-help__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    transition: background 0.1s;
+  }
+
+  .cn-panel-help__item:hover {
+    background: color-mix(in srgb, var(--accent-1) 15%, var(--bg-panel));
+  }
+
+  .cn-panel-help__item-icon {
+    font-size: 14px;
+    flex-shrink: 0;
+    width: 20px;
+    text-align: center;
+  }
+
+  .cn-panel-help__item-label {
+    flex: 1;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-main);
+    line-height: 1.4;
+  }
+
+  .cn-panel-help__item-shortcut {
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--surface, color-mix(in srgb, var(--border) 30%, var(--bg-panel)));
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    flex-shrink: 0;
+  }
+
+}

@@ -17,6 +17,11 @@ export interface Clip {
   code_language: string | null;
   file_name: string | null;
   file_size: string | null;
+  favicon: string | null;
+  og_image: string | null;
+  og_description: string | null;
+  page_language: string | null;
+  via_extension: boolean;
   tags: string[];
   image_width?: number;
   image_height?: number;
@@ -185,6 +190,14 @@ export interface TextExpander {
   description: string;
 }
 
-export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search';
+export interface CollectionInfo {
+  id: string;
+  name: string;
+  icon: string | null;
+  clip_count: number;
+  created_at: string;
+}
+
+export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections';
 
 export type ViewMode = 'matrix' | 'list' | 'calendar';

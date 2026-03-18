@@ -1,4 +1,4 @@
-﻿use crate::database::Database;
+use crate::database::Database;
 use std::sync::Arc;
 use tauri::{State, Manager, Emitter};
 
@@ -15,6 +15,20 @@ pub fn get_clips(db: Db, limit: Option<i64>, offset: Option<i64>, content_type: 
 #[tauri::command]
 pub fn search_clips(db: Db, query: String, limit: Option<i64>) -> Result<Vec<crate::database::Clip>, String> {
     db.search_clips(&query, limit.unwrap_or(20))
+}
+
+/// Search result with highlighted snippet for UI display
+#[derive(serde::Serialize)]
+pub struct SearchResult {
+    #[serde(flatten)]
+    pub clip: crate::database::Clip,
+    pub snippet: Option<String>,
+}
+
+#[tauri::command]
+pub fn search_clips_highlighted(db: Db, query: String, limit: Option<i64>) -> Result<Vec<SearchResult>, String> {
+    let results = db.search_clips_highlighted(&query, limit.unwrap_or(50))?;
+    Ok(results.into_iter().map(|(clip, snippet)| SearchResult { clip, snippet }).collect())
 }
 
 /// Predictive paste sorting — returns clips ranked by contextual relevance
@@ -770,6 +784,11 @@ pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<S
         code_language: None,
         file_name: None,
         file_size: None,
+        favicon: None,
+        og_image: None,
+        og_description: None,
+        page_language: None,
+        via_extension: false,
         updated_at: chrono::Utc::now().timestamp_millis(),
     };
     db.insert_clip(&new_clip)?;
@@ -1892,4 +1911,37 @@ pub fn delete_expander(db: Db, expander_id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn expand_trigger(db: Db, trigger: String) -> Result<Option<String>, String> {
     db.expand_trigger(&trigger)
+}
+
+// ──── Extension Integration ────
+
+#[tauri::command]
+pub fn list_auto_tag_rules(db: Db) -> Result<Vec<serde_json::Value>, String> {
+    db.list_auto_tag_rules()
+}
+
+#[tauri::command]
+pub fn create_auto_tag_rule(db: Db, domain_pattern: String, tag: String) -> Result<String, String> {
+    db.create_auto_tag_rule(&domain_pattern, &tag)
+}
+
+#[tauri::command]
+pub fn delete_auto_tag_rule(db: Db, id: String) -> Result<(), String> {
+    db.delete_auto_tag_rule(&id)
+}
+
+#[tauri::command]
+pub async fn get_extension_status(
+    ws: State<'_, crate::ws_bridge::WsState>,
+) -> Result<serde_json::Value, String> {
+    Ok(crate::ws_bridge::get_status(&ws).await)
+}
+
+#[tauri::command]
+pub async fn broadcast_theme_to_extension(
+    tokens: serde_json::Value,
+    ws: State<'_, crate::ws_bridge::WsState>,
+) -> Result<(), String> {
+    crate::ws_bridge::broadcast_theme_change(&ws, tokens).await;
+    Ok(())
 }

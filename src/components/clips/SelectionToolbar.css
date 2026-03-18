@@ -1,0 +1,105 @@
+/* SelectionToolbar.css */
+@layer components {
+
+  .cn-selection-toolbar {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    background: var(--bg-panel);
+    border: 2px solid var(--accent-1);
+    box-shadow: 8px 8px 0 var(--border);
+    z-index: 50;
+    animation: cn-selection-slide-up 0.15s ease-out;
+  }
+
+  @keyframes cn-selection-slide-up {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  }
+
+  .cn-selection-toolbar__count {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 900;
+    color: var(--accent-1);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 0 4px;
+  }
+
+  .cn-selection-toolbar__divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+    margin: 0 2px;
+  }
+
+  .cn-selection-toolbar__btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.1s, color 0.1s, border-color 0.1s;
+  }
+
+  .cn-selection-toolbar__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  .cn-selection-toolbar__btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .cn-selection-toolbar__btn:disabled:hover {
+    background: transparent;
+    color: var(--text-main);
+    border-color: var(--border);
+  }
+
+  .cn-selection-toolbar__btn--danger:hover {
+    background: var(--status-error, #ff3333);
+    color: #fff;
+    border-color: var(--status-error, #ff3333);
+  }
+
+  .cn-selection-toolbar__btn--muted {
+    border-color: transparent;
+    color: var(--text-muted);
+  }
+
+  .cn-selection-toolbar__btn--muted:hover {
+    background: var(--border);
+    color: var(--text-main);
+    border-color: var(--border);
+  }
+
+}

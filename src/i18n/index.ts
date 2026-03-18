@@ -9,6 +9,8 @@ import fr from './locales/fr.json';
 import zh from './locales/zh.json';
 import pl from './locales/pl.json';
 
+const savedLocale = localStorage.getItem('clipnova_locale') || 'en';
+
 i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
@@ -20,7 +22,7 @@ i18n.use(initReactI18next).init({
     zh: { translation: zh },
     pl: { translation: pl }
   },
-  lng: 'en',
+  lng: savedLocale,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 });

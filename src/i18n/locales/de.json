@@ -1,16 +1,33 @@
 {
   "brand": "CLIPNOVA",
   "sections": {
-    "compose": "EDITOR",
+    "compose": "KOMPONIEREN",
     "notes": "NOTIZEN",
     "tools": "WERKZEUGE",
     "settings": "EINSTELLUNGEN",
     "stats": "STATISTIKEN",
-    "search": "SUCHE"
+    "search": "SUCHE",
+    "collections": "SAMMLUNGEN"
+  },
+  "selection": {
+    "selected": "ausgewählt",
+    "create_note": "Notiz erstellen",
+    "note": "NOTIZ",
+    "create_compose": "Dokument erstellen",
+    "compose": "KOMPONIEREN",
+    "add_to_collection": "Zur Sammlung",
+    "collection": "SAMMLUNG",
+    "merge": "Clips verbinden",
+    "merge_btn": "VERBINDEN",
+    "select_all": "Alle auswählen",
+    "all": "ALLE",
+    "clear": "Auswahl aufheben",
+    "generate_snippet": "Snippet erstellen",
+    "snippet": "SNIPPET"
   },
   "panels": {
     "buffer": "PUFFER",
-    "focus": "FOKUS"
+    "focus": "FOKUSBEREICH"
   },
   "actions": {
     "copy": "KOPIEREN",
@@ -21,12 +38,42 @@
     "favorite": "FAVORIT",
     "search": "SUCHEN",
     "sort": "SORTIEREN",
-    "filter": "FILTER",
-    "import": "IMPORT",
-    "export": "EXPORT",
+    "filter": "FILTERN",
+    "import": "IMPORTIEREN",
+    "export": "EXPORTIEREN",
     "cancel": "ABBRECHEN",
     "save": "SPEICHERN",
-    "new": "NEU"
+    "new": "NEU",
+    "find": "Suchen...",
+    "replace": "Ersetzen...",
+    "label": "Label...",
+    "type_here": "tippen...",
+    "untitled": "Unbenannt",
+    "generate": "GENERIEREN",
+    "copy_all": "ALLES KOPIEREN",
+    "pick": "WÄHLEN",
+    "new_document": "NEUES DOKUMENT",
+    "duplicate": "DUPLIZIEREN",
+    "split": "TEILEN",
+    "extract_code": "CODE EXTRAHIEREN",
+    "toggle_line_numbers": "ZEILENNUMMERN",
+    "toggle_word_wrap": "ZEILENUMBRUCH",
+    "format_json": "JSON FORMATIEREN",
+    "minify_json": "JSON MINIFIZIEREN",
+    "pin_as_footnote": "ALS FUSSNOTE ANHEFTEN",
+    "connect_action": "VERBINDEN",
+    "replace_one": "EINS",
+    "replace_all": "ALLE",
+    "find_duplicates": "DUPLIKATE FINDEN",
+    "import_json": "JSON IMPORT",
+    "export_json": "JSON EXPORT",
+    "export_csv": "CSV EXPORT",
+    "cleanup_old": "ALTE LÖSCHEN",
+    "new_note": "NEU",
+    "create_note": "NOTIZ ERSTELLEN",
+    "import_csv": "CSV IMPORTIEREN",
+    "format": "FORMATIEREN",
+    "run_workflows": "WORKFLOWS AUSFÜHREN"
   },
   "clip_types": {
     "text": "TEXT",
@@ -38,7 +85,18 @@
   "status": {
     "sync_ok": "SYNC: OK",
     "sync_err": "SYNC: FEHLER",
-    "loading": "LÄDT..."
+    "loading": "LÄDT...",
+    "hint_buffer": "↑↓ NAV · Enter KOPIE · Entf LÖSCHEN · Ctrl+F SUCHE",
+    "hint_compose": "Tab BLÖCKE · Ctrl+Z RÜCKG · Ctrl+S SPEICHERN",
+    "hint_notes": "Ctrl+S SPEICH · Ctrl+P PREVIEW · Ctrl+Shift+F FOKUS",
+    "hint_tools": "↑↓ WÄHLEN · Enter STARTEN · Tab WECHSELN",
+    "hint_settings": "Tab BEREICHE",
+    "hint_stats": "ANALYTIK & EINBLICKE",
+    "clips": "CLIPS",
+    "chars": "ZEICHEN",
+    "words": "WÖRTER",
+    "lines": "ZEILEN",
+    "hint_search": "@APP FILTER · AI UMSCHALTEN · Ctrl+A ALLE"
   },
   "settings": {
     "title": "EINSTELLUNGEN",
@@ -46,13 +104,15 @@
       "appearance": "AUSSEHEN",
       "ai": "KI",
       "security": "SICHERHEIT",
-      "hotkeys": "SHORTCUTS",
+      "hotkeys": "HOTKEYS",
       "storage": "SPEICHER",
       "sync": "SYNC",
-      "excluded_apps": "AUSGESCHL."
+      "excluded_apps": "AUSG. APPS",
+      "language": "SPRACHE",
+      "extension": "ERWEITERUNG"
     },
     "appearance": {
-      "theme": "DESIGN",
+      "theme": "THEME",
       "language": "SPRACHE",
       "current": "AKTUELL"
     },
@@ -62,24 +122,24 @@
       "model": "MODELL",
       "base_url": "BASIS-URL",
       "auto_categorize": "AUTO-KATEGORIE",
-      "auto_summary": "AUTO-ZUSAMMEN.",
-      "validate": "SCHLÜSSEL PRUFEN",
+      "auto_summary": "AUTO-ZUSAMMENFASSUNG",
+      "validate": "SCHLÜSSEL PRÜFEN",
       "save": "SPEICHERN",
       "valid": "GÜLTIG",
       "invalid": "UNGÜLTIG"
     },
     "security": {
       "pin": "PIN-CODE",
-      "set_pin": "PIN SETZEN",
+      "set_pin": "PIN FESTLEGEN",
       "remove_pin": "PIN ENTFERNEN",
       "change_pin": "PIN ÄNDERN",
-      "pin_set": "PIN AKTIVIERT",
-      "no_pin": "OHNE PIN",
-      "clear_on_lock": "LEEREN BEI SPERRE",
-      "auto_expire": "AUTO-ABLAUF (STD)"
+      "pin_set": "PIN AKTIV",
+      "no_pin": "KEIN PIN",
+      "clear_on_lock": "BEI SPERRE LÖSCHEN",
+      "auto_expire": "AUTO-ABLAUF (STUNDEN)"
     },
     "hotkeys": {
-      "global_hotkey": "GLOBALER SHORTCUT",
+      "global_hotkey": "GLOBALER HOTKEY",
       "modifiers": "MODIFIKATOREN",
       "key": "TASTE",
       "apply": "ANWENDEN"
@@ -89,7 +149,7 @@
       "days": "TAGE",
       "run_cleanup": "BEREINIGUNG STARTEN",
       "deleted": "GELÖSCHT",
-      "db_stats": "DATENBANK STATISTIK"
+      "db_stats": "DATENBANK STATS"
     },
     "sync": {
       "webdav_url": "WEBDAV URL",
@@ -102,7 +162,20 @@
       "app_name": "ANWENDUNGSNAME",
       "add": "APP HINZUFÜGEN",
       "remove": "ENTFERNEN",
-      "no_apps": "KEINE AUSGESCHLOSSENEN APPS"
+      "no_apps": "KEINE APPS AUSGESCHLOSSEN"
+    },
+    "extension": {
+      "connection": "VERBINDUNG",
+      "status": "STATUS",
+      "connected": "VERBUNDEN",
+      "disconnected": "GETRENNT",
+      "refresh": "AKTUALISIEREN",
+      "auto_tag_rules": "AUTO-TAG REGELN",
+      "auto_tag_desc": "Clips von bestimmten Domains automatisch markieren",
+      "domain_placeholder": "domain (z.B. github.com)",
+      "tag_placeholder": "Tag",
+      "add_rule": "REGEL HINZUFÜGEN",
+      "no_rules": "KEINE REGELN"
     }
   },
   "tools": {
@@ -114,19 +187,43 @@
     "color": "FARBE",
     "base64": "BASE64",
     "hash": "HASH",
-    "timestamp": "ZEIT",
+    "timestamp": "ZEITSTEMPEL",
     "counter": "ZÄHLER",
-    "case": "SCHREIBWEISE",
-    "url_encode": "URL-CODE",
+    "case": "M/m",
+    "url_encode": "URL ENC",
     "units": "EINHEITEN",
-    "date_calc": "DATUM-RECH.",
+    "date_calc": "DAT. RECHNER",
     "translit": "TRANSLIT",
-    "json_fmt": "JSON FMT"
+    "json_fmt": "JSON FMT",
+    "history": "VERLAUF",
+    "from_clip": "AUS CLIP",
+    "output": "AUSGABE",
+    "count": "ANZAHL",
+    "dashes": "STRICHE",
+    "length": "LÄNGE",
+    "strength": "STÄRKE",
+    "lines": "ZEILEN",
+    "encode": "CODIEREN",
+    "other": "SONSTIGES",
+    "ph_calc": "Math. Ausdruck: 2+2,...",
+    "ph_json_fmt": "JSON hier einfügen...",
+    "ph_hash": "Text zu hashen...",
+    "ph_base64": "Text zum Codieren/Decodieren...",
+    "ph_url_encode": "Text für URL codieren/decodieren...",
+    "ph_translit": "Text zum Transliterieren...",
+    "ph_case": "Text zur Größenumwandlung...",
+    "ph_counter": "Text zum Zählen einfügen...",
+    "ph_units": "Eingeben: 5km, 100f, 2.5gb...",
+    "ph_date_calc": "Eingeben: +30, 25.12.2025 oder leer",
+    "ph_regex_test": "/muster/ text zum Suchen",
+    "ph_timestamp": "Unix-Zeitstempel (oder leer)",
+    "ph_color": "#ff5733 oder rgb(255, 87, 51)",
+    "ph_default": "Bitte eingeben..."
   },
   "empty_state": {
     "no_clips": "NOCH KEINE CLIPS",
     "select_clip": "CLIP WÄHLEN",
-    "hint": "↑↓ Navigieren  •  Enter zum Wählen"
+    "hint": "↑↓ zur Navigation  •  Enter zum Auswählen"
   },
   "notes": {
     "title": "NOTIZEN",
@@ -134,39 +231,39 @@
     "folders": "ORDNER",
     "all_notes": "ALLE NOTIZEN",
     "favorites": "FAVORITEN",
-    "no_notes": "NOCH KEINE NOTIZEN",
-    "untitled": "OHNE TITEL",
+    "no_notes": "KEINE NOTIZEN",
+    "untitled": "UNBENANNT",
     "versions": "VERSIONEN",
     "restore": "WIEDERHERSTELLEN",
     "auto_saved": "AUTO",
     "manual_save": "VERSION SPEICHERN",
     "search_placeholder": "NOTIZEN SUCHEN...",
     "words": "WÖRTER",
-    "confirm_delete": "NOTIZ LÖSCHEN?",
+    "confirm_delete": "DIESE NOTIZ LÖSCHEN?",
     "version_restored": "VERSION WIEDERHERGESTELLT",
-    "select_note": "NOTIZ WÄHLEN",
+    "select_note": "EINE NOTIZ AUSWÄHLEN",
     "select_hint": "← Notiz aus Liste wählen"
   },
   "compose": {
-    "title": "EDITOR",
+    "title": "KOMPONIEREN",
     "new_document": "NEUES DOKUMENT",
-    "untitled": "OHNE TITEL",
+    "untitled": "UNBENANNT",
     "save": "SPEICHERN",
-    "snapshot": "SCHNAPPSCHUSS",
-    "snapshots": "SCHNAPPSCHÜSSE",
+    "snapshot": "SNAPSHOT",
+    "snapshots": "SNAPSHOTS",
     "restore_snapshot": "WIEDERHERSTELLEN",
     "delete_snapshot": "LÖSCHEN",
     "blocks": "BLÖCKE",
     "connections": "VERBINDUNGEN",
     "no_documents": "NOCH KEINE DOKUMENTE",
     "no_blocks": "ZIEHE CLIPS ODER FÜGE BLÖCKE HINZU",
-    "select_document": "DOKUMENT WÄHLEN/ERSTELLEN",
-    "create_first": "ERSTELLE DEIN ERSTES DOKUMENT",
+    "select_document": "DOKUMENT AUSWÄHLEN ODER ERSTELLEN",
+    "create_first": "DEIN ERSTES DOKUMENT ERSTELLEN",
     "last_opened": "ZULETZT GEÖFFNET",
     "open": "ÖFFNEN",
     "connect_mode": "VERBINDEN",
-    "connect_hint": "KLICKE ZWEI BLÖCKE ZUM VERBINDEN",
-    "delete_block": "BLOCK LÖSCHEN",
+    "connect_hint": "KLICKE AUF ZWEI BLÖCKE",
+    "delete_block": "ALLGEMEINE LÖSCHUNG",
     "delete_connection": "LÖSCHEN",
     "back_to_list": "ZURÜCK",
     "add_block": "BLOCK HINZUFÜGEN",
@@ -174,7 +271,7 @@
     "zoom_out": "VERKLEINERN",
     "zoom_fit": "ANPASSEN",
     "snap_grid": "RASTER",
-    "view_canvas": "CANVAS",
+    "view_canvas": "LEINWAND",
     "view_list": "LISTE",
     "document_count": "DOKUMENTE",
     "block_types": {
@@ -193,23 +290,24 @@
     "add_block_popup": {
       "content": "INHALT",
       "structure": "STRUKTUR",
-      "from_clipboard": "AUS DER ZWISCHENABLAGE"
+      "from_clipboard": "AUS ZWISCHENABLAGE"
     },
-    "ai_transform": "KI TRANSFORMATION",
+    "ai_transform": "KI TRANSFORMIEREN",
     "document_selector": "DOKUMENTE",
-    "edit_title": "TITEL ÄNDERN",
-    "type_here": "HIER TIPPEN..."
+    "edit_title": "TITEL BEARBEITEN",
+    "type_here": "HIER TIPPEN...",
+    "connection_type": "TYP"
   },
   "tools_ui": {
     "title": "WERKZEUGE",
     "input_placeholder": "EINGABE...",
-    "output_placeholder": "ERGEBNIS ERSCHEINT HIER",
+    "output_placeholder": "AUSGABE ERSCHEINT HIER",
     "run": "AUSFÜHREN",
     "copy_output": "KOPIEREN",
-    "generate": "ERZEUGEN",
-    "clear": "LEEREN",
+    "generate": "GENERIEREN",
+    "clear": "LÖSCHEN",
     "select_tool": "WERKZEUG WÄHLEN",
-    "select_hint": "↑ Wähle ein Werkzeug aus dem Raster"
+    "select_hint": "↑ Wähle aus dem Raster"
   },
   "stats": {
     "title": "STATISTIKEN",
@@ -217,10 +315,498 @@
     "week": "WOCHE",
     "today": "HEUTE",
     "types": "TYPEN",
-    "top_sources": "TOP QUELLEN",
+    "top_sources": "TOP-QUELLEN",
     "heatmap": "HEATMAP",
     "heatmap_hint": "365 TAGE",
-    "no_data": "KEINE DATEN",
+    "no_data": "NOCH KEINE DATEN",
     "clips": "CLIPS"
+  },
+  "tooltips": {
+    "copy": "Kopieren",
+    "copy_all": "Alles kopieren",
+    "paste_clip": "Aus aktivem Clip einfügen",
+    "pick_color": "Farbe vom Bildschirm aufnehmen",
+    "close": "Schließen",
+    "close_esc": "Schließen (Esc)",
+    "find": "Suchen (Strg+F)",
+    "find_ph": "Suchen...",
+    "replace_ph": "Ersetzen...",
+    "label_ph": "Label...",
+    "undo": "Rückgängig",
+    "redo": "Wiederherstellen",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "underline": "Unterstrichen",
+    "strike": "Durchgestrichen",
+    "highlight": "Hervorheben",
+    "superscript": "Hochgestellt",
+    "subscript": "Tiefgestellt",
+    "code": "Code",
+    "text_color": "Textfarbe",
+    "font": "Schriftart",
+    "font_size": "Schriftgröße",
+    "bullet_list": "Aufzählungsliste",
+    "number_list": "Nummerierte Liste",
+    "task_list": "Aufgabenliste",
+    "quote": "Zitat",
+    "code_block": "Code-Block",
+    "rule": "Trennlinie",
+    "table": "Tabelle",
+    "image": "Bild",
+    "youtube": "YouTube",
+    "mermaid": "Mermaid",
+    "math": "Mathematik (KaTeX)",
+    "align_left": "Linksbündig",
+    "align_center": "Zentriert",
+    "align_right": "Rechtsbündig",
+    "emoji": "Emoji",
+    "cyrillic": "Unterstützt Kyrillisch",
+    "delete_version": "Version löschen",
+    "search_blocks": "Blöcke suchen...",
+    "search_notes": "Notizen suchen...",
+    "replace_with": "Ersetzen mit...",
+    "h1": "H1",
+    "h2": "H2",
+    "h3": "H3",
+    "cyrillic_support": "Kyrillisch",
+    "numbered_list": "Nummerierte Liste",
+    "justify": "Blocksatz",
+    "ordered_list": "Sortierte Liste",
+    "link": "Link",
+    "insert_table": "Tabelle einfügen",
+    "add_column": "Spalte hinzufügen",
+    "delete_column": "Spalte löschen",
+    "add_row": "Zeile hinzufügen",
+    "delete_row": "Zeile löschen",
+    "delete_table": "Tabelle löschen",
+    "bold_markdown": "Fett (**Text**)",
+    "italic_markdown": "Kursiv (*Text*)",
+    "underline_markdown": "Unterstrichen (++Text++)",
+    "strikethrough_markdown": "Durchgestrichen (~~Text~~)",
+    "heading_1": "Überschrift 1",
+    "heading_2": "Überschrift 2",
+    "heading_3": "Überschrift 3",
+    "checklist": "Aufgaben",
+    "blockquote": "Zitat",
+    "inline_code": "Code im Text",
+    "link_markdown": "Link [Text](Url)",
+    "document": "Dokument",
+    "outline": "Gliederung",
+    "presentation": "Präsentation",
+    "visual_settings": "Optische Einstellungen",
+    "print_preview": "Druckvorschau A4",
+    "save": "Speichern",
+    "favorite": "Favorit",
+    "pin": "Anheften",
+    "delete": "Löschen",
+    "expand": "Erweitern",
+    "connect_blocks": "Blöcke verbinden",
+    "version_history": "Versionsverlauf",
+    "generate_toc": "Auto-TOC generieren",
+    "auto_layout": "Auto-Layout",
+    "export_md": "Export .md",
+    "rich_text_copy": "RTF Kopie",
+    "export_pptx": "Export .pptx",
+    "ai_suggest_connections": "KI Vorschläge",
+    "preview": "Vorschau",
+    "case_sensitive": "Groß-/Kleinschreibung",
+    "find_replace": "Suche & Ersetzen (Strg+H)",
+    "previous": "Vorheriges (Umschalt+Enter)",
+    "next": "Nächstes (Enter)",
+    "replace_current": "Aktuelles ersetzen",
+    "replace_all": "Alle ersetzen",
+    "auto_format": "Auto-Format",
+    "spell_check": "Rechtschreibung",
+    "fix_spelling": "Fehler korrigieren",
+    "color": "Farbe",
+    "brush_size": "Pinselgröße",
+    "reset": "Zurücksetzen",
+    "ocr": "OCR",
+    "source_info": "Quell-Info",
+    "ai_meta": "KI-Meta",
+    "ai": "KI",
+    "related": "Verwandt",
+    "copy_code": "Code kopieren",
+    "matrix_view": "Matrix",
+    "list_view": "Liste",
+    "calendar_view": "Kalender",
+    "save_ctrl_s": "Speichern (Strg+S)",
+    "font_family": "Schriftart",
+    "indent": "Einzug",
+    "outdent": "Ausrücken",
+    "line_spacing": "Zeilenabstand",
+    "move_row_up": "Zeile nach oben",
+    "move_row_down": "Zeile nach unten",
+    "move_column_left": "Spalte nach links",
+    "move_column_right": "Spalte nach rechts",
+    "text_transform_tools": "Textwerkzeuge"
+  },
+  "labels": {
+    "history": "VERLAUF",
+    "from_clip": "AUS CLIP",
+    "output": "AUSGABE",
+    "count": "ANZAHL",
+    "dashes": "STRICHE",
+    "length": "LÄNGE",
+    "strength": "STÄRKE",
+    "notes": "NOTIZEN",
+    "buffer_actions": "PUFFERAKTIONEN",
+    "theme": "THEMA",
+    "footnotes": "FUSSNOTEN",
+    "version_history": "VERSIONSVERLAUF",
+    "type": "TYP",
+    "clip": "CLIP",
+    "source_clip": "QUELL-CLIP",
+    "templates": "VORLAGEN",
+    "calendar_view": "KALENDERANSICHT",
+    "src": "QUELLE",
+    "source": "QUELLE",
+    "ai": "KI",
+    "ai_meta": "KI-META",
+    "pinned_clips": "ANGEHEFTETE CLIPS",
+    "ext": "ERW",
+    "related": "ÄHNLICHE",
+    "no_related": "KEINE ÄHNLICHEN CLIPS"
+  },
+  "welcome": {
+    "skip": "Überspringen",
+    "next": "NÄCHSTES",
+    "get_started": "LOS GEHT'S",
+    "slide1_title": "Intelligente Zwischenablage",
+    "slide1_desc": "Alles wird automatisch gespeichert. Texte, Bilder, Links, Code.",
+    "slide1_tip": "Drücke Alt+V für Schnelles Einfügen überall!",
+    "slide2_title": "Suchen & Filtern",
+    "slide2_desc": "Sofortige Ergebnisse nach Typ, Datum.",
+    "slide2_tip": "Benutze die Suchleiste oder Strg+F.",
+    "slide3_title": "Sammlungen & Notizen",
+    "slide3_desc": "Clips organisieren und Notizen schreiben.",
+    "slide3_tip": "Mit Ctrl+Klick mehrere auswählen!",
+    "slide4_title": "Dokumenten-Leinwand",
+    "slide4_desc": "Verbinde Blöcke visuell.",
+    "slide4_tip": "Der visuelle Document Builder.",
+    "slide5_title": "Werkzeuge",
+    "slide5_desc": "Generatoren, Rechner, Farbwähler.",
+    "slide5_tip": "16 Werkzeuge integriert!",
+    "slide6_title": "Themen",
+    "slide6_desc": "Über 28 Themen für jeden Geschmack.",
+    "slide6_tip": "Unter Einstellungen → Aussehen!"
+  },
+  "quickpaste": {
+    "title": "SCHNELLER EINFÜGEN",
+    "tools": "WERKZEUGE",
+    "tabs": {
+      "recent": "KÜRZLICH",
+      "pinned": "ANGEHEFTET",
+      "smart": "SMART",
+      "snippets": "SCHNIPSEL"
+    },
+    "search": "Suchen...",
+    "search_tools": "Werkzeuge filtern...",
+    "no_clips": "Noch keine Clips",
+    "no_snippets": "Keine Schnipsel",
+    "private_content": "••••••",
+    "hint_nav": "Navigieren",
+    "hint_paste": "Einfügen",
+    "hint_remove": "Entfernen",
+    "hint_close": "Schließen",
+    "hint_plain": "Einfach",
+    "hint_preview": "Vorschau",
+    "grid_view": "Raster",
+    "list_view": "Liste",
+    "filter": {
+      "all": "ALLE",
+      "text": "TXT",
+      "code": "CODE",
+      "link": "LINK",
+      "image": "BILD",
+      "file": "DATEI"
+    },
+    "preview": {
+      "title": "VORSCHAU",
+      "chars": "Zeichen",
+      "lines": "Zeilen",
+      "words": "Wörter",
+      "source": "QUELLE",
+      "created": "ERSTELLT",
+      "tags": "TAGS"
+    },
+    "transform": {
+      "title": "TRANSFORMIEREN",
+      "apply": "ANWENDEN",
+      "applying": "WIRD ANGEWANDT..."
+    },
+    "tool_input": "Eingabe...",
+    "tool_run": "STARTEN",
+    "ocr_processing": "OCR verarbeiten...",
+    "ocr_copied": "OCR Text kopiert!",
+    "hint_rmb_unpin": "RMB zum Lösen",
+    "selected": "AUSGEWÄHLT",
+    "sel_paste": "Alle einfügen",
+    "sel_merge": "Zusammenführen",
+    "sel_copy": "Alle kopieren",
+    "sel_snippet": "Als Schnipsel speichern",
+    "sel_collection": "Zur Sammlung",
+    "sel_all": "Alle auswählen",
+    "sel_clear": "Auswahl aufheben",
+    "sel_delete": "Ausgewählte löschen",
+    "snippet_created": "Schnipsel erstellt!",
+    "added_to_collection": "Zur Sammlung hinzugefügt!",
+    "collections_title": "ZUR SAMMLUNG",
+    "no_collections": "Noch keine Sammlungen",
+    "context": {
+      "paste": "EINFÜGEN",
+      "paste_plain": "ALS TEXT EINFÜGEN",
+      "copy": "KOPIEREN",
+      "pin": "ANHEFTEN",
+      "unpin": "LÖSEN",
+      "favorite": "FAVORIT",
+      "unfavorite": "FAVORIT LÖSCHEN",
+      "transform": "TRANSFORMIEREN",
+      "ocr": "OCR",
+      "open_main": "IN APP ÖFFNEN",
+      "edit_image": "BILD BEARBEITEN",
+      "delete": "LÖSCHEN",
+      "quick_tools": "SCHNELLE WERKZEUGE",
+      "create_snippet": "ALS SCHNIPSEL SPEICHERN",
+      "add_collection": "ZUR SAMMLUNG"
+    },
+    "help": {
+      "shortcuts": "TASTATURBEFEHLE",
+      "key_nav": "Navigieren",
+      "key_paste": "Clip einfügen",
+      "key_plain": "Plain",
+      "key_preview": "Vorschau",
+      "key_transform": "Transformieren",
+      "key_grid": "Raster / Liste",
+      "key_delete": "Löschen",
+      "key_tab": "Tab wechseln",
+      "key_tools": "Werkzeuge",
+      "key_quick": "Quick Paste",
+      "key_esc": "Schließen",
+      "key_rmb": "RMB",
+      "key_context": "Kontextmenü",
+      "features": "FUNKTIONEN",
+      "feat_tabs": "Tabs",
+      "feat_tabs_desc": "Kürzlich, Angeheftet, etc.",
+      "feat_filter": "Filter",
+      "feat_filter_desc": "Filtern nach Text, Code, Link, Bild...",
+      "feat_tools": "Werkzeuge",
+      "feat_tools_desc": "16 integrierte Tools",
+      "feat_pin": "Angeheftete Tools",
+      "feat_pin_desc": "Pin für schnellen Zugriff",
+      "feat_ctx": "Intelligentes Menü",
+      "feat_ctx_desc": "Rechtsklick für schnelle Werkzeuge",
+      "feat_preview": "Vorschau",
+      "feat_preview_desc": "Leertaste für Details",
+      "icons": "SYMBOLE",
+      "icon_pin": "Angeheftet",
+      "icon_star": "Favorit",
+      "icon_private": "Versteckt",
+      "icon_grid": "Rasteransicht",
+      "icon_list": "Listenansicht",
+      "icon_tools": "Werkzeuge",
+      "icon_transform": "Transformieren",
+      "icon_help": "Dieser Leitfaden"
+    },
+    "help_title": "ANLEITUNG"
+  },
+  "help_panel": {
+    "buffer": {
+      "title": "Puffermatrix",
+      "items": [
+        {
+          "label": "Klicken für Details",
+          "shortcut": "Click"
+        },
+        {
+          "label": "Mehrfachauswahl",
+          "shortcut": "Ctrl+Click"
+        },
+        {
+          "label": "Bereich auswählen",
+          "shortcut": "Shift+Click"
+        },
+        {
+          "label": "Ganz oben anheften"
+        },
+        {
+          "label": "Favorit"
+        },
+        {
+          "label": "Suche"
+        },
+        {
+          "label": "Inhalt filtern"
+        },
+        {
+          "label": "Zu Sammlungen hinzufügen"
+        },
+        {
+          "label": "Notiz erstellen"
+        }
+      ]
+    },
+    "notes": {
+      "title": "Notizen",
+      "items": [
+        {
+          "label": "WYSIWYG-Editor"
+        },
+        {
+          "label": "Befehle",
+          "shortcut": "/"
+        },
+        {
+          "label": "Schrift und Farben"
+        },
+        {
+          "label": "Tabelle, Bilder"
+        },
+        {
+          "label": "HTML Export"
+        },
+        {
+          "label": "Auto-Speicherung"
+        },
+        {
+          "label": "Drag & Drop"
+        }
+      ]
+    },
+    "compose": {
+      "title": "Komponieren",
+      "items": [
+        {
+          "label": "Blöcke per Drag-and-drop"
+        },
+        {
+          "label": "Verbindungen bauen",
+          "shortcut": "Link mode"
+        },
+        {
+          "label": "Versionen"
+        },
+        {
+          "label": "Am Raster prüfen"
+        },
+        {
+          "label": "Export"
+        },
+        {
+          "label": "KI-Analyse"
+        },
+        {
+          "label": "Inhaltsverzeichnis"
+        }
+      ]
+    },
+    "tools": {
+      "title": "Werkzeuge",
+      "items": [
+        {
+          "label": "Passwörter generieren"
+        },
+        {
+          "label": "Rechner"
+        },
+        {
+          "label": "Datumswerkzeuge"
+        },
+        {
+          "label": "Farbwechsler"
+        },
+        {
+          "label": "Formate"
+        },
+        {
+          "label": "M/m Tools"
+        },
+        {
+          "label": "Base64 & URL"
+        }
+      ]
+    },
+    "collections": {
+      "title": "Sammlungen",
+      "items": [
+        {
+          "label": "Clips sammeln"
+        },
+        {
+          "label": "Emojis nutzen"
+        },
+        {
+          "label": "Einfach speichern"
+        },
+        {
+          "label": "Suche intern"
+        },
+        {
+          "label": "Drag & Drop"
+        }
+      ]
+    },
+    "settings": {
+      "title": "Einstellungen",
+      "items": [
+        {
+          "label": "Moderne Themes"
+        },
+        {
+          "label": "API Config"
+        },
+        {
+          "label": "Datensicherung durch Pin"
+        },
+        {
+          "label": "Tastaturkürzel"
+        },
+        {
+          "label": "Datenbereinigung"
+        }
+      ]
+    },
+    "stats": {
+      "title": "Statistiken",
+      "items": [
+        {
+          "label": "Totalübersicht"
+        },
+        {
+          "label": "Jahreskarte (Heatmap)"
+        },
+        {
+          "label": "Trends"
+        },
+        {
+          "label": "Top Apps"
+        }
+      ]
+    }
+  },
+  "tips": {
+    "first_clip": "📋 Dein erster Clip! Speichere ihn mit ⭐ um ihn sicher zu halten.",
+    "multi_select": "✅ Tipp: Nutze Strg+Klick um viele Clips gleichzeitig zu bedienen.",
+    "search_tip": "🔍 Tipp: Du kannst alles nach Text durchsuchen.",
+    "theme_tip": "🎨 Tipp: Ein neues grafisches Aussehen unter Einstellungen wagen!",
+    "tools_tip": "🛠️ Tipp: ClipNova hat 16 eigene Werkzeuge für Produktivität eingebaut."
+  },
+  "spotlight": {
+    "placeholder": "ALLE CLIPS DURCHSUCHEN...",
+    "results": "ERGEBNISSE",
+    "no_results": "KEINE ERGEBNISSE GEFUNDEN",
+    "start_typing": "TIPPEN SIE UM ZU SUCHEN",
+    "selected": "AUSGEWÄHLT",
+    "just_now": "JETZT",
+    "hint_nav": "NAV",
+    "hint_select": "AUSWAHL",
+    "hint_all": "ALLE",
+    "hint_close": "SCHLIESSEN",
+    "favorite": "FAVORIT",
+    "to_note": "ZU NOTIZ",
+    "to_collection": "ZU SAMMLUNG",
+    "select_all": "ALLE AUSWÄHLEN",
+    "clear": "LEEREN",
+    "ai_search": "AI SUCHE"
   }
 }

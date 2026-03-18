@@ -1,16 +1,95 @@
 // Clipnova Content Script
-// Listens for copy events and sends the current page URL to the Clipnova bridge
+// Collects rich metadata on copy events and sends via WebSocket bridge
 
 const BRIDGE_URL = 'http://localhost:21547';
 
-// Listen for messages from background
+// ──── Copy Event → CLIP_META via WebSocket ────
+
+document.addEventListener('copy', () => {
+    const copiedAt = Date.now();
+
+    // Collect rich metadata from the page
+    const meta = collectPageMeta();
+    meta.copied_at = copiedAt;
+
+    // Send via background WS (primary channel)
+    chrome.runtime.sendMessage({
+        type: 'clipnova-clip-meta',
+        ...meta,
+    }).catch(() => {});
+
+    // Also send via HTTP as fallback (in case WS is not connected)
+    fetch(`${BRIDGE_URL}/save-meta`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(meta),
+        signal: AbortSignal.timeout(2000),
+    }).catch(() => {});
+});
+
+// ──── Rich Metadata Collection ────
+
+function collectPageMeta() {
+    return {
+        url: window.location.href,
+        title: document.title || '',
+        favicon: getFaviconUrl(),
+        og_image: getMetaContent('og:image'),
+        og_description: getMetaContent('og:description') || getMetaNameContent('description'),
+        page_language: getPageLanguage(),
+    };
+}
+
+function getFaviconUrl() {
+    // Try various favicon link elements
+    const selectors = [
+        "link[rel='icon']",
+        "link[rel='shortcut icon']",
+        "link[rel='apple-touch-icon']",
+        "link[rel~='icon']",
+    ];
+    for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (el?.href) return el.href;
+    }
+    // Fallback to /favicon.ico
+    return `${window.location.origin}/favicon.ico`;
+}
+
+function getMetaContent(property) {
+    // Try property="..." (OpenGraph)
+    const el = document.querySelector(`meta[property="${property}"]`);
+    if (el?.content) return el.content;
+    // Try name="..." variant
+    const el2 = document.querySelector(`meta[name="${property}"]`);
+    return el2?.content || null;
+}
+
+function getMetaNameContent(name) {
+    const el = document.querySelector(`meta[name="${name}"]`);
+    return el?.content || null;
+}
+
+function getPageLanguage() {
+    // <html lang="en"> → "en"
+    const htmlLang = document.documentElement.lang;
+    if (htmlLang) return htmlLang;
+    // <meta http-equiv="content-language" content="en">
+    const meta = document.querySelector('meta[http-equiv="content-language"]');
+    return meta?.content || null;
+}
+
+// ──── Message Handler (from background) ────
+
 chrome.runtime.onMessage.addListener((msg) => {
     if (msg.type === 'clipnova-toast' && msg.message) {
         showPageToast(msg.message);
     }
+
     if (msg.type === 'clipnova-save-selection') {
         const text = window.getSelection()?.toString()?.trim();
         if (!text) return;
+
         fetch(`${BRIDGE_URL}/save-selection`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -25,11 +104,50 @@ chrome.runtime.onMessage.addListener((msg) => {
             if (res.ok) showPageToast('✅ Saved to Clipnova');
         }).catch(() => {});
     }
+
+    // Save entire page content (triggered from popup)
+    if (msg.type === 'clipnova-get-page-content') {
+        const meta = collectPageMeta();
+        // Get main text content from page
+        const content = extractPageText();
+        chrome.runtime.sendMessage({
+            type: 'clipnova-save-page',
+            content,
+            ...meta,
+        }).catch(() => {});
+        showPageToast('📄 Page saved to Clipnova');
+    }
 });
+
+// ──── Page Text Extraction ────
+
+function extractPageText() {
+    // Try <article> first, then <main>, then <body>
+    const article = document.querySelector('article');
+    if (article) return cleanText(article.innerText);
+
+    const main = document.querySelector('main');
+    if (main) return cleanText(main.innerText);
+
+    // Fallback: get body text, excluding scripts/styles/nav/footer
+    const body = document.body.cloneNode(true);
+    const remove = body.querySelectorAll('script, style, nav, footer, header, aside, [role="navigation"], [role="banner"]');
+    remove.forEach(el => el.remove());
+    return cleanText(body.innerText);
+}
+
+function cleanText(text) {
+    if (!text) return '';
+    // Remove excess whitespace, limit to 10000 chars
+    return text.replace(/\n{3,}/g, '\n\n').replace(/[ \t]+/g, ' ').trim().substring(0, 10000);
+}
+
+// ──── Toast Notification ────
 
 function showPageToast(text) {
     const existing = document.getElementById('clipnova-toast');
     if (existing) existing.remove();
+
     const el = document.createElement('div');
     el.id = 'clipnova-toast';
     el.textContent = text;
@@ -48,84 +166,4 @@ function showPageToast(text) {
         el.style.opacity = '0';
         setTimeout(() => el.remove(), 300);
     }, 2000);
-}
-
-document.addEventListener('copy', () => {
-    const selectedText = window.getSelection()?.toString()?.trim() ?? '';
-    const url = window.location.href;
-    const title = document.title;
-    const favicon = getFaviconUrl();
-
-    console.log('[Clipnova] Copy detected on:', url);
-    console.log('[Clipnova] Selected text:', selectedText.substring(0, 80));
-
-    // Delay 1.5s to let Rust clipboard monitor (polls every 800ms) save the clip first
-    setTimeout(() => {
-        sendPageUrl(selectedText, url, title, favicon, 0);
-    }, 1500);
-});
-
-function getFaviconUrl() {
-    const iconLink = document.querySelector("link[rel~='icon']")
-        || document.querySelector("link[rel='shortcut icon']");
-    return iconLink?.href ?? `${window.location.origin}/favicon.ico`;
-}
-
-// Simple hash for content matching (same algo as Rust backend: SHA-256)
-async function hashText(text) {
-    if (!text) return '';
-    const encoder = new TextEncoder();
-    const data = encoder.encode(text);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function sendPageUrl(selectedText, url, title, favicon, attempt) {
-    if (attempt >= 5) {
-        console.log('[Clipnova] URL attach: gave up after 5 attempts');
-        return;
-    }
-
-    try {
-        const contentHash = await hashText(selectedText);
-
-        const payload = {
-            url,
-            title,
-            favicon,
-            content_hash: contentHash,
-            selected_text: selectedText.substring(0, 200)
-        };
-
-        console.log(`[Clipnova] Sending URL (attempt ${attempt + 1}):`, JSON.stringify(payload).substring(0, 200));
-
-        const response = await fetch(`${BRIDGE_URL}/clip-url`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(3000)
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            if (data.ok) {
-                console.log('[Clipnova] ✅ URL attached to clip:', data.clip_id);
-                return;
-            }
-            // Clip not found yet — retry with back-off
-            if (data.reason === 'no recent clip found') {
-                console.log(`[Clipnova] Clip not found yet, retrying in ${(attempt + 1)}s...`);
-                const delay = 1000 * (attempt + 1);
-                setTimeout(() => sendPageUrl(selectedText, url, title, favicon, attempt + 1), delay);
-            }
-        } else {
-            console.error('[Clipnova] HTTP error:', response.status, await response.text());
-        }
-    } catch (e) {
-        console.error('[Clipnova] Fetch error:', e.message);
-        if (attempt < 2) {
-            setTimeout(() => sendPageUrl(selectedText, url, title, favicon, attempt + 1), 2000);
-        }
-    }
 }

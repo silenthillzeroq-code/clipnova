@@ -2,9 +2,10 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Pencil, Type, Crop, Square, MoveRight, Undo2, Redo2,
-  Save, Eye, RotateCcw, Eraser,
-} from 'lucide-react';
+  IconPencil, IconType, IconCrop, IconSquare, IconMoveRight, IconUndo, IconRedo,
+  IconSave, IconEye, IconRotate, IconEraser,
+} from '../common/BrutalIcons';
+import { useTranslation } from 'react-i18next';
 import './ImageEditor.css';
 
 type Tool = 'draw' | 'text' | 'crop' | 'blur' | 'arrow' | 'eraser';
@@ -18,6 +19,7 @@ interface ImageEditorProps {
 interface Point { x: number; y: number }
 
 export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
@@ -270,13 +272,13 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [undo, redo, saveImage]);
 
-  const toolButtons: { id: Tool; icon: typeof Pencil; label: string }[] = [
-    { id: 'draw', icon: Pencil, label: 'Draw' },
-    { id: 'eraser', icon: Eraser, label: 'Eraser' },
-    { id: 'text', icon: Type, label: 'Text' },
-    { id: 'crop', icon: Crop, label: 'Crop' },
-    { id: 'blur', icon: Square, label: 'Blur' },
-    { id: 'arrow', icon: MoveRight, label: 'Arrow' },
+  const toolButtons: { id: Tool; icon: typeof IconPencil; label: string }[] = [
+    { id: 'draw', icon: IconPencil, label: 'Draw' },
+    { id: 'eraser', icon: IconEraser, label: 'Eraser' },
+    { id: 'text', icon: IconType, label: 'Text' },
+    { id: 'crop', icon: IconCrop, label: 'Crop' },
+    { id: 'blur', icon: IconSquare, label: 'Blur' },
+    { id: 'arrow', icon: IconMoveRight, label: 'Arrow' },
   ];
 
   // Get canvas-relative position for overlays
@@ -333,7 +335,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
           className="cn-img-editor__color-input"
           value={color}
           onChange={(e) => setColor(e.target.value)}
-          title="Color"
+          title={t('tooltips.color')}
         />
 
         <span className="cn-img-editor__size-label">{brushSize}</span>
@@ -344,7 +346,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
           max={20}
           value={brushSize}
           onChange={(e) => setBrushSize(Number(e.target.value))}
-          title="Brush Size"
+          title={t('tooltips.brush_size')}
         />
 
         {tool === 'text' && (
@@ -358,7 +360,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
               max={72}
               value={fontSize}
               onChange={(e) => setFontSize(Number(e.target.value))}
-              title="Font Size"
+              title={t('tooltips.font_size')}
             />
           </>
         )}
@@ -369,24 +371,24 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
           className="cn-img-editor__tool-btn"
           onClick={undo}
           disabled={historyIdx <= 0}
-          title="Undo (Ctrl+Z)"
+          title={t('tooltips.undo')}
         >
-          <Undo2 size={14} />
+          <IconUndo size={14} />
         </button>
         <button
           className="cn-img-editor__tool-btn"
           onClick={redo}
           disabled={historyIdx >= history.length - 1}
-          title="Redo (Ctrl+Y)"
+          title={t('tooltips.redo')}
         >
-          <Redo2 size={14} />
+          <IconRedo size={14} />
         </button>
         <button
           className="cn-img-editor__tool-btn"
           onClick={resetImage}
-          title="Reset"
+          title={t('tooltips.reset')}
         >
-          <RotateCcw size={14} />
+          <IconRotate size={14} />
         </button>
 
         <div className="cn-img-editor__sep" />
@@ -394,13 +396,13 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
         <button
           className="cn-img-editor__tool-btn"
           onClick={saveImage}
-          title="Save (Ctrl+S)"
+          title={t('tooltips.save')}
         >
-          <Save size={14} />
+          <IconSave size={14} />
         </button>
         {onOcr && (
-          <button className="cn-img-editor__tool-btn" onClick={onOcr} title="OCR">
-            <Eye size={14} />
+          <button className="cn-img-editor__tool-btn" onClick={onOcr} title={t('tooltips.ocr')}>
+            <IconEye size={14} />
           </button>
         )}
       </div>
@@ -422,7 +424,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
             <div className="cn-img-editor__crop-overlay" style={getOverlayStyle()} />
             <div className="cn-img-editor__crop-actions">
               <button className="cn-img-editor__crop-btn" onClick={applyCrop}>
-                <Crop size={12} /> APPLY
+                <IconCrop size={12} /> APPLY
               </button>
               <button className="cn-img-editor__crop-btn" onClick={() => setCropRect(null)}>
                 CANCEL
@@ -437,7 +439,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
             ref={textInputRef}
             className="cn-img-editor__text-input"
             style={getTextInputStyle()}
-            placeholder="type..."
+            placeholder={t('actions.type_here')}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 applyText((e.target as HTMLInputElement).value);

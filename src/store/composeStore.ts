@@ -12,6 +12,7 @@ interface ComposeStore {
   connectMode: boolean;
   connectFromId: string | null;
   isLoading: boolean;
+  expandBlockId: string | null;
 
   // Undo/Redo
   undoStack: ComposeBlock[][];
@@ -56,6 +57,7 @@ interface ComposeStore {
   setZoom: (zoom: number) => void;
   setPanOffset: (offset: { x: number; y: number }) => void;
   toggleSnapToGrid: () => void;
+  setExpandBlockId: (id: string | null) => void;
 
   // Undo/Redo
   pushUndo: () => void;
@@ -68,6 +70,9 @@ interface ComposeStore {
 
   // Merge
   mergeBlocks: (sourceId: string, targetId: string) => Promise<void>;
+
+  // Pin clip to block
+  pinClipToBlock: (blockId: string, clipId: string) => void;
 }
 
 export const useComposeStore = create<ComposeStore>((set, get) => ({
@@ -89,6 +94,7 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   zoom: 1,
   panOffset: { x: 0, y: 0 },
   snapToGrid: false,
+  expandBlockId: null,
 
   loadDocuments: async () => {
     set({ isLoading: true });
@@ -365,6 +371,7 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   setZoom: (zoom) => set({ zoom: Math.max(0.5, Math.min(2, zoom)) }),
   setPanOffset: (offset) => set({ panOffset: offset }),
   toggleSnapToGrid: () => set((state) => ({ snapToGrid: !state.snapToGrid })),
+  setExpandBlockId: (id) => set({ expandBlockId: id }),
 
   // ── Undo/Redo ─────────────────────────────
   pushUndo: () => {
@@ -432,5 +439,25 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
 
     // Delete source
     await deleteBlock(sourceId);
+  },
+
+  pinClipToBlock: (blockId, clipId) => {
+    const { blocks, pushUndo } = get();
+    const block = blocks.find((b) => b.id === blockId);
+    if (!block) return;
+
+    pushUndo();
+
+    let ids: string[] = [];
+    try { ids = JSON.parse(block.pinned_clip_ids || '[]'); } catch { ids = []; }
+    if (ids.includes(clipId)) return; // already pinned
+    ids.push(clipId);
+
+    const updated = { ...block, pinned_clip_ids: JSON.stringify(ids) };
+    set((state) => ({
+      blocks: state.blocks.map((b) => (b.id === blockId ? updated : b)),
+    }));
+    // Persist to backend
+    invoke('update_compose_block', { block: updated }).catch(() => {});
   },
 }));

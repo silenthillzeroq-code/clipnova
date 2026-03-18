@@ -1,12 +1,12 @@
 // ContextMenu.tsx — Reusable custom right-click menu
 import { useEffect, useRef, useCallback } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import './ContextMenu.css';
 
 export interface ContextMenuItem {
   id: string;
   label: string;
-  icon?: LucideIcon;
+  icon?: (props: { size?: number; className?: string; style?: CSSProperties }) => React.JSX.Element;
   danger?: boolean;
   disabled?: boolean;
 }

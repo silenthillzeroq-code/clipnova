@@ -1,0 +1,21 @@
+/* submarine — LOW-FATIGUE: Сонар / Подводная лодка */
+[data-theme="submarine"] {
+  --bg-main:       #1A2229;
+  --bg-panel:      #222A32;
+  --bg-editor:     #161E25;
+  --border:        #829AA8;
+  --text-main:     #829AA8;
+  --text-muted:    #5A7080;
+  --text-invert:   #1A2229;
+  --accent-1:      #4F738A;
+  --accent-2:      #6A8A70;
+  --accent-3:      #8A9060;
+  --accent-4:      #7A6888;
+  --accent-1-text: #D0DEE8;
+  --accent-2-text: #D0E0D5;
+  --accent-3-text: #1A2229;
+  --accent-4-text: #D8D0E0;
+  --danger:        #8A5560;
+  --success:       #5A8870;
+  --text-secondary:#6E8898;
+}

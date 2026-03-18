@@ -1,7 +1,7 @@
 // ComposeCanvas.tsx — Canvas with pan, zoom, grid, and block rendering
-import { useCallback, useRef, useEffect, useState } from 'react';
+import { useCallback, useRef, useEffect, useState, Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Layers } from 'lucide-react';
+import { IconLayers } from '../common/BrutalIcons';
 import { ComposeBlock } from './ComposeBlock';
 import { ConnectionPopup } from './ConnectionPopup';
 import { Minimap } from './Minimap';
@@ -159,9 +159,23 @@ export function ComposeCanvas() {
         return; // Dropped outside canvas
       }
 
-      const { panOffset: po, zoom: z } = useComposeStore.getState();
+      const { panOffset: po, zoom: z, blocks: currentBlocks, pinClipToBlock } = useComposeStore.getState();
       let x = (e.clientX - rect.left - po.x) / z;
       let y = (e.clientY - rect.top - po.y) / z;
+
+      // Alt+drag → pin to existing block under cursor
+      if (e.altKey) {
+        const targetBlock = currentBlocks.find((b) =>
+          x >= b.x && x <= b.x + b.width &&
+          y >= b.y && y <= b.y + b.height
+        );
+        if (targetBlock) {
+          for (const clip of clips) {
+            pinClipToBlock(targetBlock.id, clip.id);
+          }
+          return;
+        }
+      }
 
       for (const clip of clips) {
         addBlock(
@@ -320,6 +334,73 @@ export function ComposeCanvas() {
         e.preventDefault();
         setZenMode((prev) => !prev);
       }
+      // Zoom: Ctrl+(=/+/-) and Ctrl+0
+      if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+' || e.key === '-')) {
+        e.preventDefault();
+        const { zoom, setZoom } = useComposeStore.getState();
+        if (e.key === '=' || e.key === '+') setZoom(Math.min(zoom + 0.1, 2));
+        if (e.key === '-') setZoom(Math.max(zoom - 0.1, 0.1));
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+        e.preventDefault();
+        useComposeStore.getState().setZoom(1);
+        useComposeStore.getState().setPanOffset({ x: 0, y: 0 });
+      }
+      // Fit-to-screen: Ctrl+Shift+F
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
+        e.preventDefault();
+        if (blocks.length > 0) {
+           const minX = Math.min(...blocks.map(b => b.x));
+           const maxX = Math.max(...blocks.map(b => b.x + (b.width || 220)));
+           const minY = Math.min(...blocks.map(b => b.y));
+           const maxY = Math.max(...blocks.map(b => b.y + (b.height || 120)));
+           const padding = 100;
+           const w = (maxX - minX) + padding * 2;
+           const h = (maxY - minY) + padding * 2;
+           const containerW = window.innerWidth - 300;
+           const containerH = window.innerHeight - 100;
+           const zoomW = containerW / w;
+           const zoomH = containerH / h;
+           const newZoom = Math.max(0.1, Math.min(1, zoomW, zoomH));
+           useComposeStore.getState().setZoom(newZoom);
+           useComposeStore.getState().setPanOffset({ x: -(minX - padding) * newZoom, y: -(minY - padding) * newZoom });
+        }
+      }
+      // Ungroup: Ctrl+Shift+G
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'G') {
+        e.preventDefault();
+        if (selectedBlockId) {
+           const block = blocks.find(b => b.id === selectedBlockId);
+           if (block && block.group_id) {
+             useComposeStore.getState().ungroupBlocks(block.group_id);
+           }
+        }
+      }
+      // Group: Ctrl+G (without Shift)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'g') {
+        e.preventDefault();
+        if (selectedBlockId) {
+          const groupId = crypto.randomUUID();
+          // Group the selected block (in future: multi-select support)
+          useComposeStore.getState().groupBlocks([selectedBlockId], groupId);
+        }
+      }
+      // Toggle Canvas/List view: Ctrl+L
+      if ((e.ctrlKey || e.metaKey) && e.key === 'l') {
+        e.preventDefault();
+        const { viewMode, setViewMode } = useComposeStore.getState();
+        setViewMode(viewMode === 'canvas' ? 'list' : 'canvas');
+      }
+      // Enter on selected block → expand (open editor)
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && selectedBlockId) {
+        // Only trigger if no input/textarea is focused
+        const active = document.activeElement;
+        const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || (active as HTMLElement).isContentEditable);
+        if (!isInput) {
+          e.preventDefault();
+          useComposeStore.getState().setExpandBlockId(selectedBlockId);
+        }
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -371,20 +452,105 @@ export function ComposeCanvas() {
   if (!activeDocument) return null;
 
   // ── LIST VIEW ───────────────────────────────
+  // Row resize proportions: key = rowIdx, value = array of flex percents per cell
+  const [rowProportions, setRowProportions] = useState<Record<number, number[]>>({});
+
   if (viewMode === 'list') {
-    const sorted = [...blocks].sort((a, b) => a.sort_order - b.sort_order);
+    // Group blocks with similar Y into rows for side-by-side layout
+    const groupBlocksIntoRows = (blockList: typeof blocks) => {
+      if (blockList.length === 0) return [];
+      const threshold = 50;
+      const sorted = [...blockList].sort((a, b) => {
+        const rowA = Math.round(a.y / threshold);
+        const rowB = Math.round(b.y / threshold);
+        if (rowA !== rowB) return rowA - rowB;
+        return a.x - b.x;
+      });
+      const rows: typeof blocks[] = [];
+      let currentRow = [sorted[0]];
+      let currentRowY = sorted[0].y;
+      for (let i = 1; i < sorted.length; i++) {
+        const block = sorted[i];
+        if (Math.abs(block.y - currentRowY) <= threshold) {
+          currentRow.push(block);
+        } else {
+          rows.push(currentRow);
+          currentRow = [block];
+          currentRowY = block.y;
+        }
+      }
+      rows.push(currentRow);
+      return rows;
+    };
+
+    const rows = groupBlocksIntoRows(blocks);
+
+    const handleResizeStart = (rowIdx: number, handleIdx: number, startX: number, totalWidth: number, row: typeof blocks) => {
+      const proportions = rowProportions[rowIdx] || row.map(() => 100 / row.length);
+      const onMove = (e: MouseEvent) => {
+        const dx = e.clientX - startX;
+        const pctDelta = (dx / totalWidth) * 100;
+        const next = [...proportions];
+        const newLeft = proportions[handleIdx] + pctDelta;
+        const newRight = proportions[handleIdx + 1] - pctDelta;
+        if (newLeft >= 15 && newRight >= 15) {
+          next[handleIdx] = newLeft;
+          next[handleIdx + 1] = newRight;
+          setRowProportions((prev) => ({ ...prev, [rowIdx]: next }));
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      };
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    };
+
     return (
       <div className="cn-compose-canvas cn-compose-canvas--list">
-        {sorted.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="cn-compose-canvas__empty">
-            <Layers size={32} />
+            <IconLayers size={32} />
             <span>{t('compose.no_blocks')}</span>
           </div>
         ) : (
           <div className="cn-compose-canvas__list-container">
-            {sorted.map((block) => (
-              <ComposeBlock key={block.id} block={block} listMode />
-            ))}
+            {rows.map((row, rowIdx) =>
+              row.length === 1 ? (
+                <ComposeBlock key={row[0].id} block={row[0]} listMode />
+              ) : (
+                <div key={`row-${rowIdx}`} className="cn-compose-canvas__list-row">
+                  {row.map((block, cellIdx) => {
+                    const proportions = rowProportions[rowIdx] || row.map(() => 100 / row.length);
+                    const flex = proportions[cellIdx] ?? (100 / row.length);
+                    return (
+                      <Fragment key={block.id}>
+                        <div
+                          className="cn-compose-canvas__list-row-cell"
+                          style={{ flex: `${flex} 1 0%` }}
+                        >
+                          <ComposeBlock block={block} listMode />
+                        </div>
+                        {cellIdx < row.length - 1 && (
+                          <div
+                            className="cn-compose-canvas__resize-handle"
+                            onMouseDown={(e) => {
+                              const rowEl = e.currentTarget.parentElement;
+                              if (rowEl) handleResizeStart(rowIdx, cellIdx, e.clientX, rowEl.offsetWidth, row);
+                            }}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </div>
+              ),
+            )}
           </div>
         )}
       </div>
@@ -537,7 +703,7 @@ export function ComposeCanvas() {
         {/* Empty hint */}
         {blocks.length === 0 && (
           <div className="cn-compose-canvas__empty">
-            <Layers size={32} />
+            <IconLayers size={32} />
             <span>{t('compose.no_blocks')}</span>
           </div>
         )}

@@ -177,5 +177,49 @@
     color: var(--text-muted);
     flex-shrink: 0;
   }
+  /* ── Export dropdown ────────────────────── */
+
+  .cn-compose-toolbar__dropdown-wrapper {
+    position: relative;
+  }
+
+  .cn-compose-toolbar__export-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 100;
+    min-width: 200px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    padding: 4px 0;
+  }
+
+  .cn-compose-toolbar__export-item {
+    display: block;
+    width: 100%;
+    padding: 7px 14px;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+  }
+
+  .cn-compose-toolbar__export-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-compose-toolbar__export-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 3px 0;
+  }
 
 }

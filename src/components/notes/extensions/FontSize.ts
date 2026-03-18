@@ -51,12 +51,12 @@ export const FontSize = Extension.create<FontSizeOptions>({
     return {
       setFontSize:
         (fontSize: string) =>
-        ({ commands }) => {
+        ({ commands }: any) => {
           return commands.setMark('textStyle', { fontSize });
         },
       unsetFontSize:
         () =>
-        ({ chain }) => {
+        ({ chain }: any) => {
           return chain().setMark('textStyle', { fontSize: null }).run();
         },
     };

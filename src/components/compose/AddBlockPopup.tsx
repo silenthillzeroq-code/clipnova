@@ -2,10 +2,10 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Type, Code2, Link2, ImageIcon, Heading1,
-  Minus, Table, AlertTriangle, Sigma, BarChart3,
-  ListChecks, Quote, GitBranch, Columns,
-} from 'lucide-react';
+  IconType, IconCode2, IconLink, IconImageIcon, IconHeading1,
+  IconMinus, IconTable, IconWarning, IconSigma, IconStats,
+  IconListChecks, IconQuote, IconGitBranch, IconColumns,
+} from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
 import './AddBlockPopup.css';
 
@@ -14,44 +14,48 @@ interface AddBlockPopupProps {
 }
 
 const CONTENT_BLOCKS = [
-  { type: 'text', icon: Type, key: 'text' },
-  { type: 'code', icon: Code2, key: 'code' },
-  { type: 'link', icon: Link2, key: 'link' },
-  { type: 'image', icon: ImageIcon, key: 'image' },
-  { type: 'table', icon: Table, key: 'table' },
-  { type: 'callout', icon: AlertTriangle, key: 'callout' },
-  { type: 'equation', icon: Sigma, key: 'equation' },
-  { type: 'chart', icon: BarChart3, key: 'chart' },
+  { type: 'text', icon: IconType, key: 'text' },
+  { type: 'code', icon: IconCode2, key: 'code' },
+  { type: 'link', icon: IconLink, key: 'link' },
+  { type: 'image', icon: IconImageIcon, key: 'image' },
+  { type: 'table', icon: IconTable, key: 'table' },
+  { type: 'callout', icon: IconWarning, key: 'callout' },
+  { type: 'equation', icon: IconSigma, key: 'equation' },
+  { type: 'chart', icon: IconStats, key: 'chart' },
 ] as const;
 
 const STRUCTURE_BLOCKS = [
-  { type: 'heading', icon: Heading1, key: 'heading' },
-  { type: 'separator', icon: Minus, key: 'separator' },
+  { type: 'heading', icon: IconHeading1, key: 'heading' },
+  { type: 'separator', icon: IconMinus, key: 'separator' },
 ] as const;
 
 const TEMPLATE_BLOCKS = [
   {
     type: 'text',
-    icon: Columns,
-    label: 'PRO / CON',
+    icon: IconColumns,
+    key: 'pro_con',
+    fallback: 'PRO / CON',
     content: '✅ PRO\n• \n• \n\n❌ CON\n• \n• ',
   },
   {
     type: 'text',
-    icon: ListChecks,
-    label: 'CHECKLIST',
+    icon: IconListChecks,
+    key: 'checklist',
+    fallback: 'CHECKLIST',
     content: '☐ Task 1\n☐ Task 2\n☐ Task 3\n☐ Task 4',
   },
   {
     type: 'text',
-    icon: Quote,
-    label: 'QUOTE',
+    icon: IconQuote,
+    key: 'quote',
+    fallback: 'QUOTE',
     content: '"Your quote here"\n\n— Author Name',
   },
   {
     type: 'text',
-    icon: GitBranch,
-    label: 'TIMELINE',
+    icon: IconGitBranch,
+    key: 'timeline',
+    fallback: 'TIMELINE',
     content: '→ Step 1: \n→ Step 2: \n→ Step 3: \n→ Step 4: ',
   },
 ] as const;
@@ -144,16 +148,16 @@ export function AddBlockPopup({ onClose }: AddBlockPopupProps) {
           ))}
         </div>
 
-        <span className="cn-add-block-popup__category">TEMPLATES</span>
+        <span className="cn-add-block-popup__category">{t('labels.templates', 'TEMPLATES')}</span>
         <div className="cn-add-block-popup__grid">
-          {TEMPLATE_BLOCKS.map(({ type, icon: Icon, label, content }) => (
+          {TEMPLATE_BLOCKS.map(({ type, icon: Icon, key, fallback, content }) => (
             <button
-              key={label}
+              key={key}
               className="cn-add-block-popup__item"
               onClick={() => handleAddTemplate(type, content)}
             >
               <Icon size={18} />
-              <span className="cn-add-block-popup__item-label">{label}</span>
+              <span className="cn-add-block-popup__item-label">{t(`compose.templates.${key}`, fallback)}</span>
             </button>
           ))}
         </div>

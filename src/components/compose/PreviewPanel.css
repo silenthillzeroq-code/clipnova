@@ -462,6 +462,41 @@
     flex-shrink: 0;
   }
 
+  /* ── Footnote tooltip refs [^n] in content ──── */
+
+  .cn-preview-footnote-ref {
+    font-family: var(--font-data);
+    font-size: 0.75em;
+    font-weight: 800;
+    color: var(--accent-1);
+    cursor: help;
+    position: relative;
+    vertical-align: super;
+    border-bottom: 1px dashed var(--accent-1);
+    padding: 0 1px;
+  }
+
+  .cn-preview-footnote-ref:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 10px;
+    max-width: 260px;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text-main);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 4px 4px 0 var(--border);
+    white-space: normal;
+    z-index: 50;
+    pointer-events: none;
+  }
+
   /* ── Side-by-side row layout ────────────────── */
 
   .cn-preview-row {

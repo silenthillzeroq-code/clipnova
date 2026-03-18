@@ -3,9 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import {
-  Plus, Search, Layers, Clock, ChevronRight, Trash2,
-  FileText, BookOpen, FileBarChart, Users, PenLine, List, X,
-} from 'lucide-react';
+  IconPlus, IconSearch, IconLayers, IconClock, IconChevronRight, IconDelete,
+  IconNotes, IconBookOpen, IconFileBarChart, IconUsers, IconPenLine, IconList, IconClose,
+} from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
 import './DocumentList.css';
 
@@ -13,7 +13,7 @@ import './DocumentList.css';
 interface DocTemplate {
   id: string;
   label: string;
-  icon: typeof FileText;
+  icon: typeof IconNotes;
   blocks: { type: string; content: string }[];
 }
 
@@ -21,13 +21,13 @@ const TEMPLATES: DocTemplate[] = [
   {
     id: 'blank',
     label: 'BLANK',
-    icon: FileText,
+    icon: IconNotes,
     blocks: [],
   },
   {
     id: 'readme',
     label: 'README',
-    icon: BookOpen,
+    icon: IconBookOpen,
     blocks: [
       { type: 'heading', content: '# Project Name' },
       { type: 'text', content: 'Project description goes here.' },
@@ -42,7 +42,7 @@ const TEMPLATES: DocTemplate[] = [
   {
     id: 'report',
     label: 'REPORT',
-    icon: FileBarChart,
+    icon: IconFileBarChart,
     blocks: [
       { type: 'heading', content: '# Report Title' },
       { type: 'text', content: `Date: ${new Date().toLocaleDateString()}` },
@@ -57,7 +57,7 @@ const TEMPLATES: DocTemplate[] = [
   {
     id: 'meeting',
     label: 'MEETING NOTES',
-    icon: Users,
+    icon: IconUsers,
     blocks: [
       { type: 'heading', content: `# Meeting Notes — ${new Date().toLocaleDateString()}` },
       { type: 'text', content: '**Attendees:** ' },
@@ -72,7 +72,7 @@ const TEMPLATES: DocTemplate[] = [
   {
     id: 'blog',
     label: 'BLOG POST',
-    icon: PenLine,
+    icon: IconPenLine,
     blocks: [
       { type: 'heading', content: '# Blog Post Title' },
       { type: 'text', content: 'Introduction paragraph that hooks the reader...' },
@@ -85,7 +85,7 @@ const TEMPLATES: DocTemplate[] = [
   {
     id: 'changelog',
     label: 'CHANGELOG',
-    icon: List,
+    icon: IconList,
     blocks: [
       { type: 'heading', content: `# Changelog — ${new Date().toLocaleDateString()}` },
       { type: 'heading', content: '## Added' },
@@ -192,9 +192,9 @@ export function DocumentList() {
           <div className="cn-template-picker__backdrop" onClick={() => setShowTemplates(false)} />
           <div className="cn-template-picker">
             <div className="cn-template-picker__header">
-              <span>NEW DOCUMENT</span>
+              <span>{t('actions.new_document')}</span>
               <button className="cn-template-picker__close" onClick={() => setShowTemplates(false)}>
-                <X size={14} />
+                <IconClose size={14} />
               </button>
             </div>
             <div className="cn-template-picker__grid">
@@ -229,10 +229,10 @@ export function DocumentList() {
             onClick={() => setShowSearch(!showSearch)}
             title={t('actions.search')}
           >
-            <Search size={14} />
+            <IconSearch size={14} />
           </button>
           <button className="cn-doc-list__new-btn" onClick={handleCreate} title={t('compose.new_document')}>
-            <Plus size={14} />
+            <IconPlus size={14} />
             <span>{t('actions.new')}</span>
           </button>
         </div>
@@ -240,7 +240,7 @@ export function DocumentList() {
 
       {showSearch && (
         <div className="cn-doc-list__search-bar">
-          <Search size={13} />
+          <IconSearch size={13} />
           <input
             className="cn-doc-list__search-input"
             type="text"
@@ -257,7 +257,7 @@ export function DocumentList() {
           <div className="cn-doc-list__loading">{t('status.loading')}</div>
         ) : filteredDocs.length === 0 ? (
           <div className="cn-doc-list__empty">
-            <Layers size={48} strokeWidth={1} />
+            <IconLayers size={48} strokeWidth={1} />
             <span className="cn-doc-list__empty-title">
               {safeCount === 0 ? t('compose.no_documents') : t('empty_state.no_clips')}
             </span>
@@ -266,7 +266,7 @@ export function DocumentList() {
             </span>
             {safeCount === 0 && (
               <button className="cn-doc-list__create-big-btn" onClick={handleCreate}>
-                <Plus size={20} />
+                <IconPlus size={20} />
                 <span>{t('compose.new_document')}</span>
               </button>
             )}
@@ -285,13 +285,13 @@ export function DocumentList() {
                   onClick={(e) => handleDelete(e, doc.id)}
                   title={t('actions.delete')}
                 >
-                  <Trash2 size={12} />
+                  <IconDelete size={12} />
                 </button>
-                <ChevronRight size={14} className="cn-doc-list__card-arrow" />
+                <IconChevronRight size={14} className="cn-doc-list__card-arrow" />
               </div>
               <div className="cn-doc-list__card-meta">
                 <div className="cn-doc-list__card-date">
-                  <Clock size={11} />
+                  <IconClock size={11} />
                   <span>{formatDate(doc.updated_at || doc.created_at || '')}</span>
                 </div>
                 {doc.template && (

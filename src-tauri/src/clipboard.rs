@@ -380,7 +380,7 @@ fn save_image_to_files(
 }
 
 /// Start the clipboard monitoring thread
-pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
+pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_bridge::WsState) {
     std::thread::spawn(move || {
         let mut clipboard = match Clipboard::new() {
             Ok(c) => c,
@@ -427,7 +427,12 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
 
                     // Check if already in DB
                     match db.has_hash(&hash) {
-                        Ok(true) => {},
+                        Ok(true) => {
+                            // Bump existing clip to top
+                            if let Ok(Some(bumped)) = db.bump_clip_to_top(&hash) {
+                                let _ = app.emit("clip:updated", &bumped);
+                            }
+                        },
                         Err(e) => {
                             eprintln!("[Clipnova] DB hash check error: {}", e);
                         }
@@ -459,6 +464,11 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
                                 code_language: None,
                                 file_name: None,
                                 file_size,
+                                favicon: None,
+                                og_image: None,
+                                og_description: None,
+                                page_language: None,
+                                via_extension: false,
                                 tags: vec!["image".to_string()],
                             };
 
@@ -506,9 +516,15 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
                     continue;
                 }
 
-                // Check if already in DB
+                // Check if already in DB — bump to top if duplicate
                 match db.has_hash(&hash) {
-                    Ok(true) => continue,
+                    Ok(true) => {
+                        // Duplicate content — bump existing clip to the top
+                        if let Ok(Some(bumped)) = db.bump_clip_to_top(&hash) {
+                            let _ = app.emit("clip:updated", &bumped);
+                        }
+                        continue;
+                    }
                     Err(e) => {
                         eprintln!("[Clipnova] DB hash check error: {}", e);
                         continue;
@@ -550,6 +566,11 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
                     code_language: None,
                     file_name: None,
                     file_size: None,
+                    favicon: None,
+                    og_image: None,
+                    og_description: None,
+                    page_language: None,
+                    via_extension: false,
                     tags: ai_meta.suggested_tags,
                 };
 
@@ -562,6 +583,40 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>) {
                 // Emit event to frontend
                 if let Err(e) = app.emit("clip:new", &clip) {
                     eprintln!("[Clipnova] Emit error: {}", e);
+                }
+
+                // Check WS pending_meta queue for extension metadata correlation
+                {
+                    let clip_id = clip.id.clone();
+                    let db_c = db.clone();
+                    let ws_c = ws_state.clone();
+                    let app_c = app.clone();
+                    std::thread::spawn(move || {
+                        let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                            Ok(rt) => rt,
+                            Err(_) => return,
+                        };
+                        rt.block_on(async {
+                            let mut s = ws_c.lock().await;
+                            if let Some(meta) = s.find_match(clip.created_at as u64) {
+                                eprintln!("[Clipnova] WS meta matched for clip {}", &clip_id[..8]);
+                                let _ = db_c.update_source_metadata(
+                                    &clip_id,
+                                    meta.url.as_deref(),
+                                    meta.title.as_deref(),
+                                    meta.favicon.as_deref(),
+                                    meta.og_image.as_deref(),
+                                    meta.og_description.as_deref(),
+                                    meta.page_language.as_deref(),
+                                );
+                                // Reload and emit updated clip
+                                if let Ok(updated_clip) = db_c.get_clip_by_id(&clip_id) {
+                                    use tauri::Emitter;
+                                    let _ = app_c.emit("clip:updated", &updated_clip);
+                                }
+                            }
+                        });
+                    });
                 }
 
                 // Auto-embed in background for semantic search (fire-and-forget)

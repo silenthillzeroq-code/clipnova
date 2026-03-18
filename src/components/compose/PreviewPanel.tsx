@@ -3,10 +3,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Eye, List, Link2, ImageIcon, AlertTriangle, Presentation, Settings,
-  Bold, Italic, Underline, Strikethrough, Heading1, Heading2, Heading3,
-  ListOrdered, ListIcon, CheckSquare, Quote,
-} from 'lucide-react';
+  IconEye, IconList, IconLink, IconImageIcon, IconWarning, IconPresentation, IconSettings,
+  IconBold, IconItalic, IconUnderline, IconStrikethrough, IconHeading1, IconHeading2, IconHeading3,
+  IconListOrdered, IconListIcon, IconCheckSquare, IconQuote,
+} from '../common/BrutalIcons';
 import type { ComposeBlock } from '../../lib/types';
 import { useComposeStore } from '../../store/composeStore';
 import { CodeHighlight } from './CodeHighlight';
@@ -128,6 +128,21 @@ export function PreviewPanel() {
       return a.x - b.x;
     });
   }, [blocks]);
+
+  // ── Footnote map for tooltip mode ────────────
+  const footnoteMap = useMemo(() => {
+    const map: Record<number, string> = {};
+    let idx = 1;
+    for (const b of sortedBlocks) {
+      try {
+        if (JSON.parse(b.meta || '{}').footnote) {
+          map[idx] = (b.content || '').slice(0, 200);
+          idx++;
+        }
+      } catch { /* skip */ }
+    }
+    return map;
+  }, [sortedBlocks]);
 
   // ── Inline editing ──────────────────────────
   const handleBlockClick = useCallback(
@@ -261,100 +276,100 @@ export function PreviewPanel() {
             <div className="cn-preview-toolbar">
               <button
                 className="cn-preview-toolbar__btn"
-                title="Bold (**text**)"
+                title={t('tooltips.bold_markdown')}
                 onMouseDown={(e) => { e.preventDefault(); wrapSelection('**', '**'); }}
               >
-                <Bold size={13} />
+                <IconBold size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Italic (*text*)"
+                title={t('tooltips.italic_markdown')}
                 onMouseDown={(e) => { e.preventDefault(); wrapSelection('*', '*'); }}
               >
-                <Italic size={13} />
+                <IconItalic size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Underline (++text++)"
+                title={t('tooltips.underline_markdown')}
                 onMouseDown={(e) => { e.preventDefault(); wrapSelection('++', '++'); }}
               >
-                <Underline size={13} />
+                <IconUnderline size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Strikethrough (~~text~~)"
+                title={t('tooltips.strikethrough_markdown')}
                 onMouseDown={(e) => { e.preventDefault(); wrapSelection('~~', '~~'); }}
               >
-                <Strikethrough size={13} />
+                <IconStrikethrough size={13} />
               </button>
 
               <div className="cn-preview-toolbar__sep" />
 
               <button
                 className="cn-preview-toolbar__btn"
-                title="Heading 1"
+                title={t('tooltips.heading_1')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('# '); }}
               >
-                <Heading1 size={13} />
+                <IconHeading1 size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Heading 2"
+                title={t('tooltips.heading_2')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('## '); }}
               >
-                <Heading2 size={13} />
+                <IconHeading2 size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Heading 3"
+                title={t('tooltips.heading_3')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('### '); }}
               >
-                <Heading3 size={13} />
+                <IconHeading3 size={13} />
               </button>
 
               <div className="cn-preview-toolbar__sep" />
 
               <button
                 className="cn-preview-toolbar__btn"
-                title="Bullet list"
+                title={t('tooltips.bullet_list')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('- '); }}
               >
-                <ListIcon size={13} />
+                <IconListIcon size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Numbered list"
+                title={t('tooltips.numbered_list')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('1. '); }}
               >
-                <ListOrdered size={13} />
+                <IconListOrdered size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Checklist"
+                title={t('tooltips.checklist')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('- [ ] '); }}
               >
-                <CheckSquare size={13} />
+                <IconCheckSquare size={13} />
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Blockquote"
+                title={t('tooltips.blockquote')}
                 onMouseDown={(e) => { e.preventDefault(); insertPrefix('> '); }}
               >
-                <Quote size={13} />
+                <IconQuote size={13} />
               </button>
 
               <div className="cn-preview-toolbar__sep" />
 
               <button
                 className="cn-preview-toolbar__btn"
-                title="Inline code"
+                title={t('tooltips.inline_code')}
                 onMouseDown={(e) => { e.preventDefault(); wrapSelection('`', '`'); }}
               >
                 <span style={{ fontFamily: 'var(--font-data)', fontSize: '11px', fontWeight: 800 }}>{'</>'}</span>
               </button>
               <button
                 className="cn-preview-toolbar__btn"
-                title="Link [text](url)"
+                title={t('tooltips.link_markdown')}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   const ta = editorRef.current;
@@ -371,7 +386,7 @@ export function PreviewPanel() {
                   }, 0);
                 }}
               >
-                <Link2 size={13} />
+                <IconLink size={13} />
               </button>
             </div>
           )}
@@ -452,7 +467,7 @@ export function PreviewPanel() {
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
           >
-            <Link2 size={14} className="cn-preview-block__link-icon" />
+            <IconLink size={14} className="cn-preview-block__link-icon" />
             {content || t('compose.type_here')}
           </a>
         );
@@ -463,7 +478,7 @@ export function PreviewPanel() {
         }
         return (
           <div className="cn-preview-block__image-placeholder">
-            <ImageIcon size={18} />
+            <IconImageIcon size={18} />
             <span>{content || t('compose.block_types.image')}</span>
           </div>
         );
@@ -474,7 +489,7 @@ export function PreviewPanel() {
       case 'callout':
         return (
           <div className="cn-preview-block__callout">
-            <AlertTriangle size={16} className="cn-preview-block__callout-icon" />
+            <IconWarning size={16} className="cn-preview-block__callout-icon" />
             <span dangerouslySetInnerHTML={{ __html: renderMarkdownInline(content) || t('compose.type_here') }} />
           </div>
         );
@@ -490,10 +505,17 @@ export function PreviewPanel() {
             </div>
           );
         }
+        // Inject footnote tooltips: [^n] → hoverable span
+        let html = renderMarkdownInline(content);
+        html = html.replace(/\[\^(\d+)\]/g, (_match, num) => {
+          const fnContent = footnoteMap[parseInt(num)] || '';
+          const escaped = fnContent.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          return `<span class="cn-preview-footnote-ref" title="${escaped}">[^${num}]</span>`;
+        });
         return (
           <div
             className="cn-preview-block__text"
-            dangerouslySetInnerHTML={{ __html: renderMarkdownInline(content) }}
+            dangerouslySetInnerHTML={{ __html: html }}
           />
         );
     }
@@ -563,35 +585,35 @@ export function PreviewPanel() {
     <div className="cn-preview-panel" style={{ position: 'relative' }}>
       {/* Header */}
       <div className="cn-preview-panel__header">
-        <span className="cn-preview-panel__title">PREVIEW</span>
+        <span className="cn-preview-panel__title">{t('compose.preview', 'PREVIEW')}</span>
         <div className="cn-preview-panel__spacer" />
         <button
           className={`cn-preview-panel__mode-btn${mode === 'document' ? ' cn-preview-panel__mode-btn--active' : ''}`}
           onClick={() => setMode('document')}
-          title="Document"
+          title={t('tooltips.document')}
         >
-          <Eye size={13} />
+          <IconEye size={13} />
         </button>
         <button
           className={`cn-preview-panel__mode-btn${mode === 'outline' ? ' cn-preview-panel__mode-btn--active' : ''}`}
           onClick={() => setMode('outline')}
-          title="Outline"
+          title={t('tooltips.outline')}
         >
-          <List size={13} />
+          <IconList size={13} />
         </button>
         <button
           className={`cn-preview-panel__mode-btn${mode === 'presentation' ? ' cn-preview-panel__mode-btn--active' : ''}`}
           onClick={() => setMode('presentation')}
-          title="Presentation"
+          title={t('tooltips.presentation')}
         >
-          <Presentation size={13} />
+          <IconPresentation size={13} />
         </button>
         <button
           className={`cn-preview-panel__mode-btn${showSettings ? ' cn-preview-panel__mode-btn--active' : ''}`}
           onClick={() => setShowSettings(!showSettings)}
-          title="Visual Settings"
+          title={t('tooltips.visual_settings')}
         >
-          <Settings size={13} />
+          <IconSettings size={13} />
         </button>
       </div>
 
@@ -600,15 +622,15 @@ export function PreviewPanel() {
         <div className="cn-preview-panel__settings">
           {/* Theme selector */}
           <div className="cn-preview-panel__settings-group">
-            <span className="cn-preview-panel__settings-label-text">THEME</span>
+            <span className="cn-preview-panel__settings-label-text">{t('compose.settings_theme', 'THEME')}</span>
             {(['default', 'light', 'dark', 'sepia'] as const).map((th) => (
               <button
                 key={th}
                 className={`cn-preview-panel__theme-btn${previewTheme === th ? ' cn-preview-panel__theme-btn--active' : ''} cn-preview-panel__theme-btn--${th}`}
                 onClick={() => setPreviewTheme(th)}
-                title={th.charAt(0).toUpperCase() + th.slice(1)}
+                title={t(`compose.themes.${th}_full`, th.charAt(0).toUpperCase() + th.slice(1))}
               >
-                {th === 'default' ? 'APP' : th.slice(0, 3).toUpperCase()}
+                {t(`compose.themes.${th}`, th === 'default' ? 'APP' : th.slice(0, 3).toUpperCase())}
               </button>
             ))}
           </div>
@@ -617,7 +639,7 @@ export function PreviewPanel() {
 
           {/* Font size */}
           <label className="cn-preview-panel__settings-label">
-            FONT {Math.round(fontSize * 100)}%
+            {t('compose.settings_font', 'FONT')} {Math.round(fontSize * 100)}%
             <input
               type="range"
               min="0.7"
@@ -631,7 +653,7 @@ export function PreviewPanel() {
 
           {/* Width */}
           <label className="cn-preview-panel__settings-label">
-            WIDTH {maxWidth}px
+            {t('compose.settings_width', 'WIDTH')} {maxWidth}px
             <input
               type="range"
               min="300"
@@ -649,7 +671,7 @@ export function PreviewPanel() {
           <button
             className={`cn-preview-panel__theme-btn${printPreview ? ' cn-preview-panel__theme-btn--active' : ''}`}
             onClick={() => setPrintPreview((p) => !p)}
-            title="Print Preview A4"
+            title={t('tooltips.print_preview')}
           >
             A4
           </button>
@@ -663,7 +685,7 @@ export function PreviewPanel() {
       >
         {blocks.length === 0 ? (
           <div className="cn-preview-panel__empty">
-            <Eye size={28} strokeWidth={1} />
+            <IconEye size={28} strokeWidth={1} />
             <span>{t('compose.no_blocks')}</span>
           </div>
         ) : mode === 'document' ? (
@@ -678,7 +700,7 @@ export function PreviewPanel() {
               return (
                 <div className="cn-preview-panel__footnotes">
                   <hr className="cn-preview-panel__footnotes-sep" />
-                  <span className="cn-preview-panel__footnotes-title">FOOTNOTES</span>
+                  <span className="cn-preview-panel__footnotes-title">{t('compose.footnotes', 'FOOTNOTES')}</span>
                   {footnotes.map((fn, i) => (
                     <div key={fn.id} className="cn-preview-panel__footnote-item" onClick={() => selectBlock(fn.id)}>
                       <span className="cn-preview-panel__footnote-num">[{i + 1}]</span>
@@ -713,7 +735,7 @@ export function PreviewPanel() {
                 onClick={() => handleOutlineClick(block.id)}
               >
                 <span className="cn-preview-panel__outline-type">
-                  {block.block_type.toUpperCase()}
+                  {t(`compose.block_types.${block.block_type}`).toUpperCase()}
                 </span>
                 <span>
                   {(block.content || t('compose.type_here')).slice(0, 50)}
@@ -735,9 +757,9 @@ export function PreviewPanel() {
           const readMins = Math.max(1, Math.ceil(words / 200));
           return (
             <span className="cn-preview-panel__footer-text">
-              <span style={{ opacity: 0.5 }}>WORDS:</span> {words}
+              <span style={{ opacity: 0.5 }}>{t('compose.words', 'WORDS:')}</span> {words}
               <span style={{ margin: '0 8px', opacity: 0.2 }}>|</span>
-              <span style={{ opacity: 0.5 }}>READ TIME:</span> ~{readMins}m
+              <span style={{ opacity: 0.5 }}>{t('compose.read_time', 'READ TIME:')}</span> ~{readMins}{t('compose.minutes_short', 'm')}
             </span>
           );
         })()}

@@ -1,0 +1,21 @@
+/* e-ink — LOW-FATIGUE: Электронная книга */
+[data-theme="e-ink"] {
+  --bg-main:       #D6D6D6;
+  --bg-panel:      #CACACA;
+  --bg-editor:     #E0E0E0;
+  --border:        #333333;
+  --text-main:     #333333;
+  --text-muted:    #6A6A6A;
+  --text-invert:   #D6D6D6;
+  --accent-1:      #555555;
+  --accent-2:      #444444;
+  --accent-3:      #666666;
+  --accent-4:      #4A4A4A;
+  --accent-1-text: #E8E8E8;
+  --accent-2-text: #E8E8E8;
+  --accent-3-text: #E8E8E8;
+  --accent-4-text: #E8E8E8;
+  --danger:        #5A3A3A;
+  --success:       #3A5A3A;
+  --text-secondary:#505050;
+}

@@ -8,6 +8,7 @@
     border-bottom: var(--border-heavy) solid var(--border);
     display: flex;
     align-items: center;
+    justify-content: space-between;
     position: relative;
     z-index: var(--z-topbar);
     padding: 0 12px;
@@ -24,7 +25,7 @@
     -webkit-app-region: no-drag;
   }
 
-  /* ── CENTER ZONE — Logo + Section ───────────── */
+  /* ── CENTER ZONE — Brand + Nav ───────────────── */
 
   .cn-topbar__center {
     position: absolute;
@@ -32,42 +33,173 @@
     transform: translateX(-50%);
     display: flex;
     align-items: center;
-    gap: 24px;
     -webkit-app-region: no-drag;
   }
 
-  .cn-topbar__brand {
+  /* ── Brand Button (CLIPNOVA + Logo + Nav) ───── */
+
+  .cn-topbar__brand-btn {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    background: transparent;
+    border: var(--border-width) solid transparent;
+    color: var(--text-main);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition:
+      background var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-topbar__brand-btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--border);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+  }
+
+  .cn-topbar__brand-btn:hover svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  .cn-topbar__brand-btn--open {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--border);
+  }
+
+  .cn-topbar__brand-btn--open svg {
+    color: var(--text-invert);
+    stroke: var(--text-invert);
+  }
+
+  .cn-topbar__brand-text {
     font-family: var(--font-display);
     font-size: var(--fs-display);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.15em;
+  }
+
+  .cn-topbar__active-section {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.7;
+    padding-left: 4px;
+    border-left: 1.5px solid currentColor;
+  }
+
+  .cn-topbar__menu-icon {
+    opacity: 0.5;
+    flex-shrink: 0;
+  }
+
+  .cn-topbar__logo-svg {
+    flex-shrink: 0;
+  }
+
+  /* ── Nav Popup ─────────────────────────────── */
+
+  .cn-topbar__nav-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 200;
+    min-width: 220px;
+    margin-top: 4px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 8px 8px 0 var(--border);
+    padding: 4px 0;
+  }
+
+  .cn-topbar__nav-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px 8px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
     color: var(--text-main);
+  }
+
+  .cn-topbar__nav-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 10px;
+  }
+
+  .cn-topbar__nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 16px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: left;
+    color: var(--text-main);
+    background: transparent;
+    border: none;
     cursor: pointer;
-    user-select: none;
-  }
-
-  .cn-topbar__brand-logo {
+    transition: background var(--t-snap), color var(--t-snap);
     white-space: nowrap;
   }
 
-  .cn-topbar__section-name {
-    display: inline-block;
-    overflow: hidden;
-    max-width: 0;
-    opacity: 0;
-    white-space: nowrap;
-    transition:
-      max-width var(--t-snap) var(--ease-brutal),
-      opacity var(--t-instant);
+  .cn-topbar__nav-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
   }
 
-  .cn-topbar__brand--has-section .cn-topbar__section-name {
-    max-width: 300px;
-    opacity: 1;
+  .cn-topbar__nav-item:hover .cn-topbar__nav-glyph {
+    color: var(--accent-1-text);
+  }
+
+  .cn-topbar__nav-item--active {
+    background: var(--bg-main);
+    color: var(--accent-1);
+  }
+
+  .cn-topbar__nav-item--active .cn-topbar__nav-glyph {
+    color: var(--accent-1);
+  }
+
+  .cn-topbar__nav-item--home {
+    color: var(--text-muted);
+  }
+
+  .cn-topbar__nav-glyph {
+    font-family: var(--font-data);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-1);
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-width: 28px;
+    text-align: center;
+  }
+
+  .cn-topbar__nav-check {
+    margin-left: auto;
+    opacity: 0.6;
   }
 
   /* ── RIGHT ZONE ─────────────────────────────── */
@@ -77,7 +209,6 @@
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
-    margin-left: auto;
     -webkit-app-region: no-drag;
   }
 
@@ -129,23 +260,6 @@
   .cn-topbar__btn--active svg {
     color: var(--text-invert);
     stroke: var(--text-invert);
-  }
-
-  /* Section buttons that disappear when active */
-  .cn-topbar__btn--section {
-    transition:
-      background var(--t-snap),
-      color var(--t-snap),
-      border-color var(--t-snap),
-      transform var(--t-snap) var(--ease-brutal),
-      box-shadow var(--t-snap),
-      opacity var(--t-snap);
-  }
-
-  .cn-topbar__btn--section-hidden {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(20px);
   }
 
   /* ── Icon-only button variant ───────────────── */
@@ -289,6 +403,170 @@
     padding: 1px 5px;
     border: 1.5px solid currentColor;
     margin-left: 2px;
+  }
+
+  /* ── Checkbox items (multi-select filter) ──── */
+
+  .cn-topbar__dropdown-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cn-topbar__check-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    border: var(--border-width) solid var(--border);
+    color: transparent;
+    transition: all 0.1s ease;
+  }
+
+  .cn-topbar__dropdown-check--active .cn-topbar__check-box {
+    background: var(--accent-1);
+    border-color: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-topbar__dropdown-check--active {
+    color: var(--accent-1);
+  }
+
+  /* ── Dropdown divider ─────────────────────── */
+
+  .cn-topbar__dropdown-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 6px 8px;
+  }
+
+  /* ── Date range section ───────────────────── */
+
+  .cn-topbar__date-section {
+    padding: 6px 14px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cn-topbar__date-label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+  }
+
+  .cn-topbar__date-inputs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cn-topbar__date-input {
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    font-family: var(--font-data);
+    font-size: 10px;
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: border-color 0.12s ease;
+  }
+
+  .cn-topbar__date-input:focus {
+    border-color: var(--accent-1);
+    outline: none;
+  }
+
+  /* Chrome date picker icon theming */
+  .cn-topbar__date-input::-webkit-calendar-picker-indicator {
+    filter: invert(0.7);
+    cursor: pointer;
+  }
+
+  .cn-topbar__date-dash {
+    color: var(--text-muted);
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  .cn-topbar__date-clear {
+    align-self: flex-start;
+    padding: 2px 8px;
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--danger);
+    background: transparent;
+    border: var(--border-width) solid var(--danger);
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .cn-topbar__date-clear:hover {
+    background: var(--danger);
+    color: var(--text-main);
+  }
+
+  /* Wider dropdown for filter (to fit date inputs) */
+  .cn-topbar__dropdown--filter {
+    min-width: 220px;
+  }
+
+  /* ── Quick preset buttons ─────────────────── */
+
+  .cn-topbar__preset-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 14px;
+  }
+
+  .cn-topbar__preset-btn {
+    padding: 3px 8px;
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .cn-topbar__preset-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  /* Reset all button */
+  .cn-topbar__preset-reset {
+    color: var(--danger);
+    font-size: 10px;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .cn-topbar__preset-reset:hover {
+    background: var(--danger) !important;
+    color: var(--text-main) !important;
   }
 
 }

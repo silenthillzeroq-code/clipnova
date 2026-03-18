@@ -6,6 +6,28 @@
     cursor: grab;
     user-select: none;
     z-index: 1;
+    animation: cn-block-in 0.2s ease-out;
+  }
+
+  @keyframes cn-block-in {
+    from {
+      opacity: 0;
+      transform: scale(0.95) translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  /* AI loading pulse */
+  .cn-compose-block--ai-loading .cn-compose-block-visual {
+    animation: cn-ai-pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes cn-ai-pulse {
+    0%, 100% { border-color: var(--border); }
+    50% { border-color: var(--accent-2); box-shadow: 0 0 8px color-mix(in srgb, var(--accent-2) 30%, transparent); }
   }
 
   .cn-compose-block:active {
@@ -380,6 +402,60 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  /* ── Pinned clips badge ─────────────────────── */
+
+  .cn-compose-block__pinned-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 4px;
+    background: color-mix(in srgb, var(--accent-4) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent-4) 30%, transparent);
+    font-family: var(--font-data);
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--accent-4);
+    letter-spacing: 0.05em;
+    margin-left: 2px;
+    flex-shrink: 0;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .cn-compose-block__side-card--pinned {
+    width: 200px;
+  }
+
+  .cn-compose-block__pinned-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+  }
+
+  .cn-compose-block__pinned-item:last-child {
+    border-bottom: none;
+  }
+
+  .cn-compose-block__pinned-unpin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.12s ease;
+  }
+
+  .cn-compose-block__pinned-unpin:hover {
+    color: var(--danger);
+  }
+
   /* ── Equation block (KaTeX) ──────────────────── */
 
   .cn-compose-block__equation {
@@ -530,6 +606,7 @@
     line-height: 1.3;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
@@ -540,6 +617,7 @@
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }

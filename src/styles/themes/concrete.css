@@ -1,0 +1,21 @@
+/* concrete — LOW-FATIGUE: Бетонная стена */
+[data-theme="concrete"] {
+  --bg-main:       #90A4AE;
+  --bg-panel:      #8498A2;
+  --bg-editor:     #9CB0B8;
+  --border:        #263238;
+  --text-main:     #263238;
+  --text-muted:    #556268;
+  --text-invert:   #90A4AE;
+  --accent-1:      #546E7A;
+  --accent-2:      #5A7A5A;
+  --accent-3:      #7A8A5A;
+  --accent-4:      #5A5A7A;
+  --accent-1-text: #D8E8EE;
+  --accent-2-text: #D8EED8;
+  --accent-3-text: #263238;
+  --accent-4-text: #D8D8EE;
+  --danger:        #5A3838;
+  --success:       #3A5A3A;
+  --text-secondary:#3A4E55;
+}

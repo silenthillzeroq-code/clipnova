@@ -103,6 +103,118 @@
     border: none;
   }
 
+  /* ── Tools toggle button ───────────────── */
+
+  .cn-block-editor__tools-toggle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .cn-block-editor__tools-toggle:hover {
+    background: var(--hover-bg);
+    color: var(--text-main);
+  }
+
+  .cn-block-editor__tools-toggle.is-active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+  }
+
+  /* ── Tools strip ───────────────────────── */
+
+  .cn-block-editor__tools-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--bg-main);
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .cn-block-editor__tools-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .cn-block-editor__tools-label {
+    font-family: var(--font-data);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-right: 4px;
+    user-select: none;
+  }
+
+  .cn-block-editor__tools-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+
+  .cn-block-editor__tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 6px;
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: transparent;
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .cn-block-editor__tool-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-block-editor__tool-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* ── TipTap wrapper ────────────────────── */
+
+  .cn-block-editor__tiptap-wrapper {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .cn-block-editor__image-wrapper {
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cn-block-editor__image-wrapper .cn-img-editor {
+    flex: 1;
+    overflow: hidden;
+  }
+
   /* ── Body ───────────────────────────────── */
 
   .cn-block-editor__body {

@@ -22,3 +22,30 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Clipnova Security & Data Ignores
+src-tauri/target/
+src-tauri/data/
+clipnova.db*
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# Environment Variables (Keep API keys out!)
+.env*
+!.env.example
+
+# Internal Spec & Dev Files (Do not publish)
+screenshots/
+скрины/
+update.md
+COMPOSE_SPEC.md
+BACKEND_AUDIT.md
+DESIGN_SYSTEM_v2.md
+UI_LAYOUT_v2.md
+ROADMAP.md
+THEMES_v1.md
+AGENTS.md
+*.py

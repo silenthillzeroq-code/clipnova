@@ -3,9 +3,9 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Copy, Wrench, RefreshCw, Pipette, ArrowLeftRight,
-  ClipboardPaste,
-} from 'lucide-react';
+  IconCopy, IconTools, IconRefresh, IconPipette, IconSwap,
+  IconClipboardPaste,
+} from '../common/BrutalIcons';
 import type { ToolId } from './ToolSidebar';
 import { useClipStore } from '../../store/clipStore';
 import './ToolRunner.css';
@@ -20,12 +20,13 @@ function copyText(s: string) { navigator.clipboard.writeText(s); }
 
 /* ── Reusable output row with copy ─────────── */
 function OutRow({ label, value }: { label: string; value: string }) {
+  const { t } = useTranslation();
   return (
     <div className="cn-tr__out-row">
       <span className="cn-tr__out-label">{label}</span>
       <span className="cn-tr__out-value">{value}</span>
-      <button className="cn-tr__copy-btn" onClick={() => copyText(value)} title="Copy">
-        <Copy size={11} />
+      <button className="cn-tr__copy-btn" onClick={() => copyText(value)} title={t('tooltips.copy')}>
+        <IconCopy size={11} />
       </button>
     </div>
   );
@@ -33,16 +34,17 @@ function OutRow({ label, value }: { label: string; value: string }) {
 
 /* ── FROM CLIP badge + paste button ─────────── */
 function ClipPaste({ onPaste }: { onPaste: (text: string) => void }) {
+  const { t } = useTranslation();
   const activeClip = useClipStore((s) => s.activeClip);
   if (!activeClip || activeClip.content_type === 'image') return null;
   return (
     <button
       className="cn-tr__clip-paste"
       onClick={() => onPaste(activeClip.content || '')}
-      title="Paste from active clip"
+      title={t('tooltips.paste_clip')}
     >
-      <ClipboardPaste size={11} />
-      <span>FROM CLIP</span>
+      <IconClipboardPaste size={11} />
+      <span>{t("tools.from_clip", "FROM CLIP")}</span>
     </button>
   );
 }
@@ -85,7 +87,7 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
     return (
       <div className="cn-tools-runner">
         <div className="cn-tools-runner__empty">
-          <Wrench size={24} />
+          <IconTools size={24} />
           <span>{t('tools_ui.select_tool')}</span>
           <span>{t('tools_ui.select_hint')}</span>
         </div>
@@ -135,7 +137,7 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
         <div className="cn-tools-runner__spacer" />
         <ClipPaste onPaste={(text) => { setInput(text); if (isAutoRun) run(toolId, text); }} />
         <button className="cn-tr__btn cn-tr__btn--primary" onClick={() => run(toolId, needsInput ? input : null)}>
-          <RefreshCw size={12} />
+          <IconRefresh size={12} />
           <span>{needsInput ? 'RUN' : 'GENERATE'}</span>
         </button>
       </div>
@@ -146,15 +148,15 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
             className="cn-tr__input"
             value={input}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder={getPlaceholder(toolId)}
+            placeholder={getPlaceholder(toolId, t)}
           />
         )}
         {output && (
           <div className="cn-tr__output-area">
             <div className="cn-tr__output-header">
-              <span>OUTPUT</span>
-              <button className="cn-tr__copy-btn" onClick={() => copyText(output)} title="Copy all">
-                <Copy size={11} />
+              <span>{t("tools.output", "OUTPUT")}</span>
+              <button className="cn-tr__copy-btn" onClick={() => copyText(output)} title={t('tooltips.copy_all')}>
+                <IconCopy size={11} />
               </button>
             </div>
             <div className="cn-tr__output">{output}</div>
@@ -169,6 +171,7 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
    UUID TOOL — count selector, format toggle
 ═══════════════════════════════════════════════ */
 function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<string> }) {
+  const { t } = useTranslation();
   const [count, setCount] = useState(1);
   const [dashes, setDashes] = useState(true);
   const [results, setResults] = useState<string[]>([]);
@@ -185,13 +188,13 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
   return (
     <div className="cn-tools-runner">
       <div className="cn-tools-runner__header">
-        <span className="cn-tools-runner__title">UUID</span>
+        <span className="cn-tools-runner__title">{t("tools.uuid", "UUID")}</span>
         <div className="cn-tools-runner__spacer" />
       </div>
       <div className="cn-tools-runner__body">
         <div className="cn-tr__controls">
           <div className="cn-tr__control-row">
-            <span className="cn-tr__control-label">COUNT</span>
+            <span className="cn-tr__control-label">{t("tools.count", "COUNT")}</span>
             <input
               type="range" min={1} max={10} value={count}
               onChange={(e) => setCount(Number(e.target.value))}
@@ -200,7 +203,7 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
             <span className="cn-tr__control-value">{count}</span>
           </div>
           <div className="cn-tr__control-row">
-            <span className="cn-tr__control-label">DASHES</span>
+            <span className="cn-tr__control-label">{t("tools.dashes", "DASHES")}</span>
             <button
               className={`cn-tr__toggle${dashes ? ' cn-tr__toggle--on' : ''}`}
               onClick={() => setDashes(!dashes)}
@@ -209,8 +212,8 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
             </button>
           </div>
           <button className="cn-tr__btn cn-tr__btn--primary cn-tr__btn--wide" onClick={generate}>
-            <RefreshCw size={12} />
-            <span>GENERATE</span>
+            <IconRefresh size={12} />
+            <span>{t("actions.generate", "GENERATE")}</span>
           </button>
         </div>
         {results.length > 0 && (
@@ -218,7 +221,7 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
             {results.map((r, i) => <OutRow key={i} label={`#${i + 1}`} value={r} />)}
             {results.length > 1 && (
               <button className="cn-tr__copy-all" onClick={() => copyText(results.join('\n'))}>
-                <Copy size={11} /><span>COPY ALL</span>
+                <IconCopy size={11} /><span>{t("actions.copy_all", "COPY ALL")}</span>
               </button>
             )}
           </div>
@@ -232,6 +235,7 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
    PASSWORD TOOL — length slider, char toggles, strength
 ═══════════════════════════════════════════════ */
 function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promise<string> }) {
+  const { t } = useTranslation();
   const [length, setLength] = useState(16);
   const [result, setResult] = useState('');
 
@@ -247,13 +251,13 @@ function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promi
   return (
     <div className="cn-tools-runner">
       <div className="cn-tools-runner__header">
-        <span className="cn-tools-runner__title">PASSWORD</span>
+        <span className="cn-tools-runner__title">{t("tools.password", "PASSWORD")}</span>
         <div className="cn-tools-runner__spacer" />
       </div>
       <div className="cn-tools-runner__body">
         <div className="cn-tr__controls">
           <div className="cn-tr__control-row">
-            <span className="cn-tr__control-label">LENGTH</span>
+            <span className="cn-tr__control-label">{t("tools.length", "LENGTH")}</span>
             <input
               type="range" min={4} max={64} value={length}
               onChange={(e) => setLength(Number(e.target.value))}
@@ -263,15 +267,15 @@ function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promi
           </div>
           {/* Strength meter */}
           <div className="cn-tr__control-row">
-            <span className="cn-tr__control-label">STRENGTH</span>
+            <span className="cn-tr__control-label">{t("tools.strength", "STRENGTH")}</span>
             <div className="cn-tr__strength-bar">
               <div className="cn-tr__strength-fill" style={{ width: `${strengthPct}%`, background: strengthColor }} />
             </div>
             <span className="cn-tr__control-value" style={{ color: strengthColor }}>{strength}</span>
           </div>
           <button className="cn-tr__btn cn-tr__btn--primary cn-tr__btn--wide" onClick={generate}>
-            <RefreshCw size={12} />
-            <span>GENERATE</span>
+            <IconRefresh size={12} />
+            <span>{t("actions.generate", "GENERATE")}</span>
           </button>
         </div>
         {result && (
@@ -288,6 +292,7 @@ function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promi
    COLOR TOOL — swatch, HEX/RGB/HSL, eyedropper, palette
 ═══════════════════════════════════════════════ */
 function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<string> }) {
+  const { t } = useTranslation();
   const [hex, setHex] = useState('#ff5733');
   const [output, setOutput] = useState('');
   const [palette, setPalette] = useState<string[]>([]);
@@ -349,11 +354,11 @@ function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<
   return (
     <div className="cn-tools-runner">
       <div className="cn-tools-runner__header">
-        <span className="cn-tools-runner__title">COLOR</span>
+        <span className="cn-tools-runner__title">{t("tools.color", "COLOR")}</span>
         <div className="cn-tools-runner__spacer" />
-        <button className="cn-tr__btn" onClick={handlePick} title="Pick color from screen">
-          <Pipette size={12} />
-          <span>PICK</span>
+        <button className="cn-tr__btn" onClick={handlePick} title={t('tooltips.pick_color')}>
+          <IconPipette size={12} />
+          <span>{t("actions.pick", "PICK")}</span>
         </button>
       </div>
       <div className="cn-tools-runner__body">
@@ -368,7 +373,7 @@ function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<
               placeholder="#ff5733"
             />
             <button className="cn-tr__btn cn-tr__btn--primary" onClick={() => convert(hex)}>
-              <ArrowLeftRight size={12} />
+              <IconSwap size={12} />
             </button>
           </div>
 
@@ -404,21 +409,21 @@ function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<
 }
 
 /* ── Placeholder texts ──────────────────────── */
-function getPlaceholder(toolId: ToolId): string {
+function getPlaceholder(toolId: ToolId, t: (k: string) => string): string {
   const map: Partial<Record<ToolId, string>> = {
-    calc: 'Math expression: 2+2, (5*3)^2, 100/7...',
-    json_fmt: 'Paste JSON here...',
-    hash: 'Text to hash...',
-    base64: 'Text to encode/decode...',
-    url_encode: 'Text to URL encode/decode...',
-    translit: 'Текст для транслитерации...',
-    case: 'Text to convert case...',
-    counter: 'Paste text to count...',
-    units: 'Enter value + unit: 5km, 100f, 2.5gb...',
-    date_calc: 'Enter: +30, 25.12.2025, or leave empty',
-    regex_test: '/pattern/ text to search',
-    timestamp: 'Unix timestamp (or leave empty for now)',
-    color: '#ff5733 or rgb(255, 87, 51)',
+    calc: t('tools.ph_calc'),
+    json_fmt: t('tools.ph_json_fmt'),
+    hash: t('tools.ph_hash'),
+    base64: t('tools.ph_base64'),
+    url_encode: t('tools.ph_url_encode'),
+    translit: t('tools.ph_translit'),
+    case: t('tools.ph_case'),
+    counter: t('tools.ph_counter'),
+    units: t('tools.ph_units'),
+    date_calc: t('tools.ph_date_calc'),
+    regex_test: t('tools.ph_regex_test'),
+    timestamp: t('tools.ph_timestamp'),
+    color: t('tools.ph_color'),
   };
-  return map[toolId] || 'Enter input...';
+  return map[toolId] || t('tools.ph_default');
 }

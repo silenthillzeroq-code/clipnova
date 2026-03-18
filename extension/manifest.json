@@ -2,11 +2,12 @@
     "manifest_version": 3,
     "name": "Clipnova — Clipboard Companion",
     "description": "Your clipboard history right in the browser. Synced with the Clipnova desktop app.",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "permissions": [
-        "activeTab",
         "tabs",
-        "contextMenus"
+        "storage",
+        "contextMenus",
+        "clipboardRead"
     ],
     "host_permissions": [
         "http://localhost:21547/*",

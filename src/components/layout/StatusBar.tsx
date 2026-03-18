@@ -1,20 +1,14 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import {
-  ChevronLeft,
-  ChevronRight,
-  BarChart3,
-  Upload,
-  Settings,
-  Wrench,
-  FolderPlus,
-  Search,
-  Trash2,
-  Download,
-} from 'lucide-react';
+  IconChevronLeft, IconChevronRight, IconStats,
+  IconUpload, IconSettings, IconTools, IconCollectionAdd,
+  IconSearch, IconDelete, IconDownload,
+} from '../common/BrutalIcons';
 import { invoke } from '@tauri-apps/api/core';
-import type { SectionId } from '../../lib/types';
+import type { Clip, SectionId } from '../../lib/types';
+import { PanelHelp } from '../common/PanelHelp';
 import './StatusBar.css';
 
 interface StatusBarProps {
@@ -22,6 +16,8 @@ interface StatusBarProps {
   onActivateSection: (id: SectionId) => void;
   panelLeftVisible: boolean;
   onTogglePanelLeft: () => void;
+  clipCount?: number;
+  activeClip?: Clip | null;
 }
 
 export function StatusBar({
@@ -29,6 +25,8 @@ export function StatusBar({
   onActivateSection,
   panelLeftVisible: _panelLeftVisible,
   onTogglePanelLeft,
+  clipCount = 0,
+  activeClip = null,
 }: StatusBarProps) {
   const { t } = useTranslation();
   const [showActions, setShowActions] = useState(false);
@@ -95,6 +93,34 @@ export function StatusBar({
     setShowActions(false);
   }, []);
 
+  // ── Contextual hints per section ──────────────
+  const contextualHint = useMemo(() => {
+    switch (activeSection) {
+      case 'compose':
+        return t('status.hint_compose', 'Tab BLOCKS · Ctrl+Z UNDO · Ctrl+S SAVE');
+      case 'notes':
+        return t('status.hint_notes', 'Ctrl+S SAVE · Ctrl+P PREVIEW · Ctrl+Shift+F FOCUS');
+      case 'tools':
+        return t('status.hint_tools', '↑↓ SELECT · Enter RUN · Tab SWITCH');
+      case 'settings':
+        return t('status.hint_settings', 'Tab SECTIONS');
+      case 'stats':
+        return t('status.hint_stats', 'ANALYTICS & INSIGHTS');
+      default:
+        return t('status.hint_buffer', '↑↓ NAV · Enter COPY · Del REMOVE · Ctrl+F SEARCH');
+    }
+  }, [activeSection, t]);
+
+  // ── Focus stats (chars / words / lines) for selected clip ──
+  const focusStats = useMemo(() => {
+    if (!activeClip || activeClip.content_type === 'image') return null;
+    const content = activeClip.content || '';
+    const chars = content.length;
+    const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+    const lines = content.split('\n').length;
+    return { chars, words, lines };
+  }, [activeClip]);
+
   // ── Actions popup ───────────────────────────
   const actionsPopup = showActions
     ? createPortal(
@@ -104,33 +130,33 @@ export function StatusBar({
             onClick={() => setShowActions(false)}
           />
           <div className="cn-statusbar__actions-popup">
-            <span className="cn-statusbar__actions-title">BUFFER ACTIONS</span>
+            <span className="cn-statusbar__actions-title">{t('labels.buffer_actions')}</span>
             <div className="cn-statusbar__actions-divider" />
             <button className="cn-statusbar__actions-btn" onClick={handleCreateCollection}>
-              <FolderPlus size={13} />
+              <IconCollectionAdd size={13} />
               <span>+ COLLECTION</span>
             </button>
             <button className="cn-statusbar__actions-btn" onClick={handleFindDuplicates}>
-              <Search size={13} />
-              <span>FIND DUPLICATES</span>
+              <IconSearch size={13} />
+              <span>{t('actions.find_duplicates')}</span>
             </button>
             <div className="cn-statusbar__actions-divider" />
             <button className="cn-statusbar__actions-btn" onClick={handleImport}>
-              <Download size={13} />
-              <span>IMPORT JSON</span>
+              <IconDownload size={13} />
+              <span>{t('actions.import_json')}</span>
             </button>
             <button className="cn-statusbar__actions-btn" onClick={handleExportJson}>
-              <Upload size={13} />
-              <span>EXPORT JSON</span>
+              <IconUpload size={13} />
+              <span>{t('actions.export_json')}</span>
             </button>
             <button className="cn-statusbar__actions-btn" onClick={handleExportCsv}>
-              <Upload size={13} />
-              <span>EXPORT CSV</span>
+              <IconUpload size={13} />
+              <span>{t('actions.export_csv')}</span>
             </button>
             <div className="cn-statusbar__actions-divider" />
             <button className="cn-statusbar__actions-btn cn-statusbar__actions-btn--danger" onClick={handleCleanup}>
-              <Trash2 size={13} />
-              <span>CLEANUP OLD</span>
+              <IconDelete size={13} />
+              <span>{t('actions.cleanup_old')}</span>
             </button>
           </div>
         </>,
@@ -143,32 +169,33 @@ export function StatusBar({
       {/* ── LEFT ZONE ────────────────────────── */}
       <div className="cn-statusbar__left">
         <button className="cn-statusbar__btn" onClick={onTogglePanelLeft}>
-          <ChevronLeft size={12} />
+          <IconChevronLeft size={12} />
           <span>{t('panels.buffer')}</span>
         </button>
         <button
           className={`cn-statusbar__btn${showActions ? ' cn-statusbar__btn--active' : ''}`}
           onClick={() => setShowActions(!showActions)}
         >
-          <Wrench size={12} />
+          <IconTools size={12} />
         </button>
+        {/* Buffer clip count */}
+        <span className="cn-statusbar__metric cn-statusbar__clip-count">
+          {clipCount} {t('status.clips', 'CLIPS')}
+        </span>
       </div>
 
-      {/* ── CENTER ZONE — Metrics ────────────── */}
+      {/* ── CENTER ZONE — Contextual hints + focus stats ────────────── */}
       <div className="cn-statusbar__center">
-        <span className="cn-statusbar__metric">{t('status.sync_ok')}</span>
-        <span className="cn-statusbar__metric">
-          <span className="cn-statusbar__theme-swatch">
-            <span
-              className="cn-statusbar__theme-dot"
-              style={{ background: 'var(--border)' }}
-            />
-            <span
-              className="cn-statusbar__theme-dot"
-              style={{ background: 'var(--accent-1)' }}
-            />
+        {focusStats ? (
+          <span className="cn-statusbar__metric cn-statusbar__focus-stats">
+            {focusStats.chars} {t('status.chars', 'CHARS')} · {focusStats.words} {t('status.words', 'WORDS')} · {focusStats.lines} {t('status.lines', 'LINES')}
           </span>
-        </span>
+        ) : (
+          <span className="cn-statusbar__metric cn-statusbar__hint">
+            {contextualHint}
+          </span>
+        )}
+        <PanelHelp section={activeSection || 'buffer'} />
       </div>
 
       {/* ── RIGHT ZONE — Stats, Export, Settings ── */}
@@ -177,21 +204,21 @@ export function StatusBar({
           className={`cn-statusbar__btn${activeSection === 'stats' ? ' cn-statusbar__btn--active' : ''}`}
           onClick={() => onActivateSection('stats')}
         >
-          <BarChart3 size={12} />
+          <IconStats size={12} />
           <span>{t('sections.stats')}</span>
-          <ChevronRight size={10} />
+          <IconChevronRight size={10} />
         </button>
         <button className="cn-statusbar__btn" onClick={handleExportJson}>
-          <Upload size={12} />
+          <IconUpload size={12} />
           <span>{t('actions.export')}</span>
-          <ChevronRight size={10} />
+          <IconChevronRight size={10} />
         </button>
         <button
           className={`cn-statusbar__btn${activeSection === 'settings' ? ' cn-statusbar__btn--active' : ''}`}
           onClick={() => onActivateSection('settings')}
         >
-          <Settings size={12} />
-          <ChevronRight size={10} />
+          <IconSettings size={12} />
+          <IconChevronRight size={10} />
         </button>
       </div>
 

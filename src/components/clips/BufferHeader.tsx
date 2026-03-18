@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { LayoutGrid, List, Calendar } from 'lucide-react';
+import { IconLayoutGrid, IconList, IconCalendar } from '../common/BrutalIcons';
 import type { ViewMode } from '../../lib/types';
 import './BufferHeader.css';
 
@@ -7,9 +7,11 @@ interface BufferHeaderProps {
   clipCount: number;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
+  onCalendarToggle: () => void;
+  isCalendarOpen: boolean;
 }
 
-export function BufferHeader({ clipCount, viewMode, onViewModeChange }: BufferHeaderProps) {
+export function BufferHeader({ clipCount, viewMode, onViewModeChange, onCalendarToggle, isCalendarOpen }: BufferHeaderProps) {
   const { t } = useTranslation();
 
   return (
@@ -25,23 +27,23 @@ export function BufferHeader({ clipCount, viewMode, onViewModeChange }: BufferHe
         <button
           className={`cn-buffer-header__mode-btn${viewMode === 'matrix' ? ' cn-buffer-header__mode-btn--active' : ''}`}
           onClick={() => onViewModeChange('matrix')}
-          title="Matrix"
+          title={t('tooltips.matrix_view')}
         >
-          <LayoutGrid size={14} />
+          <IconLayoutGrid size={14} />
         </button>
         <button
           className={`cn-buffer-header__mode-btn${viewMode === 'list' ? ' cn-buffer-header__mode-btn--active' : ''}`}
           onClick={() => onViewModeChange('list')}
-          title="List"
+          title={t('tooltips.list_view')}
         >
-          <List size={14} />
+          <IconList size={14} />
         </button>
         <button
-          className={`cn-buffer-header__mode-btn${viewMode === 'calendar' ? ' cn-buffer-header__mode-btn--active' : ''}`}
-          onClick={() => onViewModeChange('calendar')}
-          title="Calendar"
+          className={`cn-buffer-header__mode-btn${isCalendarOpen ? ' cn-buffer-header__mode-btn--active' : ''}`}
+          onClick={onCalendarToggle}
+          title={t('tooltips.calendar_view')}
         >
-          <Calendar size={14} />
+          <IconCalendar size={14} />
         </button>
       </div>
     </div>

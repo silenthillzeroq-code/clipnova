@@ -56,6 +56,10 @@ rfd = "0.15"
 # HTTP server for browser extension bridge
 tiny_http = "0.12"
 
+# WebSocket server for real-time extension communication
+tokio-tungstenite = "0.24"
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+
 # Windows API for source tracking
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse"] }

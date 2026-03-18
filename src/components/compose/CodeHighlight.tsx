@@ -1,5 +1,5 @@
-// CodeHighlight.tsx — Syntax-highlighted code block using highlight.js
 import { useEffect, useRef, useMemo, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import hljs from 'highlight.js/lib/core';
 
 // Register commonly used languages
@@ -75,6 +75,7 @@ export function CodeHighlight({
   onLanguageChange,
   onCopy,
 }: CodeHighlightProps) {
+  const { t } = useTranslation();
   const codeRef = useRef<HTMLElement>(null);
   const [detectedLang, setDetectedLang] = useState('');
   const [copied, setCopied] = useState(false);
@@ -147,7 +148,7 @@ export function CodeHighlight({
         <button
           className="cn-code-highlight__copy-btn"
           onClick={(e) => { e.stopPropagation(); handleCopy(); }}
-          title="Copy code"
+          title={t('tooltips.copy_code')}
         >
           {copied ? '✓ COPIED' : 'COPY'}
         </button>

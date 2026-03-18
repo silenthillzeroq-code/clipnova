@@ -1,0 +1,30 @@
+{
+    "popup": {
+        "title": "Clipnova",
+        "connected": "Połączono",
+        "disconnected": "Aplikacja nie działa",
+        "connecting": "Łączenie...",
+        "search": "Szukaj klipów...",
+        "noClips": "Jeszcze brak klipów",
+        "noClipsHint": "Skopiuj coś, aby zacząć",
+        "noResults": "Nie znaleziono klipów",
+        "openApp": "Otwórz Clipnova",
+        "copied": "Skopiowano!",
+        "copyFailed": "Kopiowanie nie powiodło się",
+        "justNow": "Przed chwilą",
+        "minsAgo": "{n} m temu",
+        "hoursAgo": "{n} g temu",
+        "daysAgo": "{n} d temu",
+        "image": "Obraz",
+        "openImageHint": "Otwórz w Clipnova, by skopiować obrazy",
+        "capture": "Zrzut ekranu",
+        "capturing": "Przetwarzanie...",
+        "screenshotOk": "Wykonano zrzut!",
+        "screenshotCopied": "Zrzut ekranu skopiowany",
+        "screenshotFailed": "Zrzut ekranu nie powiódł się",
+        "copy": "Kopiuj",
+        "pin": "Przypnij",
+        "delete": "Usuń",
+        "deleted": "Usunięto"
+    }
+}

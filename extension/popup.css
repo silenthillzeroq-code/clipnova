@@ -96,10 +96,41 @@ body::before {
     text-align: center;
 }
 
-.header__status {
+.header__actions {
     display: flex;
     align-items: center;
     gap: 6px;
+}
+
+.header__icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.15s;
+}
+
+.header__icon-btn:hover {
+    background: var(--surface-hover);
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.header__icon-btn svg {
+    stroke: currentColor;
+}
+
+.header__status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 2px;
 }
 
 .status-dot {
@@ -520,64 +551,7 @@ body::before {
     flex-wrap: wrap;
 }
 
-/* ── Footer ── */
-
-.footer {
-    padding: 8px 16px 12px;
-    border-top: 1px solid var(--border);
-    flex-shrink: 0;
-}
-
-.footer__row {
-    display: flex;
-    gap: 8px;
-}
-
-.footer__btn {
-    flex: 1;
-    background: linear-gradient(135deg, rgba(0, 229, 255, 0.15), rgba(0, 229, 255, 0.05));
-    border: 1px solid rgba(0, 229, 255, 0.25);
-    border-radius: var(--radius);
-    color: var(--primary);
-    font-size: 13px;
-    font-weight: 600;
-    padding: 8px 16px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition: all 0.2s;
-}
-
-.footer__btn:hover {
-    background: linear-gradient(135deg, rgba(0, 229, 255, 0.25), rgba(0, 229, 255, 0.1));
-    border-color: var(--primary);
-    box-shadow: 0 0 12px var(--primary-glow);
-    transform: translateY(-1px);
-}
-
-.footer__btn--capture {
-    background: linear-gradient(135deg, rgba(162, 120, 255, 0.15), rgba(120, 80, 255, 0.05));
-    border: 1px solid rgba(162, 120, 255, 0.25);
-    color: #a78bfa;
-}
-
-.footer__btn--capture:hover {
-    background: linear-gradient(135deg, rgba(162, 120, 255, 0.25), rgba(120, 80, 255, 0.15));
-    border-color: #a78bfa;
-    box-shadow: 0 0 12px rgba(162, 120, 255, 0.2);
-}
-
-.footer__btn:disabled {
-    opacity: 0.6;
-    cursor: wait;
-    transform: none;
-}
-
-.footer__btn svg {
-    stroke: currentColor;
-}
+/* Footer removed — buttons moved to header */
 
 /* ── Loading ── */
 
@@ -607,7 +581,7 @@ body::before {
 
 .toast {
     position: fixed;
-    bottom: 56px;
+    bottom: 16px;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
     background: var(--primary);
@@ -704,11 +678,7 @@ body::before {
     box-shadow: none;
 }
 
-/* ── Footer ── */
-.footer {
-    font-family: 'JetBrains Mono', monospace;
-    letter-spacing: 0.04em;
-}
+/* Footer removed */
 
 /* ── Toast ── */
 .toast {

@@ -1,0 +1,21 @@
+/* vga-silt — LOW-FATIGUE: Старое железо / Ил */
+[data-theme="vga-silt"] {
+  --bg-main:       #2A2726;
+  --bg-panel:      #322F2D;
+  --bg-editor:     #242120;
+  --border:        #A89F91;
+  --text-main:     #A89F91;
+  --text-muted:    #7A7268;
+  --text-invert:   #2A2726;
+  --accent-1:      #8C6A50;
+  --accent-2:      #7A8A60;
+  --accent-3:      #A89050;
+  --accent-4:      #607888;
+  --accent-1-text: #E5DDD5;
+  --accent-2-text: #E5E0D5;
+  --accent-3-text: #2A2726;
+  --accent-4-text: #D5DEE5;
+  --danger:        #8A5545;
+  --success:       #6A8858;
+  --text-secondary:#8E867C;
+}

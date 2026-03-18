@@ -1,0 +1,21 @@
+/* manila-folder — LOW-FATIGUE: Архивная папка */
+[data-theme="manila-folder"] {
+  --bg-main:       #EFE3D4;
+  --bg-panel:      #E5D8C8;
+  --bg-editor:     #F5EBE0;
+  --border:        #594A42;
+  --text-main:     #594A42;
+  --text-muted:    #8A7B72;
+  --text-invert:   #EFE3D4;
+  --accent-1:      #A67C52;
+  --accent-2:      #6B8A6A;
+  --accent-3:      #B89840;
+  --accent-4:      #5A7A9A;
+  --accent-1-text: #F5EBE0;
+  --accent-2-text: #F5EBE0;
+  --accent-3-text: #594A42;
+  --accent-4-text: #F5EBE0;
+  --danger:        #A85D4A;
+  --success:       #6A8A5A;
+  --text-secondary:#6E5F57;
+}

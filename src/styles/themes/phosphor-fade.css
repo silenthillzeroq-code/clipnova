@@ -1,0 +1,21 @@
+/* phosphor-fade — LOW-FATIGUE: Выцветший люминофор */
+[data-theme="phosphor-fade"] {
+  --bg-main:       #1E2120;
+  --bg-panel:      #262928;
+  --bg-editor:     #1A1D1C;
+  --border:        #789980;
+  --text-main:     #789980;
+  --text-muted:    #556B5C;
+  --text-invert:   #1E2120;
+  --accent-1:      #4A6B53;
+  --accent-2:      #7A8855;
+  --accent-3:      #8A9960;
+  --accent-4:      #5A7866;
+  --accent-1-text: #C8DDCC;
+  --accent-2-text: #D8DDC8;
+  --accent-3-text: #1E2120;
+  --accent-4-text: #C8DDCC;
+  --danger:        #885050;
+  --success:       #5A8860;
+  --text-secondary:#6A8872;
+}

@@ -23,7 +23,34 @@
     "all": "全部",
     "clear": "清除选择",
     "generate_snippet": "生成片段",
-    "snippet": "片段"
+    "snippet": "片段",
+    "workflow": {
+      "note_title": "?????????",
+      "compose_title": "??????? Compose",
+      "note_subtitle": "???????????????",
+      "compose_subtitle": "???????????? Compose ???",
+      "selection_count": "{{count}} ?????",
+      "ai_requires_setup": "??? Settings ??? AI??????? AI ????",
+      "ai_badge": "AI",
+      "processing": "???...",
+      "ai_empty_result": "AI ????????????",
+      "note_plain_title": "????",
+      "note_plain_description": "?????????????????",
+      "note_summary_title": "AI ????",
+      "note_summary_description": "????????????? AI ?????",
+      "note_structure_title": "AI ?????",
+      "note_structure_description": "?????????????????????",
+      "note_report_title": "AI ????",
+      "note_report_description": "????????????????????",
+      "compose_plain_title": "???",
+      "compose_plain_description": "??????????? Compose ??",
+      "compose_summary_title": "AI ????",
+      "compose_summary_description": "????????????? Compose ???",
+      "compose_structure_title": "AI ????",
+      "compose_structure_description": "???????????? Compose ???",
+      "compose_report_title": "AI ????",
+      "compose_report_description": "??????????????? Compose ???"
+    }
   },
   "panels": {
     "buffer": "矩阵视图",
@@ -73,7 +100,22 @@
     "create_note": "创建笔记",
     "import_csv": "导入 CSV",
     "format": "格式化",
-    "run_workflows": "运行工作流"
+    "run_workflows": "运行工作流",
+    "add_to_canvas": "添加到画布 ({{count}})",
+    "add_to_note": "添加到注释 ({{count}})",
+    "ai_process": "人工智能流程",
+    "apply": "申请",
+    "create_collection": "创建收藏",
+    "hide": "隐藏",
+    "related": "有关的",
+    "reset": "重置",
+    "show": "展示",
+    "tags": "标签",
+    "ok": "??",
+    "open": "??",
+    "ocr": "OCR",
+    "delete_all": "全部删除",
+    "save_to_file": "?????"
   },
   "clip_types": {
     "text": "文本",
@@ -109,7 +151,8 @@
       "sync": "同步",
       "excluded_apps": "排除的应用程序",
       "language": "语言",
-      "extension": "浏览器扩展"
+      "extension": "浏览器扩展",
+      "collections": "集合"
     },
     "appearance": {
       "theme": "主题",
@@ -126,7 +169,35 @@
       "validate": "验证密钥",
       "save": "保存配置",
       "valid": "有效",
-      "invalid": "无效"
+      "invalid": "无效",
+      "status": "??",
+      "local_provider": "??",
+      "cloud_provider": "??",
+      "status_ready": "??",
+      "status_needs_setup": "????",
+      "summary_ready": "?? AI ??????????????????? Compose AI ????",
+      "summary_local": "????? AI???????????????????????? Compose AI?",
+      "summary_needs_key": "?? API ???????????????AI ??? Compose AI?",
+      "summary_no_embeddings": "??????????????????????????",
+      "capabilities": "??",
+      "capability_labels": {
+        "clip_processing": "????",
+        "ai_transforms": "AI ??",
+        "smart_search": "????",
+        "semantic_search": "????",
+        "embeddings": "??",
+        "ocr": "OCR",
+        "compose": "Compose AI"
+      },
+      "capability_ready": "??",
+      "capability_requires_setup": "????",
+      "capability_provider_limit": "?????",
+      "capability_available": "??",
+      "embed_clips": "????",
+      "embeddings_running": "??????...",
+      "embeddings_done": "?????",
+      "embeddings_failed": "??????",
+      "config_saved": "?????"
     },
     "security": {
       "pin": "PIN 码",
@@ -136,12 +207,21 @@
       "pin_set": "PIN 已设置",
       "no_pin": "无 PIN",
       "clear_on_lock": "锁定时清理",
-      "auto_expire": "自动过期 (小时)"
+      "clear_clipboard": "?????",
+      "clear_history": "????",
+      "auto_expire": "自动过期 (小时)",
+      "expire_enabled": "启用自动过期",
+      "expire_hours": "最大保留时间（小时）",
+      "expire_now": "立即过期",
+      "expire_sensitive": "自动过期敏感剪辑",
+      "expire_sensitive_desc": "在设定时间后自动删除包含密码、令牌和密钥的剪辑。"
     },
     "hotkeys": {
       "global_hotkey": "全局快捷键",
       "modifiers": "修饰键",
       "key": "按键",
+      "modifiers_placeholder": "Ctrl+Shift",
+      "key_placeholder": "V",
       "apply": "应用"
     },
     "storage": {
@@ -162,7 +242,12 @@
       "app_name": "应用程序名",
       "add": "添加程序",
       "remove": "移除",
-      "no_apps": "无排除的程序"
+      "no_apps": "无排除的程序",
+      "apps_title": "排除的应用",
+      "urls_title": "黑名单URL",
+      "urls_desc": "来自这些URL/域名的剪贴不会被保存。",
+      "url_placeholder": "例如 facebook.com",
+      "no_urls": "没有黑名单URL"
     },
     "extension": {
       "connection": "连接状态",
@@ -175,7 +260,20 @@
       "domain_placeholder": "域名 (如 github.com)",
       "tag_placeholder": "标签",
       "add_rule": "添加规则",
-      "no_rules": "没有自动标签规则"
+      "no_rules": "没有自动标签规则",
+      "token_title": "🔑 认证令牌",
+      "token_desc": "复制此令牌并将其粘贴到浏览器扩展中以授权连接。",
+      "regenerate": "重新生成"
+    },
+    "collections": {
+      "title": "智能集合",
+      "desc": "创建基于规则的集合。",
+      "new": "新建集合",
+      "name_placeholder": "集合名称",
+      "match_mode": "匹配模式",
+      "add_rule": "添加规则",
+      "create": "创建",
+      "existing": "现有集合"
     }
   },
   "tools": {
@@ -218,7 +316,13 @@
     "ph_regex_test": "/模式/ 搜索文本",
     "ph_timestamp": "Unix 时间戳（或留空）",
     "ph_color": "#ff5733 或 rgb(255, 87, 51)",
-    "ph_default": "请输入..."
+    "ph_default": "请输入...",
+    "strength_levels": {
+      "weak": "虚弱的",
+      "fair": "公平的",
+      "strong": "强的",
+      "very_strong": "非常强"
+    }
   },
   "empty_state": {
     "no_clips": "暂无剪贴记录",
@@ -242,7 +346,49 @@
     "confirm_delete": "确定删除这个笔记吗？",
     "version_restored": "版本已恢复",
     "select_note": "选择一条笔记",
-    "select_hint": "← 从列表中选择阅读"
+    "select_hint": "← 从列表中选择阅读",
+    "back_to_notes": "返回笔记",
+    "copy_as_markdown": "复制为降价",
+    "copy_as_text": "复制为文本",
+    "create_first": "创建您的第一个笔记",
+    "editor_error": "编辑器错误",
+    "empty_note": "空注",
+    "file_name": "笔记",
+    "from_clips_title": "来自 {{count}} 个剪辑的注释",
+    "image_clip_placeholder": "图片剪辑：{{id}}",
+    "insert_selected": "插入 {{count}}",
+    "no_matches": "没有匹配项",
+    "save_html": "保存.HTML",
+    "save_md": "保存.MD",
+    "saved": "✓ 已保存",
+    "saving": "● 节省...",
+    "share": "分享",
+    "share_email": "电子邮件",
+    "try_different_search": "尝试不同的搜索",
+    "unknown_error": "未知错误",
+    "word_count": "{{count}} ?",
+    "word_count_compact": "{{count}}?",
+    "ai": {
+      "uses_selection": "AI ????????",
+      "uses_document": "AI ????????",
+      "needs_setup": "???????? AI??????????",
+      "empty": "????????????"
+    },
+    "from_clips_summary_title": "?? {{count}} ???? AI ??",
+    "from_clips_structure_title": "?? {{count}} ?????????",
+    "from_clips_report_title": "?? {{count}} ??????",
+    "manual_version": "??",
+    "restore_version_confirm": "??????????????????????",
+    "no_versions_yet": "???????",
+    "clean_text": "????",
+    "uppercase": "????",
+    "lowercase": "????",
+    "format_text": "???",
+    "spell_check": "????",
+    "fix_all": "????",
+    "selection_scope": "??",
+    "note_scope": "??",
+    "spell_no_errors": "??????"
   },
   "compose": {
     "title": "编排",
@@ -296,7 +442,96 @@
     "document_selector": "文档列表",
     "edit_title": "修改名字",
     "type_here": "输入你想说的...",
-    "connection_type": "分类性质"
+    "connection_type": "分类性质",
+    "ai_actions": {
+      "summarize": "总结",
+      "expand": "扩张",
+      "translate": "翻译",
+      "fix_grammar": "修正语法",
+      "structure": "???",
+      "summary": "??",
+      "to_table": "????",
+      "readme": "README",
+      "report": "??",
+      "explain": "??",
+      "translate_en": "????",
+      "translate_ru": "????",
+      "tone_formal": "????",
+      "tone_casual": "????",
+      "tone_technical": "????"
+    },
+    "auto_save_name": "自动保存 {{time}}",
+    "block_count": "{{count}} ??",
+    "connection_types": {
+      "flow": "流动",
+      "related": "有关的",
+      "contains": "包含",
+      "contradicts": "矛盾"
+    },
+    "convert_to_csv_text": "→ CSV 文本",
+    "convert_to_table": "→ 表格",
+    "current_state": "当前状态",
+    "extract_links_summary": "提取链接 ({{count}})",
+    "flatten_markdown": "展平（纵向剥离）",
+    "footnotes": "脚注",
+    "from_clips_title": "由 {{count}} 个剪辑组成",
+    "manual_save_name": "手动保存 {{time}}",
+    "minutes_short": "??",
+    "no_snapshots": "还没有快照",
+    "preview": "预览",
+    "read_time": "阅读时间：",
+    "reading_time_summary": "?????? {{count}} ??",
+    "restore": "恢复",
+    "save_now": "立即保存",
+    "settings_font": "字体",
+    "settings_theme": "主题",
+    "settings_width": "宽度",
+    "status": {
+      "linked": "链接",
+      "modified": "修改的",
+      "saved": "已保存"
+    },
+    "templates": {
+      "blank": "空白的",
+      "readme": "README",
+      "report": "报告",
+      "meeting": "会议记录",
+      "blog": "博客文章",
+      "changelog": "变更日志"
+    },
+    "text_encode_tools": "文本/编码",
+    "text_tools": {
+      "uppercase": "大写",
+      "lowercase": "小写",
+      "title_case": "标题案例",
+      "trim": "修剪",
+      "sort_lines": "排序线",
+      "dedup_lines": "重复数据删除行",
+      "base64_encode": "Base64 编码",
+      "base64_decode": "Base64 十二月",
+      "url_encode": "网址编码",
+      "url_decode": "网址解码"
+    },
+    "themes": {
+      "default": "APP",
+      "default_full": "应用主题",
+      "light": "LGT",
+      "light_full": "光",
+      "dark": "DRK",
+      "dark_full": "黑暗的",
+      "sepia": "SEP",
+      "sepia_full": "棕褐色"
+    },
+    "unsaved_changes_warning": "如果恢复以前的版本，未保存的更改将会丢失。",
+    "word_count_summary": "???{{count}}?",
+    "words": "字：",
+    "zen_mode_indicator": "ZEN · Ctrl+Shift+Z 退出",
+    "ai_suggestions_title": "AI ????",
+    "ai_suggestions_empty": "?????????",
+    "ai_apply_all": "????",
+    "from_clips_summary_title": "?? {{count}} ???? AI ??",
+    "from_clips_structure_title": "?? {{count}} ??????? Compose",
+    "from_clips_report_title": "?? {{count}} ??????"
   },
   "tools_ui": {
     "title": "开发工具箱",
@@ -439,7 +674,13 @@
     "move_row_down": "降低此行排位向下",
     "move_column_left": "将这列信息挪近向左",
     "move_column_right": "将这列推远离心向右方",
-    "text_transform_tools": "工具"
+    "text_transform_tools": "工具",
+    "back": "后退",
+    "help": "帮助",
+    "new_note": "新笔记",
+    "search": "搜索",
+    "save_to_file": "?????????????",
+    "toggle_wrap": "??????"
   },
   "labels": {
     "history": "历史操作记录表单",
@@ -466,7 +707,14 @@
     "pinned_clips": "钉在墙上的便利贴",
     "ext": "延伸附加模块支持点",
     "related": "相关",
-    "no_related": "无相关剪贴"
+    "no_related": "无相关剪贴",
+    "app": "???",
+    "category": "???",
+    "desc": "???",
+    "lang": "???",
+    "summary": "???",
+    "time": "???",
+    "url": "网址："
   },
   "welcome": {
     "skip": "略过向导",
@@ -498,7 +746,8 @@
       "recent": "近况",
       "pinned": "锚点物",
       "smart": "慧选识别",
-      "snippets": "模版快捷键组"
+      "snippets": "模版快捷键组",
+      "vault": "保险库"
     },
     "search": "摸索看看...",
     "search_tools": "筛选想要的功能...",
@@ -533,7 +782,12 @@
     "transform": {
       "title": "异化功能",
       "apply": "执行改变",
-      "applying": "魔法过程发生中..."
+      "applying": "魔法过程发生中...",
+      "ai_mode": "AI ??",
+      "all_mode": "????",
+      "ai_group": "AI ??",
+      "standard_group": "??",
+      "no_ai_transforms": "???????? AI ???"
     },
     "tool_input": "提供你的变量...",
     "tool_run": "按下开动",
@@ -568,7 +822,8 @@
       "delete": "再也不见",
       "quick_tools": "常用瑞士军刀",
       "create_snippet": "设作一键金刚短语",
-      "add_collection": "收入藏品集"
+      "add_collection": "收入藏品集",
+      "ai_transform": "AI ??"
     },
     "help": {
       "shortcuts": "键盘侠秘辛",
@@ -608,7 +863,8 @@
       "icon_transform": "变仙女的仙女魔杖棒棒",
       "icon_help": "能看到这条的真理之书导航器"
     },
-    "help_title": "指南"
+    "help_title": "指南",
+    "ai_setup_required": "???????? AI????? AI ???"
   },
   "help_panel": {
     "buffer": {
@@ -807,6 +1063,226 @@
     "to_collection": "加集合",
     "select_all": "全选",
     "clear": "清除",
-    "ai_search": "AI搜索"
+    "ai_search": "AI搜索",
+    "mode_fts": "??",
+    "mode_fts_short": "FTS",
+    "mode_semantic": "??",
+    "mode_semantic_short": "SEM",
+    "semantic_unavailable": "?? AI ???????????",
+    "ai_setup_required": "???????? AI???????????????"
+  },
+  "calendar": {
+    "title": "日历",
+    "today": "今天",
+    "select_date": "选择日期",
+    "no_clips": "该日期没有剪辑",
+    "clips_count": "{{count}} ???",
+    "week_activity": "7天活跃度"
+  },
+  "collections": {
+    "new": "新系列",
+    "name_placeholder": "合集名称...",
+    "create_hint": "创建您的第一个集合来组织剪辑。",
+    "no_collections": "还没有收藏",
+    "add_hint": "选择剪辑并将它们添加到集合中。",
+    "no_clips": "此集合中没有剪辑",
+    "remove_clip": "移除夹子",
+    "confirm_delete": "删除这个集合？"
+  },
+  "common": {
+    "on": "在",
+    "off": "离开"
+  },
+  "tray": {
+    "title": "托盘中心",
+    "subtitle": "右键快速控制中心",
+    "open_app": "打开应用",
+    "quick_paste": "快速粘贴",
+    "spotlight": "搜索",
+    "settings": "设置",
+    "recent_clips": "最近剪贴",
+    "recent_hint": "点击即复制",
+    "no_recent": "没有最近剪贴",
+    "monitoring": "监控",
+    "monitoring_on": "剪贴板监控已开启。",
+    "monitoring_off": "剪贴板监控已暂停。",
+    "clear_history": "清空历史",
+    "quit": "退出",
+    "copy_failed": "无法从托盘复制这个剪贴。",
+    "clear_failed": "无法清空剪贴历史。",
+    "monitoring_toggle_failed": "无法切换监控状态。"
+  },
+  "dialogs": {
+    "add_to_collection": "将 {{count}} 个剪辑添加到集合中。输入集合名称：",
+    "collection_name": "藏品名称：",
+    "delete_clips_older_than": "删除早于（天）的剪辑：",
+    "image_url": "图片网址：",
+    "link_url": "URL",
+    "open_in_browser": "????????\n\n{{url}}",
+    "youtube_url": "YouTube 网址：",
+    "confirm_delete_clip": "删除此剪贴？",
+    "confirm_delete_all": "删除所有剪贴？此操作不可撤销。",
+    "confirm_delete_selected": "删除 {{count}} 个选中的剪贴？"
+  },
+  "editor": {
+    "cyrillic_badge": "CYR",
+    "default_font": "默认",
+    "emoji_categories": {
+      "smileys": "😀 笑脸",
+      "hands": "👋 手",
+      "objects": "🎉 对象",
+      "symbols": "🏳️符号"
+    },
+    "font": "字体",
+    "font_categories": {
+      "sans": "无衬线字体",
+      "serif": "衬线",
+      "mono": "等宽字体",
+      "calligraphy": "✦ 书法",
+      "handwriting": "✎ 手写",
+      "elegant": "♛ 优雅",
+      "decorative": "★ 装饰性",
+      "terminal": "⌨ 终端"
+    },
+    "line_spacing": {
+      "tight": "紧的",
+      "normal": "普通的",
+      "loose": "松动的"
+    },
+    "remove_highlight": "删除突出显示",
+    "reset_color": "重置颜色",
+    "reset_size": "重置尺寸",
+    "size": "尺寸",
+    "slash": {
+      "heading1": "标题 1",
+      "heading2": "标题 2",
+      "heading3": "标题 3",
+      "bullet_list": "项目符号列表",
+      "ordered_list": "编号列表",
+      "task_list": "任务清单",
+      "blockquote": "块引用",
+      "code_block": "代码块",
+      "horizontal_rule": "水平线",
+      "table": "桌子 (3x3)",
+      "image": "图片（网址）",
+      "youtube": "Youtube 视频",
+      "mermaid": "美人鱼图",
+      "math": "数学 (KaTeX)"
+    },
+    "slash_groups": {
+      "text": "文本",
+      "lists": "列表",
+      "blocks": "积木",
+      "media": "媒体",
+      "advanced": "先进的"
+    },
+    "start_typing": "开始输入...",
+    "start_writing": "开始编写...（输入 / 作为命令）"
+  },
+  "image_editor": {
+    "tools": {
+      "draw": "画",
+      "eraser": "橡皮",
+      "text": "文本",
+      "crop": "庄稼",
+      "blur": "模糊",
+      "arrow": "箭"
+    }
+  },
+  "messages": {
+    "cleaned_up_clips": "已清理 {{count}} 个剪辑",
+    "found_duplicates": "找到 {{count}} 个重复项",
+    "imported_clips": "已导入 {{count}} 个剪辑",
+    "workflows_applied": "已应用 {{count}} 个工作流程",
+    "could_not_open_url": "?????\n\n{{url}}",
+    "ai_action_failed": "AI ?????????????????",
+    "ocr_copied": "已提取 {{chars}} 个字符并复制到剪贴板。",
+    "all_clips_deleted": "所有剪贴已删除。",
+    "save_clip_saved": "??? {{fileName}}?",
+    "save_clip_download_started": "{{fileName}} ??????",
+    "save_clip_failed": "????????????",
+    "spell_check_failed": "??????????????????????",
+    "spell_fix_failed": "???????????????"
+  },
+  "tool_categories": {
+    "generate": "产生",
+    "convert": "转变",
+    "dev": "开发商",
+    "text": "文本"
+  },
+  "topbar": {
+    "date_range": "日期范围",
+    "from": "从",
+    "to": "到",
+    "pick_start": "选择开始",
+    "pick_end": "选择结束",
+    "clear_dates": "明确日期",
+    "this_week": "本星期",
+    "reset_all": "全部重置",
+    "sort": {
+      "newest": "最新第一",
+      "oldest": "最旧的第一个",
+      "app": "通过应用程序",
+      "type": "按类型"
+    },
+    "filter": {
+      "pinned": "[⫽] 已固定",
+      "favorites": "[★] 最爱"
+    }
+  },
+  "detail": {
+    "ai_ready": "??????? AI ???",
+    "ai_needs_setup": "???????? AI???????????? AI ???",
+    "ai_transforms": "AI ??",
+    "save_clip_title": "????????",
+    "save_clip_text_description": "?????????? UTF-8 ?????",
+    "save_clip_code_description": "????????????????????",
+    "save_clip_name": "???",
+    "save_clip_format": "??",
+    "save_clip_detected_language": "??????",
+    "save_clip_preview": "?????",
+    "save_clip_hint": "??? ClipNova ????????????????????"
+  },
+  "stack": {
+    "title": "粘贴堆栈",
+    "start": "启动堆栈",
+    "select": "选择剪贴板用于堆栈",
+    "active": "{{current}}/{{total}}",
+    "done": "堆栈已完成",
+    "cancel": "取消堆栈"
+  },
+  "vault": {
+    "search": "🔍 搜索保险库...",
+    "add": "添加",
+    "import": "导入",
+    "empty": "暂无凭据",
+    "field_title": "标题",
+    "field_username": "用户名 / 邮箱",
+    "field_password": "密码",
+    "field_url": "URL",
+    "field_notes": "备注",
+    "generate": "生成密码",
+    "cat_login": "登录",
+    "cat_card": "银行卡",
+    "cat_note": "安全笔记",
+    "cat_identity": "身份",
+    "copy_user": "用户",
+    "copy_pw": "密码",
+    "username_copied": "用户名已复制",
+    "password_copied": "密码已复制",
+    "imported": "已导入",
+    "suggest_for": "为…建议",
+    "auto_type": "自动填写",
+    "auto_typed": "⚡ 已填写凭据"
+  },
+  "form_memory": {
+    "form_memory": "表单记忆",
+    "form_memory_desc": "自动保存表单提交数据，方便快速填写",
+    "sessions": "已保存的会话",
+    "clear_domain": "清除域名",
+    "no_sessions": "暂无保存的会话",
+    "field_count": "{{count}} 个字段",
+    "form_saved": "表单已保存",
+    "filled": "已填写 {{count}} 个字段"
   }
 }

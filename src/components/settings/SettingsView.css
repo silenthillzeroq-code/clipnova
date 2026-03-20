@@ -179,11 +179,28 @@
       box-shadow var(--t-snap);
   }
 
+  .cn-settings__btn:disabled {
+    cursor: not-allowed;
+    color: var(--text-muted);
+    border-color: var(--text-muted);
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
   .cn-settings__btn:hover {
     transform: translate(-2px, -2px);
     box-shadow: 4px 4px 0px 0px var(--border);
     background: var(--border);
     color: var(--text-invert);
+  }
+
+  .cn-settings__btn:disabled:hover {
+    transform: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    background: transparent;
+    border-color: var(--text-muted);
   }
 
   .cn-settings__btn--danger:hover {
@@ -320,6 +337,35 @@
     color: var(--accent-1);
   }
 
+  .cn-settings__badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cn-settings__hint {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+
+  .cn-settings__capability-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cn-settings__capability-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+  }
+
   .cn-settings__badge--danger {
     border-color: var(--danger);
     color: var(--danger);
@@ -382,6 +428,45 @@
     padding: 2px 8px;
     border: 1px solid var(--border);
     color: var(--text-muted);
+  }
+
+  /* ── Form Memory Management ──────────────── */
+
+  .cn-settings__fm-table {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid var(--border);
+  }
+
+  .cn-settings__fm-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cn-settings__fm-row:last-child {
+    border-bottom: none;
+  }
+
+  .cn-settings__fm-domain {
+    flex: 1;
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .cn-settings__btn--sm {
+    height: 22px;
+    padding: 0 6px;
+    font-size: var(--fs-micro);
+    min-width: auto;
   }
 
 }

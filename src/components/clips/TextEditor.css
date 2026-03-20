@@ -147,16 +147,56 @@
     resize: none;
     border: none;
     outline: none;
-    padding: 12px;
+    padding:
+      var(--editor-paper-padding-y, 12px)
+      var(--editor-paper-padding-x, 12px)
+      calc(var(--editor-paper-padding-y, 12px) + 2px);
     background: transparent;
     color: var(--text-main);
     font-family: var(--editor-font-family, var(--font-data));
     font-size: var(--editor-font-size, 14px);
-    line-height: 1.6;
+    line-height: var(--editor-line-step, calc(var(--editor-font-size, 14px) * 1.6));
     overflow-y: auto;
     white-space: pre-wrap;
     word-wrap: break-word;
     tab-size: 2;
+  }
+
+  .cn-detail__paper--lined .cn-text-editor__textarea {
+    background-color: transparent;
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 40%, transparent) calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 40%, transparent) var(--editor-line-step, 22px)
+      );
+    background-origin: content-box;
+    background-clip: content-box;
+    background-attachment: local;
+  }
+
+  .cn-detail__paper--grid .cn-text-editor__textarea {
+    background-color: transparent;
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 30%, transparent) calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 30%, transparent) var(--editor-line-step, 22px)
+      ),
+      repeating-linear-gradient(
+        to right,
+        transparent 0,
+        transparent calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 30%, transparent) calc(var(--editor-line-step, 22px) - 1px),
+        color-mix(in srgb, var(--border) 30%, transparent) var(--editor-line-step, 22px)
+      );
+    background-origin: content-box;
+    background-clip: content-box;
+    background-attachment: local;
   }
 
   .cn-text-editor__textarea::placeholder {

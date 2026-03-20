@@ -3,12 +3,10 @@ import { useCallback, useRef, useEffect, useState, Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLayers } from '../common/BrutalIcons';
 import { ComposeBlock } from './ComposeBlock';
-import { ConnectionPopup } from './ConnectionPopup';
 import { Minimap } from './Minimap';
 import { BlockSearch } from './BlockSearch';
 import { useComposeStore } from '../../store/composeStore';
 import { useDragClipStore } from '../../store/dragClipStore';
-import type { ComposeConnection } from '../../lib/types';
 
 import './ComposeCanvas.css';
 
@@ -17,7 +15,7 @@ export function ComposeCanvas() {
 
   const activeDocument = useComposeStore((s) => s.activeDocument);
   const blocks = useComposeStore((s) => s.blocks);
-  const connections = useComposeStore((s) => s.connections);
+
   const viewMode = useComposeStore((s) => s.viewMode);
   const zoom = useComposeStore((s) => s.zoom);
   const panOffset = useComposeStore((s) => s.panOffset);
@@ -27,10 +25,9 @@ export function ComposeCanvas() {
   const deleteBlock = useComposeStore((s) => s.deleteBlock);
   const setZoom = useComposeStore((s) => s.setZoom);
   const setPanOffset = useComposeStore((s) => s.setPanOffset);
-  const connectMode = useComposeStore((s) => s.connectMode);
-  const toggleConnectMode = useComposeStore((s) => s.toggleConnectMode);
 
-  const [connPopup, setConnPopup] = useState<{ conn: ComposeConnection; x: number; y: number } | null>(null);
+
+
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [showSearch, setShowSearch] = useState(false);
   const [showSearchReplace, setShowSearchReplace] = useState(false);
@@ -230,14 +227,7 @@ export function ComposeCanvas() {
     return () => { if (unlisten) unlisten(); };
   }, [activeDocument, addBlock]);
 
-  // ── Connection click → popup ────────────────
-  const handleConnectionClick = useCallback(
-    (conn: ComposeConnection, e: React.MouseEvent) => {
-      e.stopPropagation();
-      setConnPopup({ conn, x: e.clientX, y: e.clientY });
-    },
-    [],
-  );
+
 
   // ── Keyboard shortcuts ──────────────────────
   useEffect(() => {
@@ -254,8 +244,6 @@ export function ComposeCanvas() {
       if (e.key === 'Escape') {
         selectBlock(null);
         setFocusedBlockId(null);
-        setConnPopup(null);
-        if (connectMode) toggleConnectMode();
       }
       // Ctrl+D: duplicate selected block
       if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
@@ -350,30 +338,30 @@ export function ComposeCanvas() {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
         e.preventDefault();
         if (blocks.length > 0) {
-           const minX = Math.min(...blocks.map(b => b.x));
-           const maxX = Math.max(...blocks.map(b => b.x + (b.width || 220)));
-           const minY = Math.min(...blocks.map(b => b.y));
-           const maxY = Math.max(...blocks.map(b => b.y + (b.height || 120)));
-           const padding = 100;
-           const w = (maxX - minX) + padding * 2;
-           const h = (maxY - minY) + padding * 2;
-           const containerW = window.innerWidth - 300;
-           const containerH = window.innerHeight - 100;
-           const zoomW = containerW / w;
-           const zoomH = containerH / h;
-           const newZoom = Math.max(0.1, Math.min(1, zoomW, zoomH));
-           useComposeStore.getState().setZoom(newZoom);
-           useComposeStore.getState().setPanOffset({ x: -(minX - padding) * newZoom, y: -(minY - padding) * newZoom });
+          const minX = Math.min(...blocks.map(b => b.x));
+          const maxX = Math.max(...blocks.map(b => b.x + (b.width || 220)));
+          const minY = Math.min(...blocks.map(b => b.y));
+          const maxY = Math.max(...blocks.map(b => b.y + (b.height || 120)));
+          const padding = 100;
+          const w = (maxX - minX) + padding * 2;
+          const h = (maxY - minY) + padding * 2;
+          const containerW = window.innerWidth - 300;
+          const containerH = window.innerHeight - 100;
+          const zoomW = containerW / w;
+          const zoomH = containerH / h;
+          const newZoom = Math.max(0.1, Math.min(1, zoomW, zoomH));
+          useComposeStore.getState().setZoom(newZoom);
+          useComposeStore.getState().setPanOffset({ x: -(minX - padding) * newZoom, y: -(minY - padding) * newZoom });
         }
       }
       // Ungroup: Ctrl+Shift+G
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'G') {
         e.preventDefault();
         if (selectedBlockId) {
-           const block = blocks.find(b => b.id === selectedBlockId);
-           if (block && block.group_id) {
-             useComposeStore.getState().ungroupBlocks(block.group_id);
-           }
+          const block = blocks.find(b => b.id === selectedBlockId);
+          if (block && block.group_id) {
+            useComposeStore.getState().ungroupBlocks(block.group_id);
+          }
         }
       }
       // Group: Ctrl+G (without Shift)
@@ -404,7 +392,7 @@ export function ComposeCanvas() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [selectedBlockId, deleteBlock, selectBlock, connectMode, toggleConnectMode, activeDocument, blocks, addBlock]);
+  }, [selectedBlockId, deleteBlock, selectBlock, activeDocument, blocks, addBlock]);
 
   // ── Auto-snapshots every 5 minutes ──────────
   useEffect(() => {
@@ -412,31 +400,19 @@ export function ComposeCanvas() {
     const interval = setInterval(() => {
       const store = useComposeStore.getState();
       if (store.activeDocument && store.blocks.length > 0) {
-        store.createSnapshot(`Auto-save ${new Date().toLocaleTimeString()}`);
+        const time = new Date().toLocaleTimeString();
+        store.createSnapshot(
+          t('compose.auto_save_name', {
+            time,
+            defaultValue: `Auto-save ${time}`,
+          }),
+        );
       }
     }, 5 * 60 * 1000); // 5 minutes
     return () => clearInterval(interval);
-  }, [activeDocument, blocks.length]);
+  }, [activeDocument, blocks.length, t]);
 
-  // ── Get block center for SVG ────────────────
-  const getBlockCenter = useCallback(
-    (blockId: string): { x: number; y: number } | null => {
-      const block = blocks.find((b) => b.id === blockId);
-      if (!block) return null;
-      return {
-        x: block.x + (block.width || 220) / 2,
-        y: block.y + (block.height || 120) / 2,
-      };
-    },
-    [blocks],
-  );
 
-  // ── Bézier path between two points ──────────
-  const getBezierPath = (from: { x: number; y: number }, to: { x: number; y: number }): string => {
-    const dx = to.x - from.x;
-    const cpOffset = Math.min(Math.abs(dx) * 0.5, 100);
-    return `M ${from.x} ${from.y} C ${from.x + cpOffset} ${from.y}, ${to.x - cpOffset} ${to.y}, ${to.x} ${to.y}`;
-  };
 
   // ── Canvas bounding box (supports negative coordinates) ──
   const PAD = 400;
@@ -561,7 +537,7 @@ export function ComposeCanvas() {
   return (
     <div
       ref={containerRef}
-      className={`cn-compose-canvas${connectMode ? ' cn-compose-canvas--connect' : ''}`}
+      className="cn-compose-canvas"
       style={{
         '--canvas-pan-x': panOffset.x,
         '--canvas-pan-y': panOffset.y,
@@ -581,42 +557,7 @@ export function ComposeCanvas() {
           height: canvasH,
         }}
       >
-        {/* SVG connections — Bézier curves */}
-        <svg
-          className="cn-compose-canvas__connections"
-          style={{ width: canvasW, height: canvasH }}
-        >
-          {connections.map((conn) => {
-            const from = getBlockCenter(conn.from_block_id);
-            const to = getBlockCenter(conn.to_block_id);
-            if (!from || !to) return null;
 
-            // Color by connection type
-            const connType = conn.conn_type || 'flow';
-            const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-
-            return (
-              <g key={conn.id}>
-                <path
-                  className={`cn-compose-canvas__connection-line cn-compose-canvas__connection-line--${connType}`}
-                  d={getBezierPath(from, to)}
-                  style={{ pointerEvents: 'stroke' }}
-                  onClick={(e) => handleConnectionClick(conn, e as unknown as React.MouseEvent)}
-                />
-                {conn.label && (
-                  <text
-                    x={mid.x}
-                    y={mid.y - 8}
-                    className="cn-compose-canvas__connection-label"
-                    textAnchor="middle"
-                  >
-                    {conn.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
 
         {/* Focus overlay — dims all blocks except focused */}
         {focusedBlockId && (
@@ -642,7 +583,7 @@ export function ComposeCanvas() {
                 className="cn-compose-canvas__ghost-block"
                 style={{ left: x > 800 ? 60 + (i % 3) * 240 : x, top: x > 800 ? y + 150 * Math.floor(i / 3) : y, width: 220, height: 100 }}
               >
-                <span>{clip.content_type?.toUpperCase() || 'TEXT'}</span>
+                <span>{t(`compose.block_types.${clip.content_type || 'text'}`, (clip.content_type || 'text').toUpperCase())}</span>
               </div>
             );
           });
@@ -709,15 +650,7 @@ export function ComposeCanvas() {
         )}
       </div>
 
-      {/* Connection popup */}
-      {connPopup && (
-        <ConnectionPopup
-          connection={connPopup.conn}
-          x={connPopup.x}
-          y={connPopup.y}
-          onClose={() => setConnPopup(null)}
-        />
-      )}
+
 
       {/* Minimap — canvas mode only, hidden in zen */}
       {viewMode === 'canvas' && !zenMode && <Minimap />}
@@ -732,7 +665,9 @@ export function ComposeCanvas() {
 
       {/* Zen mode indicator */}
       {zenMode && (
-        <div className="cn-compose-canvas__zen-indicator">ZEN · Ctrl+Shift+Z to exit</div>
+        <div className="cn-compose-canvas__zen-indicator">
+          {t('compose.zen_mode_indicator', 'ZEN · Ctrl+Shift+Z to exit')}
+        </div>
       )}
     </div>
   );

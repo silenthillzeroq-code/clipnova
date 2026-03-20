@@ -29,6 +29,10 @@ pub struct Clip {
     pub page_language: Option<String>,
     pub via_extension: bool,
     pub tags: Vec<String>,
+    pub source_file_name: Option<String>,
+    pub source_file_path: Option<String>,
+    pub source_file_kind: Option<String>,
+    pub source_file_meta: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -286,6 +290,13 @@ impl Database {
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN page_language TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN via_extension INTEGER DEFAULT 0", []);
 
+        // Migration: add source file detection columns
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_name TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_path TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_kind TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_meta TEXT", []);
+        let _ = conn.execute("CREATE INDEX IF NOT EXISTS idx_clips_source_file_name ON clips(source_file_name)", []);
+
         // Extension auto-tag rules
         conn.execute_batch("
             CREATE TABLE IF NOT EXISTS extension_auto_tag_rules (
@@ -294,6 +305,47 @@ impl Database {
                 tag TEXT NOT NULL,
                 created_at INTEGER NOT NULL
             );
+
+            -- Vault (encrypted credentials)
+            CREATE TABLE IF NOT EXISTS vault_entries (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL DEFAULT '',
+                username TEXT NOT NULL DEFAULT '',
+                encrypted_password BLOB NOT NULL DEFAULT X'',
+                url TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'login',
+                is_favorite INTEGER DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_vault_title ON vault_entries(title);
+            CREATE INDEX IF NOT EXISTS idx_vault_category ON vault_entries(category);
+
+            -- Vault config (master password hash, settings)
+            CREATE TABLE IF NOT EXISTS vault_config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            -- Form Memory config (opt-in controls)
+            CREATE TABLE IF NOT EXISTS form_memory_config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            -- Form Memory (encrypted form field data)
+            CREATE TABLE IF NOT EXISTS form_sessions (
+                id TEXT PRIMARY KEY,
+                url TEXT NOT NULL,
+                domain TEXT NOT NULL,
+                form_name TEXT NOT NULL DEFAULT '',
+                encrypted_fields BLOB NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_form_domain ON form_sessions(domain);
+            CREATE INDEX IF NOT EXISTS idx_form_url ON form_sessions(url);
         ").map_err(|e| e.to_string())?;
 
         // Sync FTS index on startup (populate if empty)
@@ -317,12 +369,13 @@ impl Database {
     }
 
     /// Standard column list for all clip SELECT queries.
-    /// MUST match the order in row_to_clip. 24 columns total.
+    /// MUST match the order in row_to_clip. 28 columns total.
     const CLIP_COLUMNS: &'static str =
         "id, content, content_type, content_hash, created_at, updated_at, \
          pinned, favorited, privacy_flag, deleted, source_app, source_url, \
          source_title, ai_category, ai_summary, code_language, file_name, \
-         file_size, favicon, og_image, og_description, page_language, via_extension, tags";
+         file_size, favicon, og_image, og_description, page_language, via_extension, tags, \
+         source_file_name, source_file_path, source_file_kind, source_file_meta";
 
     fn row_to_clip(row: &rusqlite::Row<'_>) -> rusqlite::Result<Clip> {
         let tags_str: String = row.get(23)?;
@@ -353,6 +406,10 @@ impl Database {
             page_language: row.get(21)?,
             via_extension: row.get::<_, i32>(22)? != 0,
             tags,
+            source_file_name: row.get(24)?,
+            source_file_path: row.get(25)?,
+            source_file_kind: row.get(26)?,
+            source_file_meta: row.get(27)?,
         })
     }
 
@@ -365,8 +422,9 @@ impl Database {
              (id, content, content_type, content_hash, created_at, updated_at, pinned,
               favorited, privacy_flag, deleted, source_app, source_url, source_title,
               ai_category, ai_summary, code_language, file_name, file_size,
-              favicon, og_image, og_description, page_language, via_extension, tags)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
+              favicon, og_image, og_description, page_language, via_extension, tags,
+              source_file_name, source_file_path, source_file_kind, source_file_meta)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)",
             params![
                 clip.id, clip.content, clip.content_type, clip.content_hash,
                 clip.created_at, clip.updated_at,
@@ -378,6 +436,7 @@ impl Database {
                 clip.favicon, clip.og_image, clip.og_description, clip.page_language,
                 clip.via_extension as i32,
                 tags_json,
+                clip.source_file_name, clip.source_file_path, clip.source_file_kind, clip.source_file_meta,
             ],
         ).map_err(|e| e.to_string())?;
 
@@ -1973,6 +2032,10 @@ mod tests {
             page_language: None,
             via_extension: false,
             tags: vec![],
+            source_file_name: None,
+            source_file_path: None,
+            source_file_kind: None,
+            source_file_meta: None,
         }
     }
 

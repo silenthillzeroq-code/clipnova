@@ -27,6 +27,20 @@
     min-width: 0;
   }
 
+  .cn-buffer__masonry[data-columns='1'] {
+    justify-content: flex-start;
+  }
+
+  .cn-buffer__masonry[data-columns='1'] .cn-buffer__masonry-col {
+    flex: 0 1 420px;
+    max-width: 420px;
+  }
+
+  .cn-buffer__masonry[data-columns='2'] .cn-buffer__masonry-col,
+  .cn-buffer__masonry[data-columns='3'] .cn-buffer__masonry-col {
+    flex: 1 1 0;
+  }
+
   /* ── Card size modifiers (applied via inline gridColumn/gridRow) ── */
 
   /* ── List Mode ──────────────────────────────── */

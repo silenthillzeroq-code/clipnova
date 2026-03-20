@@ -1,31 +1,62 @@
-import { useState, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Panel, Group, Separator } from 'react-resizable-panels';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { TopBar } from './TopBar';
 import { StatusBar } from './StatusBar';
 import { BufferMatrix } from '../clips/BufferMatrix';
 import { ClipDetail } from '../clips/ClipDetail';
-import { NotesView } from '../notes/NotesView';
-import { ComposeView } from '../compose/ComposeView';
-import { ToolsView } from '../tools/ToolsView';
-import { StatsView } from '../stats/StatsView';
-import { SettingsView } from '../settings/SettingsView';
-import { CollectionsView } from '../collections/CollectionsView';
-import { SpotlightSearch } from '../clips/SpotlightSearch';
+import { useAppDialogs } from '../common/AppDialogs';
+import { getAiReadiness } from '../../lib/aiCapabilities';
+import {
+  buildPlainSelectionNoteHtml,
+  buildSelectionSourceText,
+  parseAiDocumentToComposeBlocks,
+  renderAiTextToNoteHtml,
+} from '../../lib/selectionWorkflow';
 import { useClipStore } from '../../store/clipStore';
 import { useNoteStore } from '../../store/noteStore';
 import { useComposeStore } from '../../store/composeStore';
+import { useCollectionStore } from '../../store/collectionStore';
 import { useClipEvents } from '../../lib/useClipEvents';
-import type { Clip, SectionId, ComposeDocument } from '../../lib/types';
+import type { AiConfig, Clip, SectionId, ComposeDocument, CollectionInfo, SelectionWorkflowMode } from '../../lib/types';
 import './Layout.css';
 
+const LazyNotesView = lazy(() =>
+  import('../notes/NotesView').then((module) => ({ default: module.NotesView })),
+);
+const LazyComposeView = lazy(() =>
+  import('../compose/ComposeView').then((module) => ({ default: module.ComposeView })),
+);
+const LazyToolsView = lazy(() =>
+  import('../tools/ToolsView').then((module) => ({ default: module.ToolsView })),
+);
+const LazyStatsView = lazy(() =>
+  import('../stats/StatsView').then((module) => ({ default: module.StatsView })),
+);
+const LazySettingsView = lazy(() =>
+  import('../settings/SettingsView').then((module) => ({ default: module.SettingsView })),
+);
+const LazyCollectionsView = lazy(() =>
+  import('../collections/CollectionsView').then((module) => ({ default: module.CollectionsView })),
+);
+const LazySpotlightSearch = lazy(() =>
+  import('../clips/SpotlightSearch').then((module) => ({ default: module.SpotlightSearch })),
+);
+
 export function Layout() {
+  const { t } = useTranslation();
+  const { showAlert } = useAppDialogs();
 
   const [activeSection, setActiveSection] = useState<SectionId | null>(null);
   const [panelLeftVisible, setPanelLeftVisible] = useState(true);
   const [focusedPanel, setFocusedPanel] = useState<'left' | 'center' | 'right' | null>(null);
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
+  const [isCollectionPickerOpen, setIsCollectionPickerOpen] = useState(false);
+  const [pendingCollectionClipIds, setPendingCollectionClipIds] = useState<string[]>([]);
+  const [newCollectionName, setNewCollectionName] = useState('');
 
   const clips = useClipStore((s) => s.clips);
   const activeClip = useClipStore((s) => s.activeClip);
@@ -33,12 +64,61 @@ export function Layout() {
   const loadClips = useClipStore((s) => s.loadClips);
   const setActiveClip = useClipStore((s) => s.setActiveClip);
   const setViewMode = useClipStore((s) => s.setViewMode);
+  const collections = useCollectionStore((s) => s.collections);
+  const collectionLoadCollections = useCollectionStore((s) => s.loadCollections);
+  const createCollectionEntry = useCollectionStore((s) => s.createCollection);
+  const addClipsToCollection = useCollectionStore((s) => s.addClips);
 
   useClipEvents();
 
   useEffect(() => {
     loadClips();
   }, [loadClips]);
+
+  useEffect(() => {
+    const cleanups: Array<() => void> = [];
+
+    (async () => {
+      try {
+        cleanups.push(
+          await listen<string>('app:open-target', (event) => {
+            const target = `${event.payload ?? ''}`.trim();
+            if (!target) return;
+
+            if (target === 'spotlight') {
+              setActiveSection(null);
+              setIsSpotlightOpen(true);
+              return;
+            }
+
+            if (target === 'buffer' || target === 'home') {
+              setActiveSection(null);
+              setIsSpotlightOpen(false);
+              return;
+            }
+
+            if (target === 'settings' || target === 'notes' || target === 'compose' || target === 'tools' || target === 'stats' || target === 'collections') {
+              setIsSpotlightOpen(false);
+              setActiveSection(target);
+            }
+          }),
+        );
+
+        cleanups.push(
+          await listen('clips-cleared', () => {
+            setActiveClip(null);
+            void loadClips();
+          }),
+        );
+      } catch (error) {
+        console.error('[Layout] failed to register app event listeners:', error);
+      }
+    })();
+
+    return () => {
+      cleanups.forEach((cleanup) => cleanup());
+    };
+  }, [loadClips, setActiveClip]);
 
   const showRightPanel = activeSection === 'settings';
 
@@ -66,117 +146,299 @@ export function Layout() {
   const createNote = useNoteStore((s) => s.createNote);
   const selectNote = useNoteStore((s) => s.selectNote);
   const allClips = useClipStore((s) => s.clips);
+  const loadDocuments = useComposeStore((s) => s.loadDocuments);
 
-  const handleCreateNoteFromClips = useCallback(async (clipIds: string[]) => {
-    const selected = clipIds.map((id) => allClips.find((c) => c.id === id)).filter(Boolean) as Clip[];
-    if (selected.length === 0) return;
+  const getSelectedClips = useCallback((clipIds: string[]) => (
+    clipIds
+      .map((id) => allClips.find((clip) => clip.id === id))
+      .filter(Boolean) as Clip[]
+  ), [allClips]);
 
-    // Build HTML content from clips
-    const htmlParts = selected.map((clip) => {
-      if (clip.content_type === 'code') {
-        return `<pre><code>${clip.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`;
+  const ensureSelectionAiReady = useCallback(async () => {
+    try {
+      const config = await invoke<AiConfig>('load_ai_config', {});
+      const readiness = getAiReadiness(config);
+      if (!readiness.canUseComposeAi) {
+        await showAlert({
+          title: t('settings.tabs.ai', 'AI'),
+          message: t('selection.workflow.ai_requires_setup', 'Configure AI in Settings to unlock the AI workflows.'),
+        });
+        return null;
       }
-      if (clip.content_type === 'link') {
-        return `<p><a href="${clip.content}">${clip.content}</a></p>`;
-      }
-      if (clip.content_type === 'image') {
-        return `<p>[Image clip: ${clip.id.slice(0, 8)}]</p>`;
-      }
-      // text/file — wrap in paragraphs
-      return clip.content
-        .split('\n')
-        .map((line) => `<p>${line || '<br>'}</p>`)
-        .join('');
+      return readiness;
+    } catch (error) {
+      console.error('[Layout] load_ai_config failed:', error);
+      await showAlert({
+        title: t('settings.tabs.ai', 'AI'),
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      });
+      return null;
+    }
+  }, [showAlert, t]);
+
+  const createSelectionNote = useCallback(async (title: string, content: string) => {
+    await createNote(title);
+    const newNote = useNoteStore.getState().activeNote;
+    if (!newNote) {
+      return false;
+    }
+
+    await invoke('update_note', {
+      id: newNote.id,
+      title,
+      content,
+      tags: null,
+    });
+    await selectNote(newNote.id);
+    setActiveSection('notes');
+    return true;
+  }, [createNote, selectNote]);
+
+  const createSelectionComposeDocument = useCallback(async (
+    title: string,
+    drafts: Array<{ blockType: string; content: string; sourceClipId?: string | null }>,
+  ) => {
+    const doc = await invoke<ComposeDocument>('create_compose_document', {
+      title,
+      template: null,
     });
 
-    const content = htmlParts.join('<hr>');
-    const defaultTitle = `Note from ${selected.length} clips`;
+    let offsetY = 60;
+    let sortOrder = 0;
 
-    try {
-      // Create note via store (sets activeNote)
-      await createNote(defaultTitle);
-      // Get the newly created note
-      const newNote = useNoteStore.getState().activeNote;
-      if (newNote) {
-        // Update content
-        await invoke('update_note', {
-          id: newNote.id,
-          title: defaultTitle,
-          content,
-          tags: null,
-        });
-        // Refresh note in store
-        await selectNote(newNote.id);
-      }
-      // Switch to notes section
-      setActiveSection('notes');
-    } catch (e) {
-      console.error('[Layout] createNoteFromClips failed:', e);
-    }
-  }, [allClips, createNote, selectNote]);
+    for (const draft of drafts) {
+      const blockType = draft.blockType;
+      const height = blockType === 'heading'
+        ? 88
+        : blockType === 'code'
+          ? 180
+          : blockType === 'table'
+            ? 160
+            : blockType === 'separator'
+              ? 42
+              : 120;
+      const width = blockType === 'table' ? 520 : 420;
 
-  // ── Create Compose from selected clips ─────
-  const loadDocuments = useComposeStore((s) => s.loadDocuments);
-  const addBlock = useComposeStore((s) => s.addBlock);
-
-  const handleCreateComposeFromClips = useCallback(async (clipIds: string[]) => {
-    const selected = clipIds.map((id) => allClips.find((c) => c.id === id)).filter(Boolean) as Clip[];
-    if (selected.length === 0) return;
-
-    try {
-      const doc = await invoke<ComposeDocument>('create_compose_document', {
-        title: `Compose from ${selected.length} clips`,
-        template: null,
+      await invoke('add_compose_block', {
+        documentId: doc.id,
+        blockType,
+        content: draft.content,
+        x: 60,
+        y: offsetY,
+        width,
+        height,
+        sortOrder,
+        sourceClipId: draft.sourceClipId ?? null,
       });
 
-      // Add blocks for each clip
-      let offsetY = 60;
-      for (const clip of selected) {
-        await invoke('add_compose_block', {
-          documentId: doc.id,
+      offsetY += height + 24;
+      sortOrder += 1;
+    }
+
+    await loadDocuments();
+    await useComposeStore.getState().selectDocument(doc.id);
+    setActiveSection('compose');
+    return true;
+  }, [loadDocuments]);
+
+  const handleCreateNoteFromClips = useCallback(async (
+    clipIds: string[],
+    mode: SelectionWorkflowMode = 'plain',
+  ) => {
+    const selected = getSelectedClips(clipIds);
+    if (selected.length === 0) return false;
+
+    const title = mode === 'plain'
+      ? t('notes.from_clips_title', {
+          count: selected.length,
+          defaultValue: `Note from ${selected.length} clips`,
+        })
+      : mode === 'summary'
+        ? t('notes.from_clips_summary_title', {
+            count: selected.length,
+            defaultValue: `AI summary from ${selected.length} clips`,
+          })
+        : mode === 'structure'
+          ? t('notes.from_clips_structure_title', {
+              count: selected.length,
+              defaultValue: `Structured note from ${selected.length} clips`,
+            })
+          : t('notes.from_clips_report_title', {
+              count: selected.length,
+              defaultValue: `Report from ${selected.length} clips`,
+            });
+
+    try {
+      if (mode === 'plain') {
+        const content = buildPlainSelectionNoteHtml(selected, {
+          imagePlaceholder: (clip) => t('notes.image_clip_placeholder', { id: clip.id.slice(0, 8) }),
+        });
+        return await createSelectionNote(title, content);
+      }
+
+      const readiness = await ensureSelectionAiReady();
+      if (!readiness) {
+        return false;
+      }
+
+      const transformed = await invoke<string>('compose_ai_transform', {
+        action: mode,
+        content: buildSelectionSourceText(selected),
+      });
+      if (!transformed.trim()) {
+        await showAlert({
+          title: t('settings.tabs.ai', 'AI'),
+          message: t('selection.workflow.ai_empty_result', 'AI returned no content for this selection.'),
+        });
+        return false;
+      }
+      return await createSelectionNote(title, renderAiTextToNoteHtml(transformed));
+    } catch (error) {
+      console.error('[Layout] createNoteFromClips failed:', error);
+      await showAlert({
+        title: t('sections.notes', 'NOTES'),
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      });
+      return false;
+    }
+  }, [createSelectionNote, ensureSelectionAiReady, getSelectedClips, showAlert, t]);
+
+  // Create Compose from selected clips
+  const handleCreateComposeFromClips = useCallback(async (
+    clipIds: string[],
+    mode: SelectionWorkflowMode = 'plain',
+  ) => {
+    const selected = getSelectedClips(clipIds);
+    if (selected.length === 0) return false;
+
+    const title = mode === 'plain'
+      ? t('compose.from_clips_title', {
+          count: selected.length,
+          defaultValue: `Compose from ${selected.length} clips`,
+        })
+      : mode === 'summary'
+        ? t('compose.from_clips_summary_title', {
+            count: selected.length,
+            defaultValue: `AI summary from ${selected.length} clips`,
+          })
+        : mode === 'structure'
+          ? t('compose.from_clips_structure_title', {
+              count: selected.length,
+              defaultValue: `Structured compose from ${selected.length} clips`,
+            })
+          : t('compose.from_clips_report_title', {
+              count: selected.length,
+              defaultValue: `Report from ${selected.length} clips`,
+            });
+
+    try {
+      if (mode === 'plain') {
+        const drafts = selected.map((clip) => ({
           blockType: clip.content_type ?? 'text',
           content: clip.content ?? '',
-          x: 60,
-          y: offsetY,
-          width: 400,
-          height: 120,
-          sortOrder: offsetY,
           sourceClipId: clip.id,
+        }));
+        return await createSelectionComposeDocument(title, drafts);
+      }
+
+      const readiness = await ensureSelectionAiReady();
+      if (!readiness) {
+        return false;
+      }
+
+      const transformed = await invoke<string>('compose_ai_transform', {
+        action: mode,
+        content: buildSelectionSourceText(selected),
+      });
+      if (!transformed.trim()) {
+        await showAlert({
+          title: t('settings.tabs.ai', 'AI'),
+          message: t('selection.workflow.ai_empty_result', 'AI returned no content for this selection.'),
         });
-        offsetY += 150;
+        return false;
+      }
+      const drafts = parseAiDocumentToComposeBlocks(transformed);
+      const normalizedDrafts = drafts.length > 0
+        ? drafts
+        : [{ blockType: 'text', content: transformed.trim() }];
+
+      if (normalizedDrafts[0].blockType !== 'heading') {
+        normalizedDrafts.unshift({ blockType: 'heading', content: `# ${title}` });
       }
 
-      // Reload documents and set active
-      await loadDocuments();
-      useComposeStore.getState().selectDocument(doc.id);
-
-      // Switch to compose section
-      setActiveSection('compose');
-    } catch (e) {
-      console.error('[Layout] createComposeFromClips failed:', e);
+      return await createSelectionComposeDocument(title, normalizedDrafts);
+    } catch (error) {
+      console.error('[Layout] createComposeFromClips failed:', error);
+      await showAlert({
+        title: t('sections.compose', 'COMPOSE'),
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      });
+      return false;
     }
-  }, [allClips, loadDocuments, addBlock]);
+  }, [createSelectionComposeDocument, ensureSelectionAiReady, getSelectedClips, showAlert, t]);
 
-  // ── Add clips to collection (placeholder until Collections UI is built) ──
-  const handleAddClipsToCollection = useCallback(async (clipIds: string[]) => {
-    // Will be implemented in Feature 2 (Collections UI)
-    // For now, show a simple prompt
-    const name = prompt(`Add ${clipIds.length} clips to collection. Enter collection name:`);
-    if (!name) return;
-    try {
-      await invoke('create_collection', { name });
-      // Get the new collection
-      const collections = await invoke<{ id: string; name: string }[]>('list_collections', {});
-      const created = collections.find((c) => c.name === name);
-      if (created) {
-        for (const clipId of clipIds) {
-          await invoke('add_clip_to_collection', { collectionId: created.id, clipId });
-        }
-      }
-    } catch (e) {
-      console.error('[Layout] addClipsToCollection failed:', e);
-    }
+  const closeCollectionPicker = useCallback(() => {
+    setIsCollectionPickerOpen(false);
+    setPendingCollectionClipIds([]);
+    setNewCollectionName('');
   }, []);
+
+  const handleAddClipsToCollection = useCallback(async (clipIds: string[]) => {
+    setPendingCollectionClipIds(clipIds);
+    setNewCollectionName('');
+    setIsCollectionPickerOpen(true);
+    await collectionLoadCollections();
+  }, [collectionLoadCollections]);
+
+  const handleAssignToExistingCollection = useCallback(async (collectionId: string) => {
+    try {
+      await addClipsToCollection(collectionId, pendingCollectionClipIds);
+      closeCollectionPicker();
+    } catch (e) {
+      console.error('[Layout] assignToCollection failed:', e);
+    }
+  }, [addClipsToCollection, closeCollectionPicker, pendingCollectionClipIds]);
+
+  const handleCreateCollectionForSelection = useCallback(async () => {
+    const trimmedName = newCollectionName.trim();
+    if (!trimmedName || pendingCollectionClipIds.length === 0) return;
+
+    const existingIds = new Set(collections.map((collection) => collection.id));
+
+    try {
+      await createCollectionEntry(trimmedName);
+      const refreshedCollections: CollectionInfo[] = useCollectionStore.getState().collections;
+      const created = refreshedCollections.find((collection) => !existingIds.has(collection.id));
+
+      if (created) {
+        await addClipsToCollection(created.id, pendingCollectionClipIds);
+        closeCollectionPicker();
+      }
+    } catch (e) {
+      console.error('[Layout] createCollectionForSelection failed:', e);
+    }
+  }, [addClipsToCollection, closeCollectionPicker, collections, createCollectionEntry, newCollectionName, pendingCollectionClipIds]);
+
+  const loadingLabel = t('status.loading', 'LOADING...');
+
+  const renderCenterContent = () => {
+    if (activeSection === 'notes') {
+      return <LazyNotesView />;
+    }
+    if (activeSection === 'compose') {
+      return <LazyComposeView />;
+    }
+    if (activeSection === 'tools') {
+      return <LazyToolsView />;
+    }
+    if (activeSection === 'stats') {
+      return <LazyStatsView />;
+    }
+    if (activeSection === 'collections') {
+      return <LazyCollectionsView />;
+    }
+    return <ClipDetail clip={activeClip} />;
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
@@ -231,19 +493,9 @@ export function Layout() {
               onClick={() => handlePanelClick('center')}
               style={{ height: '100%' }}
             >
-              {activeSection === 'notes' ? (
-                <NotesView />
-              ) : activeSection === 'compose' ? (
-                <ComposeView />
-              ) : activeSection === 'tools' ? (
-                <ToolsView />
-              ) : activeSection === 'stats' ? (
-                <StatsView />
-              ) : activeSection === 'collections' ? (
-                <CollectionsView />
-              ) : (
-                <ClipDetail clip={activeClip} />
-              )}
+              <Suspense fallback={<div className="cn-panel__loading">{loadingLabel}</div>}>
+                {renderCenterContent()}
+              </Suspense>
             </div>
           </Panel>
 
@@ -261,7 +513,9 @@ export function Layout() {
                   onClick={() => handlePanelClick('right')}
                   style={{ height: '100%' }}
                 >
-                  <SettingsView />
+                  <Suspense fallback={<div className="cn-panel__loading">{loadingLabel}</div>}>
+                    <LazySettingsView />
+                  </Suspense>
                 </div>
               </Panel>
             </>
@@ -279,13 +533,77 @@ export function Layout() {
       />
 
       {/* ── Spotlight Search Overlay ── */}
-      <SpotlightSearch
-        isOpen={isSpotlightOpen}
-        onClose={() => setIsSpotlightOpen(false)}
-        onSelectClip={handleClipClick}
-        onCreateNote={handleCreateNoteFromClips}
-        onAddToCollection={handleAddClipsToCollection}
-      />
+      {isSpotlightOpen && (
+        <Suspense fallback={null}>
+          <LazySpotlightSearch
+            isOpen={isSpotlightOpen}
+            onClose={() => setIsSpotlightOpen(false)}
+            onSelectClip={handleClipClick}
+            onCreateNote={handleCreateNoteFromClips}
+            onAddToCollection={handleAddClipsToCollection}
+          />
+        </Suspense>
+      )}
+
+      {isCollectionPickerOpen && (
+        <div className="cn-layout__picker-backdrop" onClick={closeCollectionPicker}>
+          <div className="cn-layout__picker" onClick={(event) => event.stopPropagation()}>
+            <div className="cn-layout__picker-header">
+              <span className="cn-layout__picker-title">{t('selection.add_to_collection')}</span>
+              <span className="cn-layout__picker-count">{pendingCollectionClipIds.length}</span>
+            </div>
+
+            <div className="cn-layout__picker-list">
+              {collections.length === 0 ? (
+                <div className="cn-layout__picker-empty">
+                  {t('collections.no_collections', 'NO COLLECTIONS YET')}
+                </div>
+              ) : (
+                collections.map((collection) => (
+                  <button
+                    key={collection.id}
+                    className="cn-layout__picker-item"
+                    onClick={() => void handleAssignToExistingCollection(collection.id)}
+                  >
+                    <span className="cn-layout__picker-item-name">{collection.name}</span>
+                    <span className="cn-layout__picker-item-count">{collection.clip_count}</span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="cn-layout__picker-create">
+              <input
+                className="cn-layout__picker-input"
+                value={newCollectionName}
+                onChange={(event) => setNewCollectionName(event.target.value)}
+                placeholder={t('collections.name_placeholder', 'Collection name...')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    void handleCreateCollectionForSelection();
+                  }
+                  if (event.key === 'Escape') {
+                    closeCollectionPicker();
+                  }
+                }}
+                autoFocus
+              />
+              <div className="cn-layout__picker-actions">
+                <button className="cn-layout__picker-action" onClick={closeCollectionPicker}>
+                  {t('actions.cancel')}
+                </button>
+                <button
+                  className="cn-layout__picker-action cn-layout__picker-action--primary"
+                  onClick={() => void handleCreateCollectionForSelection()}
+                  disabled={!newCollectionName.trim()}
+                >
+                  {t('actions.create_collection')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

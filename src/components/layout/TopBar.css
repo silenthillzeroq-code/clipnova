@@ -386,6 +386,12 @@
     white-space: nowrap;
   }
 
+  .cn-topbar__dropdown-item--grid {
+    padding: 8px 10px;
+    min-height: 42px;
+    white-space: normal;
+  }
+
   .cn-topbar__dropdown-item:hover {
     background: var(--accent-1);
     color: var(--accent-1-text);
@@ -443,6 +449,18 @@
     margin: 6px 8px;
   }
 
+  .cn-topbar__sort-grid,
+  .cn-topbar__filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .cn-topbar__filter-grid--status {
+    margin-bottom: 2px;
+  }
+
   /* ── Date range section ───────────────────── */
 
   .cn-topbar__date-section {
@@ -470,35 +488,218 @@
     gap: 6px;
   }
 
-  .cn-topbar__date-input {
+  .cn-topbar__date-field {
     flex: 1;
     min-width: 0;
-    height: 26px;
-    padding: 0 6px;
-    font-family: var(--font-data);
-    font-size: 10px;
-    color: var(--text-main);
+    min-height: 36px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     background: var(--bg-main);
+    color: var(--text-main);
     border: var(--border-width) solid var(--border);
     cursor: pointer;
-    transition: border-color 0.12s ease;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
   }
 
-  .cn-topbar__date-input:focus {
+  .cn-topbar__date-field:hover,
+  .cn-topbar__date-field--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
     border-color: var(--accent-1);
-    outline: none;
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
   }
 
-  /* Chrome date picker icon theming */
-  .cn-topbar__date-input::-webkit-calendar-picker-indicator {
-    filter: invert(0.7);
-    cursor: pointer;
+  .cn-topbar__date-field:hover svg,
+  .cn-topbar__date-field--active svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-topbar__date-field-label {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    flex-shrink: 0;
+  }
+
+  .cn-topbar__date-field-value {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cn-topbar__date-field-value--placeholder {
+    color: var(--text-muted);
+  }
+
+  .cn-topbar__date-field:hover .cn-topbar__date-field-value--placeholder,
+  .cn-topbar__date-field--active .cn-topbar__date-field-value--placeholder {
+    color: var(--accent-1-text);
   }
 
   .cn-topbar__date-dash {
     color: var(--text-muted);
     font-size: 10px;
     flex-shrink: 0;
+  }
+
+  .cn-topbar__date-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px;
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 6px 6px 0 0 var(--border);
+  }
+
+  .cn-topbar__date-picker-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cn-topbar__date-picker-title {
+    flex: 1;
+    font-family: var(--font-condensed);
+    font-size: var(--fs-ui);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-main);
+  }
+
+  .cn-topbar__date-picker-nav,
+  .cn-topbar__date-picker-today {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 24px;
+    padding: 0 8px;
+    border: var(--border-width) solid var(--border);
+    background: transparent;
+    color: var(--text-main);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-topbar__date-picker-nav:hover,
+  .cn-topbar__date-picker-today:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-topbar__date-picker-nav:hover svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-topbar__date-picker-weekdays,
+  .cn-topbar__date-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cn-topbar__date-picker-weekday {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 18px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .cn-topbar__date-picker-day {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-data);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-main);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-topbar__date-picker-day--muted {
+    color: var(--text-muted);
+  }
+
+  .cn-topbar__date-picker-day--today {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+  }
+
+  .cn-topbar__date-picker-day--range {
+    background: color-mix(in srgb, var(--accent-1) 18%, var(--bg-panel));
+    border-color: color-mix(in srgb, var(--accent-1) 45%, var(--border));
+  }
+
+  .cn-topbar__date-picker-day:hover,
+  .cn-topbar__date-picker-day--selected {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-topbar__date-picker-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cn-topbar__date-picker-hint {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
   }
 
   .cn-topbar__date-clear {
@@ -523,7 +724,7 @@
 
   /* Wider dropdown for filter (to fit date inputs) */
   .cn-topbar__dropdown--filter {
-    min-width: 220px;
+    min-width: 320px;
   }
 
   /* ── Quick preset buttons ─────────────────── */

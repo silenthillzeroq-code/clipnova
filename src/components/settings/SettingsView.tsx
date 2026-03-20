@@ -1,13 +1,15 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { IconShield, IconDelete, IconPlus, IconCheck, IconClose } from '../common/BrutalIcons';
 import i18n from '../../i18n';
+import type { AiConfig, ClearOnLockConfig, ExcludedAppsConfig, HotkeyConfig, SyncConfig } from '../../lib/types';
+import { getAiReadiness } from '../../lib/aiCapabilities';
 import './SettingsView.css';
 
-type SettingsTab = 'appearance' | 'language' | 'ai' | 'security' | 'hotkeys' | 'storage' | 'sync' | 'excluded_apps' | 'extension';
+type SettingsTab = 'appearance' | 'language' | 'ai' | 'security' | 'hotkeys' | 'storage' | 'sync' | 'excluded_apps' | 'extension' | 'collections';
 
-const TABS: SettingsTab[] = ['appearance', 'language', 'ai', 'security', 'hotkeys', 'storage', 'sync', 'excluded_apps', 'extension'];
+const TABS: SettingsTab[] = ['appearance', 'language', 'ai', 'security', 'hotkeys', 'storage', 'sync', 'excluded_apps', 'collections', 'extension'];
 
 const THEMES: { id: string; name: string; colors: string[]; category?: string }[] = [
   // Dark (15)
@@ -65,6 +67,13 @@ const LANGUAGES = [
 
 const AI_PROVIDERS = ['openai', 'gemini', 'anthropic', 'ollama'];
 
+function parseHotkeyModifiers(value: string): string[] {
+  return value
+    .split(/[+,]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 export function SettingsView() {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
@@ -77,12 +86,24 @@ export function SettingsView() {
   const [aiAutoCategorize, setAiAutoCategorize] = useState(false);
   const [aiAutoSummary, setAiAutoSummary] = useState(false);
   const [aiKeyValid, setAiKeyValid] = useState<boolean | null>(null);
+  const [isEmbeddingClips, setIsEmbeddingClips] = useState(false);
+  const [aiNotice, setAiNotice] = useState<null | 'config_saved' | 'embeddings_done' | 'embeddings_failed'>(null);
 
   // Security state
   const [hasPin, setHasPin] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [clearOnLockEnabled, setClearOnLockEnabled] = useState(false);
-  const [autoExpireHours, setAutoExpireHours] = useState('24');
+  const [clearClipboardOnLock, setClearClipboardOnLock] = useState(true);
+  const [clearHistoryOnLock, setClearHistoryOnLock] = useState(false);
+  const [expireSensitiveEnabled, setExpireSensitiveEnabled] = useState(false);
+  const [expireSensitiveHours, setExpireSensitiveHours] = useState('24');
+  const [expireResult, setExpireResult] = useState<number | null>(null);
+
+  // Form Memory state
+  const [fmEnabled, setFmEnabled] = useState(true);
+  const [fmBlockedDomains, setFmBlockedDomains] = useState<string[]>([]);
+  const [fmStats, setFmStats] = useState<{ total_sessions: number; domains: { domain: string; count: number; last_saved: number }[] }>({ total_sessions: 0, domains: [] });
+  const [fmNewBlock, setFmNewBlock] = useState('');
 
   // Hotkeys state
   const [hotkeyModifiers, setHotkeyModifiers] = useState('');
@@ -101,12 +122,24 @@ export function SettingsView() {
   // Excluded apps state
   const [excludedApps, setExcludedApps] = useState<string[]>([]);
   const [newAppName, setNewAppName] = useState('');
+  const [blacklistedUrls, setBlacklistedUrls] = useState<string[]>([]);
+  const [newBlacklistUrl, setNewBlacklistUrl] = useState('');
+
+  // Smart collections state
+  interface SmartCollectionRule { field: string; operator: string; value: string; }
+  interface SmartCollection { id: string; name: string; icon: string; rules: SmartCollectionRule[]; match_all: boolean; }
+  const [smartCollections, setSmartCollections] = useState<SmartCollection[]>([]);
+  const [newCollName, setNewCollName] = useState('');
+  const [newCollIcon, setNewCollIcon] = useState('📋');
+  const [newCollMatchAll, setNewCollMatchAll] = useState(true);
+  const [newCollRules, setNewCollRules] = useState<SmartCollectionRule[]>([{ field: 'content_type', operator: 'equals', value: 'text' }]);
 
   // Extension state
-  const [extStatus, setExtStatus] = useState<{ connected: number; browsers: string[] }>({ connected: 0, browsers: [] });
+  const [extStatus, setExtStatus] = useState<{ connected: number; browsers: string[]; authFailures: number }>({ connected: 0, browsers: [], authFailures: 0 });
   const [autoTagRules, setAutoTagRules] = useState<{ id: string; domain_pattern: string; tag: string }[]>([]);
   const [newRuleDomain, setNewRuleDomain] = useState('');
   const [newRuleTag, setNewRuleTag] = useState('');
+  const [wsToken, setWsToken] = useState('');
 
   // Theme state
   const [currentTheme, setCurrentTheme] = useState(
@@ -117,12 +150,13 @@ export function SettingsView() {
   useEffect(() => {
     const loadConfigs = async () => {
       try {
-        const [aiConfig, pinStatus, clearConfig, syncConfig, excludedConfig] = await Promise.all([
-          invoke<{ provider: string; api_key: string; model: string; base_url: string; auto_categorize: boolean; auto_summary: boolean }>('load_ai_config', {}),
+        const [aiConfig, pinStatus, clearConfig, hotkeyConfig, syncConfig, excludedConfig] = await Promise.all([
+          invoke<AiConfig>('load_ai_config', {}),
           invoke<boolean>('has_pin', {}),
-          invoke<{ enabled: boolean; auto_expire_hours: number }>('get_clear_on_lock_config', {}),
-          invoke<{ url: string; username: string; password: string; enabled: boolean }>('load_sync_config', {}),
-          invoke<{ excluded_apps: string[] }>('get_excluded_apps_config', {}),
+          invoke<ClearOnLockConfig>('get_clear_on_lock_config', {}),
+          invoke<HotkeyConfig>('load_hotkey_config', {}),
+          invoke<SyncConfig>('load_sync_config', {}),
+          invoke<ExcludedAppsConfig>('get_excluded_apps_config', {}),
         ]);
         setAiProvider(aiConfig.provider || 'openai');
         setAiApiKey(aiConfig.api_key || '');
@@ -132,18 +166,51 @@ export function SettingsView() {
         setAiAutoSummary(aiConfig.auto_summary);
         setHasPin(pinStatus);
         setClearOnLockEnabled(clearConfig.enabled);
-        setAutoExpireHours(String(clearConfig.auto_expire_hours || 24));
+        setClearClipboardOnLock(clearConfig.clear_clipboard);
+        setClearHistoryOnLock(clearConfig.clear_history);
+        setHotkeyModifiers((hotkeyConfig.modifiers || []).join('+'));
+        setHotkeyKey(hotkeyConfig.key || '');
         setSyncUrl(syncConfig.url || '');
         setSyncUsername(syncConfig.username || '');
         setSyncPassword(syncConfig.password || '');
         setSyncEnabled(syncConfig.enabled);
         setExcludedApps(excludedConfig.excluded_apps || []);
+        setBlacklistedUrls(excludedConfig.excluded_urls || []);
+        // Load smart collections
+        try {
+          const colls = await invoke<SmartCollection[]>('get_smart_collections', {});
+          setSmartCollections(colls);
+        } catch { /* ignore */ }
       } catch (error) {
         console.error('[SettingsView] loadConfigs failed:', error);
       }
     };
     loadConfigs();
   }, []);
+
+  const aiDraftConfig = useMemo<AiConfig>(() => ({
+    provider: aiProvider,
+    api_key: aiApiKey,
+    model: aiModel || null,
+    base_url: aiBaseUrl || null,
+    auto_categorize: aiAutoCategorize,
+    auto_summary: aiAutoSummary,
+  }), [aiProvider, aiApiKey, aiModel, aiBaseUrl, aiAutoCategorize, aiAutoSummary]);
+
+  const aiReadiness = useMemo(() => getAiReadiness(aiDraftConfig), [aiDraftConfig]);
+
+  const aiSummaryKey = useMemo(() => {
+    if (!aiReadiness.isConfigured && aiReadiness.provider.requiresApiKey) {
+      return 'settings.ai.summary_needs_key';
+    }
+    if (aiReadiness.provider.isLocal) {
+      return 'settings.ai.summary_local';
+    }
+    if (!aiReadiness.provider.supportsSemanticSearch) {
+      return 'settings.ai.summary_no_embeddings';
+    }
+    return 'settings.ai.summary_ready';
+  }, [aiReadiness]);
 
   // ── Handlers ────────────────────────────────
 
@@ -154,7 +221,7 @@ export function SettingsView() {
 
     // Sync theme to extension via both HTTP (fallback) and WebSocket (live)
     const locale = localStorage.getItem('clipnova_locale') || i18n.language || 'en';
-    invoke('sync_extension_prefs', { themeId, locale }).catch(() => {});
+    invoke('sync_extension_prefs', { themeId, locale }).catch(() => { });
 
     // Broadcast theme tokens to extension via WebSocket
     requestAnimationFrame(() => {
@@ -170,14 +237,14 @@ export function SettingsView() {
         tokens[v] = cs.getPropertyValue(v).trim();
       }
       tokens['theme-id'] = themeId;
-      invoke('broadcast_theme_to_extension', { tokens }).catch(() => {});
+      invoke('broadcast_theme_to_extension', { tokens }).catch(() => { });
     });
   }, []);
 
   const handleLanguageChange = useCallback((lang: string) => {
     i18n.changeLanguage(lang);
     localStorage.setItem('clipnova_locale', lang);
-    invoke('sync_extension_prefs', { themeId: currentTheme, locale: lang }).catch(() => {});
+    invoke('sync_extension_prefs', { themeId: currentTheme, locale: lang }).catch(() => { });
   }, [currentTheme]);
 
   const handleSaveAi = useCallback(async () => {
@@ -190,6 +257,7 @@ export function SettingsView() {
         autoCategorize: aiAutoCategorize,
         autoSummary: aiAutoSummary,
       });
+      setAiNotice('config_saved');
     } catch (error) {
       console.error('[SettingsView] save_ai_config failed:', error);
     }
@@ -208,6 +276,20 @@ export function SettingsView() {
       setAiKeyValid(false);
     }
   }, [aiProvider, aiApiKey, aiBaseUrl]);
+
+  const handleEmbedClips = useCallback(async () => {
+    try {
+      setIsEmbeddingClips(true);
+      setAiNotice(null);
+      await invoke('embed_clips', {});
+      setAiNotice('embeddings_done');
+    } catch (error) {
+      console.error('[SettingsView] embed_clips failed:', error);
+      setAiNotice('embeddings_failed');
+    } finally {
+      setIsEmbeddingClips(false);
+    }
+  }, []);
 
   const handleSetPin = useCallback(async () => {
     if (!pinInput) return;
@@ -232,18 +314,41 @@ export function SettingsView() {
   const handleSaveClearOnLock = useCallback(async () => {
     try {
       await invoke('save_clear_on_lock_config', {
-        config: { enabled: clearOnLockEnabled, auto_expire_hours: Number(autoExpireHours) || 24 },
+        config: {
+          enabled: clearOnLockEnabled,
+          clear_clipboard: clearClipboardOnLock,
+          clear_history: clearHistoryOnLock,
+        },
       });
     } catch (error) {
       console.error('[SettingsView] save_clear_on_lock_config failed:', error);
     }
-  }, [clearOnLockEnabled, autoExpireHours]);
+  }, [clearOnLockEnabled, clearClipboardOnLock, clearHistoryOnLock]);
+
+  const handleExpireSensitive = useCallback(async () => {
+    try {
+      const hours = Number(expireSensitiveHours) || 24;
+      const deleted = await invoke<number>('expire_sensitive_clips', { maxAgeHours: hours });
+      setExpireResult(deleted);
+    } catch (error) {
+      console.error('[SettingsView] expire_sensitive_clips failed:', error);
+    }
+  }, [expireSensitiveHours]);
 
   const handleApplyHotkey = useCallback(async () => {
     try {
-      await invoke('re_register_hotkey', { modifiers: hotkeyModifiers, key: hotkeyKey });
+      const modifiers = parseHotkeyModifiers(hotkeyModifiers);
+      const trimmedKey = hotkeyKey.trim().toUpperCase();
+      if (trimmedKey.length === 0) return;
+
+      await invoke('save_hotkey_config', {
+        config: { modifiers, key: trimmedKey },
+      });
+      await invoke('re_register_hotkey', { modifiers, key: trimmedKey });
+      setHotkeyModifiers(modifiers.join('+'));
+      setHotkeyKey(trimmedKey);
     } catch (error) {
-      console.error('[SettingsView] re_register_hotkey failed:', error);
+      console.error('[SettingsView] apply hotkey failed:', error);
     }
   }, [hotkeyModifiers, hotkeyKey]);
 
@@ -285,6 +390,51 @@ export function SettingsView() {
       console.error('[SettingsView] remove_excluded_app failed:', error);
     }
   }, []);
+
+  const handleAddBlacklistUrl = useCallback(async () => {
+    if (!newBlacklistUrl.trim()) return;
+    try {
+      const result = await invoke<ExcludedAppsConfig>('add_blacklisted_url', { urlPattern: newBlacklistUrl.trim() });
+      setBlacklistedUrls(result.excluded_urls || []);
+      setNewBlacklistUrl('');
+    } catch (error) {
+      console.error('[SettingsView] add_blacklisted_url failed:', error);
+    }
+  }, [newBlacklistUrl]);
+
+  const handleRemoveBlacklistUrl = useCallback(async (urlPattern: string) => {
+    try {
+      const result = await invoke<ExcludedAppsConfig>('remove_blacklisted_url', { urlPattern });
+      setBlacklistedUrls(result.excluded_urls || []);
+    } catch (error) {
+      console.error('[SettingsView] remove_blacklisted_url failed:', error);
+    }
+  }, []);
+
+  const handleAddSmartCollection = useCallback(async () => {
+    if (!newCollName.trim() || newCollRules.length === 0) return;
+    const id = crypto.randomUUID();
+    const coll: SmartCollection = { id, name: newCollName.trim(), icon: newCollIcon, rules: newCollRules, match_all: newCollMatchAll };
+    const updated = [...smartCollections, coll];
+    try {
+      await invoke('save_smart_collections', { collections: updated });
+      setSmartCollections(updated);
+      setNewCollName('');
+      setNewCollRules([{ field: 'content_type', operator: 'equals', value: 'text' }]);
+    } catch (error) {
+      console.error('[SettingsView] save_smart_collections failed:', error);
+    }
+  }, [newCollName, newCollIcon, newCollRules, newCollMatchAll, smartCollections]);
+
+  const handleDeleteSmartCollection = useCallback(async (id: string) => {
+    const updated = smartCollections.filter((c) => c.id !== id);
+    try {
+      await invoke('save_smart_collections', { collections: updated });
+      setSmartCollections(updated);
+    } catch (error) {
+      console.error('[SettingsView] delete smart collection failed:', error);
+    }
+  }, [smartCollections]);
 
   // ── Tab renderers ───────────────────────────
 
@@ -340,6 +490,47 @@ export function SettingsView() {
   const renderAi = () => (
     <>
       <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.ai.status')}</div>
+        <div className="cn-settings__badge-row">
+          <span className="cn-settings__badge">{aiReadiness.provider.label}</span>
+          <span className="cn-settings__badge">
+            {t(aiReadiness.provider.isLocal ? 'settings.ai.local_provider' : 'settings.ai.cloud_provider')}
+          </span>
+          <span className={`cn-settings__badge${aiReadiness.isConfigured ? '' : ' cn-settings__badge--danger'}`}>
+            {t(aiReadiness.isConfigured ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
+          </span>
+        </div>
+        <span className="cn-settings__hint">{t(aiSummaryKey)}</span>
+        {aiNotice && (
+          <span className={`cn-settings__badge${aiNotice === 'embeddings_failed' ? ' cn-settings__badge--danger' : ''}`}>
+            {t(`settings.ai.${aiNotice}`)}
+          </span>
+        )}
+      </div>
+
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.ai.capabilities')}</div>
+        <div className="cn-settings__capability-list">
+          {aiReadiness.capabilities.map((capability) => (
+            <div key={capability.id} className="cn-settings__capability-row">
+              <span className="cn-settings__label">
+                {t(`settings.ai.capability_labels.${capability.id}`)}
+              </span>
+              <span
+                className={`cn-settings__badge${capability.status === 'ready' || capability.status === 'available'
+                  ? ''
+                  : ' cn-settings__badge--danger'
+                  }`}
+              >
+                {t(`settings.ai.capability_${capability.status}`)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('labels.ai')}</div>
         <div className="cn-settings__row">
           <span className="cn-settings__label">{t('settings.ai.provider')}</span>
           <select
@@ -398,9 +589,20 @@ export function SettingsView() {
           </button>
         </div>
         <div className="cn-settings__row">
-          <button className="cn-settings__btn" onClick={handleValidateAiKey}>
+          <button
+            className="cn-settings__btn"
+            onClick={handleValidateAiKey}
+            disabled={!aiReadiness.canValidate}
+          >
             <IconShield size={12} />
             <span>{t('settings.ai.validate')}</span>
+          </button>
+          <button
+            className="cn-settings__btn"
+            onClick={handleEmbedClips}
+            disabled={!aiReadiness.canManageEmbeddings || isEmbeddingClips}
+          >
+            <span>{t(isEmbeddingClips ? 'settings.ai.embeddings_running' : 'settings.ai.embed_clips')}</span>
           </button>
           {aiKeyValid !== null && (
             <span className={`cn-settings__badge${aiKeyValid ? '' : ' cn-settings__badge--danger'}`}>
@@ -454,18 +656,173 @@ export function SettingsView() {
           </button>
         </div>
         <div className="cn-settings__row">
-          <span className="cn-settings__label">{t('settings.security.auto_expire')}</span>
-          <input
-            className="cn-settings__input"
-            type="number"
-            value={autoExpireHours}
-            onChange={(e) => setAutoExpireHours(e.target.value)}
-            style={{ maxWidth: 80 }}
-          />
+          <span className="cn-settings__label">{t('settings.security.clear_clipboard')}</span>
+          <button
+            className={`cn-settings__toggle${clearClipboardOnLock ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => setClearClipboardOnLock((v) => !v)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.security.clear_history')}</span>
+          <button
+            className={`cn-settings__toggle${clearHistoryOnLock ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => setClearHistoryOnLock((v) => !v)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
         </div>
         <button className="cn-settings__btn" onClick={handleSaveClearOnLock}>
           <span>{t('actions.save')}</span>
         </button>
+      </div>
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.security.expire_sensitive', 'Auto-Expire Sensitive Clips')}</div>
+        <span className="cn-settings__hint">{t('settings.security.expire_sensitive_desc', 'Automatically delete clips flagged as sensitive (passwords, tokens, keys) after a set period.')}</span>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.security.expire_enabled', 'Enable Auto-Expire')}</span>
+          <button
+            className={`cn-settings__toggle${expireSensitiveEnabled ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => setExpireSensitiveEnabled((v) => !v)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        {expireSensitiveEnabled && (
+          <>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.security.expire_hours', 'Max Age (hours)')}</span>
+              <select
+                className="cn-settings__select"
+                value={expireSensitiveHours}
+                onChange={(e) => setExpireSensitiveHours(e.target.value)}
+              >
+                <option value="1">1h</option>
+                <option value="6">6h</option>
+                <option value="12">12h</option>
+                <option value="24">24h</option>
+                <option value="48">48h</option>
+                <option value="168">7d</option>
+              </select>
+            </div>
+            <div className="cn-settings__row">
+              <button className="cn-settings__btn cn-settings__btn--danger" onClick={handleExpireSensitive}>
+                <IconDelete size={12} />
+                <span>{t('settings.security.expire_now', 'Expire Now')}</span>
+              </button>
+              {expireResult !== null && (
+                <span className="cn-settings__badge">
+                  {t('settings.storage.deleted', 'Deleted')}: {expireResult}
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.security.saved_forms', '📝 Saved Forms')}</div>
+        <span className="cn-settings__hint">{t('settings.security.saved_forms_desc', 'Form Memory captures form data when you submit forms in the browser extension. Manage captured data and per-domain controls here.')}</span>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.security.form_memory_enabled', 'Enable Form Memory')}</span>
+          <button
+            className={`cn-settings__toggle${fmEnabled ? ' cn-settings__toggle--on' : ''}`}
+            onClick={async () => {
+              const next = !fmEnabled;
+              setFmEnabled(next);
+              await invoke('form_memory_set_enabled', { enabled: next }).catch(() => { });
+            }}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <span className="cn-settings__badge">{t('settings.security.total_sessions', 'Total saved')}: {fmStats.total_sessions}</span>
+
+        {/* Domain stats table */}
+        {fmStats.domains.length > 0 && (
+          <div className="cn-settings__fm-table">
+            {fmStats.domains.map((d) => (
+              <div key={d.domain} className="cn-settings__fm-row">
+                <span className="cn-settings__fm-domain">{d.domain}</span>
+                <span className="cn-settings__badge">{d.count}</span>
+                <button
+                  className="cn-settings__btn cn-settings__btn--sm"
+                  onClick={async () => {
+                    await invoke('form_memory_clear_domain', { domain: d.domain }).catch(() => { });
+                    const stats = await invoke<typeof fmStats>('form_memory_stats', {}).catch(() => null);
+                    if (stats) setFmStats(stats);
+                  }}
+                  title={t('settings.security.clear_domain', 'Clear')}
+                >
+                  <span>🗑️</span>
+                </button>
+                <button
+                  className="cn-settings__btn cn-settings__btn--sm"
+                  onClick={async () => {
+                    await invoke('form_memory_block_domain', { domain: d.domain }).catch(() => { });
+                    setFmBlockedDomains((prev) => prev.includes(d.domain) ? prev : [...prev, d.domain]);
+                  }}
+                  title={t('settings.security.block_domain', 'Block')}
+                >
+                  <span>⛔</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Blocked domains */}
+        {fmBlockedDomains.length > 0 && (
+          <>
+            <div className="cn-settings__group-title" style={{ marginTop: 8, fontSize: 11 }}>
+              {t('settings.security.blocked_domains', 'Blocked Domains')}
+            </div>
+            <div className="cn-settings__fm-table">
+              {fmBlockedDomains.map((d) => (
+                <div key={d} className="cn-settings__fm-row">
+                  <span className="cn-settings__fm-domain">⛔ {d}</span>
+                  <button
+                    className="cn-settings__btn cn-settings__btn--sm"
+                    onClick={async () => {
+                      await invoke('form_memory_unblock_domain', { domain: d }).catch(() => { });
+                      setFmBlockedDomains((prev) => prev.filter((x) => x !== d));
+                    }}
+                  >
+                    <span>{t('settings.security.unblock', 'Unblock')}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Add blocked domain */}
+        <div className="cn-settings__row">
+          <input
+            className="cn-settings__input"
+            value={fmNewBlock}
+            onChange={(e) => setFmNewBlock(e.target.value)}
+            placeholder={t('settings.security.block_domain_placeholder', 'example.com')}
+            onKeyDown={async (e) => {
+              if (e.key === 'Enter' && fmNewBlock.trim()) {
+                await invoke('form_memory_block_domain', { domain: fmNewBlock.trim() }).catch(() => { });
+                setFmBlockedDomains((prev) => prev.includes(fmNewBlock.trim()) ? prev : [...prev, fmNewBlock.trim()]);
+                setFmNewBlock('');
+              }
+            }}
+          />
+          <button
+            className="cn-settings__btn"
+            onClick={async () => {
+              if (!fmNewBlock.trim()) return;
+              await invoke('form_memory_block_domain', { domain: fmNewBlock.trim() }).catch(() => { });
+              setFmBlockedDomains((prev) => prev.includes(fmNewBlock.trim()) ? prev : [...prev, fmNewBlock.trim()]);
+              setFmNewBlock('');
+            }}
+          >
+            <span>⛔ {t('settings.security.block', 'Block')}</span>
+          </button>
+        </div>
       </div>
     </>
   );
@@ -479,7 +836,7 @@ export function SettingsView() {
           className="cn-settings__input"
           value={hotkeyModifiers}
           onChange={(e) => setHotkeyModifiers(e.target.value)}
-          placeholder="Ctrl+Shift"
+          placeholder={t('settings.hotkeys.modifiers_placeholder', 'Ctrl+Shift')}
         />
       </div>
       <div className="cn-settings__row">
@@ -488,7 +845,7 @@ export function SettingsView() {
           className="cn-settings__input"
           value={hotkeyKey}
           onChange={(e) => setHotkeyKey(e.target.value)}
-          placeholder="V"
+          placeholder={t('settings.hotkeys.key_placeholder', 'V')}
         />
       </div>
       <button className="cn-settings__btn" onClick={handleApplyHotkey}>
@@ -554,44 +911,78 @@ export function SettingsView() {
   );
 
   const renderExcludedApps = () => (
-    <div className="cn-settings__group">
-      <div className="cn-settings__row">
-        <input
-          className="cn-settings__input"
-          value={newAppName}
-          onChange={(e) => setNewAppName(e.target.value)}
-          placeholder={t('settings.excluded.app_name')}
-        />
-        <button className="cn-settings__btn" onClick={handleAddExcludedApp}>
-          <IconPlus size={12} />
-          <span>{t('settings.excluded.add')}</span>
-        </button>
+    <>
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.excluded.apps_title', 'Excluded Apps')}</div>
+        <div className="cn-settings__row">
+          <input
+            className="cn-settings__input"
+            value={newAppName}
+            onChange={(e) => setNewAppName(e.target.value)}
+            placeholder={t('settings.excluded.app_name')}
+          />
+          <button className="cn-settings__btn" onClick={handleAddExcludedApp}>
+            <IconPlus size={12} />
+            <span>{t('settings.excluded.add')}</span>
+          </button>
+        </div>
+        {excludedApps.length === 0 ? (
+          <span className="cn-settings__label">{t('settings.excluded.no_apps')}</span>
+        ) : (
+          excludedApps.map((app) => (
+            <div key={app} className="cn-settings__app-item">
+              <span className="cn-settings__app-name">{app}</span>
+              <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleRemoveExcludedApp(app)}>
+                <IconClose size={12} />
+              </button>
+            </div>
+          ))
+        )}
       </div>
-      {excludedApps.length === 0 ? (
-        <span className="cn-settings__label">{t('settings.excluded.no_apps')}</span>
-      ) : (
-        excludedApps.map((app) => (
-          <div key={app} className="cn-settings__app-item">
-            <span className="cn-settings__app-name">{app}</span>
-            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleRemoveExcludedApp(app)}>
-              <IconClose size={12} />
-            </button>
-          </div>
-        ))
-      )}
-    </div>
+
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.excluded.urls_title', 'Blacklisted URLs')}</div>
+        <span className="cn-settings__hint">{t('settings.excluded.urls_desc', 'Clips from these URLs/domains will not be saved. Use domain fragments like "facebook.com".')}</span>
+        <div className="cn-settings__row">
+          <input
+            className="cn-settings__input"
+            value={newBlacklistUrl}
+            onChange={(e) => setNewBlacklistUrl(e.target.value)}
+            placeholder={t('settings.excluded.url_placeholder', 'e.g. facebook.com')}
+            onKeyDown={(e) => e.key === 'Enter' && handleAddBlacklistUrl()}
+          />
+          <button className="cn-settings__btn" onClick={handleAddBlacklistUrl}>
+            <IconPlus size={12} />
+            <span>{t('settings.excluded.add')}</span>
+          </button>
+        </div>
+        {blacklistedUrls.length === 0 ? (
+          <span className="cn-settings__label">{t('settings.excluded.no_urls', 'No blacklisted URLs')}</span>
+        ) : (
+          blacklistedUrls.map((url) => (
+            <div key={url} className="cn-settings__app-item">
+              <span className="cn-settings__app-name">{url}</span>
+              <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleRemoveBlacklistUrl(url)}>
+                <IconClose size={12} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </>
   );
 
   // ── EXTENSION ────────────────────────────
 
   const loadExtensionStatus = useCallback(async () => {
     try {
-      const status = await invoke<{ connected_clients: number; browsers: { browser: string; version: string }[] }>('get_extension_status', {});
+      const status = await invoke<{ connected_clients: number; browsers: { browser: string; version: string }[]; auth_failures: number }>('get_extension_status', {});
       setExtStatus({
         connected: status.connected_clients,
         browsers: status.browsers.map(b => `${b.browser} ${b.version}`),
+        authFailures: status.auth_failures || 0,
       });
-    } catch { setExtStatus({ connected: 0, browsers: [] }); }
+    } catch { setExtStatus({ connected: 0, browsers: [], authFailures: 0 }); }
   }, []);
 
   const loadAutoTagRules = useCallback(async () => {
@@ -623,6 +1014,14 @@ export function SettingsView() {
     if (activeTab === 'extension') {
       loadExtensionStatus();
       loadAutoTagRules();
+      invoke<string>('get_ws_token', {}).then(setWsToken).catch(() => { });
+    }
+    if (activeTab === 'security') {
+      invoke<{ enabled: boolean; blocked_domains: string[] }>('form_memory_get_config', {}).then((cfg) => {
+        setFmEnabled(cfg.enabled);
+        setFmBlockedDomains(cfg.blocked_domains);
+      }).catch(() => { });
+      invoke<{ total_sessions: number; domains: { domain: string; count: number; last_saved: number }[] }>('form_memory_stats', {}).then(setFmStats).catch(() => { });
     }
   }, [activeTab, loadExtensionStatus, loadAutoTagRules]);
 
@@ -642,6 +1041,13 @@ export function SettingsView() {
           <span>{t('settings.extension.refresh')}</span>
         </button>
       </div>
+      {extStatus.authFailures > 0 && (
+        <div className="cn-settings__row">
+          <span className="cn-settings__badge cn-settings__badge--danger">
+            🔑 {t('settings.extension.auth_failures', 'Auth Failures')}: {extStatus.authFailures}
+          </span>
+        </div>
+      )}
       {extStatus.browsers.length > 0 && (
         <div className="cn-settings__ext-browsers">
           {extStatus.browsers.map((b, i) => (
@@ -689,7 +1095,168 @@ export function SettingsView() {
         <span className="cn-settings__label">WebSocket:</span>
         <span className="cn-settings__label">ws://localhost:59210</span>
       </div>
+
+      {/* Auth Token */}
+      <span className="cn-settings__section-title">{t('settings.extension.token_title', '🔑 Auth Token')}</span>
+      <span className="cn-settings__hint">{t('settings.extension.token_desc', 'Copy this token and paste it in the browser extension to authorize the connection.')}</span>
+      <div className="cn-settings__row">
+        <input
+          className="cn-settings__input"
+          type="password"
+          value={wsToken}
+          readOnly
+          style={{ fontFamily: 'monospace', letterSpacing: '0.05em' }}
+          onClick={(e) => (e.target as HTMLInputElement).type = 'text'}
+          onBlur={(e) => (e.target as HTMLInputElement).type = 'password'}
+        />
+        <button className="cn-settings__btn" onClick={() => {
+          navigator.clipboard.writeText(wsToken);
+        }}>
+          <span>📋 {t('actions.copy', 'Copy')}</span>
+        </button>
+        <button className="cn-settings__btn cn-settings__btn--danger" onClick={async () => {
+          try {
+            const newToken = await invoke<string>('regenerate_ws_token', {});
+            setWsToken(newToken);
+            loadExtensionStatus();
+          } catch (e) { console.error('[Settings] regenerate ws token:', e); }
+        }}>
+          <span>🔄 {t('settings.extension.regenerate', 'Regenerate')}</span>
+        </button>
+      </div>
     </div>
+  );
+
+  const renderCollections = () => (
+    <>
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.collections.title', 'Smart Collections')}</div>
+        <span className="cn-settings__hint">{t('settings.collections.desc', 'Create rule-based collections that automatically match clips by content type, source, tags, etc.')}</span>
+      </div>
+
+      <div className="cn-settings__group">
+        <div className="cn-settings__group-title">{t('settings.collections.new', 'New Collection')}</div>
+        <div className="cn-settings__row">
+          <input
+            className="cn-settings__input"
+            value={newCollName}
+            onChange={(e) => setNewCollName(e.target.value)}
+            placeholder={t('settings.collections.name_placeholder', 'Collection Name')}
+          />
+          <input
+            className="cn-settings__input"
+            value={newCollIcon}
+            onChange={(e) => setNewCollIcon(e.target.value)}
+            style={{ maxWidth: 50, textAlign: 'center' }}
+          />
+        </div>
+
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.collections.match_mode', 'Match Mode')}</span>
+          <button
+            className={`cn-settings__toggle${newCollMatchAll ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => setNewCollMatchAll((v) => !v)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+          <span className="cn-settings__hint" style={{ marginLeft: 8 }}>
+            {newCollMatchAll ? 'AND (all rules must match)' : 'OR (any rule can match)'}
+          </span>
+        </div>
+
+        {newCollRules.map((rule, idx) => (
+          <div key={idx} className="cn-settings__row" style={{ gap: 4, flexWrap: 'wrap' }}>
+            <select
+              className="cn-settings__select"
+              value={rule.field}
+              onChange={(e) => {
+                const r = [...newCollRules];
+                r[idx] = { ...r[idx], field: e.target.value };
+                setNewCollRules(r);
+              }}
+            >
+              <option value="content_type">Content Type</option>
+              <option value="source_app">Source App</option>
+              <option value="source_url">Source URL</option>
+              <option value="content">Content</option>
+              <option value="ai_category">AI Category</option>
+              <option value="tag">Tag</option>
+            </select>
+            <select
+              className="cn-settings__select"
+              value={rule.operator}
+              onChange={(e) => {
+                const r = [...newCollRules];
+                r[idx] = { ...r[idx], operator: e.target.value };
+                setNewCollRules(r);
+              }}
+            >
+              <option value="equals">equals</option>
+              <option value="contains">contains</option>
+              <option value="starts_with">starts with</option>
+              <option value="not_contains">not contains</option>
+              <option value="regex">regex</option>
+            </select>
+            <input
+              className="cn-settings__input"
+              value={rule.value}
+              onChange={(e) => {
+                const r = [...newCollRules];
+                r[idx] = { ...r[idx], value: e.target.value };
+                setNewCollRules(r);
+              }}
+              placeholder="value"
+              style={{ minWidth: 100 }}
+            />
+            {newCollRules.length > 1 && (
+              <button
+                className="cn-settings__btn cn-settings__btn--danger"
+                onClick={() => setNewCollRules(newCollRules.filter((_, i) => i !== idx))}
+              >
+                <IconClose size={12} />
+              </button>
+            )}
+          </div>
+        ))}
+
+        <div className="cn-settings__row">
+          <button className="cn-settings__btn" onClick={() => setNewCollRules([...newCollRules, { field: 'content_type', operator: 'equals', value: '' }])}>
+            <IconPlus size={12} />
+            <span>{t('settings.collections.add_rule', 'Add Rule')}</span>
+          </button>
+          <button className="cn-settings__btn" onClick={handleAddSmartCollection}>
+            <IconCheck size={12} />
+            <span>{t('settings.collections.create', 'Create')}</span>
+          </button>
+        </div>
+      </div>
+
+      {smartCollections.length > 0 && (
+        <div className="cn-settings__group">
+          <div className="cn-settings__group-title">{t('settings.collections.existing', 'Existing Collections')}</div>
+          {smartCollections.map((coll) => (
+            <div key={coll.id} className="cn-settings__app-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+              <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="cn-settings__app-name">{coll.icon} {coll.name}</span>
+                <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => handleDeleteSmartCollection(coll.id)}>
+                  <IconDelete size={12} />
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {coll.rules.map((rule, i) => (
+                  <span key={i} className="cn-settings__badge">
+                    {rule.field} {rule.operator} "{rule.value}"
+                  </span>
+                ))}
+                <span className="cn-settings__hint" style={{ fontSize: 10 }}>
+                  [{coll.match_all ? 'AND' : 'OR'}]
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 
   const TAB_RENDERERS: Record<SettingsTab, () => React.ReactNode> = {
@@ -701,6 +1268,7 @@ export function SettingsView() {
     storage: renderStorage,
     sync: renderSync,
     excluded_apps: renderExcludedApps,
+    collections: renderCollections,
     extension: renderExtension,
   };
 

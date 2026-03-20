@@ -70,7 +70,7 @@ export function blocksToHtml(blocks: ComposeBlock[], title?: string): string {
   const parts: string[] = [
     '<!DOCTYPE html>',
     '<html><head><meta charset="utf-8">',
-    `<title>${title || 'Document'}</title>`,
+    `<title>${escapeHtml(title || 'Document')}</title>`,
     '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem;color:#222;line-height:1.6}',
     'pre{background:#f5f5f5;padding:1rem;overflow-x:auto;border:1px solid #ddd}',
     'blockquote{border-left:3px solid #666;padding-left:1rem;margin-left:0;color:#555}',
@@ -93,10 +93,10 @@ export function blocksToHtml(blocks: ComposeBlock[], title?: string): string {
         parts.push('<hr>');
         break;
       case 'link':
-        parts.push(`<p><a href="${b.content || ''}">${c}</a></p>`);
+        parts.push(`<p><a href="${escapeHtmlAttr(sanitizeHref(b.content || ''))}">${c}</a></p>`);
         break;
       case 'image':
-        parts.push(`<figure><img src="${b.content || ''}" alt="image" style="max-width:100%"></figure>`);
+        parts.push(`<figure><img src="${escapeHtmlAttr(sanitizeImageSrc(b.content || ''))}" alt="image" style="max-width:100%"></figure>`);
         break;
       case 'callout':
         parts.push(`<blockquote><strong>Note:</strong> ${c}</blockquote>`);
@@ -131,7 +131,7 @@ export async function copyRichText(blocks: ComposeBlock[], _title?: string): Pro
       case 'heading': return `<h2>${c}</h2>`;
       case 'code': return `<pre><code>${c}</code></pre>`;
       case 'callout': return `<blockquote><strong>[NOTE]</strong> ${c}</blockquote>`;
-      case 'link': return `<p><a href="${b.content || ''}">${b.content || ''}</a></p>`;
+      case 'link': return `<p><a href="${escapeHtmlAttr(sanitizeHref(b.content || ''))}">${c}</a></p>`;
       case 'separator': return '<hr/>';
       default: return `<p>${c.replace(/\n/g, '<br/>')}</p>`;
     }
@@ -145,4 +145,27 @@ export async function copyRichText(blocks: ComposeBlock[], _title?: string): Pro
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeHtmlAttr(str: string): string {
+  return escapeHtml(str)
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeHref(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || /^(javascript|data|vbscript):/i.test(trimmed)) {
+    return '#';
+  }
+  return trimmed;
+}
+
+function sanitizeImageSrc(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (/^data:image\//i.test(trimmed) || /^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
 }

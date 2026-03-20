@@ -8,10 +8,10 @@ import { invoke } from '@tauri-apps/api/core';
 import './ConnectionPopup.css';
 
 const CONNECTION_TYPES = [
-  { id: 'flow', label: 'Flow' },
-  { id: 'related', label: 'Related' },
-  { id: 'contains', label: 'Contains' },
-  { id: 'contradicts', label: 'Contradicts' },
+  { id: 'flow' },
+  { id: 'related' },
+  { id: 'contains' },
+  { id: 'contradicts' },
 ] as const;
 
 interface ConnectionPopupProps {
@@ -101,14 +101,14 @@ export function ConnectionPopup({ connection, x, y, onClose }: ConnectionPopupPr
       <div className="cn-conn-popup__divider" />
 
       <span className="cn-conn-popup__label">{t("compose.connection_type", "TYPE")}</span>
-      {CONNECTION_TYPES.map(({ id, label }) => (
+      {CONNECTION_TYPES.map(({ id }) => (
         <button
           key={id}
           className={`cn-conn-popup__btn${(connection.conn_type || 'flow') === id ? ' cn-conn-popup__btn--active' : ''}`}
           onClick={() => handleTypeChange(id)}
         >
           <div className={`cn-conn-popup__type-dot cn-conn-popup__type-dot--${id}`} />
-          <span>{label}</span>
+          <span>{t(`compose.connection_types.${id}`, id.toUpperCase())}</span>
         </button>
       ))}
 

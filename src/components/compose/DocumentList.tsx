@@ -12,7 +12,6 @@ import './DocumentList.css';
 // ── Template definitions ─────────────────────
 interface DocTemplate {
   id: string;
-  label: string;
   icon: typeof IconNotes;
   blocks: { type: string; content: string }[];
 }
@@ -20,13 +19,11 @@ interface DocTemplate {
 const TEMPLATES: DocTemplate[] = [
   {
     id: 'blank',
-    label: 'BLANK',
     icon: IconNotes,
     blocks: [],
   },
   {
     id: 'readme',
-    label: 'README',
     icon: IconBookOpen,
     blocks: [
       { type: 'heading', content: '# Project Name' },
@@ -41,7 +38,6 @@ const TEMPLATES: DocTemplate[] = [
   },
   {
     id: 'report',
-    label: 'REPORT',
     icon: IconFileBarChart,
     blocks: [
       { type: 'heading', content: '# Report Title' },
@@ -56,7 +52,6 @@ const TEMPLATES: DocTemplate[] = [
   },
   {
     id: 'meeting',
-    label: 'MEETING NOTES',
     icon: IconUsers,
     blocks: [
       { type: 'heading', content: `# Meeting Notes — ${new Date().toLocaleDateString()}` },
@@ -71,7 +66,6 @@ const TEMPLATES: DocTemplate[] = [
   },
   {
     id: 'blog',
-    label: 'BLOG POST',
     icon: IconPenLine,
     blocks: [
       { type: 'heading', content: '# Blog Post Title' },
@@ -84,7 +78,6 @@ const TEMPLATES: DocTemplate[] = [
   },
   {
     id: 'changelog',
-    label: 'CHANGELOG',
     icon: IconList,
     blocks: [
       { type: 'heading', content: `# Changelog — ${new Date().toLocaleDateString()}` },
@@ -114,6 +107,13 @@ export function DocumentList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showTemplates, setShowTemplates] = useState(false);
 
+  const getTemplateLabel = useCallback((templateId: string) => {
+    if (templateId === 'blank') {
+      return t('compose.templates.blank', 'BLANK');
+    }
+    return t(`compose.templates.${templateId}`, templateId.toUpperCase());
+  }, [t]);
+
   const filteredDocs = useMemo(() => {
     let result = documents.filter((d) => d != null && d.id != null);
     if (searchQuery.trim()) {
@@ -133,7 +133,7 @@ export function DocumentList() {
     async (template: DocTemplate) => {
       const title = template.id === 'blank'
         ? t('compose.untitled')
-        : template.label;
+        : getTemplateLabel(template.id);
 
       await createDocument(title, template.id);
 
@@ -153,7 +153,7 @@ export function DocumentList() {
 
       setShowTemplates(false);
     },
-    [createDocument, addBlock, t],
+    [createDocument, addBlock, getTemplateLabel, t],
   );
 
   const handleCreate = useCallback(() => {
@@ -207,7 +207,7 @@ export function DocumentList() {
                     onClick={() => handleCreateFromTemplate(tmpl)}
                   >
                     <TmplIcon size={20} />
-                    <span>{tmpl.label}</span>
+                    <span>{getTemplateLabel(tmpl.id)}</span>
                   </button>
                 );
               })}
@@ -259,10 +259,10 @@ export function DocumentList() {
           <div className="cn-doc-list__empty">
             <IconLayers size={48} strokeWidth={1} />
             <span className="cn-doc-list__empty-title">
-              {safeCount === 0 ? t('compose.no_documents') : t('empty_state.no_clips')}
+              {safeCount === 0 ? t('compose.no_documents') : t('spotlight.no_results', 'NO RESULTS FOUND')}
             </span>
             <span className="cn-doc-list__empty-hint">
-              {safeCount === 0 ? t('compose.create_first') : t('actions.search') + '...'}
+              {safeCount === 0 ? t('compose.create_first') : t('notes.try_different_search', 'TRY DIFFERENT SEARCH')}
             </span>
             {safeCount === 0 && (
               <button className="cn-doc-list__create-big-btn" onClick={handleCreate}>
@@ -295,7 +295,7 @@ export function DocumentList() {
                   <span>{formatDate(doc.updated_at || doc.created_at || '')}</span>
                 </div>
                 {doc.template && (
-                  <span className="cn-doc-list__card-template">{doc.template}</span>
+                  <span className="cn-doc-list__card-template">{getTemplateLabel(doc.template)}</span>
                 )}
               </div>
             </div>

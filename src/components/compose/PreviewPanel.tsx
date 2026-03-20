@@ -1,9 +1,10 @@
 // PreviewPanel.tsx — Real-time document preview with side-by-side rows,
 // formatting toolbar, and markdown rendering
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
 import {
-  IconEye, IconList, IconLink, IconImageIcon, IconWarning, IconPresentation, IconSettings,
+  IconEye, IconList, IconLink, IconWarning, IconPresentation, IconSettings,
   IconBold, IconItalic, IconUnderline, IconStrikethrough, IconHeading1, IconHeading2, IconHeading3,
   IconListOrdered, IconListIcon, IconCheckSquare, IconQuote,
 } from '../common/BrutalIcons';
@@ -51,6 +52,63 @@ function groupBlocksIntoRows(blocks: ComposeBlock[], threshold = 50): BlockRow[]
   return rows;
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizePreviewUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || /^(javascript|data|vbscript):/i.test(trimmed)) {
+    return '#';
+  }
+  return trimmed;
+}
+
+
+
+/** Resolves file:// clip image references via Tauri get_image_thumbnail */
+function ComposePreviewImage({ content }: { content: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    const trimmed = (content || '').trim();
+    if (!trimmed) return;
+
+    // Already a displayable URL
+    if (/^data:image\//i.test(trimmed) || /^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
+      setSrc(trimmed);
+      return;
+    }
+
+    // file:// reference — load via Tauri
+    if (trimmed.startsWith('file://')) {
+      const clipId = trimmed.replace('file://', '');
+      let cancelled = false;
+      invoke<string>('get_image_thumbnail', { id: clipId })
+        .then((data) => { if (!cancelled) setSrc(data); })
+        .catch(() => { if (!cancelled) setSrc(null); });
+      return () => { cancelled = true; };
+    }
+
+    setSrc(null);
+  }, [content]);
+
+  if (!src) {
+    return (
+      <div className="cn-preview-block__image-placeholder">
+        <span>{content}</span>
+      </div>
+    );
+  }
+
+  return <img className="cn-preview-block__image" src={src} alt="" />;
+}
+
 // ── Simple markdown-to-HTML renderer for text blocks ──
 function renderMarkdownInline(text: string): string {
   if (!text) return '';
@@ -79,7 +137,10 @@ function renderMarkdownInline(text: string): string {
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
 
   // Links: [text](url)
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, url) => {
+    const safeUrl = sanitizePreviewUrl(url);
+    return `<a href="${escapeHtmlAttr(safeUrl)}" target="_blank" rel="noopener">${label}</a>`;
+  });
 
   // Checklist: - [x] or - [ ]
   html = html.replace(/^- \[x\] (.+)$/gm, '<span class="cn-preview-check cn-preview-check--done">☑ $1</span>');
@@ -462,7 +523,7 @@ export function PreviewPanel() {
         return (
           <a
             className="cn-preview-block__link"
-            href={content}
+            href={sanitizePreviewUrl(content)}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
@@ -473,15 +534,7 @@ export function PreviewPanel() {
         );
 
       case 'image':
-        if (content && (content.startsWith('data:') || content.startsWith('http'))) {
-          return <img className="cn-preview-block__image" src={content} alt="" />;
-        }
-        return (
-          <div className="cn-preview-block__image-placeholder">
-            <IconImageIcon size={18} />
-            <span>{content || t('compose.block_types.image')}</span>
-          </div>
-        );
+        return <ComposePreviewImage content={content} />;
 
       case 'separator':
         return <hr className="cn-preview-block__separator" />;
@@ -509,7 +562,7 @@ export function PreviewPanel() {
         let html = renderMarkdownInline(content);
         html = html.replace(/\[\^(\d+)\]/g, (_match, num) => {
           const fnContent = footnoteMap[parseInt(num)] || '';
-          const escaped = fnContent.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          const escaped = escapeHtmlAttr(fnContent);
           return `<span class="cn-preview-footnote-ref" title="${escaped}">[^${num}]</span>`;
         });
         return (

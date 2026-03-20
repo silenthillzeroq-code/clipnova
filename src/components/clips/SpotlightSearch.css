@@ -111,6 +111,12 @@
   .cn-spotlight__filters {
     display: flex;
     gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .cn-spotlight__mode-buttons {
+    display: flex;
+    gap: 4px;
   }
 
   .cn-spotlight__filter {
@@ -162,6 +168,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .cn-spotlight__notice {
+    padding: 8px 10px;
+    border: 2px solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.4;
   }
 
   .cn-spotlight__count {

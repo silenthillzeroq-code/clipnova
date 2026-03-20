@@ -16,7 +16,7 @@ document.addEventListener('copy', () => {
     chrome.runtime.sendMessage({
         type: 'clipnova-clip-meta',
         ...meta,
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Also send via HTTP as fallback (in case WS is not connected)
     fetch(`${BRIDGE_URL}/save-meta`, {
@@ -24,7 +24,7 @@ document.addEventListener('copy', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(meta),
         signal: AbortSignal.timeout(2000),
-    }).catch(() => {});
+    }).catch(() => { });
 });
 
 // ──── Rich Metadata Collection ────
@@ -102,7 +102,7 @@ chrome.runtime.onMessage.addListener((msg) => {
             signal: AbortSignal.timeout(5000),
         }).then(res => {
             if (res.ok) showPageToast('✅ Saved to Clipnova');
-        }).catch(() => {});
+        }).catch(() => { });
     }
 
     // Save entire page content (triggered from popup)
@@ -114,8 +114,13 @@ chrome.runtime.onMessage.addListener((msg) => {
             type: 'clipnova-save-page',
             content,
             ...meta,
-        }).catch(() => {});
+        }).catch(() => { });
         showPageToast('📄 Page saved to Clipnova');
+    }
+
+    // Form Memory: receive matching form data → show fill banner
+    if (msg.type === 'clipnova-form-response') {
+        showFormFillBanner(msg.sessions || []);
     }
 });
 
@@ -167,3 +172,137 @@ function showPageToast(text) {
         setTimeout(() => el.remove(), 300);
     }, 2000);
 }
+
+// ──── Form Memory: Capture form submissions ────
+
+const FORM_SKIP_NAMES = new Set([
+    'csrf', 'csrfmiddlewaretoken', '_token', 'authenticity_token',
+    'captcha', 'g-recaptcha-response', 'h-captcha-response',
+    '__requestverificationtoken', '_csrf',
+]);
+
+const FORM_SKIP_TYPES = new Set([
+    'password', 'hidden', 'file', 'submit', 'button', 'image', 'reset',
+]);
+
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+
+    const fields = [];
+    const inputs = form.querySelectorAll('input, select, textarea');
+
+    for (const el of inputs) {
+        const name = (el.name || el.id || '').trim();
+        if (!name) continue;
+
+        const type = (el.type || 'text').toLowerCase();
+        if (FORM_SKIP_TYPES.has(type)) continue;
+        if (FORM_SKIP_NAMES.has(name.toLowerCase())) continue;
+
+        let value = '';
+        if (el.tagName === 'SELECT') {
+            value = el.options[el.selectedIndex]?.text || el.value;
+        } else if (el.type === 'checkbox' || el.type === 'radio') {
+            if (!el.checked) continue;
+            value = el.value || 'on';
+        } else {
+            value = el.value || '';
+        }
+
+        if (value.trim()) {
+            fields.push({ name, value, field_type: type });
+        }
+    }
+
+    if (fields.length === 0) return;
+
+    // Derive form name from action, id, or first heading
+    const formName = form.id || form.name || form.getAttribute('aria-label') || '';
+
+    chrome.runtime.sendMessage({
+        type: 'clipnova-form-submit',
+        url: window.location.href,
+        form_name: formName,
+        fields,
+    }).catch(() => { });
+
+    showPageToast('📝 Form saved');
+}, true);
+
+// ──── Form Memory: Fill-back banner ────
+
+let _formFillData = null;
+
+function showFormFillBanner(sessions) {
+    if (!sessions || sessions.length === 0) return;
+
+    const existing = document.getElementById('clipnova-form-fill');
+    if (existing) existing.remove();
+
+    _formFillData = sessions;
+
+    const banner = document.createElement('div');
+    banner.id = 'clipnova-form-fill';
+    Object.assign(banner.style, {
+        position: 'fixed', bottom: '60px', right: '20px', zIndex: '2147483647',
+        padding: '8px 14px', borderRadius: '8px',
+        background: 'rgba(10,10,26,0.95)', color: '#e0e0e0',
+        fontFamily: 'Inter, Segoe UI, sans-serif', fontSize: '12px', fontWeight: '600',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.4), 0 0 12px rgba(255,94,26,0.15)',
+        border: '1px solid rgba(255,94,26,0.3)',
+        display: 'flex', alignItems: 'center', gap: '8px',
+        cursor: 'pointer',
+    });
+
+    const count = sessions.reduce((sum, s) => sum + (s.fields?.length || 0), 0);
+    banner.innerHTML = `<span>📝</span><span>Fill form (${count} fields)</span><span style="margin-left:8px;opacity:0.5;cursor:pointer" id="clipnova-fill-close">✕</span>`;
+
+    banner.addEventListener('click', (e) => {
+        if (e.target.id === 'clipnova-fill-close') { banner.remove(); return; }
+        fillFormFields(sessions[0]);
+        banner.remove();
+    });
+
+    document.body.appendChild(banner);
+    // Auto-hide after 10s
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 10000);
+}
+
+function fillFormFields(session) {
+    if (!session || !session.fields) return;
+    let filled = 0;
+
+    for (const f of session.fields) {
+        // Try to find matching input by name, then by id
+        let el = document.querySelector(`input[name="${f.name}"], textarea[name="${f.name}"], select[name="${f.name}"]`);
+        if (!el) el = document.querySelector(`input#${CSS.escape(f.name)}, textarea#${CSS.escape(f.name)}, select#${CSS.escape(f.name)}`);
+        if (!el) continue;
+
+        if (el.tagName === 'SELECT') {
+            for (const opt of el.options) {
+                if (opt.text === f.value || opt.value === f.value) { opt.selected = true; filled++; break; }
+            }
+        } else if (el.type === 'checkbox' || el.type === 'radio') {
+            if (el.value === f.value) { el.checked = true; filled++; }
+        } else {
+            el.value = f.value;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            filled++;
+        }
+    }
+
+    showPageToast(`📝 Filled ${filled} fields`);
+}
+
+// On page load: if page has forms, ask backend for matching data
+setTimeout(() => {
+    const forms = document.querySelectorAll('form');
+    if (forms.length > 0) {
+        chrome.runtime.sendMessage({
+            type: 'clipnova-form-request',
+            url: window.location.href,
+        }).catch(() => { });
+    }
+}, 1500);

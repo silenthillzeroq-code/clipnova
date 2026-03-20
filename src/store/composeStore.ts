@@ -75,6 +75,45 @@ interface ComposeStore {
   pinClipToBlock: (blockId: string, clipId: string) => void;
 }
 
+const blockPersistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function cloneBlocks(blocks: ComposeBlock[]): ComposeBlock[] {
+  return blocks.map((block) => ({ ...block }));
+}
+
+async function persistComposeBlock(block: ComposeBlock): Promise<void> {
+  try {
+    await invoke('update_compose_block', { block });
+  } catch (error) {
+    console.error('[composeStore] update_compose_block failed:', error);
+  }
+}
+
+async function persistComposeBlocks(blocks: ComposeBlock[]): Promise<void> {
+  if (blocks.length === 0) return;
+  await Promise.all(blocks.map((block) => persistComposeBlock(block)));
+}
+
+function scheduleComposeBlockPersist(
+  getState: () => Pick<ComposeStore, 'blocks'>,
+  blockId: string,
+  delay = 120,
+): void {
+  const existingTimer = blockPersistTimers.get(blockId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+  }
+
+  const timer = setTimeout(() => {
+    blockPersistTimers.delete(blockId);
+    const latestBlock = getState().blocks.find((block) => block.id === blockId);
+    if (!latestBlock) return;
+    void persistComposeBlock(latestBlock);
+  }, delay);
+
+  blockPersistTimers.set(blockId, timer);
+}
+
 export const useComposeStore = create<ComposeStore>((set, get) => ({
   documents: [],
   activeDocument: null,
@@ -182,14 +221,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   },
 
   updateBlock: async (block) => {
-    try {
-      await invoke('update_compose_block', { block });
-      set((state) => ({
-        blocks: state.blocks.map((b) => (b.id === block.id ? block : b)),
-      }));
-    } catch (error) {
-      console.error('[composeStore] update_compose_block failed:', error);
-    }
+    set((state) => ({
+      blocks: state.blocks.map((b) => (b.id === block.id ? block : b)),
+    }));
+    await persistComposeBlock(block);
   },
 
   deleteBlock: async (blockId) => {
@@ -363,9 +398,19 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   },
 
   updateBlockPosition: (blockId, x, y) =>
-    set((state) => ({
-      blocks: state.blocks.map((b) => (b.id === blockId ? { ...b, x, y } : b)),
-    })),
+    set((state) => {
+      const target = state.blocks.find((block) => block.id === blockId);
+      if (!target) {
+        return state;
+      }
+
+      const updated = { ...target, x, y };
+      scheduleComposeBlockPersist(get, blockId);
+
+      return {
+        blocks: state.blocks.map((block) => (block.id === blockId ? updated : block)),
+      };
+    }),
 
   setViewMode: (mode) => set({ viewMode: mode }),
   setZoom: (zoom) => set({ zoom: Math.max(0.5, Math.min(2, zoom)) }),
@@ -376,7 +421,7 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   // ── Undo/Redo ─────────────────────────────
   pushUndo: () => {
     const { blocks, undoStack } = get();
-    const snapshot = blocks.map((b) => ({ ...b }));
+    const snapshot = cloneBlocks(blocks);
     set({ undoStack: [...undoStack.slice(-49), snapshot], redoStack: [] });
   },
 
@@ -386,9 +431,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     const prev = undoStack[undoStack.length - 1];
     set({
       undoStack: undoStack.slice(0, -1),
-      redoStack: [...redoStack, blocks.map((b) => ({ ...b }))],
-      blocks: prev,
+      redoStack: [...redoStack, cloneBlocks(blocks)],
+      blocks: cloneBlocks(prev),
     });
+    void persistComposeBlocks(prev);
   },
 
   redo: () => {
@@ -397,26 +443,45 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     const next = redoStack[redoStack.length - 1];
     set({
       redoStack: redoStack.slice(0, -1),
-      undoStack: [...undoStack, blocks.map((b) => ({ ...b }))],
-      blocks: next,
+      undoStack: [...undoStack, cloneBlocks(blocks)],
+      blocks: cloneBlocks(next),
     });
+    void persistComposeBlocks(next);
   },
 
   // ── Groups ────────────────────────────────
   groupBlocks: (blockIds, groupId) => {
+    const updatedBlocks = get().blocks
+      .filter((block) => blockIds.includes(block.id))
+      .map((block) => ({ ...block, group_id: groupId }));
+
+    if (updatedBlocks.length === 0) return;
+
     set((state) => ({
-      blocks: state.blocks.map((b) =>
-        blockIds.includes(b.id) ? { ...b, group_id: groupId } : b,
-      ),
+      blocks: state.blocks.map((block) => {
+        const updated = updatedBlocks.find((candidate) => candidate.id === block.id);
+        return updated ?? block;
+      }),
     }));
+
+    void persistComposeBlocks(updatedBlocks);
   },
 
   ungroupBlocks: (groupId) => {
+    const updatedBlocks = get().blocks
+      .filter((block) => block.group_id === groupId)
+      .map((block) => ({ ...block, group_id: null }));
+
+    if (updatedBlocks.length === 0) return;
+
     set((state) => ({
-      blocks: state.blocks.map((b) =>
-        b.group_id === groupId ? { ...b, group_id: null } : b,
-      ),
+      blocks: state.blocks.map((block) => {
+        const updated = updatedBlocks.find((candidate) => candidate.id === block.id);
+        return updated ?? block;
+      }),
     }));
+
+    void persistComposeBlocks(updatedBlocks);
   },
 
   mergeBlocks: async (sourceId: string, targetId: string) => {
@@ -457,7 +522,6 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     set((state) => ({
       blocks: state.blocks.map((b) => (b.id === blockId ? updated : b)),
     }));
-    // Persist to backend
-    invoke('update_compose_block', { block: updated }).catch(() => {});
+    void persistComposeBlock(updated);
   },
 }));

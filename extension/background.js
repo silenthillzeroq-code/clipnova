@@ -6,6 +6,7 @@ const WS_URL = 'ws://localhost:59210';
 
 let ws = null;
 let isConnected = false;
+let authState = 'disconnected'; // disconnected | connecting | authenticating | connected | auth_failed
 let reconnectTimer = null;
 let reconnectDelay = 1000; // Start at 1s, exponential backoff up to 30s
 const MAX_RECONNECT_DELAY = 30000;
@@ -20,26 +21,28 @@ function connectWS() {
 
     try {
         ws = new WebSocket(WS_URL);
+        authState = 'connecting';
+        updateBadge(false);
     } catch (e) {
         console.error('[Clipnova WS] Failed to create WebSocket:', e);
         scheduleReconnect();
         return;
     }
 
-    ws.onopen = () => {
-        console.log('[Clipnova WS] Connected');
-        isConnected = true;
+    ws.onopen = async () => {
+        console.log('[Clipnova WS] Connected, sending AUTH...');
         reconnectDelay = 1000; // Reset backoff
-        updateBadge(true);
 
-        // Send HELLO with browser info
-        const browserInfo = detectBrowser();
+        // Send AUTH with token from storage
+        const stored = await chrome.storage.local.get('clipnova_ws_token');
+        const token = stored.clipnova_ws_token || '';
+        authState = 'authenticating';
         ws.send(JSON.stringify({
-            type: 'HELLO',
-            browser: browserInfo.name,
-            version: browserInfo.version,
+            type: 'AUTH',
+            token: token,
         }));
 
+        // HELLO will be sent after WELCOME is received (AUTH accepted)
         // Start ping keepalive (every 25s to stay alive in service worker)
         clearInterval(pingInterval);
         pingInterval = setInterval(() => {
@@ -73,6 +76,9 @@ function connectWS() {
 
 function cleanup() {
     isConnected = false;
+    if (authState !== 'auth_failed') {
+        authState = 'disconnected';
+    }
     updateBadge(false);
     clearInterval(pingInterval);
     pingInterval = null;
@@ -93,7 +99,21 @@ function scheduleReconnect() {
 function handleWSMessage(msg) {
     switch (msg.type) {
         case 'WELCOME':
-            console.log('[Clipnova WS] WELCOME received');
+            console.log('[Clipnova WS] AUTH accepted, WELCOME received');
+            isConnected = true;
+            authState = 'connected';
+            updateBadge(true);
+            // Clear any previous auth failure flag
+            chrome.storage.local.remove('clipnova_auth_failed');
+
+            // Now send HELLO with browser info
+            const browserInfo = detectBrowser();
+            sendToWS({
+                type: 'HELLO',
+                browser: browserInfo.name,
+                version: browserInfo.version,
+            });
+
             // Cache theme tokens for popup
             if (msg.tokens) {
                 chrome.storage.local.set({ clipnova_theme_tokens: msg.tokens });
@@ -125,6 +145,34 @@ function handleWSMessage(msg) {
             }
             break;
 
+        case 'AUTH_FAILED':
+            console.error('[Clipnova WS] AUTH failed — wrong token');
+            isConnected = false;
+            authState = 'auth_failed';
+            updateBadge(false);
+            chrome.action.setBadgeText({ text: '🔑' });
+            chrome.action.setTitle({ title: 'Clipnova — Auth failed (check token in Settings)' });
+            // Store auth failure flag so popup can show it
+            chrome.storage.local.set({ clipnova_auth_failed: true });
+            // Don't reconnect automatically — user needs to fix token
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            break;
+
+        case 'FORM_RESPONSE':
+            // Forward form fill data to the active tab's content script
+            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                if (tabs[0]?.id) {
+                    chrome.tabs.sendMessage(tabs[0].id, {
+                        type: 'clipnova-form-response',
+                        sessions: msg.sessions || [],
+                    }).catch(() => { });
+                }
+            });
+            break;
+
         default:
             console.log('[Clipnova WS] Unknown message:', msg.type);
     }
@@ -150,7 +198,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     if (msg.type === 'clipnova-ws-status') {
-        sendResponse({ connected: isConnected });
+        sendResponse({ connected: isConnected, authState: authState });
         return false;
     }
 
@@ -196,6 +244,37 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
         return false;
     }
+    // Force reconnect (after token update from popup)
+    if (msg.type === 'clipnova-reconnect') {
+        if (ws) {
+            ws.close();
+        }
+        setTimeout(connectWS, 500);
+        sendResponse({ ok: true });
+        return false;
+    }
+
+    // Forward FORM_SAVE from content script
+    if (msg.type === 'clipnova-form-submit') {
+        sendToWS({
+            type: 'FORM_SAVE',
+            url: msg.url,
+            form_name: msg.form_name,
+            fields: msg.fields,
+        });
+        sendResponse({ ok: true });
+        return false;
+    }
+
+    // Forward FORM_REQUEST from content script
+    if (msg.type === 'clipnova-form-request') {
+        sendToWS({
+            type: 'FORM_REQUEST',
+            url: msg.url,
+        });
+        sendResponse({ ok: true });
+        return false;
+    }
 
     return false;
 });
@@ -230,7 +309,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             chrome.tabs.sendMessage(tab.id, {
                 type: 'clipnova-toast',
                 message: '✅ Saved to Clipnova',
-            }).catch(() => {});
+            }).catch(() => { });
         }
     } catch (e) {
         console.error('[Clipnova] Save selection failed:', e);
@@ -242,7 +321,7 @@ chrome.commands.onCommand.addListener(async (command) => {
     if (command === 'save-selection') {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (!tab?.id) return;
-        chrome.tabs.sendMessage(tab.id, { type: 'clipnova-save-selection' }).catch(() => {});
+        chrome.tabs.sendMessage(tab.id, { type: 'clipnova-save-selection' }).catch(() => { });
     }
 });
 

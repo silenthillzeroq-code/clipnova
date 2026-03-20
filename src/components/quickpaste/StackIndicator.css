@@ -1,0 +1,79 @@
+/* StackIndicator.css — Floating paste stack indicator */
+@layer components {
+
+    .stack-indicator {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        height: 100vh;
+        background: var(--bg-panel);
+        border: var(--border-width) solid var(--border);
+        font-family: var(--font-ui);
+        color: var(--text-main);
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .stack-indicator__icon {
+        font-size: 16px;
+        line-height: 1;
+    }
+
+    .stack-indicator__progress {
+        font-family: var(--font-data);
+        font-size: var(--fs-body);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+    }
+
+    .stack-indicator__current {
+        color: var(--accent-1);
+        font-size: var(--fs-label);
+    }
+
+    .stack-indicator__sep {
+        opacity: 0.4;
+    }
+
+    .stack-indicator__total {
+        opacity: 0.7;
+    }
+
+    .stack-indicator__done {
+        color: var(--accent-1);
+        font-family: var(--font-ui);
+        font-size: var(--fs-micro);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .stack-indicator__cancel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        margin-left: auto;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-muted);
+        background: transparent;
+        border: var(--border-width) solid var(--border);
+        cursor: pointer;
+        transition:
+            color var(--t-snap),
+            background var(--t-snap),
+            border-color var(--t-snap);
+    }
+
+    .stack-indicator__cancel:hover {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: var(--danger);
+        color: var(--text-invert);
+    }
+
+}

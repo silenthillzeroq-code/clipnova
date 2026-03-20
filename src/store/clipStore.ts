@@ -210,8 +210,10 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   },
 
   deleteClip: async (id) => {
+    console.log('[clipStore] deleteClip called with id:', id);
     try {
       await invoke('delete_clip', { id });
+      console.log('[clipStore] delete_clip invoke succeeded for:', id);
       set((state) => ({
         clips: state.clips.filter((c) => c.id !== id),
         clipCount: state.clipCount - 1,

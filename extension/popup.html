@@ -14,9 +14,11 @@
         <div class="header__brand">
             <div class="header__logo">
                 <svg width="20" height="20" viewBox="0 0 512 512" fill="none">
-                    <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="currentColor" stroke-width="48" stroke-linecap="square"/>
-                    <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="currentColor" stroke-width="48" stroke-linecap="square"/>
-                    <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="#FF5E1A"/>
+                    <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="currentColor" stroke-width="48"
+                        stroke-linecap="square" />
+                    <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="currentColor" stroke-width="48"
+                        stroke-linecap="square" />
+                    <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="#FF5E1A" />
                 </svg>
             </div>
             <span class="header__title">Clipnova</span>
@@ -62,6 +64,18 @@
             <div class="empty-icon">📋</div>
             <p data-i18n="popup.noClips">No clips yet</p>
             <p class="text-muted" data-i18n="popup.noClipsHint">Copy something to get started</p>
+        </div>
+    </div>
+
+    <!-- Token Settings (toggle via status click) -->
+    <div class="token-settings" id="tokenSettings" style="display:none">
+        <div class="token-settings__label">🔑 Auth Token</div>
+        <div class="token-settings__row">
+            <input type="password" id="tokenInput" class="token-settings__input"
+                placeholder="Paste token from Clipnova Settings">
+            <button class="token-settings__btn" id="tokenSave">✓</button>
+        </div>
+        <div class="token-settings__hint" data-i18n="popup.tokenHint">Copy token from Clipnova → Settings → Extension
         </div>
     </div>
 

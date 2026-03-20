@@ -30,6 +30,10 @@ function makeClip(overrides: Partial<Clip> = {}): Clip {
     page_language: null,
     via_extension: false,
     tags: [],
+    source_file_name: null,
+    source_file_path: null,
+    source_file_kind: null,
+    source_file_meta: null,
     ...overrides,
   };
 }

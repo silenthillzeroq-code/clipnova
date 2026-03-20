@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 const LOCALES_DIR = path.resolve(__dirname, '../../i18n/locales');
+const SRC_DIR = path.resolve(__dirname, '../../');
 
 /** Recursively extract all key paths from a nested object */
 function extractKeys(obj: Record<string, unknown>, prefix = ''): string[] {
@@ -26,6 +27,34 @@ function loadLocale(filename: string): Record<string, unknown> {
   return JSON.parse(raw);
 }
 
+function walkSourceFiles(dir: string, acc: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__tests__' || entry.name === 'i18n') continue;
+      walkSourceFiles(fullPath, acc);
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
+      acc.push(fullPath);
+    }
+  }
+  return acc;
+}
+
+function extractTranslationUsages(files: string[]): string[] {
+  const keys = new Set<string>();
+  const literalTCall = /\bt\(\s*['"]([^'"]+)['"]/g;
+
+  for (const file of files) {
+    const raw = fs.readFileSync(file, 'utf-8');
+    let match: RegExpExecArray | null;
+    while ((match = literalTCall.exec(raw)) !== null) {
+      keys.add(match[1]);
+    }
+  }
+
+  return Array.from(keys).sort();
+}
+
 describe('i18n locale integrity', () => {
   const localeFiles = fs
     .readdirSync(LOCALES_DIR)
@@ -39,9 +68,15 @@ describe('i18n locale integrity', () => {
   // Use English as the reference locale
   const enData = loadLocale('en.json');
   const enKeys = extractKeys(enData);
+  const usedKeys = extractTranslationUsages(walkSourceFiles(SRC_DIR));
 
   it('English locale has keys', () => {
     expect(enKeys.length).toBeGreaterThan(50);
+  });
+
+  it('English locale covers all literal t(...) keys used in source', () => {
+    const missing = usedKeys.filter((key) => !enKeys.includes(key));
+    expect(missing, 'Missing keys used by source files').toEqual([]);
   });
 
   // Check each non-English locale

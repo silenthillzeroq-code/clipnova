@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import type { Note, NoteVersion } from '../lib/types';
 
+let latestSelectNoteRequest = 0;
+
 interface NoteStore {
   notes: Note[];
   activeNote: Note | null;
@@ -34,7 +36,16 @@ function cleanNotes(notes: Note[]): Note[] {
   return (notes || []).filter((n): n is Note => n != null && n.id != null);
 }
 
-export const useNoteStore = create<NoteStore>((set) => ({
+function upsertNote(notes: Note[], updated: Note): Note[] {
+  const existing = cleanNotes(notes);
+  const hasMatch = existing.some((note) => note.id === updated.id);
+  if (!hasMatch) {
+    return [updated, ...existing];
+  }
+  return existing.map((note) => (note.id === updated.id ? updated : note));
+}
+
+export const useNoteStore = create<NoteStore>((set, get) => ({
   notes: [],
   activeNote: null,
   versions: [],
@@ -69,17 +80,39 @@ export const useNoteStore = create<NoteStore>((set) => ({
   },
 
   selectNote: async (id) => {
-    try {
-      const [note, versions] = await Promise.all([
-        invoke<Note>('get_note', { id }),
-        invoke<NoteVersion[]>('list_note_versions', { noteId: id }),
-      ]);
-      if (note) {
-        set({ activeNote: note, versions: versions || [] });
-      }
-    } catch (error) {
-      console.error('[noteStore] select_note failed:', error);
-    }
+    const requestId = ++latestSelectNoteRequest;
+    const cachedNote = cleanNotes(get().notes).find((note) => note.id === id) ?? null;
+
+    set((state) => ({
+      activeNote: cachedNote,
+      versions: state.activeNote?.id === id ? state.versions : [],
+    }));
+
+    const notePromise = invoke<Note>('get_note', { id })
+      .then((note) => {
+        if (!note || requestId !== latestSelectNoteRequest) return;
+        set((state) => ({
+          activeNote: note,
+          notes: upsertNote(state.notes, note),
+        }));
+      })
+      .catch((error) => {
+        console.error('[noteStore] get_note failed:', error);
+      });
+
+    const versionsPromise = invoke<NoteVersion[]>('list_note_versions', { noteId: id })
+      .then((versions) => {
+        if (requestId !== latestSelectNoteRequest) return;
+        set({ versions: versions || [] });
+      })
+      .catch((error) => {
+        console.error('[noteStore] list_note_versions failed:', error);
+        if (requestId === latestSelectNoteRequest) {
+          set({ versions: [] });
+        }
+      });
+
+    await Promise.allSettled([notePromise, versionsPromise]);
   },
 
   updateNote: async (id, title, content, tags) => {

@@ -1,0 +1,130 @@
+@layer components {
+
+  .cn-app-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .cn-app-dialog__backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-main);
+    opacity: 0.85;
+  }
+
+  .cn-app-dialog__panel {
+    position: relative;
+    z-index: 1;
+    width: min(460px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+    box-shadow: 8px 8px 0px 0px var(--border);
+  }
+
+  .cn-app-dialog__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: var(--border-width) solid var(--border);
+  }
+
+  .cn-app-dialog__title {
+    font-family: var(--font-condensed);
+    font-size: var(--fs-title);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+  }
+
+  .cn-app-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cn-app-dialog__message {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--text-main);
+  }
+
+  .cn-app-dialog__input {
+    width: 100%;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    outline: none;
+  }
+
+  .cn-app-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .cn-app-dialog__btn {
+    min-width: 96px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      box-shadow var(--t-snap),
+      transform var(--t-snap);
+  }
+
+  .cn-app-dialog__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    transform: translate(-2px, -2px);
+  }
+
+  .cn-app-dialog__btn--primary {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-app-dialog__btn--danger {
+    background: var(--danger);
+    color: var(--text-invert);
+    border-color: var(--text-invert);
+  }
+
+  .cn-app-dialog__btn:disabled {
+    cursor: not-allowed;
+    color: var(--text-muted);
+    background: var(--bg-editor);
+    border-color: var(--border);
+    box-shadow: none;
+    transform: none;
+  }
+
+}

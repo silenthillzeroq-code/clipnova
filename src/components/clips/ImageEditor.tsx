@@ -273,12 +273,12 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
   }, [undo, redo, saveImage]);
 
   const toolButtons: { id: Tool; icon: typeof IconPencil; label: string }[] = [
-    { id: 'draw', icon: IconPencil, label: 'Draw' },
-    { id: 'eraser', icon: IconEraser, label: 'Eraser' },
-    { id: 'text', icon: IconType, label: 'Text' },
-    { id: 'crop', icon: IconCrop, label: 'Crop' },
-    { id: 'blur', icon: IconSquare, label: 'Blur' },
-    { id: 'arrow', icon: IconMoveRight, label: 'Arrow' },
+    { id: 'draw', icon: IconPencil, label: t('image_editor.tools.draw', 'Draw') },
+    { id: 'eraser', icon: IconEraser, label: t('image_editor.tools.eraser', 'Eraser') },
+    { id: 'text', icon: IconType, label: t('image_editor.tools.text', 'Text') },
+    { id: 'crop', icon: IconCrop, label: t('image_editor.tools.crop', 'Crop') },
+    { id: 'blur', icon: IconSquare, label: t('image_editor.tools.blur', 'Blur') },
+    { id: 'arrow', icon: IconMoveRight, label: t('image_editor.tools.arrow', 'Arrow') },
   ];
 
   // Get canvas-relative position for overlays
@@ -424,10 +424,10 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
             <div className="cn-img-editor__crop-overlay" style={getOverlayStyle()} />
             <div className="cn-img-editor__crop-actions">
               <button className="cn-img-editor__crop-btn" onClick={applyCrop}>
-                <IconCrop size={12} /> APPLY
+                <IconCrop size={12} /> {t('actions.apply', 'APPLY')}
               </button>
               <button className="cn-img-editor__crop-btn" onClick={() => setCropRect(null)}>
-                CANCEL
+                {t('actions.cancel', 'CANCEL')}
               </button>
             </div>
           </>

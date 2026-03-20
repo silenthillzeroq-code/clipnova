@@ -77,7 +77,7 @@ async function init() {
     await loadClips();
     setupEventListeners();
     // Re-apply connection status after i18n is loaded
-    setConnected(connected);
+    await checkConnection();
     // Auto-refresh clips every 5 seconds while popup is open
     refreshInterval = setInterval(() => {
         loadClips();
@@ -95,6 +95,45 @@ function setupEventListeners() {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeModal();
     });
+
+    // Token settings toggle (click status dot/text)
+    const statusArea = document.querySelector('.header__status');
+    const tokenSettings = document.getElementById('tokenSettings');
+    const tokenInput = document.getElementById('tokenInput');
+    const tokenSave = document.getElementById('tokenSave');
+
+    if (statusArea && tokenSettings) {
+        statusArea.style.cursor = 'pointer';
+        statusArea.addEventListener('click', async () => {
+            const visible = tokenSettings.style.display !== 'none';
+            tokenSettings.style.display = visible ? 'none' : 'block';
+            if (!visible) {
+                // Load current token
+                const stored = await chrome.storage.local.get('clipnova_ws_token');
+                tokenInput.value = stored.clipnova_ws_token || '';
+                tokenInput.type = 'text'; // Show token temporarily
+                tokenInput.focus();
+                tokenInput.select();
+            }
+        });
+    }
+
+    if (tokenSave && tokenInput) {
+        tokenSave.addEventListener('click', async () => {
+            const token = tokenInput.value.trim();
+            if (!token) return;
+            await chrome.storage.local.set({ clipnova_ws_token: token });
+            tokenInput.type = 'password';
+            tokenSettings.style.display = 'none';
+            showToast('🔑 Token saved — reconnecting...');
+            // Tell background to reconnect
+            chrome.runtime.sendMessage({ type: 'clipnova-reconnect' });
+        });
+
+        tokenInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') tokenSave.click();
+        });
+    }
 }
 
 // ── i18n ──
@@ -157,7 +196,7 @@ async function loadPrefs() {
             await loadLocale(stored.clipnova_locale || 'en');
             return;
         }
-    } catch {}
+    } catch { }
 
     // Fallback to HTTP prefs
     try {
@@ -176,13 +215,13 @@ async function loadPrefs() {
 function applyTokensTheme(tokens) {
     const root = document.documentElement;
     // Map Nova CSS vars → popup CSS vars
-    if (tokens['--bg-main'])       root.style.setProperty('--bg', tokens['--bg-main']);
-    if (tokens['--bg-panel'])      root.style.setProperty('--surface', tokens['--bg-panel']);
-    if (tokens['--accent-1'])      root.style.setProperty('--primary', tokens['--accent-1']);
-    if (tokens['--text-main'])     root.style.setProperty('--text', tokens['--text-main']);
-    if (tokens['--text-muted'])    root.style.setProperty('--text-muted', tokens['--text-muted']);
-    if (tokens['--border'])        root.style.setProperty('--border', tokens['--border']);
-    if (tokens['--bg-editor'])     root.style.setProperty('--card-bg', tokens['--bg-editor']);
+    if (tokens['--bg-main']) root.style.setProperty('--bg', tokens['--bg-main']);
+    if (tokens['--bg-panel']) root.style.setProperty('--surface', tokens['--bg-panel']);
+    if (tokens['--accent-1']) root.style.setProperty('--primary', tokens['--accent-1']);
+    if (tokens['--text-main']) root.style.setProperty('--text', tokens['--text-main']);
+    if (tokens['--text-muted']) root.style.setProperty('--text-muted', tokens['--text-muted']);
+    if (tokens['--border']) root.style.setProperty('--border', tokens['--border']);
+    if (tokens['--bg-editor']) root.style.setProperty('--card-bg', tokens['--bg-editor']);
 
     // Compute glow from accent
     const primaryHex = tokens['--accent-1'];
@@ -237,24 +276,59 @@ function hexToRgb(hex) {
 
 async function checkConnection() {
     try {
+        // Check WS auth state from background
+        const wsStatus = await new Promise((resolve) => {
+            chrome.runtime.sendMessage({ type: 'clipnova-ws-status' }, (resp) => {
+                resolve(resp || {});
+            });
+        });
+        if (wsStatus.authState === 'auth_failed') {
+            setConnectionState('auth_failed');
+            return false;
+        }
+        if (wsStatus.connected) {
+            setConnectionState('connected');
+            return true;
+        }
+        if (wsStatus.authState === 'authenticating' || wsStatus.authState === 'connecting') {
+            setConnectionState('authenticating');
+            return false;
+        }
+    } catch (e) { }
+
+    // Fallback: check HTTP health
+    try {
         const resp = await fetch(`${BRIDGE_URL}/health`, { signal: AbortSignal.timeout(2000) });
         if (resp.ok) {
-            setConnected(true);
+            setConnectionState('connected');
             return true;
         }
     } catch (e) { }
-    setConnected(false);
+    setConnectionState('disconnected');
     return false;
 }
 
-function setConnected(connected) {
-    statusDot.className = connected ? 'status-dot status-dot--connected' : 'status-dot status-dot--disconnected';
-    const text = connected
-        ? (i18n.popup?.connected || 'Connected')
-        : (i18n.popup?.disconnected || 'App not running');
-    statusText.textContent = text;
-    // Update data-i18n so applyLocale() won't overwrite with 'Connecting...'
-    statusText.setAttribute('data-i18n', connected ? 'popup.connected' : 'popup.disconnected');
+function setConnectionState(state) {
+    const dotClasses = {
+        connected: 'status-dot status-dot--connected',
+        disconnected: 'status-dot status-dot--disconnected',
+        authenticating: 'status-dot status-dot--authenticating',
+        auth_failed: 'status-dot status-dot--disconnected',
+    };
+    const textKeys = {
+        connected: i18n.popup?.connected || 'Connected',
+        disconnected: i18n.popup?.disconnected || 'App not running',
+        authenticating: i18n.popup?.authenticating || 'Authenticating...',
+        auth_failed: i18n.popup?.auth_failed || '🔑 Auth Failed — click to update token',
+    };
+    statusDot.className = dotClasses[state] || dotClasses.disconnected;
+    statusText.textContent = textKeys[state] || textKeys.disconnected;
+
+    // Auto-open token settings on auth failure
+    if (state === 'auth_failed') {
+        const tokenSettings = document.getElementById('tokenSettings');
+        if (tokenSettings) tokenSettings.style.display = 'block';
+    }
 }
 
 // ── Load Clips ──

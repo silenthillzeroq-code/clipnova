@@ -11,7 +11,13 @@ import { NoteEditor } from './NoteEditor';
 import './NotesView.css';
 
 /* ── Error Boundary ── */
-interface EBProps { children: ReactNode; onReset: () => void; }
+interface EBProps {
+  children: ReactNode;
+  onReset: () => void;
+  title: string;
+  actionLabel: string;
+  unknownError: string;
+}
 interface EBState { hasError: boolean; error: string; }
 
 class EditorErrorBoundary extends Component<EBProps, EBState> {
@@ -21,7 +27,7 @@ class EditorErrorBoundary extends Component<EBProps, EBState> {
   }
 
   static getDerivedStateFromError(error: Error): EBState {
-    return { hasError: true, error: error.message || 'Unknown error' };
+    return { hasError: true, error: error.message || '' };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -34,10 +40,10 @@ class EditorErrorBoundary extends Component<EBProps, EBState> {
         <div className="cn-notes-view" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '40px' }}>
           <IconWarning size={48} strokeWidth={1} style={{ color: 'var(--accent-1)' }} />
           <span style={{ fontFamily: 'var(--font-condensed)', fontWeight: 900, fontSize: '16px', textTransform: 'uppercase', color: 'var(--text-main)' }}>
-            EDITOR ERROR
+            {this.props.title}
           </span>
           <span style={{ fontFamily: 'var(--font-data)', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', maxWidth: '300px' }}>
-            {this.state.error}
+            {this.state.error || this.props.unknownError}
           </span>
           <button
             onClick={() => { this.setState({ hasError: false, error: '' }); this.props.onReset(); }}
@@ -53,7 +59,7 @@ class EditorErrorBoundary extends Component<EBProps, EBState> {
               textTransform: 'uppercase',
             }}
           >
-            BACK TO NOTES
+            {this.props.actionLabel}
           </button>
         </div>
       );
@@ -100,8 +106,8 @@ export function NotesView() {
   const safeCount = (notes || []).filter((n) => n != null && n.id != null).length;
 
   const handleCreate = useCallback(() => {
-    createNote('Untitled');
-  }, [createNote]);
+    createNote(t('notes.untitled', 'UNTITLED'));
+  }, [createNote, t]);
 
   const formatDate = (dateStr: string): string => {
     try {
@@ -119,14 +125,19 @@ export function NotesView() {
   const getPreview = (content: string): string => {
     try {
       const plain = (content || '').replace(/<[^>]+>/g, '').trim();
-      return plain.length > 120 ? plain.slice(0, 120) + '…' : plain || 'Empty note';
-    } catch { return 'Empty note'; }
+      return plain.length > 120 ? plain.slice(0, 120) + '…' : plain || t('notes.empty_note', 'Empty note');
+    } catch { return t('notes.empty_note', 'Empty note'); }
   };
 
   /* Editor mode — wrapped in ErrorBoundary */
   if (activeNote) {
     return (
-      <EditorErrorBoundary onReset={deselectNote}>
+      <EditorErrorBoundary
+        onReset={deselectNote}
+        title={t('notes.editor_error', 'EDITOR ERROR')}
+        actionLabel={t('notes.back_to_notes', 'BACK TO NOTES')}
+        unknownError={t('notes.unknown_error', 'Unknown error')}
+      >
         <NoteEditor />
       </EditorErrorBoundary>
     );
@@ -169,15 +180,15 @@ export function NotesView() {
 
       <div className="cn-notes-view__grid">
         {isLoading ? (
-          <div className="cn-notes-view__loading">Loading...</div>
+          <div className="cn-notes-view__loading">{t('status.loading', 'LOADING...')}</div>
         ) : filteredNotes.length === 0 ? (
           <div className="cn-notes-view__empty">
             <IconFileText size={48} strokeWidth={1} />
             <span className="cn-notes-view__empty-title">
-              {safeCount === 0 ? 'No notes yet' : 'No matches'}
+              {safeCount === 0 ? t('notes.no_notes', 'NO NOTES YET') : t('notes.no_matches', 'NO MATCHES')}
             </span>
             <span className="cn-notes-view__empty-hint">
-              {safeCount === 0 ? 'Create your first note' : 'Try different search'}
+              {safeCount === 0 ? t('notes.create_first', 'CREATE YOUR FIRST NOTE') : t('notes.try_different_search', 'TRY DIFFERENT SEARCH')}
             </span>
             {safeCount === 0 && (
               <button className="cn-notes-view__create-big-btn" onClick={handleCreate}>
@@ -194,7 +205,7 @@ export function NotesView() {
               onClick={() => selectNote(note.id)}
             >
               <div className="cn-notes-view__card-header">
-                <span className="cn-notes-view__card-title">{note.title || 'Untitled'}</span>
+                <span className="cn-notes-view__card-title">{note.title || t('notes.untitled', 'UNTITLED')}</span>
                 <IconChevronRight size={14} className="cn-notes-view__card-arrow" />
               </div>
               <div className="cn-notes-view__card-preview">{getPreview(note.content || '')}</div>
@@ -205,7 +216,9 @@ export function NotesView() {
                 </div>
                 <div className="cn-notes-view__card-meta">
                   {(note.word_count || 0) > 0 && (
-                    <span className="cn-notes-view__card-words">{note.word_count}w</span>
+                    <span className="cn-notes-view__card-words">
+                      {t('notes.word_count_compact', { count: note.word_count, defaultValue: `${note.word_count}w` })}
+                    </span>
                   )}
                   {note.is_favorite && <IconStar size={11} />}
                   {note.is_pinned && <IconPin size={11} />}

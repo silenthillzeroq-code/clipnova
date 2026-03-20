@@ -23,7 +23,34 @@
     "all": "WSZYSTKO",
     "clear": "Wyczyść",
     "generate_snippet": "Utwórz snippet",
-    "snippet": "SNIPPET"
+    "snippet": "SKRAWEK",
+    "workflow": {
+      "note_title": "UTW?RZ NOTATK? Z ZAZNACZENIA",
+      "compose_title": "UTW?RZ COMPOSE Z ZAZNACZENIA",
+      "note_subtitle": "Wybierz, jak zamieni? zaznaczone klipy w notatk?.",
+      "compose_subtitle": "Wybierz, jak zamieni? zaznaczone klipy w dokument Compose.",
+      "selection_count": "{{count}} zaznaczonych klip?w",
+      "ai_requires_setup": "Skonfiguruj AI w Settings, aby odblokowa? workflowy AI.",
+      "ai_badge": "AI",
+      "processing": "PRZETWARZANIE...",
+      "ai_empty_result": "AI nie zwr?ci?o tre?ci dla tego zaznaczenia.",
+      "note_plain_title": "ZWYK?A NOTATKA",
+      "note_plain_description": "Zachowaj granice klip?w i oryginalne formatowanie w nowej notatce.",
+      "note_summary_title": "NOTATKA PODSUMOWUJ?CA AI",
+      "note_summary_description": "Zamie? zaznaczone klipy w zwi?z?? notatk?-podsumowanie z pomoc? AI.",
+      "note_structure_title": "STRUKTURYZOWANA NOTATKA AI",
+      "note_structure_description": "Utw?rz bardziej uporz?dkowan? notatk? z sekcjami i nag??wkami na podstawie zaznaczenia.",
+      "note_report_title": "NOTATKA RAPORT AI",
+      "note_report_description": "Wygeneruj dopracowan? notatk? w stylu raportu z zaznaczonych klip?w.",
+      "compose_plain_title": "BLOKI Z KLIP?W",
+      "compose_plain_description": "Utw?rz jeden blok Compose dla ka?dego zaznaczonego klipu.",
+      "compose_summary_title": "DOKUMENT PODSUMOWUJ?CY AI",
+      "compose_summary_description": "Wygeneruj podsumowany dokument Compose na podstawie zaznaczenia.",
+      "compose_structure_title": "DOKUMENT PLANU AI",
+      "compose_structure_description": "Zamie? zaznaczone klipy w uporz?dkowany outline dla Compose.",
+      "compose_report_title": "DOKUMENT RAPORTU AI",
+      "compose_report_description": "Wygeneruj dokument Compose w stylu raportu z zaznaczonych klip?w."
+    }
   },
   "panels": {
     "buffer": "BUFOR",
@@ -73,17 +100,32 @@
     "create_note": "UTWÓRZ NOTATKĘ",
     "import_csv": "IMPORTUJ CSV",
     "format": "FORMATUJ",
-    "run_workflows": "URUCHOM REGUŁY"
+    "run_workflows": "URUCHOM REGUŁY",
+    "add_to_canvas": "DODAJ DO PŁÓTNA ({{count}})",
+    "add_to_note": "DODAJ DO NOTATKI ({{count}})",
+    "ai_process": "PROCES AI",
+    "apply": "STOSOWAĆ",
+    "create_collection": "UTWÓRZ KOLEKCJĘ",
+    "hide": "UKRYWAĆ",
+    "related": "POWIĄZANY",
+    "reset": "NASTAWIĆ",
+    "show": "POKAZYWAĆ",
+    "tags": "TAGI",
+    "ok": "OK",
+    "open": "OTW?RZ",
+    "ocr": "OCR",
+    "delete_all": "USUŃ WSZYSTKO",
+    "save_to_file": "ZAPISZ DO PLIKU"
   },
   "clip_types": {
     "text": "TEKST",
     "code": "KOD",
-    "link": "LINK",
+    "link": "POŁĄCZYĆ",
     "image": "OBRAZ",
     "file": "PLIK"
   },
   "status": {
-    "sync_ok": "SYNC: OK",
+    "sync_ok": "SYNCHRONIZACJA: OK",
     "sync_err": "SYNC: BŁĄD",
     "loading": "ŁADOWANIE...",
     "hint_buffer": "↑↓ NAW · Enter KOPIUJ · Del USUŃ · Ctrl+F SZUKAJ",
@@ -109,7 +151,8 @@
       "sync": "SYNCHRONIZACJA",
       "excluded_apps": "WYKLUCZONE AP",
       "language": "JĘZYK",
-      "extension": "ROZSZERZENIE"
+      "extension": "ROZSZERZENIE",
+      "collections": "KOLEKCJE"
     },
     "appearance": {
       "theme": "MOTYW",
@@ -126,7 +169,35 @@
       "validate": "SPRAWDŹ KLUCZ",
       "save": "ZAPISZ",
       "valid": "WAŻNY",
-      "invalid": "NIEWAŻNY"
+      "invalid": "NIEWAŻNY",
+      "status": "STATUS",
+      "local_provider": "LOKALNY",
+      "cloud_provider": "CHMURA",
+      "status_ready": "GOTOWE",
+      "status_needs_setup": "WYMAGA KONFIGURACJI",
+      "summary_ready": "Chmurowe AI jest skonfigurowane. Dost?pne s? smart search, przetwarzanie klip?w, transformacje i AI w Compose.",
+      "summary_local": "Wybrano lokalne AI. Przetwarzanie klip?w, transformacje, wyszukiwanie semantyczne i AI w Compose dzia?aj? bez klucza chmurowego.",
+      "summary_needs_key": "Dodaj klucz API, aby w??czy? przetwarzanie klip?w, smart search, transformacje AI i AI w Compose.",
+      "summary_no_embeddings": "Ten dostawca potrafi przetwarza? klipy i transformacje, ale wyszukiwanie semantyczne i embeddingi s? niedost?pne.",
+      "capabilities": "MO?LIWO?CI",
+      "capability_labels": {
+        "clip_processing": "PRZETWARZANIE KLIP?W",
+        "ai_transforms": "TRANSFORMACJE AI",
+        "smart_search": "SMART SEARCH",
+        "semantic_search": "WYSZUKIWANIE SEMANTYCZNE",
+        "embeddings": "EMBEDDINGI",
+        "ocr": "OCR",
+        "compose": "AI W COMPOSE"
+      },
+      "capability_ready": "GOTOWE",
+      "capability_requires_setup": "WYMAGA KONFIGURACJI",
+      "capability_provider_limit": "OGRANICZENIE DOSTAWCY",
+      "capability_available": "DOST?PNE",
+      "embed_clips": "UTW?RZ EMBEDDINGI",
+      "embeddings_running": "TWORZENIE EMBEDDING?W...",
+      "embeddings_done": "EMBEDDINGI GOTOWE",
+      "embeddings_failed": "B??D EMBEDDING?W",
+      "config_saved": "KONFIGURACJA ZAPISANA"
     },
     "security": {
       "pin": "KOD PIN",
@@ -136,12 +207,21 @@
       "pin_set": "PIN USTAWIONY",
       "no_pin": "BRAK PIN-U",
       "clear_on_lock": "CZYSZCZĘ PO BLOKADZIE",
-      "auto_expire": "AUTO WYGASANIE (GODZ.)"
+      "clear_clipboard": "CZY?? SCHOWEK",
+      "clear_history": "CZY?? HISTORI?",
+      "auto_expire": "AUTO WYGASANIE (GODZ.)",
+      "expire_enabled": "Włącz automatyczne wygasanie",
+      "expire_hours": "Maksymalny wiek (godziny)",
+      "expire_now": "Wygaś teraz",
+      "expire_sensitive": "Auto-wygasanie wrażliwych klipy",
+      "expire_sensitive_desc": "Automatycznie usuwaj klipy z hasłami, tokenami i kluczami po określonym czasie."
     },
     "hotkeys": {
       "global_hotkey": "GLOBALNY SKRÓT",
       "modifiers": "MODYFIKATORY",
       "key": "KLAWISZ",
+      "modifiers_placeholder": "Ctrl+Shift",
+      "key_placeholder": "V",
       "apply": "ZASTOSUJ"
     },
     "storage": {
@@ -162,7 +242,12 @@
       "app_name": "NAZWA APLIKACJI",
       "add": "DODAJ AP',",
       "remove": "USUŃ",
-      "no_apps": "BRAK WYKLUCZONYCH APLIKACJI"
+      "no_apps": "BRAK WYKLUCZONYCH APLIKACJI",
+      "apps_title": "WYKLUCZONE APLIKACJE",
+      "urls_title": "ZABLOKOWANE URL",
+      "urls_desc": "Klipy z tych URL/domen nie będą zapisywane.",
+      "url_placeholder": "np. facebook.com",
+      "no_urls": "Brak zablokowanych URL"
     },
     "extension": {
       "connection": "POŁĄCZENIE",
@@ -173,9 +258,22 @@
       "auto_tag_rules": "REGUŁY AUTO-TAGÓW",
       "auto_tag_desc": "Taguj klipy z domen automatycznie",
       "domain_placeholder": "domena (np. github.com)",
-      "tag_placeholder": "tag",
+      "tag_placeholder": "etykietka",
       "add_rule": "DODAJ REGUŁĘ",
-      "no_rules": "BRAK REGUŁ TAGÓW"
+      "no_rules": "BRAK REGUŁ TAGÓW",
+      "token_title": "🔑 TOKEN AUTORYZACJI",
+      "token_desc": "Skopiuj ten token i wklej go w rozszerzeniu przeglądarki, aby autoryzować połączenie.",
+      "regenerate": "REGENERUJ"
+    },
+    "collections": {
+      "title": "INTELIGENTNE KOLEKCJE",
+      "desc": "Twórz kolekcje oparte na regułach.",
+      "new": "NOWA KOLEKCJA",
+      "name_placeholder": "Nazwa kolekcji",
+      "match_mode": "Tryb dopasowania",
+      "add_rule": "DODAJ REGUŁĘ",
+      "create": "UTWÓRZ",
+      "existing": "ISTNIEJĄCE KOLEKCJE"
     }
   },
   "tools": {
@@ -186,7 +284,7 @@
     "lorem": "LOREM",
     "color": "KOLOR",
     "base64": "BASE64",
-    "hash": "HASH",
+    "hash": "HASZYSZ",
     "timestamp": "ZNACZNIK CZASU",
     "counter": "LICZNIK",
     "case": "M/m",
@@ -218,7 +316,13 @@
     "ph_regex_test": "/wzór/ tekst do wyszukania",
     "ph_timestamp": "Unix znaczn. czasowy (lub pusty)",
     "ph_color": "#ff5733 albo rgb(255, 87, 51)",
-    "ph_default": "Wprowadź..."
+    "ph_default": "Wprowadź...",
+    "strength_levels": {
+      "weak": "SŁABY",
+      "fair": "SPRAWIEDLIWY",
+      "strong": "MOCNY",
+      "very_strong": "BARDZO MOCNY"
+    }
   },
   "empty_state": {
     "no_clips": "BRAK KLIPÓW",
@@ -235,14 +339,56 @@
     "untitled": "BEZ TYTUŁU",
     "versions": "WERSJE",
     "restore": "PRZYWRÓĆ",
-    "auto_saved": "AUTO",
+    "auto_saved": "AUTOMATYCZNY",
     "manual_save": "ZAPISZ WERSJĘ",
     "search_placeholder": "SZUKAJ NOTATEK...",
     "words": "SŁÓW",
     "confirm_delete": "USUNĄĆ TĘ NOTATKĘ?",
     "version_restored": "PRZYWRÓCONO WERSJĘ",
     "select_note": "WYBIERZ NOTATKĘ",
-    "select_hint": "← Wybierz notatkę z listy"
+    "select_hint": "← Wybierz notatkę z listy",
+    "back_to_notes": "POWRÓT DO NOTATEK",
+    "copy_as_markdown": "KOPIUJ JAKO MARKDOWN",
+    "copy_as_text": "KOPIUJ JAKO TEKST",
+    "create_first": "STWÓRZ SWOJĄ PIERWSZĄ NOTATKĘ",
+    "editor_error": "BŁĄD REDAKCJI",
+    "empty_note": "Pusta notatka",
+    "file_name": "notatka",
+    "from_clips_title": "Notatka z {{count}} klipów",
+    "image_clip_placeholder": "Klip obrazu: {{id}}",
+    "insert_selected": "WSTAW {{count}}",
+    "no_matches": "BEZ DOPASOWANIA",
+    "save_html": "ZAPISZ .HTML",
+    "save_md": "ZAPISZ .MD",
+    "saved": "✓ ZAPISANE",
+    "saving": "● ZAPISZ...",
+    "share": "Udział",
+    "share_email": "E-MAIL",
+    "try_different_search": "WYPRÓBUJ INNEGO WYSZUKIWANIA",
+    "unknown_error": "Nieznany błąd",
+    "word_count": "{{count}} s??w",
+    "word_count_compact": "{{count}}s?",
+    "ai": {
+      "uses_selection": "AI przekszta?ci bie??ce zaznaczenie.",
+      "uses_document": "AI przekszta?ci ca?? notatk?.",
+      "needs_setup": "Skonfiguruj AI w ustawieniach, aby w??czy? transformacje notatek.",
+      "empty": "Nie ma jeszcze tekstu do przekszta?cenia."
+    },
+    "from_clips_summary_title": "Podsumowanie AI z {{count}} klip?w",
+    "from_clips_structure_title": "Ustrukturyzowana notatka z {{count}} klip?w",
+    "from_clips_report_title": "Raport z {{count}} klip?w",
+    "manual_version": "R?CZNA",
+    "restore_version_confirm": "Przywr?ci? t? zapisan? wersj?? Bie??ca tre?? zostanie zast?piona.",
+    "no_versions_yet": "BRAK ZAPISANYCH WERSJI",
+    "clean_text": "WYCZY?? TEKST",
+    "uppercase": "WIELKIE LITERY",
+    "lowercase": "ma?e litery",
+    "format_text": "FORMAT",
+    "spell_check": "ORTOGRAFIA",
+    "fix_all": "POPRAW WSZYSTKO",
+    "selection_scope": "ZAZNACZENIE",
+    "note_scope": "NOTATKA",
+    "spell_no_errors": "BRAK B??D?W ORTOGRAFICZNYCH"
   },
   "compose": {
     "title": "TWÓRZ",
@@ -277,7 +423,7 @@
     "block_types": {
       "text": "TEKST",
       "code": "KOD",
-      "link": "LINK",
+      "link": "POŁĄCZYĆ",
       "image": "OBRAZ",
       "heading": "NAGŁÓWEK",
       "separator": "SEPARATOR",
@@ -296,7 +442,96 @@
     "document_selector": "DOKUMENTY",
     "edit_title": "EDYTUJ TYTUŁ",
     "type_here": "PISZ TUTAJ...",
-    "connection_type": "TYP"
+    "connection_type": "TYP",
+    "ai_actions": {
+      "summarize": "STRESZCZAĆ",
+      "expand": "ZWIĘKSZAĆ",
+      "translate": "TŁUMACZYĆ",
+      "fix_grammar": "NAPRAW GRAMATYKĘ",
+      "structure": "STRUKTURA",
+      "summary": "PODSUMOWANIE",
+      "to_table": "DO TABELI",
+      "readme": "README",
+      "report": "RAPORT",
+      "explain": "WYJA?NIJ",
+      "translate_en": "NA ANGIELSKI",
+      "translate_ru": "NA ROSYJSKI",
+      "tone_formal": "FORMALNY TON",
+      "tone_casual": "SWOBODNY TON",
+      "tone_technical": "TECHNICZNY TON"
+    },
+    "auto_save_name": "Automatyczne zapisywanie {{time}}",
+    "block_count": "{{count}} blok?w",
+    "connection_types": {
+      "flow": "Przepływ",
+      "related": "Powiązany",
+      "contains": "Zawiera",
+      "contradicts": "Sprzeczny"
+    },
+    "convert_to_csv_text": "→ TEKST CSV",
+    "convert_to_table": "→ TABELA",
+    "current_state": "Stan obecny",
+    "extract_links_summary": "WYCIĄGNIJ LINKI ({{count}})",
+    "flatten_markdown": "SPŁASZCZAJ (PASEK MD)",
+    "footnotes": "PRZYPISY",
+    "from_clips_title": "Komponuj z {{count}} klipów",
+    "manual_save_name": "Ręczny zapis {{time}}",
+    "minutes_short": "min",
+    "no_snapshots": "NIE MA JESZCZE MIGAWEK",
+    "preview": "ZAPOWIEDŹ",
+    "read_time": "CZAS PRZECZYTAJ:",
+    "reading_time_summary": "CZAS CZYTANIA: ~{{count}} min",
+    "restore": "PRZYWRÓCIĆ",
+    "save_now": "ZAPISZ TERAZ",
+    "settings_font": "CHRZCIELNICA",
+    "settings_theme": "TEMAT",
+    "settings_width": "SZEROKOŚĆ",
+    "status": {
+      "linked": "Połączony",
+      "modified": "Zmodyfikowany",
+      "saved": "Zapisano"
+    },
+    "templates": {
+      "blank": "PUSTY",
+      "readme": "README",
+      "report": "RAPORT",
+      "meeting": "NOTATKI ZE SPOTKANIA",
+      "blog": "WPIS NA BLOGU",
+      "changelog": "LOG ZMIAN"
+    },
+    "text_encode_tools": "TEKST / KODOWANIE",
+    "text_tools": {
+      "uppercase": "WIELKIE LITERY",
+      "lowercase": "małe litery",
+      "title_case": "Sprawa tytułowa",
+      "trim": "Przycinać",
+      "sort_lines": "Sortuj linie",
+      "dedup_lines": "Linie deduplikacji",
+      "base64_encode": "Base64 Enc",
+      "base64_decode": "Base64 grudzień",
+      "url_encode": "Kodowanie adresu URL",
+      "url_decode": "Dekodowanie adresu URL"
+    },
+    "themes": {
+      "default": "APP",
+      "default_full": "Motyw aplikacji",
+      "light": "LGT",
+      "light_full": "Światło",
+      "dark": "DRK",
+      "dark_full": "Ciemny",
+      "sepia": "SEP",
+      "sepia_full": "Sepia"
+    },
+    "unsaved_changes_warning": "Niezapisane zmiany zostaną utracone, jeśli przywrócisz poprzednią wersję.",
+    "word_count_summary": "S?OWA: {{count}}s?",
+    "words": "SŁOWA:",
+    "zen_mode_indicator": "ZEN · Ctrl+Shift+Z, aby wyjść",
+    "ai_suggestions_title": "SUGESTIE PO??CZE? AI",
+    "ai_suggestions_empty": "Nie zaproponowano nowych po??cze?.",
+    "ai_apply_all": "ZASTOSUJ WSZYSTKO",
+    "from_clips_summary_title": "Podsumowanie AI z {{count}} klip?w",
+    "from_clips_structure_title": "Ustrukturyzowany Compose z {{count}} klip?w",
+    "from_clips_report_title": "Raport z {{count}} klip?w"
   },
   "tools_ui": {
     "title": "NARZĘDZIA",
@@ -372,7 +607,7 @@
     "numbered_list": "Numerowana lista",
     "justify": "Wyjustuj",
     "ordered_list": "Uporządkowana",
-    "link": "Link",
+    "link": "Połączyć",
     "insert_table": "Wstaw tabelę",
     "add_column": "Dodaj kolumnę",
     "delete_column": "Usuń kolumnę",
@@ -420,7 +655,7 @@
     "fix_spelling": "Popraw błędy",
     "color": "Kolor",
     "brush_size": "Wielkość",
-    "reset": "Reset",
+    "reset": "Nastawić",
     "ocr": "Tłumacz z obrazu",
     "source_info": "Info o źródle",
     "ai_meta": "Metadane SI",
@@ -439,7 +674,13 @@
     "move_row_down": "Przesuń element w dół",
     "move_column_left": "Kolumna w lewo",
     "move_column_right": "Kolumna w prawo",
-    "text_transform_tools": "Przekształcenia"
+    "text_transform_tools": "Przekształcenia",
+    "back": "Z powrotem",
+    "help": "Pomoc",
+    "new_note": "Nowa notatka",
+    "search": "Szukaj",
+    "save_to_file": "Zapisz bie??c? zawarto?? edytora do pliku",
+    "toggle_wrap": "Prze??cz zawijanie wierszy"
   },
   "labels": {
     "history": "HISTORIA",
@@ -466,7 +707,14 @@
     "pinned_clips": "PRZYPIĘTE",
     "ext": "ROZ",
     "related": "POWIĄZANE",
-    "no_related": "BRAK POWIĄZANYCH KLIPÓW"
+    "no_related": "BRAK POWIĄZANYCH KLIPÓW",
+    "app": "APLIKACJA:",
+    "category": "KATEGORIA:",
+    "desc": "OPIS:",
+    "lang": "J?ZYK:",
+    "summary": "PODSUMOWANIE:",
+    "time": "CZAS:",
+    "url": "ADRES URL:"
   },
   "welcome": {
     "skip": "Pomiń tę część",
@@ -498,7 +746,8 @@
       "recent": "ŚWIEŻE",
       "pinned": "WISZĄCE",
       "smart": "CHYTRE",
-      "snippets": "MAŁE CZĘŚCI"
+      "snippets": "MAŁE CZĘŚCI",
+      "vault": "SEJF"
     },
     "search": "Zgaduj i szukaj...",
     "search_tools": "Zawęź poszukiwania narz...",
@@ -533,7 +782,12 @@
     "transform": {
       "title": "METAMORFOZA",
       "apply": "RÓB TO",
-      "applying": "MYŚLI I WALCZY..."
+      "applying": "MYŚLI I WALCZY...",
+      "ai_mode": "TRYB AI",
+      "all_mode": "WSZYSTKIE TRANSFORMACJE",
+      "ai_group": "TRANSFORMACJE AI",
+      "standard_group": "STANDARDOWE",
+      "no_ai_transforms": "Brak transformacji AI dla tego klipu."
     },
     "tool_input": "Złóż to tu...",
     "tool_run": "STARTUJ W BÓJ",
@@ -568,7 +822,8 @@
       "delete": "DOPIEC ZARAZ",
       "quick_tools": "SŁUŻBA GOTOWA",
       "create_snippet": "NIECH ŻYJE URYWKA",
-      "add_collection": "DO KATALOGUSÓW"
+      "add_collection": "DO KATALOGUSÓW",
+      "ai_transform": "TRANSF. AI"
     },
     "help": {
       "shortcuts": "PULA KLAWISZOWA",
@@ -608,7 +863,8 @@
       "icon_transform": "Abrakadabra czary tekstu",
       "icon_help": "Jak mi brak ratunku"
     },
-    "help_title": "PORADNIK"
+    "help_title": "PORADNIK",
+    "ai_setup_required": "Skonfiguruj AI w ustawieniach, aby u?ywa? transformacji AI."
   },
   "help_panel": {
     "buffer": {
@@ -807,6 +1063,226 @@
     "to_collection": "DO KOLEKCJI",
     "select_all": "ZAZNACZ WSZYSTKO",
     "clear": "WYCZYŚĆ",
-    "ai_search": "SZUKANIE AI"
+    "ai_search": "SZUKANIE AI",
+    "mode_fts": "PE?NY TEKST",
+    "mode_fts_short": "FTS",
+    "mode_semantic": "SEMANTYCZNE",
+    "mode_semantic_short": "SEM",
+    "semantic_unavailable": "Obecny dostawca AI nie obs?uguje wyszukiwania semantycznego.",
+    "ai_setup_required": "Skonfiguruj AI w ustawieniach, aby u?ywa? smart search i wyszukiwania semantycznego."
+  },
+  "calendar": {
+    "title": "KALENDARZ",
+    "today": "DZISIAJ",
+    "select_date": "WYBIERZ DATĘ",
+    "no_clips": "BRAK KLIPÓW NA TĄ DATĘ",
+    "clips_count": "{{count}} klip?w",
+    "week_activity": "AKTYWNOŚĆ 7 DNI"
+  },
+  "collections": {
+    "new": "NOWA KOLEKCJA",
+    "name_placeholder": "Nazwa kolekcji...",
+    "create_hint": "Utwórz swoją pierwszą kolekcję, aby uporządkować klipy.",
+    "no_collections": "NIE MA JESZCZE KOLEKCJI",
+    "add_hint": "Wybierz klipy i dodaj je do kolekcji.",
+    "no_clips": "W TEJ KOLEKCJI NIE MA KLIPÓW",
+    "remove_clip": "USUŃ KLIPS",
+    "confirm_delete": "USUNĄĆ TĘ KOLEKCJĘ?"
+  },
+  "common": {
+    "on": "NA",
+    "off": "WYŁĄCZONY"
+  },
+  "tray": {
+    "title": "TRAY HUB",
+    "subtitle": "CENTRUM SZYBKICH AKCJI PRAWYM KLIKNIĘCIEM",
+    "open_app": "OTWÓRZ APPKĘ",
+    "quick_paste": "SZYBKIE WKLEJANIE",
+    "spotlight": "WYSZUKIWANIE",
+    "settings": "USTAWIENIA",
+    "recent_clips": "OSTATNIE KLIPY",
+    "recent_hint": "KLIK = KOPIUJ",
+    "no_recent": "BRAK OSTATNICH KLIPÓW",
+    "monitoring": "MONITORING",
+    "monitoring_on": "Monitoring schowka jest aktywny.",
+    "monitoring_off": "Monitoring schowka jest wstrzymany.",
+    "clear_history": "WYCZYŚĆ HISTORIĘ",
+    "quit": "ZAMKNIJ",
+    "copy_failed": "Nie udało się skopiować tego klipu z traya.",
+    "clear_failed": "Nie udało się wyczyścić historii klipów.",
+    "monitoring_toggle_failed": "Nie udało się zmienić stanu monitoringu."
+  },
+  "dialogs": {
+    "add_to_collection": "Dodaj klipy do kolekcji: {{count}}. Podaj nazwę kolekcji:",
+    "collection_name": "Nazwa kolekcji:",
+    "delete_clips_older_than": "Usuń klipy starsze niż (dni):",
+    "image_url": "Adres URL obrazu:",
+    "link_url": "URL",
+    "open_in_browser": "Otworzy? w przegl?darce?\n\n{{url}}",
+    "youtube_url": "Adres URL YouTube:",
+    "confirm_delete_clip": "Usunąć ten klip?",
+    "confirm_delete_all": "Usunąć WSZYSTKIE klipy? Tego nie można cofnąć.",
+    "confirm_delete_selected": "Usunąć {{count}} wybranych klipów?"
+  },
+  "editor": {
+    "cyrillic_badge": "CYR",
+    "default_font": "Domyślny",
+    "emoji_categories": {
+      "smileys": "😀 Buźki",
+      "hands": "👋 Ręce",
+      "objects": "🎉 Przedmioty",
+      "symbols": "🏳️ Symbole"
+    },
+    "font": "Chrzcielnica",
+    "font_categories": {
+      "sans": "Bezszeryfowy",
+      "serif": "Szeryf",
+      "mono": "Monoprzestrzeń",
+      "calligraphy": "✦ Kaligrafia",
+      "handwriting": "✎ Pismo ręczne",
+      "elegant": "♛ Elegancki",
+      "decorative": "★ Dekoracyjne",
+      "terminal": "⌨Terminal"
+    },
+    "line_spacing": {
+      "tight": "Obcisły",
+      "normal": "Normalna",
+      "loose": "Luźny"
+    },
+    "remove_highlight": "Usuń wyróżnienie",
+    "reset_color": "Zresetuj kolor",
+    "reset_size": "Zresetuj rozmiar",
+    "size": "Rozmiar",
+    "slash": {
+      "heading1": "Nagłówek 1",
+      "heading2": "Nagłówek 2",
+      "heading3": "Nagłówek 3",
+      "bullet_list": "Lista punktorów",
+      "ordered_list": "Lista numerowana",
+      "task_list": "Lista zadań",
+      "blockquote": "Cytat blokowy",
+      "code_block": "Blok kodu",
+      "horizontal_rule": "Reguła pozioma",
+      "table": "Stół (3x3)",
+      "image": "Obraz (URL)",
+      "youtube": "Film z YouTube'a",
+      "mermaid": "Schemat syreny",
+      "math": "Matematyka (KaTeX)"
+    },
+    "slash_groups": {
+      "text": "Tekst",
+      "lists": "Listy",
+      "blocks": "Bloki",
+      "media": "Głoska bezdźwięczna",
+      "advanced": "Zaawansowany"
+    },
+    "start_typing": "Zacznij pisać...",
+    "start_writing": "Zacznij pisać... (wpisz / dla poleceń)"
+  },
+  "image_editor": {
+    "tools": {
+      "draw": "Rysować",
+      "eraser": "Gumka do ścierania",
+      "text": "Tekst",
+      "crop": "Przyciąć",
+      "blur": "Plama",
+      "arrow": "Strzałka"
+    }
+  },
+  "messages": {
+    "cleaned_up_clips": "Posprzątano {{count}} klipów",
+    "found_duplicates": "Znaleziono duplikaty: {{count}}",
+    "imported_clips": "Zaimportowano {{count}} klipów",
+    "workflows_applied": "Zastosowano przepływ pracy ({{count}})",
+    "could_not_open_url": "Nie uda?o si? otworzy?:\n\n{{url}}",
+    "ai_action_failed": "Nie uda?o si? wykona? akcji AI. Sprawd? ustawienia dostawcy i spr?buj ponownie.",
+    "ocr_copied": "Wyodrębniono {{chars}} znaków i skopiowano do schowka.",
+    "all_clips_deleted": "Wszystkie klipy zostały usunięte.",
+    "save_clip_saved": "Zapisano {{fileName}}.",
+    "save_clip_download_started": "Rozpocz?to zapisywanie {{fileName}}.",
+    "save_clip_failed": "Nie uda?o si? zapisa? tego klipu do pliku.",
+    "spell_check_failed": "Sprawdzanie pisowni nie powiod?o si?. Upewnij si?, ?e lokalne s?owniki s? dost?pne, i spr?buj ponownie.",
+    "spell_fix_failed": "Nie uda?o si? poprawi? pisowni w tej notatce."
+  },
+  "tool_categories": {
+    "generate": "Spowodować",
+    "convert": "Konwertować",
+    "dev": "Wywoływacz",
+    "text": "Tekst"
+  },
+  "topbar": {
+    "date_range": "ZAKRES DATY",
+    "from": "OD",
+    "to": "DO",
+    "pick_start": "WYBIERZ POCZĄTEK",
+    "pick_end": "WYBIERZ KONIEC",
+    "clear_dates": "WYJAŚNIJ DATA",
+    "this_week": "W TYM TYGODNIU",
+    "reset_all": "ZRESETUJ WSZYSTKO",
+    "sort": {
+      "newest": "PIERWSZY NAJNOWSZY",
+      "oldest": "PIERWSZY NAJSTARSSZY",
+      "app": "PRZEZ APLIKACJĘ",
+      "type": "WEDŁUG TYPU"
+    },
+    "filter": {
+      "pinned": "[⫽] PRZYPIĘTE",
+      "favorites": "[★] ULUBIONE"
+    }
+  },
+  "detail": {
+    "ai_ready": "Akcje AI s? gotowe dla tego klipu.",
+    "ai_needs_setup": "Skonfiguruj AI w ustawieniach, aby w??czy? przetwarzanie, smart search i transformacje AI.",
+    "ai_transforms": "TRANSFORMACJE AI",
+    "save_clip_title": "ZAPISZ KLIP DO PLIKU",
+    "save_clip_text_description": "Zapisz bie??cy klip tekstowy jako plik tekstowy UTF-8.",
+    "save_clip_code_description": "Zapisz bie??cy klip z kodem z sugerowanym rozszerzeniem pliku.",
+    "save_clip_name": "NAZWA PLIKU",
+    "save_clip_format": "FORMAT",
+    "save_clip_detected_language": "WYKRYTY J?ZYK",
+    "save_clip_preview": "KO?COWA NAZWA",
+    "save_clip_hint": "ClipNova zaraz poprosi o miejsce zapisu. Eksportowana jest bie??ca zawarto?? edytora."
+  },
+  "stack": {
+    "title": "Stos wklejania",
+    "start": "Uruchom stos",
+    "select": "Wybierz klipy do stosu",
+    "active": "{{current}}/{{total}}",
+    "done": "Stos zakończony",
+    "cancel": "Anuluj stos"
+  },
+  "vault": {
+    "search": "🔍 Szukaj w sejfie...",
+    "add": "Dodaj",
+    "import": "Import",
+    "empty": "Brak zapisanych danych",
+    "field_title": "Tytuł",
+    "field_username": "Nazwa użytkownika / Email",
+    "field_password": "Hasło",
+    "field_url": "URL",
+    "field_notes": "Notatki",
+    "generate": "Generuj hasło",
+    "cat_login": "Login",
+    "cat_card": "Karta",
+    "cat_note": "Bezpieczna notatka",
+    "cat_identity": "Tożsamość",
+    "copy_user": "Użytkownik",
+    "copy_pw": "Hasło",
+    "username_copied": "Nazwa użytkownika skopiowana",
+    "password_copied": "Hasło skopiowane",
+    "imported": "Zaimportowano",
+    "suggest_for": "Sugerowane dla",
+    "auto_type": "Auto-wypełnianie",
+    "auto_typed": "⚡ Dane wpisane"
+  },
+  "form_memory": {
+    "form_memory": "Pamięć formularzy",
+    "form_memory_desc": "Automatycznie zapisuje dane formularzy do szybkiego wypełniania",
+    "sessions": "Zapisane sesje",
+    "clear_domain": "Wyczyść domenę",
+    "no_sessions": "Brak zapisanych sesji",
+    "field_count": "{{count}} pól",
+    "form_saved": "Formularz zapisany",
+    "filled": "Wypełniono {{count}} pól"
   }
 }

@@ -1,0 +1,272 @@
+@layer components {
+
+  .cn-save-clip {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-modal) + 12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: color-mix(in srgb, var(--bg-main) 92%, transparent);
+  }
+
+  .cn-save-clip__panel {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+    box-shadow: 8px 8px 0px 0px var(--border);
+    overflow-y: auto;
+  }
+
+  .cn-save-clip__header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .cn-save-clip__title-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .cn-save-clip__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--accent-1);
+    flex-shrink: 0;
+  }
+
+  .cn-save-clip__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .cn-save-clip__title {
+    font-family: var(--font-condensed);
+    font-size: var(--fs-title);
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-save-clip__subtitle {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .cn-save-clip__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      box-shadow var(--t-snap),
+      transform var(--t-snap);
+  }
+
+  .cn-save-clip__close:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    transform: translate(-2px, -2px);
+  }
+
+  .cn-save-clip__close:disabled {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    color: var(--text-muted);
+  }
+
+  .cn-save-clip__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+  }
+
+  .cn-save-clip__meta-label,
+  .cn-save-clip__label {
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
+
+  .cn-save-clip__meta-value {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .cn-save-clip__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cn-save-clip__input,
+  .cn-save-clip__preview {
+    min-height: 42px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+  }
+
+  .cn-save-clip__input {
+    outline: none;
+  }
+
+  .cn-save-clip__formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cn-save-clip__format {
+    min-width: 72px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      box-shadow var(--t-snap),
+      transform var(--t-snap);
+  }
+
+  .cn-save-clip__format:hover,
+  .cn-save-clip__format--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    transform: translate(-2px, -2px);
+  }
+
+  .cn-save-clip__format:disabled {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    border-color: var(--border);
+    background: var(--bg-editor);
+  }
+
+  .cn-save-clip__hint {
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: color-mix(in srgb, var(--accent-1) 10%, var(--bg-editor));
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.45;
+  }
+
+  .cn-save-clip__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .cn-save-clip__action {
+    min-width: 120px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      box-shadow var(--t-snap),
+      transform var(--t-snap);
+  }
+
+  .cn-save-clip__action:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    transform: translate(-2px, -2px);
+  }
+
+  .cn-save-clip__action--primary {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-save-clip__action:disabled {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    border-color: var(--border);
+    background: var(--bg-editor);
+  }
+
+  @media (max-width: 640px) {
+    .cn-save-clip__actions {
+      flex-direction: column-reverse;
+    }
+
+    .cn-save-clip__action {
+      width: 100%;
+    }
+  }
+
+}

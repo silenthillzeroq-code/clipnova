@@ -1,0 +1,132 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
+
+import { ClipDetail } from '../../components/clips/ClipDetail';
+import type { Clip } from '../../lib/types';
+
+const clipStoreState = vi.hoisted(() => ({
+  togglePin: vi.fn(),
+  toggleFavorite: vi.fn(),
+  deleteClip: vi.fn(),
+  updateClipInList: vi.fn(),
+  setActiveClip: vi.fn(),
+  loadClips: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../../store/clipStore', () => ({
+  useClipStore: (selector: (state: typeof clipStoreState) => unknown) => selector(clipStoreState),
+}));
+
+vi.mock('../../components/common/AppDialogs', () => ({
+  useAppDialogs: () => ({
+    showAlert: vi.fn(),
+    showConfirm: vi.fn().mockResolvedValue(true),
+  }),
+}));
+
+vi.mock('../../components/clips/ImageEditor', () => ({
+  ImageEditor: () => null,
+}));
+
+vi.mock('../../components/clips/CodeEditor', () => ({
+  CodeEditor: () => null,
+}));
+
+vi.mock('../../components/clips/TextEditor', () => ({
+  TextEditor: () => <div>text-editor</div>,
+}));
+
+function makeClip(overrides: Partial<Clip> = {}): Clip {
+  return {
+    id: 'clip-1',
+    content: 'Primary clip',
+    content_type: 'text',
+    content_hash: 'hash-1',
+    created_at: '2025-01-01T12:00:00Z',
+    updated_at: '2025-01-01T12:00:00Z',
+    pinned: false,
+    favorited: false,
+    privacy_flag: false,
+    deleted: false,
+    source_app: null,
+    source_url: null,
+    source_title: null,
+    ai_category: null,
+    ai_summary: null,
+    code_language: null,
+    file_name: null,
+    file_size: null,
+    favicon: null,
+    og_image: null,
+    og_description: null,
+    page_language: null,
+    via_extension: false,
+    tags: [],
+    source_file_name: null,
+    source_file_path: null,
+    source_file_kind: null,
+    source_file_meta: null,
+    ...overrides,
+  };
+}
+
+describe('ClipDetail', () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset();
+    clipStoreState.setActiveClip.mockReset();
+    clipStoreState.loadClips.mockClear();
+    vi.mocked(invoke).mockImplementation(async (command: string) => {
+      if (command === 'load_ai_config') {
+        return {
+          provider: 'openai',
+          api_key: '',
+          model: null,
+          base_url: null,
+          auto_categorize: false,
+          auto_summary: false,
+        };
+      }
+      if (command === 'get_transforms') {
+        return [
+          { id: 'summarize', name: 'Summarize', description: 'Summarize this clip', requires_ai: true },
+        ];
+      }
+      if (command === 'find_related_clips') {
+        return [makeClip({ id: 'related-1', content: 'Related clip content' })];
+      }
+      throw new Error(`Unhandled invoke: ${command}`);
+    });
+  });
+
+  it('selects the related clip in focus instead of copying it', async () => {
+    render(<ClipDetail clip={makeClip()} />);
+
+    fireEvent.click(screen.getByTitle('tooltips.related'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Related clip content')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Related clip content'));
+
+    expect(clipStoreState.setActiveClip).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'related-1', content: 'Related clip content' }),
+    );
+  });
+
+  it('shows AI setup state and AI transforms in the AI panel', async () => {
+    render(<ClipDetail clip={makeClip()} />);
+
+    fireEvent.click(screen.getByTitle('tooltips.ai'));
+
+    await waitFor(() => {
+      expect(screen.getByText('settings.ai.status_needs_setup')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('detail.ai_needs_setup')).toBeInTheDocument();
+    expect(screen.getByText('detail.ai_transforms')).toBeInTheDocument();
+    const summarizeButtons = screen.getAllByRole('button', { name: /Summarize/i });
+    expect(summarizeButtons.some((button) => button.hasAttribute('disabled'))).toBe(true);
+  });
+});

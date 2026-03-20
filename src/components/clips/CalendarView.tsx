@@ -1,4 +1,4 @@
-// CalendarView.tsx — Calendar popup overlay with month grid + clip cards/list + timeline scrubber
+// CalendarView.tsx — Enhanced Calendar with visual 24h timeline + type filters + activity stats
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -15,6 +15,13 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+const CONTENT_TYPE_FILTERS = ['all', 'text', 'code', 'link', 'image', 'file'] as const;
+type ContentTypeFilter = typeof CONTENT_TYPE_FILTERS[number];
+
+const FILTER_LABELS: Record<ContentTypeFilter, string> = {
+  all: 'ALL', text: 'TXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE',
+};
+
 interface CalendarViewProps {
   onSelectClip?: (clip: Clip) => void;
   onClose: () => void;
@@ -29,6 +36,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
   const [dateClips, setDateClips] = useState<Clip[]>([]);
   const [loading, setLoading] = useState(false);
   const [clipsViewMode, setClipsViewMode] = useState<'cards' | 'list'>('cards');
+  const [typeFilter, setTypeFilter] = useState<ContentTypeFilter>('all');
   const overlayRef = useRef<HTMLDivElement>(null);
   const clipsListRef = useRef<HTMLDivElement>(null);
 
@@ -141,15 +149,51 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
     return max || 1;
   }, [calendarDays, dailyCounts]);
 
-  // Get unique hours for timeline
-  const timelineHours = useMemo(() => {
-    if (dateClips.length === 0) return [];
-    const hours = new Set<number>();
+  // ── Type breakdown stats ──
+  const typeStats = useMemo(() => {
+    const stats: Record<string, number> = { text: 0, code: 0, link: 0, image: 0, file: 0 };
     for (const clip of dateClips) {
-      hours.add(new Date(clip.created_at).getHours());
+      stats[clip.content_type] = (stats[clip.content_type] || 0) + 1;
     }
-    return Array.from(hours).sort((a, b) => b - a); // descending (newest first)
+    return stats;
   }, [dateClips]);
+
+  // ── Filtered clips by content type ──
+  const filteredClips = useMemo(() => {
+    if (typeFilter === 'all') return dateClips;
+    return dateClips.filter(c => c.content_type === typeFilter);
+  }, [dateClips, typeFilter]);
+
+  // ── Visual 24h timeline data ──
+  const hourlyData = useMemo(() => {
+    const hours = Array.from({ length: 24 }, (_, i) => ({ hour: i, count: 0, clips: [] as Clip[] }));
+    for (const clip of dateClips) {
+      const h = new Date(clip.created_at).getHours();
+      hours[h].count++;
+      hours[h].clips.push(clip);
+    }
+    return hours;
+  }, [dateClips]);
+
+  const maxHourlyCount = useMemo(() => {
+    return Math.max(1, ...hourlyData.map(h => h.count));
+  }, [hourlyData]);
+
+  // ── Weekly activity (last 7 days from selected or today) ──
+  const weekActivity = useMemo(() => {
+    const base = selectedDate ? new Date(selectedDate + 'T00:00:00') : new Date();
+    const result: { date: string; count: number; day: string }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(base);
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const dayName = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
+      result.push({ date: dateStr, count: dailyCounts.get(dateStr) || 0, day: dayName });
+    }
+    return result;
+  }, [selectedDate, dailyCounts]);
+
+  const maxWeekCount = useMemo(() => Math.max(1, ...weekActivity.map(d => d.count)), [weekActivity]);
 
   // Scroll to hour
   const scrollToHour = useCallback((hour: number) => {
@@ -198,7 +242,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
   const clipsWithHourMarkers = useMemo(() => {
     const result: { clip: Clip; hourMarker?: number }[] = [];
     let lastHour = -1;
-    for (const clip of dateClips) {
+    for (const clip of filteredClips) {
       const h = new Date(clip.created_at).getHours();
       if (h !== lastHour) {
         result.push({ clip, hourMarker: h });
@@ -208,7 +252,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
       }
     }
     return result;
-  }, [dateClips]);
+  }, [filteredClips]);
 
   return (
     <div className="cn-cal-popup__overlay" ref={overlayRef} onClick={handleOverlayClick}>
@@ -221,7 +265,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
         </div>
 
         <div className="cn-cal-popup__body">
-          {/* Left side: Calendar grid */}
+          {/* Left side: Calendar grid + weekly sparkline */}
           <div className="cn-cal-popup__calendar">
             {/* Month nav */}
             <div className="cn-cal-popup__month-nav">
@@ -272,6 +316,24 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
                 );
               })}
             </div>
+
+            {/* ── Weekly Activity Sparkline ── */}
+            <div className="cn-cal-popup__week-spark">
+              <div className="cn-cal-popup__week-spark-label">
+                {t('calendar.week_activity', '7-DAY ACTIVITY')}
+              </div>
+              <div className="cn-cal-popup__week-spark-bars">
+                {weekActivity.map((d) => (
+                  <div key={d.date} className="cn-cal-popup__week-spark-col" title={`${d.date}: ${d.count}`}>
+                    <div
+                      className={`cn-cal-popup__week-spark-bar${d.date === selectedDate ? ' cn-cal-popup__week-spark-bar--active' : ''}`}
+                      style={{ height: `${Math.max(2, (d.count / maxWeekCount) * 100)}%` }}
+                    />
+                    <span className="cn-cal-popup__week-spark-day">{d.day}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Right side: Clips for selected date */}
@@ -283,7 +345,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
               </div>
             ) : (
               <>
-                {/* Clips header */}
+                {/* Clips header with type filter pills */}
                 <div className="cn-cal-popup__clips-header">
                   <span className="cn-cal-popup__clips-date">{selectedDate}</span>
                   <span className="cn-cal-popup__clips-count">{dateClips.length} {t('calendar.clips_count', 'clips')}</span>
@@ -303,31 +365,57 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
                   </div>
                 </div>
 
-                {/* Clips content + timeline */}
+                {/* ── Type filter pills + stats ── */}
+                {dateClips.length > 0 && (
+                  <div className="cn-cal-popup__type-bar">
+                    {CONTENT_TYPE_FILTERS.map((f) => {
+                      const count = f === 'all' ? dateClips.length : (typeStats[f] || 0);
+                      if (f !== 'all' && count === 0) return null;
+                      return (
+                        <button
+                          key={f}
+                          className={`cn-cal-popup__type-pill${typeFilter === f ? ' cn-cal-popup__type-pill--active' : ''}`}
+                          onClick={() => setTypeFilter(f)}
+                        >
+                          <span className="cn-cal-popup__type-pill-label">{FILTER_LABELS[f]}</span>
+                          <span className="cn-cal-popup__type-pill-count">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* ── Visual 24h Timeline ── */}
+                {dateClips.length > 0 && (
+                  <div className="cn-cal-popup__timeline-24h">
+                    {hourlyData.map(({ hour, count }) => (
+                      <button
+                        key={hour}
+                        className={`cn-cal-popup__tl-bar-wrap${count > 0 ? ' cn-cal-popup__tl-bar-wrap--has' : ''}`}
+                        onClick={() => count > 0 && scrollToHour(hour)}
+                        title={`${String(hour).padStart(2, '0')}:00 — ${count} clips`}
+                      >
+                        <div
+                          className="cn-cal-popup__tl-bar"
+                          style={{ height: `${Math.max(0, (count / maxHourlyCount) * 100)}%` }}
+                        />
+                        {hour % 3 === 0 && (
+                          <span className="cn-cal-popup__tl-label">{String(hour).padStart(2, '0')}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Clips content */}
                 {loading ? (
                   <div className="cn-cal-popup__clips-loading">{t('status.loading')}</div>
-                ) : dateClips.length === 0 ? (
+                ) : filteredClips.length === 0 ? (
                   <div className="cn-cal-popup__clips-empty">
                     <span>{t('calendar.no_clips', 'No clips on this date')}</span>
                   </div>
                 ) : (
                   <div className="cn-cal-popup__clips-area">
-                    {/* Timeline scrubber (right edge) */}
-                    {timelineHours.length > 1 && (
-                      <div className="cn-cal-popup__timeline">
-                        {timelineHours.map((h) => (
-                          <button
-                            key={h}
-                            className="cn-cal-popup__timeline-hour"
-                            onClick={() => scrollToHour(h)}
-                            title={`${String(h).padStart(2, '0')}:00`}
-                          >
-                            {String(h).padStart(2, '0')}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
                     {/* Clips grid / list */}
                     <div
                       ref={clipsListRef}

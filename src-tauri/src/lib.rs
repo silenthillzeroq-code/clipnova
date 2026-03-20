@@ -2,14 +2,20 @@ pub mod database;
 mod clipboard;
 mod commands;
 mod ai;
+mod crypto;
 mod http_bridge;
 mod quick_paste_window;
+mod tray_hub_window;
 mod session_lock;
+mod paste_stack;
+mod vault;
+mod form_memory;
 pub mod ws_bridge;
+pub mod source_file;
 
 use database::Database;
 use std::sync::Arc;
-use tauri::{Manager, Emitter};
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,153 +23,67 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_mcp_bridge::init())
         .setup(|app| {
-            // Initialize database in app data directory
-            let app_data = app.path().app_data_dir()
+            let app_data = app
+                .path()
+                .app_data_dir()
                 .expect("Failed to get app data directory");
-            let db = Arc::new(
-                Database::new(app_data).expect("Failed to initialize database")
-            );
+            let db = Arc::new(Database::new(app_data).expect("Failed to initialize database"));
 
-            // Start WebSocket bridge for real-time extension communication (before clipboard monitor)
             let ws_state = ws_bridge::start_ws_bridge(db.clone(), app.handle().clone());
-
-            // Start clipboard monitor (with WS state for extension metadata correlation)
             clipboard::start_monitor(app.handle().clone(), db.clone(), ws_state.clone());
-
-            // Start session lock listener (clear on lock)
             session_lock::start_lock_listener(app.handle().clone(), db.clone());
-
-            // Start HTTP bridge for Chrome extension
             http_bridge::start_bridge(db.clone(), app.handle().clone());
 
-            // Manage state for Tauri commands
             app.manage(ws_state);
-
-            // Make DB accessible via Tauri state
             app.manage(db);
+            app.manage(std::sync::Mutex::new(vault::VaultSession::new()));
 
-            // ──── System Tray ────
             #[cfg(desktop)]
             {
-                use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
                 use tauri::tray::TrayIconBuilder;
-
-                // Build recent clips submenu (populated dynamically)
-                let recent_empty = MenuItemBuilder::with_id("recent_empty", "Нет клипов")
-                    .enabled(false)
-                    .build(app)?;
-                let recent_submenu = SubmenuBuilder::new(app, "📋 Недавние клипы")
-                    .item(&recent_empty)
-                    .build()?;
-
-                let show_item = MenuItemBuilder::with_id("show", "🚀 Открыть Clipnova")
-                    .build(app)?;
-                let monitoring_item = MenuItemBuilder::with_id("toggle_monitor", "⏸ Мониторинг буфера")
-                    .build(app)?;
-                let clear_item = MenuItemBuilder::with_id("clear_history", "🗑 Очистить историю")
-                    .build(app)?;
-                let quit_item = MenuItemBuilder::with_id("quit", "❌ Выход")
-                    .build(app)?;
-
-                let tray_menu = MenuBuilder::new(app)
-                    .item(&show_item)
-                    .separator()
-                    .item(&recent_submenu)
-                    .separator()
-                    .item(&monitoring_item)
-                    .item(&clear_item)
-                    .separator()
-                    .item(&quit_item)
-                    .build()?;
-
-                let db_for_tray = app.state::<std::sync::Arc<Database>>().inner().clone();
 
                 let _tray = TrayIconBuilder::new()
                     .icon(app.default_window_icon().cloned().unwrap())
-                    .menu(&tray_menu)
-                    .tooltip("Clipnova — Clipboard Manager")
+                    .tooltip("Clipnova - Clipboard Manager")
                     .show_menu_on_left_click(false)
-                    .on_menu_event(move |app_handle, event| {
-                        match event.id().as_ref() {
-                            "show" => {
-                                if let Some(window) = app_handle.get_webview_window("main") {
-                                    let _ = window.show();
-                                    let _ = window.set_focus();
-                                    let _ = window.emit("app:shown", ());
-                                }
-                            }
-                            "toggle_monitor" => {
-                                // Emit event so frontend can toggle monitoring state
-                                if let Some(window) = app_handle.get_webview_window("main") {
-                                    let _ = window.emit("toggle-monitor", ());
-                                }
-                            }
-                            "clear_history" => {
-                                let _ = db_for_tray.clear_history(None);
-                                if let Some(window) = app_handle.get_webview_window("main") {
-                                    let _ = window.emit("clips-cleared", ());
-                                }
-                            }
-                            "quit" => {
-                                app_handle.exit(0);
-                            }
-                            id => {
-                                // Handle recent clip click — copy its content
-                                if id.starts_with("recent_") && id != "recent_empty" && id != "recent_clips" {
-                                    let clip_id = id.strip_prefix("recent_").unwrap_or("").to_string();
-                                    if let Ok(clips) = db_for_tray.get_clips(1, 0, None) {
-                                        for clip in &clips {
-                                            if clip.id.starts_with(&clip_id) || clip_id.starts_with(&clip.id) {
-                                                if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                                                    if clip.content_type == "image" {
-                                                        // Copy image as actual image data
-                                                        let images_dir = db_for_tray.app_data_dir.join("images");
-                                                        if let Ok(bytes) = commands::resolve_image_bytes(&clip.content, &images_dir) {
-                                                            if let Ok(img) = image::load_from_memory(&bytes) {
-                                                                let rgba = img.into_rgba8();
-                                                                let (w, h) = rgba.dimensions();
-                                                                let img_data = arboard::ImageData {
-                                                                    width: w as usize,
-                                                                    height: h as usize,
-                                                                    bytes: std::borrow::Cow::Owned(rgba.into_raw()),
-                                                                };
-                                                                let _ = clipboard.set_image(img_data);
-                                                            }
-                                                        }
-                                                    } else {
-                                                        let _ = clipboard.set_text(&clip.content);
-                                                    }
-                                                }
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    })
                     .on_tray_icon_event(|tray, event| {
                         if let tauri::tray::TrayIconEvent::Click {
-                            button: tauri::tray::MouseButton::Left,
-                            button_state: tauri::tray::MouseButtonState::Up,
+                            button,
+                            button_state,
+                            position,
+                            rect,
                             ..
-                        } = event {
-                            if let Some(window) = tray.app_handle().get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.set_focus();
-                                let _ = window.emit("app:shown", ());
+                        } = event
+                        {
+                            if button_state != tauri::tray::MouseButtonState::Up {
+                                return;
+                            }
+
+                            match button {
+                                tauri::tray::MouseButton::Left => {
+                                    tray_hub_window::close_popup(&tray.app_handle());
+                                    if let Some(window) = tray.app_handle().get_webview_window("main") {
+                                        let _ = window.show();
+                                        let _ = window.set_focus();
+                                        let _ = window.emit("app:shown", ());
+                                    }
+                                }
+                                tauri::tray::MouseButton::Right => {
+                                    tray_hub_window::toggle_popup(&tray.app_handle(), position, rect);
+                                }
+                                _ => {}
                             }
                         }
                     })
                     .build(app)?;
             }
 
-            // ──── Global Shortcuts (Ctrl+Shift+A toggle + Win+V quick paste) ────
             #[cfg(desktop)]
             {
-                use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState, Code};
+                use tauri_plugin_global_shortcut::{
+                    Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
+                };
 
-                // Load saved hotkey config or use default
                 let hotkey_config = {
                     let dir = app.path().app_data_dir().expect("app data dir");
                     let path = dir.join("hotkey_config.json");
@@ -196,7 +116,10 @@ pub fn run() {
                 let code = commands::str_to_code(key_str);
                 let toggle_shortcut = Shortcut::new(Some(modifiers), code);
                 let winv_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
-                let plain_paste_shortcut = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyV);
+                let plain_paste_shortcut =
+                    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyV);
+                let stack_prev_shortcut =
+                    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyZ);
 
                 app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
@@ -204,7 +127,7 @@ pub fn run() {
                             if event.state() != ShortcutState::Pressed {
                                 return;
                             }
-                            // Ctrl+Shift+A (or custom) — toggle main window
+
                             if shortcut == &toggle_shortcut {
                                 if let Some(window) = app_handle.get_webview_window("main") {
                                     if window.is_visible().unwrap_or(false) {
@@ -217,15 +140,23 @@ pub fn run() {
                                     }
                                 }
                             }
-                            // Alt+V — quick paste popup
+
                             if shortcut == &winv_shortcut {
-                                quick_paste_window::toggle_popup(app_handle);
+                                if paste_stack::is_active() {
+                                    paste_stack::do_stack_next(app_handle);
+                                } else {
+                                    quick_paste_window::toggle_popup(app_handle);
+                                }
                             }
-                            // Alt+Shift+V — paste as plain text
+
                             if shortcut == &plain_paste_shortcut {
                                 std::thread::spawn(|| {
                                     let _ = commands::paste_as_plain_text();
                                 });
+                            }
+
+                            if shortcut == &stack_prev_shortcut && paste_stack::is_active() {
+                                paste_stack::do_stack_prev(app_handle);
                             }
                         })
                         .build(),
@@ -240,9 +171,11 @@ pub fn run() {
                 if let Err(e) = app.global_shortcut().register(plain_paste_shortcut) {
                     eprintln!("Warning: Failed to register Alt+Shift+V shortcut: {}", e);
                 }
+                if let Err(e) = app.global_shortcut().register(stack_prev_shortcut) {
+                    eprintln!("Warning: Failed to register Shift+Alt+Z shortcut: {}", e);
+                }
             }
 
-            // ──── Autostart ────
             #[cfg(desktop)]
             {
                 use tauri_plugin_autostart::MacosLauncher;
@@ -321,7 +254,13 @@ pub fn run() {
             commands::sync_extension_prefs,
             commands::paste_and_close,
             commands::close_quickpaste,
+            commands::show_quickpaste_window,
             commands::show_main_window,
+            commands::show_main_window_target,
+            commands::copy_clip_to_clipboard,
+            commands::get_monitoring_status,
+            commands::toggle_monitoring,
+            commands::quit_app,
             commands::focus_main_and_edit_image,
             commands::get_transforms,
             commands::apply_transform,
@@ -332,6 +271,11 @@ pub fn run() {
             commands::save_excluded_apps_config,
             commands::add_excluded_app,
             commands::remove_excluded_app,
+            commands::add_blacklisted_url,
+            commands::remove_blacklisted_url,
+            commands::get_smart_collections,
+            commands::save_smart_collections,
+            commands::get_clips_for_smart_collection,
             commands::create_note,
             commands::get_note,
             commands::list_notes,
@@ -376,11 +320,50 @@ pub fn run() {
             commands::delete_auto_tag_rule,
             commands::get_extension_status,
             commands::broadcast_theme_to_extension,
+            paste_stack::stack_start,
+            paste_stack::stack_next,
+            paste_stack::stack_prev,
+            paste_stack::stack_cancel,
+            paste_stack::stack_status,
+            ws_bridge::get_ws_token,
+            ws_bridge::regenerate_ws_token,
+            vault::vault_list,
+            vault::vault_get,
+            vault::vault_search,
+            vault::vault_create,
+            vault::vault_update,
+            vault::vault_delete,
+            vault::vault_toggle_favorite,
+            vault::vault_get_password,
+            vault::vault_import_csv,
+            vault::vault_import_bitwarden,
+            vault::vault_generate_password,
+            vault::vault_suggest,
+            vault::vault_auto_type,
+            vault::vault_detect_password,
+            vault::vault_has_master_password,
+            vault::vault_set_master_password,
+            vault::vault_unlock,
+            vault::vault_lock,
+            vault::vault_is_unlocked,
+            vault::vault_copy_password,
+            form_memory::form_memory_list,
+            form_memory::form_memory_get,
+            form_memory::form_memory_delete,
+            form_memory::form_memory_clear_domain,
+            form_memory::form_memory_search,
+            form_memory::form_memory_get_config,
+            form_memory::form_memory_set_enabled,
+            form_memory::form_memory_block_domain,
+            form_memory::form_memory_unblock_domain,
+            form_memory::form_memory_stats,
+            commands::reveal_in_explorer,
+            commands::open_source_file,
+            commands::copy_source_file_path,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
-            // Intercept close → hide to tray
             if let tauri::RunEvent::WindowEvent {
                 label,
                 event: tauri::WindowEvent::CloseRequested { api, .. },

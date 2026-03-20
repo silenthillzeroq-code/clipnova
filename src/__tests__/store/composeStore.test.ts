@@ -1,7 +1,15 @@
 // Store logic tests for composeStore — pure state mutations
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
 import { useComposeStore } from '../../store/composeStore';
 import type { ComposeBlock } from '../../lib/types';
+
+const invokeMock = vi.mocked(invoke);
+
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
 
 function makeBlock(overrides: Partial<ComposeBlock> = {}): ComposeBlock {
   return {
@@ -26,6 +34,8 @@ function makeBlock(overrides: Partial<ComposeBlock> = {}): ComposeBlock {
 
 describe('composeStore', () => {
   beforeEach(() => {
+    invokeMock.mockReset();
+    invokeMock.mockResolvedValue(undefined);
     useComposeStore.setState({
       documents: [],
       activeDocument: null,
@@ -44,6 +54,10 @@ describe('composeStore', () => {
       panOffset: { x: 0, y: 0 },
       snapToGrid: false,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   // ==================== Zoom clamping ====================
@@ -77,7 +91,7 @@ describe('composeStore', () => {
       expect(useComposeStore.getState().undoStack[0][0].content).toBe('V1');
     });
 
-    it('undo restores previous state', () => {
+    it('undo restores previous state and persists it', async () => {
       // Set up initial state and push to undo
       useComposeStore.setState({ blocks: [makeBlock({ content: 'V1' })] });
       useComposeStore.getState().pushUndo();
@@ -90,9 +104,14 @@ describe('composeStore', () => {
 
       expect(useComposeStore.getState().blocks[0].content).toBe('V1');
       expect(useComposeStore.getState().redoStack).toHaveLength(1);
+
+      await flushMicrotasks();
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ content: 'V1' }),
+      });
     });
 
-    it('redo restores after undo', () => {
+    it('redo restores after undo and persists it', async () => {
       useComposeStore.setState({ blocks: [makeBlock({ content: 'V1' })] });
       useComposeStore.getState().pushUndo();
       useComposeStore.setState({ blocks: [makeBlock({ content: 'V2' })] });
@@ -101,6 +120,11 @@ describe('composeStore', () => {
       useComposeStore.getState().redo();
 
       expect(useComposeStore.getState().blocks[0].content).toBe('V2');
+
+      await flushMicrotasks();
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ content: 'V2' }),
+      });
     });
 
     it('undo on empty stack does nothing', () => {
@@ -137,7 +161,8 @@ describe('composeStore', () => {
   // ==================== Block Position ====================
 
   describe('updateBlockPosition', () => {
-    it('updates x, y of specified block', () => {
+    it('updates x, y of specified block and persists the latest position', async () => {
+      vi.useFakeTimers();
       useComposeStore.setState({
         blocks: [
           makeBlock({ id: 'b1', x: 0, y: 0 }),
@@ -154,13 +179,18 @@ describe('composeStore', () => {
       // b2 should be unchanged
       const b2 = useComposeStore.getState().blocks.find((b) => b.id === 'b2');
       expect(b2?.x).toBe(100);
+
+      await vi.advanceTimersByTimeAsync(150);
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ id: 'b1', x: 50, y: 75 }),
+      });
     });
   });
 
   // ==================== Groups ====================
 
   describe('groupBlocks', () => {
-    it('assigns group_id to specified blocks', () => {
+    it('assigns group_id to specified blocks and persists them', async () => {
       useComposeStore.setState({
         blocks: [
           makeBlock({ id: 'b1' }),
@@ -175,11 +205,20 @@ describe('composeStore', () => {
       expect(state.blocks.find((b) => b.id === 'b1')?.group_id).toBe('grp1');
       expect(state.blocks.find((b) => b.id === 'b2')?.group_id).toBe('grp1');
       expect(state.blocks.find((b) => b.id === 'b3')?.group_id).toBeNull();
+
+      await flushMicrotasks();
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ id: 'b1', group_id: 'grp1' }),
+      });
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ id: 'b2', group_id: 'grp1' }),
+      });
     });
   });
 
   describe('ungroupBlocks', () => {
-    it('removes group_id from blocks in group', () => {
+    it('removes group_id from blocks in group and persists them', async () => {
       useComposeStore.setState({
         blocks: [
           makeBlock({ id: 'b1', group_id: 'grp1' }),
@@ -194,6 +233,15 @@ describe('composeStore', () => {
       expect(state.blocks.find((b) => b.id === 'b1')?.group_id).toBeNull();
       expect(state.blocks.find((b) => b.id === 'b2')?.group_id).toBeNull();
       expect(state.blocks.find((b) => b.id === 'b3')?.group_id).toBe('grp2');
+
+      await flushMicrotasks();
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ id: 'b1', group_id: null }),
+      });
+      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
+        block: expect.objectContaining({ id: 'b2', group_id: null }),
+      });
     });
   });
 

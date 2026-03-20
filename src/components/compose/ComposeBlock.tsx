@@ -11,13 +11,15 @@ import {
 } from '../common/BrutalIcons';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import type { ComposeBlock as ComposeBlockType } from '../../lib/types';
+import { getAiReadiness } from '../../lib/aiCapabilities';
+import type { AiConfig, ComposeBlock as ComposeBlockType } from '../../lib/types';
+import { COMPOSE_BLOCK_AI_ACTIONS } from '../../lib/composeAiActions';
 import { useComposeStore } from '../../store/composeStore';
 import { BlockEditor } from './BlockEditor';
 import { CodeHighlight } from './CodeHighlight';
 import './ComposeBlock.css';
 import './CodeHighlight.css';
-import './ConnectionPopup.css';
+
 
 interface ComposeBlockProps {
   block: ComposeBlockType;
@@ -61,6 +63,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [linkPreview, setLinkPreview] = useState<{ title?: string; description?: string; image?: string; favicon?: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   const [showSideCard, setShowSideCard] = useState(false);
   const [showPinnedCards, setShowPinnedCards] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
@@ -68,6 +71,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   const isSelected = selectedBlockId === block.id;
   const isConnectFrom = connectFromId === block.id;
   const TypeIcon = TYPE_ICONS[block.block_type] || IconType;
+  const aiReadiness = getAiReadiness(aiConfig);
 
   // Listen for expand trigger from keyboard shortcut (Enter key)
   const expandBlockId = useComposeStore((s) => s.expandBlockId);
@@ -105,6 +109,26 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
     })();
     return () => { cancelled = true; };
   }, [block.block_type, block.source_clip_id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke<AiConfig>('load_ai_config', {})
+      .then((config) => {
+        if (!cancelled) {
+          setAiConfig(config);
+        }
+      })
+      .catch((error) => {
+        console.error('[ComposeBlock] load_ai_config failed:', error);
+        if (!cancelled) {
+          setAiConfig(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // ── Fetch link preview for link blocks ───────
   useEffect(() => {
@@ -187,7 +211,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
         if (dragRef.current) {
           const store = useComposeStore.getState();
           const current = store.blocks.find((b) => b.id === block.id);
-          
+
           if (current) {
             // Check for merge if Shift is held
             if (me.shiftKey) {
@@ -197,7 +221,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 const bH = b.height || 120;
                 const cW = current.width || 220;
                 const cH = current.height || 120;
-                
+
                 return (
                   current.x < b.x + bW &&
                   current.x + cW > b.x &&
@@ -221,7 +245,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 const bH = b.height || 120;
                 const cW = current.width || 220;
                 const cH = current.height || 120;
-                
+
                 return (
                   current.x < b.x + bW &&
                   current.x + cW > b.x &&
@@ -368,296 +392,311 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   // ── Context menu portal (rendered at body level to escape CSS transform) ──
   const contextMenuEl = showContextMenu
     ? createPortal(
-        <div
-          className="cn-conn-popup"
-          style={{
-            position: 'fixed',
-            left: showContextMenu.x,
-            top: showContextMenu.y,
-            zIndex: 10000,
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <span className="cn-conn-popup__title">{typeLabel}</span>
-          <div className="cn-conn-popup__divider" />
-          <button className="cn-conn-popup__btn" onClick={handleDuplicate}>
-            <span>{t("actions.duplicate", "DUPLICATE")}</span>
+      <div
+        className="cn-conn-popup"
+        style={{
+          position: 'fixed',
+          left: showContextMenu.x,
+          top: showContextMenu.y,
+          zIndex: 10000,
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <span className="cn-conn-popup__title">{typeLabel}</span>
+        <div className="cn-conn-popup__divider" />
+        <button className="cn-conn-popup__btn" onClick={handleDuplicate}>
+          <span>{t("actions.duplicate", "DUPLICATE")}</span>
+        </button>
+        {/* AI Transform */}
+        <div className="cn-conn-popup__divider" />
+        <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
+          <IconSparkles size={10} /> {t('labels.ai', 'AI')}
+        </span>
+        {COMPOSE_BLOCK_AI_ACTIONS.map((action) => (
+          <button
+            key={action.id}
+            className="cn-conn-popup__btn"
+            disabled={aiLoading || !aiReadiness.canUseComposeAi}
+            onClick={async () => {
+              if (!block.content) return;
+              setAiLoading(true);
+              try {
+                const result = await invoke<string>('compose_ai_transform', { action: action.id, content: block.content });
+                updateBlock({ ...block, content: result });
+              } catch (e) {
+                console.error('[ComposeBlock] AI transform failed:', e);
+              }
+              setAiLoading(false);
+              setShowContextMenu(null);
+            }}
+          >
+            <span>{t(action.labelKey, action.defaultLabel)}</span>
           </button>
-          {/* AI Transform */}
-          <div className="cn-conn-popup__divider" />
-          <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
-            <IconSparkles size={10} /> AI
-          </span>
-          {(['summarize', 'expand', 'translate', 'fix_grammar'] as const).map((action) => (
-            <button
-              key={action}
-              className="cn-conn-popup__btn"
-              disabled={aiLoading}
-              onClick={async () => {
-                if (!block.content) return;
-                setAiLoading(true);
-                try {
-                  const result = await invoke<string>('compose_ai_transform', { action, content: block.content });
-                  updateBlock({ ...block, content: result });
-                } catch (e) {
-                  console.error('[ComposeBlock] AI transform failed:', e);
-                }
-                setAiLoading(false);
-                setShowContextMenu(null);
-              }}
-            >
-              <span>{action.replace('_', ' ').toUpperCase()}</span>
+        ))}
+        {/* Split */}
+        {block.block_type === 'text' && block.content && block.content.includes('\n\n') && (
+          <>
+            <div className="cn-conn-popup__divider" />
+            <button className="cn-conn-popup__btn" onClick={() => {
+              if (!activeDocument || !block.content) return;
+              const paragraphs = block.content.split('\n\n').filter(Boolean);
+              if (paragraphs.length < 2) return;
+              // First paragraph stays in current block
+              updateBlock({ ...block, content: paragraphs[0] });
+              // Remaining paragraphs create new blocks
+              for (let i = 1; i < paragraphs.length; i++) {
+                addBlock(
+                  activeDocument.id,
+                  block.block_type,
+                  paragraphs[i],
+                  block.x,
+                  block.y + (block.height || 120) * i + 20 * i,
+                );
+              }
+              setShowContextMenu(null);
+            }}>
+              <IconSplit size={12} />
+              <span>{t("actions.split", "SPLIT")}</span>
             </button>
-          ))}
-          {/* Split */}
-          {block.block_type === 'text' && block.content && block.content.includes('\n\n') && (
-            <>
-              <div className="cn-conn-popup__divider" />
+          </>
+        )}
+        {/* Script tools */}
+        {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
+          <>
+            <div className="cn-conn-popup__divider" />
+            <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
+              {t('sections.tools', 'TOOLS')}
+            </span>
+            <button className="cn-conn-popup__btn" onClick={() => {
+              const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
+              const readMins = Math.max(1, Math.ceil(words / 200));
+              const chars = (block.content || '').length;
+              updateBlock({ ...block, meta: JSON.stringify({ words, readMins, chars }) });
+              setShowContextMenu(null);
+            }}>
+              <span>
+                {t('compose.word_count_summary', {
+                  count: (block.content || '').trim().split(/\s+/).filter(Boolean).length,
+                  defaultValue: `WORD COUNT: ${(block.content || '').trim().split(/\s+/).filter(Boolean).length}w`,
+                })}
+              </span>
+            </button>
+            <button className="cn-conn-popup__btn" onClick={() => {
+              const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
+              const readMins = Math.max(1, Math.ceil(words / 200));
+              updateBlock({ ...block, meta: JSON.stringify({ ...JSON.parse(block.meta || '{}'), readingTime: `${readMins}m` }) });
+              setShowContextMenu(null);
+            }}>
+              <span>
+                {t('compose.reading_time_summary', {
+                  count: Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200)),
+                  defaultValue: `READING TIME: ~${Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200))}m`,
+                })}
+              </span>
+            </button>
+            <button className="cn-conn-popup__btn" onClick={() => {
+              const urls = (block.content || '').match(/https?:\/\/[^\s)]+/g);
+              if (urls && urls.length > 0 && activeDocument) {
+                for (const url of urls) {
+                  addBlock(activeDocument.id, 'link', url, block.x + 250, block.y);
+                }
+              }
+              setShowContextMenu(null);
+            }}>
+              <span>
+                {t('compose.extract_links_summary', {
+                  count: ((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length,
+                  defaultValue: `EXTRACT LINKS (${((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length})`,
+                })}
+              </span>
+            </button>
+            {/* Extract Code */}
+            {block.content && block.content.includes('```') && (
               <button className="cn-conn-popup__btn" onClick={() => {
-                if (!activeDocument || !block.content) return;
-                const paragraphs = block.content.split('\n\n').filter(Boolean);
-                if (paragraphs.length < 2) return;
-                // First paragraph stays in current block
-                updateBlock({ ...block, content: paragraphs[0] });
-                // Remaining paragraphs create new blocks
-                for (let i = 1; i < paragraphs.length; i++) {
+                if (!activeDocument) return;
+                const regex = /```([\w-]*)\n([\s\S]*?)```/g;
+                let match;
+                let count = 0;
+                while ((match = regex.exec(block.content!)) !== null) {
+                  const code = match[2].trim();
+                  count++;
                   addBlock(
                     activeDocument.id,
-                    block.block_type,
-                    paragraphs[i],
-                    block.x,
-                    block.y + (block.height || 120) * i + 20 * i,
+                    'code',
+                    code,
+                    block.x + 250,
+                    block.y + (140 * count),
                   );
                 }
                 setShowContextMenu(null);
               }}>
-                <IconSplit size={12} />
-                <span>{t("actions.split", "SPLIT")}</span>
+                <span>{t("actions.extract_code", "EXTRACT CODE")}</span>
               </button>
-            </>
-          )}
-          {/* Script tools */}
-          {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
-            <>
-              <div className="cn-conn-popup__divider" />
-              <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
-                TOOLS
-              </span>
+            )}
+            {/* Flatten */}
+            {block.block_type === 'text' && (
               <button className="cn-conn-popup__btn" onClick={() => {
-                const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
-                const readMins = Math.max(1, Math.ceil(words / 200));
-                const chars = (block.content || '').length;
-                updateBlock({ ...block, meta: JSON.stringify({ words, readMins, chars }) });
+                const flat = (block.content || '')
+                  .replace(/(\*\*|__)(.*?)\1/g, '$2')
+                  .replace(/(\*|_)(.*?)\1/g, '$2')
+                  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                  .replace(/^#{1,6}\s+/gm, '')
+                  .replace(/^>\s+/gm, '')
+                  .replace(/~~(.*?)~~/g, '$1')
+                  .trim();
+                updateBlock({ ...block, content: flat });
                 setShowContextMenu(null);
               }}>
-                <span>WORD COUNT: {(block.content || '').trim().split(/\s+/).filter(Boolean).length}w</span>
+                <span>{t('compose.flatten_markdown', 'FLATTEN (STRIP MD)')}</span>
               </button>
-              <button className="cn-conn-popup__btn" onClick={() => {
-                const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
-                const readMins = Math.max(1, Math.ceil(words / 200));
-                updateBlock({ ...block, meta: JSON.stringify({ ...JSON.parse(block.meta || '{}'), readingTime: `${readMins}m` }) });
-                setShowContextMenu(null);
-              }}>
-                <span>READING TIME: ~{Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200))}m</span>
-              </button>
-              <button className="cn-conn-popup__btn" onClick={() => {
-                const urls = (block.content || '').match(/https?:\/\/[^\s)]+/g);
-                if (urls && urls.length > 0 && activeDocument) {
-                  for (const url of urls) {
-                    addBlock(activeDocument.id, 'link', url, block.x + 250, block.y);
-                  }
-                }
-                setShowContextMenu(null);
-              }}>
-                <span>EXTRACT LINKS ({((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length})</span>
-              </button>
-              {/* Extract Code */}
-              {block.content && block.content.includes('```') && (
+            )}
+            {/* Code formatters */}
+            {block.block_type === 'code' && (
+              <>
                 <button className="cn-conn-popup__btn" onClick={() => {
-                  if (!activeDocument) return;
-                  const regex = /```([\w-]*)\n([\s\S]*?)```/g;
-                  let match;
-                  let count = 0;
-                  while ((match = regex.exec(block.content!)) !== null) {
-                    const code = match[2].trim();
-                    count++;
-                    addBlock(
-                      activeDocument.id,
-                      'code',
-                      code,
-                      block.x + 250,
-                      block.y + (140 * count),
-                    );
-                  }
+                  const m = JSON.parse(block.meta || '{}');
+                  m.showLineNumbers = m.showLineNumbers === false ? true : false;
+                  updateBlock({ ...block, meta: JSON.stringify(m) });
                   setShowContextMenu(null);
                 }}>
-                  <span>{t("actions.extract_code", "EXTRACT CODE")}</span>
+                  <span>{t("actions.toggle_line_numbers", "TOGGLE LINE NUMBERS")}</span>
                 </button>
-              )}
-              {/* Flatten */}
-              {block.block_type === 'text' && (
                 <button className="cn-conn-popup__btn" onClick={() => {
-                  const flat = (block.content || '')
-                    .replace(/(\*\*|__)(.*?)\1/g, '$2')
-                    .replace(/(\*|_)(.*?)\1/g, '$2')
-                    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-                    .replace(/^#{1,6}\s+/gm, '')
-                    .replace(/^>\s+/gm, '')
-                    .replace(/~~(.*?)~~/g, '$1')
-                    .trim();
-                  updateBlock({ ...block, content: flat });
+                  const m = JSON.parse(block.meta || '{}');
+                  m.wordWrap = !m.wordWrap;
+                  updateBlock({ ...block, meta: JSON.stringify(m) });
                   setShowContextMenu(null);
                 }}>
-                  <span>FLATTEN (STRIP MD)</span>
+                  <span>{t("actions.toggle_word_wrap", "TOGGLE WORD WRAP")}</span>
                 </button>
-              )}
-              {/* Code formatters */}
-              {block.block_type === 'code' && (
-                <>
-                  <button className="cn-conn-popup__btn" onClick={() => {
-                    const m = JSON.parse(block.meta || '{}');
-                    m.showLineNumbers = m.showLineNumbers === false ? true : false;
-                    updateBlock({ ...block, meta: JSON.stringify(m) });
-                    setShowContextMenu(null);
-                  }}>
-                    <span>{t("actions.toggle_line_numbers", "TOGGLE LINE NUMBERS")}</span>
-                  </button>
-                  <button className="cn-conn-popup__btn" onClick={() => {
-                    const m = JSON.parse(block.meta || '{}');
-                    m.wordWrap = !m.wordWrap;
-                    updateBlock({ ...block, meta: JSON.stringify(m) });
-                    setShowContextMenu(null);
-                  }}>
-                    <span>{t("actions.toggle_word_wrap", "TOGGLE WORD WRAP")}</span>
-                  </button>
-                  <button className="cn-conn-popup__btn" onClick={() => {
-                    try {
-                      const parsed = JSON.parse(block.content || '');
-                      updateBlock({ ...block, content: JSON.stringify(parsed, null, 2) });
-                    } catch { /* ignore */ }
-                    setShowContextMenu(null);
-                  }}>
-                    <span>{t("actions.format_json", "FORMAT JSON")}</span>
-                  </button>
-                  <button className="cn-conn-popup__btn" onClick={() => {
-                    try {
-                      const parsed = JSON.parse(block.content || '');
-                      updateBlock({ ...block, content: JSON.stringify(parsed) });
-                    } catch { /* ignore */ }
-                    setShowContextMenu(null);
-                  }}>
-                    <span>{t("actions.minify_json", "MINIFY JSON")}</span>
-                  </button>
-                </>
-              )}
-            </>
-          )}
-          {/* Table CSV conversion */}
-          {block.content && block.block_type === 'text' && /[,\t]/.test(block.content) && (
+                <button className="cn-conn-popup__btn" onClick={() => {
+                  try {
+                    const parsed = JSON.parse(block.content || '');
+                    updateBlock({ ...block, content: JSON.stringify(parsed, null, 2) });
+                  } catch { /* ignore */ }
+                  setShowContextMenu(null);
+                }}>
+                  <span>{t("actions.format_json", "FORMAT JSON")}</span>
+                </button>
+                <button className="cn-conn-popup__btn" onClick={() => {
+                  try {
+                    const parsed = JSON.parse(block.content || '');
+                    updateBlock({ ...block, content: JSON.stringify(parsed) });
+                  } catch { /* ignore */ }
+                  setShowContextMenu(null);
+                }}>
+                  <span>{t("actions.minify_json", "MINIFY JSON")}</span>
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {/* Table CSV conversion */}
+        {block.content && block.block_type === 'text' && /[,\t]/.test(block.content) && (
+          <button className="cn-conn-popup__btn" onClick={() => {
+            useComposeStore.getState().pushUndo();
+            updateBlock({ ...block, block_type: 'table' });
+            setShowContextMenu(null);
+          }}>
+            <span>{t('compose.convert_to_table', '→ TABLE')}</span>
+          </button>
+        )}
+        {block.content && block.block_type === 'table' && (
+          <>
             <button className="cn-conn-popup__btn" onClick={() => {
               useComposeStore.getState().pushUndo();
-              updateBlock({ ...block, block_type: 'table' });
+              updateBlock({ ...block, block_type: 'text' });
               setShowContextMenu(null);
             }}>
-              <span>→ TABLE</span>
+              <span>{t('compose.convert_to_csv_text', '→ CSV TEXT')}</span>
             </button>
-          )}
-          {block.content && block.block_type === 'table' && (
-            <>
-              <button className="cn-conn-popup__btn" onClick={() => {
-                useComposeStore.getState().pushUndo();
-                updateBlock({ ...block, block_type: 'text' });
-                setShowContextMenu(null);
-              }}>
-                <span>→ CSV TEXT</span>
-              </button>
-              <button className="cn-conn-popup__btn" onClick={() => {
-                // Export: download as .csv file
-                const blob = new Blob([block.content || ''], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `table-${block.id.slice(0, 6)}.csv`;
-                a.click();
-                URL.revokeObjectURL(url);
-                setShowContextMenu(null);
-              }}>
-                <span>{t("actions.export_csv", "EXPORT CSV")}</span>
-              </button>
-              <button className="cn-conn-popup__btn" onClick={() => {
-                // Import: file picker → replace table content
-                const input = document.createElement('input');
-                input.type = 'file';
-                input.accept = '.csv,.tsv,.txt';
-                input.onchange = () => {
-                  const file = input.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    const csv = reader.result as string;
-                    if (csv.trim()) {
-                      useComposeStore.getState().pushUndo();
-                      updateBlock({ ...block, content: csv.trim() });
-                    }
-                  };
-                  reader.readAsText(file);
-                };
-                input.click();
-                setShowContextMenu(null);
-              }}>
-                <span>{t("actions.import_csv", "IMPORT CSV")}</span>
-              </button>
-            </>
-          )}
-          {/* Pin as Footnote */}
-          {block.content && block.source_clip_id && (
             <button className="cn-conn-popup__btn" onClick={() => {
-              const meta = JSON.parse(block.meta || '{}');
-              meta.footnote = true;
-              meta.footnoteRef = `[${block.sort_order + 1}]`;
-              updateBlock({ ...block, meta: JSON.stringify(meta) });
+              // Export: download as .csv file
+              const blob = new Blob([block.content || ''], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `table-${block.id.slice(0, 6)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
               setShowContextMenu(null);
             }}>
-              <span>{t("actions.pin_as_footnote", "PIN AS FOOTNOTE")}</span>
+              <span>{t("actions.export_csv", "EXPORT CSV")}</span>
             </button>
-          )}
-          {/* Text & Encode tools */}
-          {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
-            <>
-              <div className="cn-conn-popup__divider" />
-              <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
-                TEXT / ENCODE
-              </span>
-              {([
-                ['UPPERCASE', (s: string) => s.toUpperCase()],
-                ['lowercase', (s: string) => s.toLowerCase()],
-                ['Title Case', (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())],
-                ['Trim', (s: string) => s.split('\n').map((l) => l.trim()).join('\n')],
-                ['Sort Lines', (s: string) => s.split('\n').sort().join('\n')],
-                ['Dedup Lines', (s: string) => [...new Set(s.split('\n'))].join('\n')],
-                ['Base64 Enc', (s: string) => btoa(unescape(encodeURIComponent(s)))],
-                ['Base64 Dec', (s: string) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } }],
-                ['URL Encode', (s: string) => encodeURIComponent(s)],
-                ['URL Decode', (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }],
-              ] as [string, (s: string) => string][]).map(([label, fn]) => (
-                <button key={label} className="cn-conn-popup__btn" onClick={() => {
-                  useComposeStore.getState().pushUndo();
-                  updateBlock({ ...block, content: fn(block.content || '') });
-                  setShowContextMenu(null);
-                }}>
-                  <span>{label}</span>
-                </button>
-              ))}
-            </>
-          )}
-          <div className="cn-conn-popup__divider" />
-          <button className="cn-conn-popup__btn cn-conn-popup__btn--danger" onClick={handleDelete}>
-            <IconDelete size={12} />
-            <span>{t('compose.delete_block')}</span>
+            <button className="cn-conn-popup__btn" onClick={() => {
+              // Import: file picker → replace table content
+              const input = document.createElement('input');
+              input.type = 'file';
+              input.accept = '.csv,.tsv,.txt';
+              input.onchange = () => {
+                const file = input.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const csv = reader.result as string;
+                  if (csv.trim()) {
+                    useComposeStore.getState().pushUndo();
+                    updateBlock({ ...block, content: csv.trim() });
+                  }
+                };
+                reader.readAsText(file);
+              };
+              input.click();
+              setShowContextMenu(null);
+            }}>
+              <span>{t("actions.import_csv", "IMPORT CSV")}</span>
+            </button>
+          </>
+        )}
+        {/* Pin as Footnote */}
+        {block.content && block.source_clip_id && (
+          <button className="cn-conn-popup__btn" onClick={() => {
+            const meta = JSON.parse(block.meta || '{}');
+            meta.footnote = true;
+            meta.footnoteRef = `[${block.sort_order + 1}]`;
+            updateBlock({ ...block, meta: JSON.stringify(meta) });
+            setShowContextMenu(null);
+          }}>
+            <span>{t("actions.pin_as_footnote", "PIN AS FOOTNOTE")}</span>
           </button>
-        </div>,
-        document.body,
-      )
+        )}
+        {/* Text & Encode tools */}
+        {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
+          <>
+            <div className="cn-conn-popup__divider" />
+            <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
+              {t('compose.text_encode_tools', 'TEXT / ENCODE')}
+            </span>
+            {([
+              [t('compose.text_tools.uppercase', 'UPPERCASE'), (s: string) => s.toUpperCase()],
+              [t('compose.text_tools.lowercase', 'lowercase'), (s: string) => s.toLowerCase()],
+              [t('compose.text_tools.title_case', 'Title Case'), (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())],
+              [t('compose.text_tools.trim', 'Trim'), (s: string) => s.split('\n').map((l) => l.trim()).join('\n')],
+              [t('compose.text_tools.sort_lines', 'Sort Lines'), (s: string) => s.split('\n').sort().join('\n')],
+              [t('compose.text_tools.dedup_lines', 'Dedup Lines'), (s: string) => [...new Set(s.split('\n'))].join('\n')],
+              [t('compose.text_tools.base64_encode', 'Base64 Enc'), (s: string) => btoa(unescape(encodeURIComponent(s)))],
+              [t('compose.text_tools.base64_decode', 'Base64 Dec'), (s: string) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } }],
+              [t('compose.text_tools.url_encode', 'URL Encode'), (s: string) => encodeURIComponent(s)],
+              [t('compose.text_tools.url_decode', 'URL Decode'), (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }],
+            ] as [string, (s: string) => string][]).map(([label, fn]) => (
+              <button key={label} className="cn-conn-popup__btn" onClick={() => {
+                useComposeStore.getState().pushUndo();
+                updateBlock({ ...block, content: fn(block.content || '') });
+                setShowContextMenu(null);
+              }}>
+                <span>{label}</span>
+              </button>
+            ))}
+          </>
+        )}
+        <div className="cn-conn-popup__divider" />
+        <button className="cn-conn-popup__btn cn-conn-popup__btn--danger" onClick={handleDelete}>
+          <IconDelete size={12} />
+          <span>{t('compose.delete_block')}</span>
+        </button>
+      </div>,
+      document.body,
+    )
     : null;
 
   // ── Render: separator ───────────────────────
@@ -708,11 +747,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
           <span className="cn-compose-block__type-badge">{typeLabel}</span>
           {/* Status indicators: modified / linked / saved */}
           {(() => {
-            const connections = useComposeStore.getState().connections;
-            const hasConnections = connections.some(
-              (c) => c.from_block_id === block.id || c.to_block_id === block.id,
-            );
-            const isLinked = hasConnections || !!block.source_clip_id;
+            const isLinked = !!block.source_clip_id;
             const isModified = block.updated_at !== block.created_at;
             const statusClass = isLinked
               ? ' cn-compose-block__status-dot--linked'
@@ -720,10 +755,10 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 ? ' cn-compose-block__status-dot--modified'
                 : '';
             const statusTitle = isLinked
-              ? 'Linked'
+              ? t('compose.status.linked', 'Linked')
               : isModified
-                ? 'Modified'
-                : 'Saved';
+                ? t('compose.status.modified', 'Modified')
+                : t('compose.status.saved', 'Saved');
             return <span className={`cn-compose-block__status-dot${statusClass}`} title={statusTitle} />;
           })()}
           {/* Source tracking badge + side card */}
@@ -807,7 +842,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             imageSrc ? (
               <img className="cn-compose-block__image" src={imageSrc} alt="" />
             ) : (
-              <span className="cn-compose-block__text">Loading image...</span>
+              <span className="cn-compose-block__text">{t('status.loading', 'LOADING...')}</span>
             )
           ) : block.block_type === 'code' && !isEditing ? (
             /* ── Code block: syntax highlighting ── */
@@ -815,7 +850,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
               {(() => {
                 let meta: any = {};
                 try { meta = JSON.parse(block.meta || '{}'); } catch { /* */ }
-                
+
                 return (
                   <CodeHighlight
                     code={block.content || ''}

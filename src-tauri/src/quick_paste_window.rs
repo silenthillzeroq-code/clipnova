@@ -19,7 +19,7 @@ pub fn toggle_popup(app_handle: &tauri::AppHandle) {
     }
 }
 
-fn open_popup(app_handle: &tauri::AppHandle) {
+pub fn open_popup(app_handle: &tauri::AppHandle) {
     // Get cursor position and screen bounds (all in physical pixels)
     let (cx, cy) = get_cursor_position();
     let (sx, sy, sw, sh, scale) = get_work_area(cx, cy);

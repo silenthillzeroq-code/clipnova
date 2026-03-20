@@ -138,7 +138,7 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
         <ClipPaste onPaste={(text) => { setInput(text); if (isAutoRun) run(toolId, text); }} />
         <button className="cn-tr__btn cn-tr__btn--primary" onClick={() => run(toolId, needsInput ? input : null)}>
           <IconRefresh size={12} />
-          <span>{needsInput ? 'RUN' : 'GENERATE'}</span>
+          <span>{needsInput ? t('tools_ui.run', 'RUN') : t('actions.generate', 'GENERATE')}</span>
         </button>
       </div>
 
@@ -208,7 +208,7 @@ function UuidTool({ run }: { run: (id: string, inp?: string | null) => Promise<s
               className={`cn-tr__toggle${dashes ? ' cn-tr__toggle--on' : ''}`}
               onClick={() => setDashes(!dashes)}
             >
-              {dashes ? 'ON' : 'OFF'}
+              {dashes ? t('common.on', 'ON') : t('common.off', 'OFF')}
             </button>
           </div>
           <button className="cn-tr__btn cn-tr__btn--primary cn-tr__btn--wide" onClick={generate}>
@@ -244,7 +244,13 @@ function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promi
     setResult(r);
   }, [length, run]);
 
-  const strength = length < 8 ? 'WEAK' : length < 12 ? 'FAIR' : length < 20 ? 'STRONG' : 'VERY STRONG';
+  const strength = length < 8
+    ? t('tools.strength_levels.weak', 'WEAK')
+    : length < 12
+      ? t('tools.strength_levels.fair', 'FAIR')
+      : length < 20
+        ? t('tools.strength_levels.strong', 'STRONG')
+        : t('tools.strength_levels.very_strong', 'VERY STRONG');
   const strengthPct = Math.min(100, (length / 32) * 100);
   const strengthColor = length < 8 ? 'var(--text-muted)' : length < 12 ? 'var(--accent-2, orange)' : 'var(--accent-1)';
 
@@ -280,7 +286,7 @@ function PasswordTool({ run }: { run: (id: string, inp?: string | null) => Promi
         </div>
         {result && (
           <div className="cn-tr__results">
-            <OutRow label="PASSWORD" value={result} />
+            <OutRow label={t('tools.password', 'PASSWORD')} value={result} />
           </div>
         )}
       </div>

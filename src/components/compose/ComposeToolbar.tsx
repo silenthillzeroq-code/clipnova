@@ -3,10 +3,9 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   IconPlus, IconCamera, IconArrowLeft, IconZoomIn, IconZoomOut, IconMaximize2,
-  IconGrid3x3, IconLayoutList, IconLayoutDashboard, IconPanelRight, IconLink,
-  IconLayoutGrid, IconDownload, IconSparkles, IconClock, IconListTree,
+  IconGrid3x3, IconLayoutList, IconLayoutDashboard, IconPanelRight,
+  IconLayoutGrid, IconDownload, IconClock, IconListTree,
 } from '../common/BrutalIcons';
-import { invoke } from '@tauri-apps/api/core';
 import { useComposeStore } from '../../store/composeStore';
 import { blocksToMarkdown, blocksToPlainText, blocksToHtml, downloadString, copyRichText } from '../../lib/composeExport';
 import { AddBlockPopup } from './AddBlockPopup';
@@ -18,12 +17,14 @@ interface ComposeToolbarProps {
   onTogglePreview: () => void;
 }
 
+
+
 export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarProps) {
   const { t } = useTranslation();
 
   const activeDocument = useComposeStore((s) => s.activeDocument);
   const blocks = useComposeStore((s) => s.blocks);
-  const connections = useComposeStore((s) => s.connections);
+
   const viewMode = useComposeStore((s) => s.viewMode);
   const zoom = useComposeStore((s) => s.zoom);
   const snapToGrid = useComposeStore((s) => s.snapToGrid);
@@ -33,8 +34,6 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
   const setZoom = useComposeStore((s) => s.setZoom);
   const toggleSnapToGrid = useComposeStore((s) => s.toggleSnapToGrid);
   const createSnapshot = useComposeStore((s) => s.createSnapshot);
-  const connectMode = useComposeStore((s) => s.connectMode);
-  const toggleConnectMode = useComposeStore((s) => s.toggleConnectMode);
   const updateBlock = useComposeStore((s) => s.updateBlock);
 
   const [showAddBlock, setShowAddBlock] = useState(false);
@@ -95,24 +94,6 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
     });
   }, [blocks, updateBlock]);
 
-  // ── AI Suggest Connections ─────────────────
-  const [aiSuggestLoading, setAiSuggestLoading] = useState(false);
-  const handleAiSuggest = useCallback(async () => {
-    if (blocks.length < 2 || !activeDocument) return;
-    setAiSuggestLoading(true);
-    try {
-      const blocksJson = JSON.stringify(
-        blocks.map((b) => ({ id: b.id, type: b.block_type, content: b.content?.slice(0, 200) })),
-      );
-      const result = await invoke<string>('compose_ai_suggest_connections', { blocksJson });
-      console.log('[ComposeToolbar] AI suggested connections:', result);
-      // Result is typically a JSON string of suggestions — could be parsed and applied
-    } catch (e) {
-      console.error('[ComposeToolbar] AI suggest failed:', e);
-    }
-    setAiSuggestLoading(false);
-  }, [blocks, activeDocument]);
-
   const zoomDisplay = Math.round(zoom * 100);
 
   return (
@@ -171,15 +152,7 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           <IconGrid3x3 size={14} />
         </button>
 
-        {/* Connect mode */}
-        <button
-          className={`cn-compose-toolbar__btn${connectMode ? ' cn-compose-toolbar__btn--active' : ''}`}
-          onClick={toggleConnectMode}
-          title={t('tooltips.connect_blocks')}
-        >
-          <IconLink size={14} />
-          {connectMode && <span>{t('actions.connect_action')}</span>}
-        </button>
+
 
         {/* Snapshot save */}
         <button
@@ -211,14 +184,14 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
             const sorted = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
             const headings = sorted.filter(b => b.block_type === 'heading');
             if (headings.length === 0) return;
-            
+
             const tocLines = headings.map(h => {
               const text = (h.content || '').replace(/^#{1,6}\s+/, '').trim();
               const level = (h.content || '').match(/^#{1,6}/)?.[0].length || 1;
               const indent = '  '.repeat(level - 1);
               return `${indent}- [${text}]()`;
             });
-            
+
             useComposeStore.getState().addBlock(
               activeDocument.id,
               'text',
@@ -324,19 +297,9 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           )}
         </div>
 
-        {/* AI Suggest Connections */}
-        <button
-          className={`cn-compose-toolbar__btn${aiSuggestLoading ? ' cn-compose-toolbar__btn--active' : ''}`}
-          onClick={handleAiSuggest}
-          disabled={aiSuggestLoading || blocks.length < 2}
-          title={t('tooltips.ai_suggest_connections')}
-        >
-          <IconSparkles size={14} />
-        </button>
-
         {/* Info */}
         <span className="cn-compose-toolbar__info">
-          {blocks.length}B · {connections.length}C
+          {blocks.length}B
         </span>
 
         <div className="cn-compose-toolbar__divider" />
@@ -396,6 +359,8 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           <IconPanelRight size={14} />
         </button>
       </div>
+
+
 
       {showAddBlock && <AddBlockPopup onClose={() => setShowAddBlock(false)} />}
     </>

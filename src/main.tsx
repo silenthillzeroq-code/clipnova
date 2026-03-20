@@ -1,7 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './i18n';
-import './styles/globals.css';
 
 /* ── Bundled fonts (all @fontsource — no CDN, works offline) ── */
 // Sans-Serif
@@ -132,6 +131,7 @@ import '@fontsource/press-start-2p/cyrillic-ext.css';
 import '@fontsource/share-tech-mono';
 
 import App from './App';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 function hideSplash() {
   const splash = document.getElementById('inline-splash');
@@ -147,4 +147,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 );
 
+// Show window only after content has rendered (prevents empty frame flash)
 hideSplash();
+getCurrentWindow().show().catch(() => { });
+

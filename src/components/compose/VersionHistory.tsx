@@ -42,8 +42,14 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
   );
 
   const handleManualSave = useCallback(() => {
-    createSnapshot(`Manual save ${new Date().toLocaleTimeString()}`);
-  }, [createSnapshot]);
+    const time = new Date().toLocaleTimeString();
+    createSnapshot(
+      t('compose.manual_save_name', {
+        time,
+        defaultValue: `Manual save ${time}`,
+      }),
+    );
+  }, [createSnapshot, t]);
 
   // Sort snapshots newest first
   const sortedSnapshots = [...snapshots].sort(

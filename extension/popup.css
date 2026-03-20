@@ -152,6 +152,12 @@ body::before {
     box-shadow: 0 0 4px var(--danger);
 }
 
+.status-dot--authenticating {
+    background: #ffb300;
+    box-shadow: 0 0 6px rgba(255, 179, 0, 0.5);
+    animation: pulse-dot 1s infinite;
+}
+
 @keyframes pulse-dot {
 
     0%,
@@ -698,4 +704,63 @@ body::before {
 /* ── Scrollbar ── */
 .clip-list::-webkit-scrollbar-thumb {
     border-radius: 0;
+}
+
+/* ── Token Settings ── */
+.token-settings {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.token-settings__label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.token-settings__row {
+    display: flex;
+    gap: 4px;
+}
+
+.token-settings__input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 6px 8px;
+    outline: none;
+}
+
+.token-settings__input:focus {
+    border-color: var(--primary);
+}
+
+.token-settings__btn {
+    background: var(--primary);
+    color: var(--bg);
+    border: none;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 0 12px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.token-settings__btn:hover {
+    opacity: 0.8;
+}
+
+.token-settings__hint {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    opacity: 0.7;
 }

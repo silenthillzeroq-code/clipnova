@@ -1,8 +1,9 @@
 use crate::database::{Clip, Database};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Mutex;
@@ -46,16 +47,28 @@ pub struct WsBridgeState {
     pub last_locale: Option<String>,
     /// Queue of pending metadata from extension awaiting clip correlation
     pub pending_meta: VecDeque<PendingMeta>,
+    /// Auth token for extension authentication
+    pub auth_token: String,
+    /// Path to persist auth token
+    auth_path: PathBuf,
+    /// Count of rejected auth attempts (for UI diagnostics)
+    pub auth_failures: u32,
 }
 
 impl WsBridgeState {
-    fn new() -> Self {
+    pub fn new(app_data_dir: &std::path::Path) -> Self {
+        let auth_path = app_data_dir.join("ws_auth.json");
+        let auth_token = load_or_generate_token(&auth_path);
+        eprintln!("[Clipnova WS] Auth token loaded: {}...{}", &auth_token[..4], &auth_token[auth_token.len()-4..]);
         Self {
             senders: Vec::new(),
             browsers: Vec::new(),
             last_theme_tokens: None,
             last_locale: None,
             pending_meta: VecDeque::new(),
+            auth_token,
+            auth_path,
+            auth_failures: 0,
         }
     }
 
@@ -132,9 +145,65 @@ impl WsBridgeState {
 /// Global shared state — accessible from other modules via Tauri managed state
 pub type WsState = Arc<Mutex<WsBridgeState>>;
 
+const KEYRING_SERVICE: &str = "clipnova-ws-auth";
+const KEYRING_USER: &str = "default";
+
+/// Load token from OS credential store (preferred) or JSON file (fallback)
+fn load_or_generate_token(path: &std::path::Path) -> String {
+    // 1. Try OS credential store first
+    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+        if let Ok(token) = entry.get_password() {
+            if !token.is_empty() {
+                eprintln!("[Clipnova WS] Token loaded from OS credential store");
+                return token;
+            }
+        }
+    }
+
+    // 2. Try legacy JSON file (migration path)
+    if let Ok(data) = std::fs::read_to_string(path) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&data) {
+            if let Some(token) = json.get("token").and_then(|v| v.as_str()) {
+                if !token.is_empty() {
+                    // Migrate to credential store
+                    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+                        if entry.set_password(token).is_ok() {
+                            eprintln!("[Clipnova WS] Token migrated from JSON to OS credential store");
+                            let _ = std::fs::remove_file(path); // clean up plaintext
+                        }
+                    }
+                    return token.to_string();
+                }
+            }
+        }
+    }
+
+    // 3. Generate new token
+    let token = uuid::Uuid::new_v4().to_string();
+    save_token(path, &token);
+    token
+}
+
+/// Save token to OS credential store (preferred) or JSON file (fallback)
+fn save_token(path: &std::path::Path, token: &str) {
+    // Try OS credential store
+    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
+        if entry.set_password(token).is_ok() {
+            eprintln!("[Clipnova WS] Token saved to OS credential store");
+            return;
+        }
+    }
+
+    // Fallback to JSON file
+    eprintln!("[Clipnova WS] Credential store unavailable, falling back to JSON file");
+    let json = serde_json::json!({ "token": token });
+    let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
+}
+
 /// Start the WebSocket bridge server
 pub fn start_ws_bridge(db: Arc<Database>, app: AppHandle) -> WsState {
-    let state = Arc::new(Mutex::new(WsBridgeState::new()));
+    let app_data_dir = app.path().app_data_dir().expect("app data dir");
+    let state = Arc::new(Mutex::new(WsBridgeState::new(&app_data_dir)));
     let state_clone = state.clone();
 
     tauri::async_runtime::spawn(async move {
@@ -174,6 +243,8 @@ pub fn start_ws_bridge(db: Arc<Database>, app: AppHandle) -> WsState {
     state
 }
 
+use tauri::Manager;
+
 async fn handle_connection(
     stream: TcpStream,
     db: Arc<Database>,
@@ -181,9 +252,72 @@ async fn handle_connection(
     _app: AppHandle,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let ws_stream = tokio_tungstenite::accept_async(stream).await?;
-    let (sender, mut receiver) = ws_stream.split();
+    let (mut sender, mut receiver) = ws_stream.split();
 
-    // Add sender to state
+    // ──── AUTH phase: first message must be AUTH with valid token ────
+    let expected_token = {
+        let s = state.lock().await;
+        s.auth_token.clone()
+    };
+
+    let auth_ok = match tokio::time::timeout(Duration::from_secs(5), receiver.next()).await {
+        Ok(Some(Ok(Message::Text(text)))) => {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                let msg_type = json.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                let token = json.get("token").and_then(|v| v.as_str()).unwrap_or("");
+                if msg_type == "AUTH" && token == expected_token {
+                    eprintln!("[Clipnova WS] AUTH accepted");
+                    true
+                } else {
+                    eprintln!("[Clipnova WS] AUTH rejected (wrong token or type)");
+                    false
+                }
+            } else {
+                eprintln!("[Clipnova WS] AUTH rejected (invalid JSON)");
+                false
+            }
+        }
+        Ok(Some(Ok(_))) => {
+            eprintln!("[Clipnova WS] AUTH rejected (non-text message)");
+            false
+        }
+        Ok(Some(Err(e))) => {
+            eprintln!("[Clipnova WS] AUTH read error: {}", e);
+            false
+        }
+        Ok(None) => {
+            eprintln!("[Clipnova WS] AUTH rejected (connection closed)");
+            false
+        }
+        Err(_) => {
+            eprintln!("[Clipnova WS] AUTH timeout (5s)");
+            false
+        }
+    };
+
+    if !auth_ok {
+        let fail_msg = serde_json::json!({ "type": "AUTH_FAILED" });
+        let _ = sender.send(Message::Text(serde_json::to_string(&fail_msg).unwrap_or_default())).await;
+        let _ = sender.close().await;
+        // Track auth failures for diagnostics
+        let mut s = state.lock().await;
+        s.auth_failures += 1;
+        return Ok(());
+    }
+
+    // ──── AUTH passed — send WELCOME immediately, then register client ────
+    {
+        let s = state.lock().await;
+        let welcome = serde_json::json!({
+            "type": "WELCOME",
+            "tokens": s.last_theme_tokens.clone().unwrap_or(serde_json::json!(null)),
+            "locale": s.last_locale.clone().unwrap_or_else(|| "en".to_string()),
+        });
+        let welcome_str = serde_json::to_string(&welcome).unwrap_or_default();
+        let _ = sender.send(Message::Text(welcome_str)).await;
+        eprintln!("[Clipnova WS] WELCOME sent immediately after AUTH");
+    }
+
     let client_idx = {
         let mut s = state.lock().await;
         s.senders.push(sender);
@@ -207,26 +341,14 @@ async fn handle_connection(
                             let version = json.get("version").and_then(|v| v.as_str()).unwrap_or("0").to_string();
                             eprintln!("[Clipnova WS] HELLO from {} v{}", browser, version);
 
+                            // Only update browser info — WELCOME already sent after AUTH
                             let mut s = state.lock().await;
-                            // Update browser info
                             if client_idx < s.browsers.len() {
                                 s.browsers[client_idx] = BrowserInfo {
                                     browser: browser.clone(),
                                     version: version.clone(),
                                     connected_at: chrono::Utc::now().timestamp_millis(),
                                 };
-                            }
-
-                            // Send WELCOME with theme tokens and locale
-                            let welcome = serde_json::json!({
-                                "type": "WELCOME",
-                                "tokens": s.last_theme_tokens.clone().unwrap_or(serde_json::json!(null)),
-                                "locale": s.last_locale.clone().unwrap_or_else(|| "en".to_string()),
-                            });
-
-                            if client_idx < s.senders.len() {
-                                let welcome_str = serde_json::to_string(&welcome).unwrap_or_default();
-                                let _ = s.senders[client_idx].send(Message::Text(welcome_str)).await;
                             }
                         }
 
@@ -286,6 +408,10 @@ async fn handle_connection(
                                     page_language: None,
                                     via_extension: true,
                                     tags: vec![],
+                                    source_file_name: None,
+                                    source_file_path: None,
+                                    source_file_kind: None,
+                                    source_file_meta: None,
                                 };
 
                                 if let Err(e) = db.insert_clip(&clip) {
@@ -343,6 +469,10 @@ async fn handle_connection(
                                     page_language: None,
                                     via_extension: true,
                                     tags: vec!["webpage".to_string()],
+                                    source_file_name: None,
+                                    source_file_path: None,
+                                    source_file_kind: None,
+                                    source_file_meta: None,
                                 };
 
                                 if let Err(e) = db.insert_clip(&clip) {
@@ -356,6 +486,40 @@ async fn handle_connection(
                                     });
                                     s.broadcast(&clip_msg).await;
                                 }
+                            }
+                        }
+
+                        "FORM_SAVE" => {
+                            // Extension captured a form submit → save encrypted
+                            let url = json.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                            let form_name = json.get("form_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                            let fields_raw = json.get("fields").cloned().unwrap_or(serde_json::json!([]));
+
+                            if let Ok(fields) = serde_json::from_value::<Vec<crate::form_memory::FormField>>(fields_raw) {
+                                if !fields.is_empty() {
+                                    match crate::form_memory::save_form_session(&db, &url, &form_name, &fields) {
+                                        Ok(id) => eprintln!("[Clipnova WS] Form session saved: {} ({} fields)", &id[..8], fields.len()),
+                                        Err(e) => eprintln!("[Clipnova WS] Form save error: {}", e),
+                                    }
+                                }
+                            }
+                        }
+
+                        "FORM_REQUEST" => {
+                            // Extension asks for form data for current URL → respond with FORM_RESPONSE
+                            let url = json.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+
+                            let sessions = crate::form_memory::get_sessions_for_url(&db, &url).unwrap_or_default();
+                            let response = serde_json::json!({
+                                "type": "FORM_RESPONSE",
+                                "url": url,
+                                "sessions": sessions,
+                            });
+
+                            let mut s = state.lock().await;
+                            if client_idx < s.senders.len() {
+                                let resp_str = serde_json::to_string(&response).unwrap_or_default();
+                                let _ = s.senders[client_idx].send(Message::Text(resp_str)).await;
                             }
                         }
 
@@ -438,7 +602,32 @@ pub async fn get_status(state: &WsState) -> serde_json::Value {
     let s = state.lock().await;
     serde_json::json!({
         "connected": !s.browsers.is_empty(),
-        "clients": s.browsers.len(),
+        "connected_clients": s.browsers.len(),
         "browsers": s.browsers,
+        "auth_failures": s.auth_failures,
     })
+}
+
+// ──── Tauri commands for WS Auth token management ────
+
+#[tauri::command]
+pub async fn get_ws_token(state: tauri::State<'_, WsState>) -> Result<String, String> {
+    let s = state.lock().await;
+    Ok(s.auth_token.clone())
+}
+
+#[tauri::command]
+pub async fn regenerate_ws_token(state: tauri::State<'_, WsState>) -> Result<String, String> {
+    let mut s = state.lock().await;
+    let new_token = uuid::Uuid::new_v4().to_string();
+    save_token(&s.auth_path, &new_token);
+    s.auth_token = new_token.clone();
+    // Disconnect all existing clients (they have old token)
+    for sender in s.senders.drain(..) {
+        let mut sender = sender;
+        let _ = sender.close().await;
+    }
+    s.browsers.clear();
+    eprintln!("[Clipnova WS] Token regenerated, all clients disconnected");
+    Ok(new_token)
 }

@@ -790,6 +790,10 @@ pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<S
         page_language: None,
         via_extension: false,
         updated_at: chrono::Utc::now().timestamp_millis(),
+        source_file_name: None,
+        source_file_path: None,
+        source_file_kind: None,
+        source_file_meta: None,
     };
     db.insert_clip(&new_clip)?;
     for id in &clip_ids {
@@ -1156,12 +1160,12 @@ pub fn save_hotkey_config(config: serde_json::Value, app: tauri::AppHandle) -> R
 
 #[tauri::command]
 pub fn re_register_hotkey(modifiers: Vec<String>, key: String, app: tauri::AppHandle) -> Result<(), String> {
-    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut};
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, Code};
 
     // Unregister all existing shortcuts first
     let _ = app.global_shortcut().unregister_all();
 
-    // Build modifiers
+    // Build modifiers for the toggle shortcut
     let mut mods = Modifiers::empty();
     for m in &modifiers {
         match m.as_str() {
@@ -1174,9 +1178,23 @@ pub fn re_register_hotkey(modifiers: Vec<String>, key: String, app: tauri::AppHa
     }
 
     let code = str_to_code(&key);
-    let shortcut = Shortcut::new(Some(mods), code);
+    let toggle_shortcut = Shortcut::new(Some(mods), code);
 
-    app.global_shortcut().register(shortcut).map_err(|e| format!("Failed to register hotkey: {}", e))?;
+    // Re-register the toggle shortcut
+    app.global_shortcut().register(toggle_shortcut)
+        .map_err(|e| format!("Failed to register toggle hotkey: {}", e))?;
+
+    // Re-register QuickPaste shortcut (Alt+V) — always re-register
+    let quickpaste_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
+    if let Err(e) = app.global_shortcut().register(quickpaste_shortcut) {
+        eprintln!("Warning: Failed to re-register QuickPaste shortcut: {}", e);
+    }
+
+    // Re-register Plain Paste shortcut (Alt+Shift+V) — always re-register
+    let plain_paste_shortcut = Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyV);
+    if let Err(e) = app.global_shortcut().register(plain_paste_shortcut) {
+        eprintln!("Warning: Failed to re-register PlainPaste shortcut: {}", e);
+    }
 
     // Save to config file
     let config = serde_json::json!({ "modifiers": modifiers, "key": key });
@@ -1453,14 +1471,81 @@ pub fn close_quickpaste(app: tauri::AppHandle) {
     crate::quick_paste_window::close_popup(&app);
 }
 
+/// Open the quick paste popup from UI surfaces like Tray Hub
+#[tauri::command]
+pub fn show_quickpaste_window(app: tauri::AppHandle) {
+    crate::tray_hub_window::close_popup(&app);
+    crate::quick_paste_window::open_popup(&app);
+}
+
 /// Show and focus the main window
 #[tauri::command]
 pub fn show_main_window(app: tauri::AppHandle) {
+    crate::tray_hub_window::close_popup(&app);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.set_focus();
         let _ = window.emit("app:shown", ());
     }
+}
+
+/// Show and focus the main window, then ask the frontend to open a specific target UI.
+#[tauri::command]
+pub fn show_main_window_target(target: Option<String>, app: tauri::AppHandle) {
+    crate::tray_hub_window::close_popup(&app);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("app:shown", ());
+        if let Some(target) = target {
+            let _ = window.emit("app:open-target", target);
+        }
+    }
+}
+
+/// Copy a clip back to the system clipboard without pasting it.
+#[tauri::command]
+pub fn copy_clip_to_clipboard(id: String, db: Db) -> Result<(), String> {
+    let clip = db.get_clip_by_id(&id)?;
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+
+    if clip.content_type == "image" {
+        let images_dir = db.app_data_dir.join("images");
+        let image_bytes = resolve_image_bytes(&clip.content, &images_dir)?;
+        let image = image::load_from_memory(&image_bytes).map_err(|e| e.to_string())?;
+        let rgba = image.into_rgba8();
+        let (w, h) = rgba.dimensions();
+        let img_data = arboard::ImageData {
+            width: w as usize,
+            height: h as usize,
+            bytes: std::borrow::Cow::Owned(rgba.into_raw()),
+        };
+        clipboard.set_image(img_data).map_err(|e| e.to_string())?;
+    } else {
+        clipboard.set_text(&clip.content).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_monitoring_status() -> bool {
+    crate::clipboard::is_monitoring_enabled()
+}
+
+#[tauri::command]
+pub fn toggle_monitoring(app: tauri::AppHandle) -> bool {
+    let enabled = crate::clipboard::toggle_monitoring();
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.emit("monitoring:changed", enabled);
+    }
+    enabled
+}
+
+#[tauri::command]
+pub fn quit_app(app: tauri::AppHandle) {
+    crate::tray_hub_window::close_popup(&app);
+    app.exit(0);
 }
 
 /// Focus main window and open image editor for a specific clip
@@ -1560,6 +1645,125 @@ pub fn remove_excluded_app(app_name: String, app: tauri::AppHandle) -> Result<cr
     config.excluded_apps.retain(|a| a.to_lowercase() != lower);
     crate::clipboard::save_excluded_apps_config(&config, &dir)?;
     Ok(config)
+}
+
+// ── Blacklist URL ──
+
+#[tauri::command]
+pub fn add_blacklisted_url(url_pattern: String, app: tauri::AppHandle) -> Result<crate::clipboard::ExcludedAppsConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let mut config = crate::clipboard::load_excluded_apps_config(&dir);
+    let lower = url_pattern.to_lowercase();
+    if !config.excluded_urls.iter().any(|u| u.to_lowercase() == lower) {
+        config.excluded_urls.push(url_pattern);
+        crate::clipboard::save_excluded_apps_config(&config, &dir)?;
+    }
+    Ok(config)
+}
+
+#[tauri::command]
+pub fn remove_blacklisted_url(url_pattern: String, app: tauri::AppHandle) -> Result<crate::clipboard::ExcludedAppsConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let mut config = crate::clipboard::load_excluded_apps_config(&dir);
+    let lower = url_pattern.to_lowercase();
+    config.excluded_urls.retain(|u| u.to_lowercase() != lower);
+    crate::clipboard::save_excluded_apps_config(&config, &dir)?;
+    Ok(config)
+}
+
+// ── Smart Collections ──
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct SmartCollectionRule {
+    pub field: String,        // "content_type", "source_app", "source_url", "tag", "content_contains"
+    pub operator: String,     // "equals", "contains", "starts_with", "regex"
+    pub value: String,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct SmartCollection {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub rules: Vec<SmartCollectionRule>,
+    pub match_all: bool,      // true = AND, false = OR
+}
+
+#[tauri::command]
+pub fn get_smart_collections(app: tauri::AppHandle) -> Result<Vec<SmartCollection>, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("smart_collections.json");
+    if let Ok(data) = std::fs::read_to_string(&path) {
+        serde_json::from_str(&data).map_err(|e| e.to_string())
+    } else {
+        Ok(vec![])
+    }
+}
+
+#[tauri::command]
+pub fn save_smart_collections(collections: Vec<SmartCollection>, app: tauri::AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("smart_collections.json");
+    let json = serde_json::to_string_pretty(&collections).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_clips_for_smart_collection(
+    collection_id: String,
+    app: tauri::AppHandle,
+    db: Db,
+) -> Result<Vec<crate::database::Clip>, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let path = dir.join("smart_collections.json");
+    let collections: Vec<SmartCollection> = if let Ok(data) = std::fs::read_to_string(&path) {
+        serde_json::from_str(&data).unwrap_or_default()
+    } else {
+        return Ok(vec![]);
+    };
+
+    let collection = collections.iter().find(|c| c.id == collection_id)
+        .ok_or_else(|| "Collection not found".to_string())?;
+
+    // Get recent clips and filter by rules
+    let all_clips = db.get_clips(500, 0, None)?;
+    let matched: Vec<crate::database::Clip> = all_clips.into_iter().filter(|clip| {
+        let results: Vec<bool> = collection.rules.iter().map(|rule| {
+            match_rule(rule, clip)
+        }).collect();
+
+        if collection.match_all {
+            results.iter().all(|r| *r)
+        } else {
+            results.iter().any(|r| *r)
+        }
+    }).collect();
+
+    Ok(matched)
+}
+
+fn match_rule(rule: &SmartCollectionRule, clip: &crate::database::Clip) -> bool {
+    let field_value = match rule.field.as_str() {
+        "content_type" => clip.content_type.clone(),
+        "source_app" => clip.source_app.clone().unwrap_or_default(),
+        "source_url" => clip.source_url.clone().unwrap_or_default(),
+        "content" => clip.content.clone(),
+        "ai_category" => clip.ai_category.clone().unwrap_or_default(),
+        "tag" => clip.tags.join(","),
+        _ => String::new(),
+    };
+
+    let field_lower = field_value.to_lowercase();
+    let val_lower = rule.value.to_lowercase();
+
+    match rule.operator.as_str() {
+        "equals" => field_lower == val_lower,
+        "contains" => field_lower.contains(&val_lower),
+        "starts_with" => field_lower.starts_with(&val_lower),
+        "not_contains" => !field_lower.contains(&val_lower),
+        "regex" => regex::Regex::new(&rule.value).map(|re| re.is_match(&field_value)).unwrap_or(false),
+        _ => false,
+    }
 }
 
 // ──── Clipnova Notes ────
@@ -1943,5 +2147,43 @@ pub async fn broadcast_theme_to_extension(
     ws: State<'_, crate::ws_bridge::WsState>,
 ) -> Result<(), String> {
     crate::ws_bridge::broadcast_theme_change(&ws, tokens).await;
+    Ok(())
+}
+
+// ──── Source File Actions ────
+
+/// Open Explorer with the source file selected
+#[tauri::command]
+pub fn reveal_in_explorer(file_path: String) -> Result<(), String> {
+    let path = std::path::Path::new(&file_path);
+    if !path.exists() {
+        return Err("File not found".into());
+    }
+    std::process::Command::new("explorer")
+        .arg(format!("/select,\"{}\"", file_path.replace('/', "\\")))
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Open the source file with the default application
+#[tauri::command]
+pub fn open_source_file(file_path: String) -> Result<(), String> {
+    let path = std::path::Path::new(&file_path);
+    if !path.exists() {
+        return Err("File not found".into());
+    }
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", &file_path])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Copy source file path to clipboard
+#[tauri::command]
+pub fn copy_source_file_path(file_path: String) -> Result<(), String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_text(&file_path).map_err(|e| e.to_string())?;
     Ok(())
 }

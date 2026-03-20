@@ -1,13 +1,70 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 import {
   IconSearch, IconHome, IconSort, IconFilter,
   IconMinus, IconMaximize, IconChevronDown, IconCheck, IconCalendar, IconMenu, IconClose,
+  IconChevronLeft, IconChevronRight,
 } from '../common/BrutalIcons';
 import type { SectionId } from '../../lib/types';
 import { useClipStore, type SortKey, type FilterKey } from '../../store/clipStore';
 import './TopBar.css';
+
+type DateField = 'from' | 'to';
+
+interface PickerDay {
+  iso: string;
+  day: number;
+  isCurrentMonth: boolean;
+  isToday: boolean;
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function toIsoDate(date: Date): string {
+  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+}
+
+function parseIsoDate(value: string | null): Date | null {
+  if (!value) return null;
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function shiftMonth(date: Date, delta: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
+}
+
+function buildCalendarDays(monthDate: Date): PickerDay[] {
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const firstWeekday = (firstDay.getDay() + 6) % 7;
+  const firstGridDay = new Date(year, month, 1 - firstWeekday);
+  const todayIso = toIsoDate(new Date());
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const dayDate = new Date(
+      firstGridDay.getFullYear(),
+      firstGridDay.getMonth(),
+      firstGridDay.getDate() + index,
+    );
+
+    return {
+      iso: toIsoDate(dayDate),
+      day: dayDate.getDate(),
+      isCurrentMonth: dayDate.getMonth() === month,
+      isToday: toIsoDate(dayDate) === todayIso,
+    };
+  });
+}
 
 /* ── Inline SVG logo (theme-adaptive via currentColor + --accent-1) ── */
 function ClipNovaLogo({ size = 20 }: { size?: number }) {
@@ -69,7 +126,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ activeSection, onActivateSection, onCollapseSection, onOpenSpotlight }: TopBarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -78,6 +135,9 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
   // Sort & Filter from store
   const [sortOpen, setSortOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [activeDateField, setActiveDateField] = useState<DateField>('from');
+  const [pickerMonth, setPickerMonth] = useState(() => startOfMonth(new Date()));
   const sortRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
 
@@ -197,6 +257,12 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
     return () => document.removeEventListener('mousedown', handler);
   }, [sortOpen, filterOpen, navOpen]);
 
+  useEffect(() => {
+    if (!filterOpen) {
+      setDatePickerOpen(false);
+    }
+  }, [filterOpen]);
+
   // Apply sort
   const handleSort = useCallback((key: SortKey) => {
     setSortKey(key);
@@ -215,14 +281,12 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
 
   const handleWindowMinimize = useCallback(async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
       await getCurrentWindow().minimize();
     } catch { /* dev mode fallback */ }
   }, []);
 
   const handleWindowMaximize = useCallback(async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
       const win = getCurrentWindow();
       if (await win.isMaximized()) await win.unmaximize();
       else await win.maximize();
@@ -231,28 +295,34 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
 
   const handleWindowClose = useCallback(async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
       await getCurrentWindow().close();
     } catch { /* dev mode fallback */ }
   }, []);
 
   const sortOptions: { key: SortKey; label: string }[] = [
-    { key: 'newest', label: 'NEWEST FIRST' },
-    { key: 'oldest', label: 'OLDEST FIRST' },
-    { key: 'app', label: 'BY APP' },
-    { key: 'type', label: 'BY TYPE' },
+    { key: 'newest', label: t('topbar.sort.newest', 'NEWEST FIRST') },
+    { key: 'oldest', label: t('topbar.sort.oldest', 'OLDEST FIRST') },
+    { key: 'app', label: t('topbar.sort.app', 'BY APP') },
+    { key: 'type', label: t('topbar.sort.type', 'BY TYPE') },
   ];
 
   const filterOptions: { key: FilterKey; label: string }[] = [
-    { key: 'all', label: 'ALL' },
-    { key: 'text', label: 'TEXT' },
-    { key: 'code', label: 'CODE' },
-    { key: 'link', label: 'LINK' },
-    { key: 'image', label: 'IMAGE' },
-    { key: 'file', label: 'FILE' },
-    { key: 'pinned', label: '[⫽] PINNED' },
-    { key: 'favorite', label: '[★] FAVORITES' },
+    { key: 'all', label: t('quickpaste.filter.all', 'ALL') },
+    { key: 'text', label: t('clip_types.text', 'TEXT') },
+    { key: 'code', label: t('clip_types.code', 'CODE') },
+    { key: 'link', label: t('clip_types.link', 'LINK') },
+    { key: 'image', label: t('clip_types.image', 'IMG') },
+    { key: 'file', label: t('clip_types.file', 'FILE') },
+    { key: 'pinned', label: t('topbar.filter.pinned', '[⫽] PINNED') },
+    { key: 'favorite', label: t('topbar.filter.favorites', '[★] FAVORITES') },
   ];
+
+  const typeFilterOptions = filterOptions.filter((option) =>
+    ['text', 'code', 'link', 'image', 'file'].includes(option.key),
+  );
+  const statusFilterOptions = filterOptions.filter((option) =>
+    ['pinned', 'favorite'].includes(option.key),
+  );
 
   const navSections: { id: SectionId; glyph: string; label: string }[] = [
     { id: 'notes', glyph: '[T]', label: t('sections.notes') },
@@ -265,6 +335,74 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
 
   // Count active filters for badge
   const activeFilterCount = filterKeys.has('all') ? 0 : filterKeys.size + (dateFrom || dateTo ? 1 : 0);
+
+  const weekdayLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' });
+    const monday = new Date(Date.UTC(2026, 2, 16));
+    return Array.from({ length: 7 }, (_, index) => {
+      const current = new Date(monday);
+      current.setUTCDate(monday.getUTCDate() + index);
+      return formatter.format(current).slice(0, 2).toUpperCase();
+    });
+  }, [i18n.language]);
+
+  const monthLabel = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' });
+    return formatter.format(pickerMonth).toUpperCase();
+  }, [i18n.language, pickerMonth]);
+
+  const pickerDays = useMemo(() => buildCalendarDays(pickerMonth), [pickerMonth]);
+
+  const formatDateValue = useCallback((value: string | null) => {
+    if (!value) return '--.--.----';
+    const parsed = parseIsoDate(value);
+    if (!parsed) return value;
+    return new Intl.DateTimeFormat(i18n.language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(parsed);
+  }, [i18n.language]);
+
+  const openDatePicker = useCallback((field: DateField) => {
+    setActiveDateField(field);
+    setDatePickerOpen(true);
+    const currentValue = field === 'from' ? dateFrom : dateTo;
+    const anchorDate = parseIsoDate(currentValue) ?? parseIsoDate(field === 'from' ? dateTo : dateFrom) ?? new Date();
+    setPickerMonth(startOfMonth(anchorDate));
+  }, [dateFrom, dateTo]);
+
+  const applyDateSelection = useCallback((field: DateField, value: string) => {
+    const currentFrom = field === 'from' ? value : dateFrom;
+    const currentTo = field === 'to' ? value : dateTo;
+
+    if (currentFrom && currentTo) {
+      const nextFrom = currentFrom <= currentTo ? currentFrom : currentTo;
+      const nextTo = currentFrom <= currentTo ? currentTo : currentFrom;
+      setDateRange(nextFrom, nextTo);
+    } else {
+      setDateRange(currentFrom, currentTo);
+    }
+
+    if (field === 'from') {
+      setActiveDateField('to');
+    } else {
+      setDatePickerOpen(false);
+    }
+  }, [dateFrom, dateTo, setDateRange]);
+
+  const setTodayRange = useCallback(() => {
+    const today = toIsoDate(new Date());
+    setDateRange(today, today);
+    setDatePickerOpen(false);
+  }, [setDateRange]);
+
+  const setThisWeekRange = useCallback(() => {
+    const now = new Date();
+    const weekAgoDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+    setDateRange(toIsoDate(weekAgoDate), toIsoDate(now));
+    setDatePickerOpen(false);
+  }, [setDateRange]);
 
   return (
     <header className="cn-topbar">
@@ -302,15 +440,17 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
           </button>
           {sortOpen && (
             <div className="cn-topbar__dropdown">
-              {sortOptions.map((opt) => (
-                <button
-                  key={opt.key}
-                  className={`cn-topbar__dropdown-item${sortKey === opt.key ? ' cn-topbar__dropdown-item--active' : ''}`}
-                  onClick={() => handleSort(opt.key)}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              <div className="cn-topbar__sort-grid">
+                {sortOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    className={`cn-topbar__dropdown-item cn-topbar__dropdown-item--grid${sortKey === opt.key ? ' cn-topbar__dropdown-item--active' : ''}`}
+                    onClick={() => handleSort(opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -329,50 +469,153 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
           </button>
           {filterOpen && (
             <div className="cn-topbar__dropdown cn-topbar__dropdown--filter">
-              {filterOptions.map((opt) => {
-                const isChecked = filterKeys.has(opt.key);
-                return (
-                  <button
-                    key={opt.key}
-                    className={`cn-topbar__dropdown-item cn-topbar__dropdown-check${isChecked ? ' cn-topbar__dropdown-check--active' : ''}`}
-                    onClick={() => toggleFilterKey(opt.key)}
-                  >
-                    <span className="cn-topbar__check-box">
-                      {isChecked && <IconCheck size={10} />}
-                    </span>
-                    {opt.label}
-                  </button>
-                );
-              })}
+              <button
+                className={`cn-topbar__dropdown-item cn-topbar__dropdown-check${filterKeys.has('all') ? ' cn-topbar__dropdown-check--active' : ''}`}
+                onClick={() => toggleFilterKey('all')}
+              >
+                <span className="cn-topbar__check-box">
+                  {filterKeys.has('all') && <IconCheck size={10} />}
+                </span>
+                {filterOptions[0]?.label ?? t('quickpaste.filter.all', 'ALL')}
+              </button>
+
+              <div className="cn-topbar__dropdown-divider" />
+
+              <div className="cn-topbar__filter-grid">
+                {typeFilterOptions.map((opt) => {
+                  const isChecked = filterKeys.has(opt.key);
+                  return (
+                    <button
+                      key={opt.key}
+                      className={`cn-topbar__dropdown-item cn-topbar__dropdown-item--grid cn-topbar__dropdown-check${isChecked ? ' cn-topbar__dropdown-check--active' : ''}`}
+                      onClick={() => toggleFilterKey(opt.key)}
+                    >
+                      <span className="cn-topbar__check-box">
+                        {isChecked && <IconCheck size={10} />}
+                      </span>
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="cn-topbar__dropdown-divider" />
+
+              <div className="cn-topbar__filter-grid cn-topbar__filter-grid--status">
+                {statusFilterOptions.map((opt) => {
+                  const isChecked = filterKeys.has(opt.key);
+                  return (
+                    <button
+                      key={opt.key}
+                      className={`cn-topbar__dropdown-item cn-topbar__dropdown-item--grid cn-topbar__dropdown-check${isChecked ? ' cn-topbar__dropdown-check--active' : ''}`}
+                      onClick={() => toggleFilterKey(opt.key)}
+                    >
+                      <span className="cn-topbar__check-box">
+                        {isChecked && <IconCheck size={10} />}
+                      </span>
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
 
               {/* Date range filter */}
-              <div className="cn-topbar__dropdown-divider" />
               <div className="cn-topbar__date-section">
                 <span className="cn-topbar__date-label">
                   <IconCalendar size={11} />
-                  DATE RANGE
+                  {t('topbar.date_range', 'DATE RANGE')}
                 </span>
                 <div className="cn-topbar__date-inputs">
-                  <input
-                    type="date"
-                    className="cn-topbar__date-input"
-                    value={dateFrom ?? ''}
-                    onChange={(e) => setDateRange(e.target.value || null, dateTo)}
-                  />
+                  <button
+                    className={`cn-topbar__date-field${activeDateField === 'from' && datePickerOpen ? ' cn-topbar__date-field--active' : ''}`}
+                    onClick={() => openDatePicker('from')}
+                  >
+                    <span className="cn-topbar__date-field-label">{t('topbar.from', 'FROM')}</span>
+                    <span className={`cn-topbar__date-field-value${dateFrom ? '' : ' cn-topbar__date-field-value--placeholder'}`}>
+                      {formatDateValue(dateFrom)}
+                    </span>
+                    <IconCalendar size={10} />
+                  </button>
                   <span className="cn-topbar__date-dash">—</span>
-                  <input
-                    type="date"
-                    className="cn-topbar__date-input"
-                    value={dateTo ?? ''}
-                    onChange={(e) => setDateRange(dateFrom, e.target.value || null)}
-                  />
+                  <button
+                    className={`cn-topbar__date-field${activeDateField === 'to' && datePickerOpen ? ' cn-topbar__date-field--active' : ''}`}
+                    onClick={() => openDatePicker('to')}
+                  >
+                    <span className="cn-topbar__date-field-label">{t('topbar.to', 'TO')}</span>
+                    <span className={`cn-topbar__date-field-value${dateTo ? '' : ' cn-topbar__date-field-value--placeholder'}`}>
+                      {formatDateValue(dateTo)}
+                    </span>
+                    <IconCalendar size={10} />
+                  </button>
                 </div>
+                {datePickerOpen && (
+                  <div className="cn-topbar__date-picker">
+                    <div className="cn-topbar__date-picker-header">
+                      <button
+                        className="cn-topbar__date-picker-nav"
+                        onClick={() => setPickerMonth((current) => shiftMonth(current, -1))}
+                        aria-label={t('tooltips.previous', 'Previous')}
+                      >
+                        <IconChevronLeft size={12} />
+                      </button>
+                      <span className="cn-topbar__date-picker-title">{monthLabel}</span>
+                      <button
+                        className="cn-topbar__date-picker-nav"
+                        onClick={() => setPickerMonth((current) => shiftMonth(current, 1))}
+                        aria-label={t('tooltips.next', 'Next')}
+                      >
+                        <IconChevronRight size={12} />
+                      </button>
+                    </div>
+
+                    <div className="cn-topbar__date-picker-weekdays">
+                      {weekdayLabels.map((day) => (
+                        <span key={day} className="cn-topbar__date-picker-weekday">{day}</span>
+                      ))}
+                    </div>
+
+                    <div className="cn-topbar__date-picker-grid">
+                      {pickerDays.map((day) => {
+                        const isSelected = day.iso === dateFrom || day.iso === dateTo;
+                        const isInRange = Boolean(dateFrom && dateTo && day.iso >= dateFrom && day.iso <= dateTo);
+
+                        return (
+                          <button
+                            key={day.iso}
+                            className={[
+                              'cn-topbar__date-picker-day',
+                              !day.isCurrentMonth && 'cn-topbar__date-picker-day--muted',
+                              day.isToday && 'cn-topbar__date-picker-day--today',
+                              isInRange && 'cn-topbar__date-picker-day--range',
+                              isSelected && 'cn-topbar__date-picker-day--selected',
+                            ].filter(Boolean).join(' ')}
+                            onClick={() => applyDateSelection(activeDateField, day.iso)}
+                          >
+                            {day.day}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="cn-topbar__date-picker-footer">
+                      <span className="cn-topbar__date-picker-hint">
+                        {activeDateField === 'from' ? t('topbar.pick_start', 'PICK START') : t('topbar.pick_end', 'PICK END')}
+                      </span>
+                      <button className="cn-topbar__date-picker-today" onClick={setTodayRange}>
+                        {t('calendar.today', 'TODAY')}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {(dateFrom || dateTo) && (
                   <button
                     className="cn-topbar__date-clear"
-                    onClick={() => setDateRange(null, null)}
+                    onClick={() => {
+                      setDateRange(null, null);
+                      setDatePickerOpen(false);
+                    }}
                   >
-                    CLEAR DATES
+                    {t('topbar.clear_dates', 'CLEAR DATES')}
                   </button>
                 )}
               </div>
@@ -381,23 +624,15 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
               <div className="cn-topbar__preset-section">
                 <button
                   className="cn-topbar__preset-btn"
-                  onClick={() => {
-                    const today = new Date().toISOString().split('T')[0];
-                    setDateRange(today, today);
-                  }}
+                  onClick={setTodayRange}
                 >
-                  TODAY
+                  {t('calendar.today', 'TODAY')}
                 </button>
                 <button
                   className="cn-topbar__preset-btn"
-                  onClick={() => {
-                    const now = new Date();
-                    const weekAgo = new Date(now.getTime() - 7 * 86400000).toISOString().split('T')[0];
-                    const today = now.toISOString().split('T')[0];
-                    setDateRange(weekAgo, today);
-                  }}
+                  onClick={setThisWeekRange}
                 >
-                  THIS WEEK
+                  {t('topbar.this_week', 'THIS WEEK')}
                 </button>
               </div>
 
@@ -412,7 +647,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
                       setDateRange(null, null);
                     }}
                   >
-                    ✕ RESET ALL
+                    ✕ {t('topbar.reset_all', 'RESET ALL')}
                   </button>
                 </>
               )}

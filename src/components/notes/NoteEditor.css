@@ -200,6 +200,31 @@
     color: var(--accent-1);
   }
 
+  .cn-note-editor__hdr-btn--wide {
+    width: auto;
+    gap: 4px;
+    padding: 0 6px;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__hdr-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-data);
+    font-size: 10px;
+    line-height: 1;
+  }
+
   .cn-note-editor__hdr-btn--danger:hover {
     background: #d32f2f;
     color: #fff;
@@ -231,13 +256,38 @@
   /* ── Toolbar ── */
   .cn-note-editor__toolbar {
     display: flex;
-    align-items: center;
-    gap: 1px;
-    padding: 3px 8px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px;
     background: var(--bg-panel);
     border-bottom: 2px solid var(--border);
     flex-shrink: 0;
+  }
+
+  .cn-note-editor__toolbar-row {
+    display: flex;
     flex-wrap: wrap;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  .cn-note-editor__toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding: 2px;
+    min-height: 32px;
+    background: color-mix(in srgb, var(--bg-main) 55%, var(--bg-panel));
+    border: 1.5px solid color-mix(in srgb, var(--border) 55%, transparent);
+    box-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 35%, transparent);
+  }
+
+  .cn-note-editor__toolbar-group--compact {
+    flex-shrink: 0;
+  }
+
+  .cn-note-editor__toolbar-group--wide {
+    min-width: 0;
   }
 
   .cn-note-editor__tb {
@@ -254,6 +304,11 @@
     font-size: 10px;
     font-weight: 700;
     transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-note-editor__toolbar-group .cn-note-editor__popup-anchor {
+    display: flex;
+    align-items: stretch;
   }
 
   .cn-note-editor__tb:hover {
@@ -288,6 +343,94 @@
     background: var(--border);
     margin: 0 3px;
     flex-shrink: 0;
+  }
+
+  .cn-note-editor__toolbar-row + .cn-note-editor__toolbar-row {
+    padding-top: 2px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  }
+
+  .cn-note-editor__toolbar-row--text-tools {
+    justify-content: space-between;
+  }
+
+  .cn-note-editor__toolbar-group--text-strip {
+    gap: 4px;
+    padding: 4px;
+    flex-wrap: wrap;
+  }
+
+  .cn-note-editor__text-op {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 24px;
+    padding: 0 8px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-note-editor__text-op:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__text-op--icon {
+    padding-left: 6px;
+  }
+
+  .cn-note-editor__text-op--danger {
+    color: var(--danger);
+  }
+
+  .cn-note-editor__text-op--success {
+    color: var(--success);
+  }
+
+  .cn-note-editor__text-op:disabled {
+    cursor: default;
+    background: transparent;
+    color: var(--text-muted);
+    border-color: transparent;
+  }
+
+  .cn-note-editor__text-op-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border: 1.5px solid currentColor;
+    font-family: var(--font-data);
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .cn-note-editor__text-scope {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
 
   /* ── Font picker popup ── */
@@ -582,6 +725,13 @@
     color: var(--text-muted);
   }
 
+  .cn-note-editor__footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
   .cn-note-editor__save-status {
     font-family: var(--font-data);
     font-size: var(--fs-micro);
@@ -731,7 +881,7 @@
   .cn-note-editor__emoji-popup {
     position: absolute;
     top: 100%;
-    right: 0;
+    left: 0;
     margin-top: 4px;
     width: 320px;
     max-height: 350px;
@@ -928,7 +1078,7 @@
     font-family: var(--font-ui);
     font-size: 10px;
     font-weight: 700;
-    max-width: 70px;
+    max-width: 84px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -959,6 +1109,158 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .cn-note-editor__versions-popup {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 220;
+    width: 340px;
+    max-height: 360px;
+    overflow: hidden;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cn-note-editor__versions-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1.5px solid var(--border);
+    font-family: var(--font-condensed);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-note-editor__versions-popup-header button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 22px;
+    padding: 0 8px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border: 1.5px solid var(--accent-1-text);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__versions-popup-list {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .cn-note-editor__versions-empty {
+    padding: 18px 14px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 11px;
+    line-height: 1.6;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__version-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
+  }
+
+  .cn-note-editor__version-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .cn-note-editor__version-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .cn-note-editor__version-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 18px;
+    padding: 0 6px;
+    border: 1.5px solid var(--accent-1-text);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__version-badge--manual {
+    background: var(--bg-main);
+    color: var(--text-main);
+    border-color: var(--border);
+  }
+
+  .cn-note-editor__version-date {
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 10px;
+  }
+
+  .cn-note-editor__version-title {
+    color: var(--text-main);
+    font-family: var(--font-condensed);
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__version-preview {
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .cn-note-editor__version-restore {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 24px;
+    padding: 0 8px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-note-editor__version-restore:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
   }
 
   /* ── Share dropdown ── */
@@ -1001,5 +1303,135 @@
     height: 1px;
     background: var(--border);
     margin: 3px 0;
+  }
+
+  .cn-note-editor__ai-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 220;
+    width: 260px;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cn-note-editor__ai-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-condensed);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-note-editor__ai-badge {
+    padding: 2px 6px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .cn-note-editor__ai-badge--danger {
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__ai-note {
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .cn-note-editor__ai-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cn-note-editor__ai-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    color: var(--text-main);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-note-editor__ai-action:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-note-editor__ai-action:disabled {
+    cursor: default;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    border-color: var(--border);
+  }
+
+  .cn-note-editor__spell-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 10px;
+    background: color-mix(in srgb, var(--danger) 10%, var(--bg-panel));
+    border-bottom: 1.5px solid var(--border);
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+  }
+
+  .cn-note-editor__spell-bar--clean {
+    background: color-mix(in srgb, var(--success) 10%, var(--bg-panel));
+  }
+
+  .cn-note-editor__spell-status {
+    color: var(--text-muted);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .cn-note-editor__spell-word {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  .cn-note-editor__spell-wrong {
+    color: var(--danger);
+    text-decoration: line-through;
+  }
+
+  .cn-note-editor__spell-suggest {
+    color: var(--success);
+  }
+
+  .cn-note-editor__spell-more {
+    color: var(--text-muted);
   }
 }

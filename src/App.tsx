@@ -3,13 +3,16 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { invoke } from '@tauri-apps/api/core';
 import { Layout } from './components/layout/Layout';
 import { QuickPaste } from './components/quickpaste/QuickPaste';
+import { StackIndicator } from './components/quickpaste/StackIndicator';
+import { TrayHub } from './components/tray/TrayHub';
+import { AppDialogsProvider } from './components/common/AppDialogs';
 import { DragGhost } from './components/common/DragGhost';
 import { WelcomeScreen } from './components/common/WelcomeScreen';
 import { ContextualTip } from './components/common/ContextualTip';
 import i18n from './i18n';
 
 export default function App() {
-  const [isQuickPaste, setIsQuickPaste] = useState<boolean | null>(null);
+  const [windowLabel, setWindowLabel] = useState<string | null>(null);
 
   useEffect(() => {
     // Apply saved theme + locale on mount
@@ -33,7 +36,7 @@ export default function App() {
             localStorage.setItem('clipnova_theme', theme);
             i18n.changeLanguage(locale);
             document.documentElement.setAttribute('data-theme', theme);
-            
+
             // Clean up the setup clip so the user doesn't see it
             await invoke('delete_clip', { id: setupClip.id });
           }
@@ -65,9 +68,9 @@ export default function App() {
     // Detect which window we are in
     try {
       const win = getCurrentWebviewWindow();
-      setIsQuickPaste(win.label === 'quickpaste');
+      setWindowLabel(win.label);
     } catch {
-      setIsQuickPaste(false);
+      setWindowLabel('main');
     }
 
     return () => {
@@ -77,19 +80,36 @@ export default function App() {
   }, []);
 
   // Wait for window detection
-  if (isQuickPaste === null) return null;
+  if (windowLabel === null) return null;
 
-  if (isQuickPaste) {
-    return <QuickPaste />;
+  if (windowLabel === 'stack-indicator') {
+    return <StackIndicator />;
+  }
+
+  if (windowLabel === 'quickpaste') {
+    return (
+      <AppDialogsProvider>
+        <QuickPaste />
+      </AppDialogsProvider>
+    );
+  }
+
+  if (windowLabel === 'tray-hub') {
+    return (
+      <AppDialogsProvider>
+        <TrayHub />
+      </AppDialogsProvider>
+    );
   }
 
   return (
-    <div>
-      <WelcomeScreen />
-      <Layout />
-      <DragGhost />
-      <ContextualTip />
-    </div>
+    <AppDialogsProvider>
+      <div>
+        <WelcomeScreen />
+        <Layout />
+        <DragGhost />
+        <ContextualTip />
+      </div>
+    </AppDialogsProvider>
   );
 }
-

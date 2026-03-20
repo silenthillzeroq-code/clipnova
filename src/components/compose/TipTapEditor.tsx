@@ -3,10 +3,8 @@ import { useEditor, EditorContent, Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
-import { TextStyle } from '@tiptap/extension-text-style';
-import Color from '@tiptap/extension-color';
+import { TextStyleKit } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
-import FontFamily from '@tiptap/extension-font-family';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Image from '@tiptap/extension-image';
@@ -27,6 +25,7 @@ import {
   IconWrapText, IconArrowUp, IconArrowDown, IconArrowLeftDir, IconArrowRightDir,
 } from '../common/BrutalIcons';
 import { useTranslation } from 'react-i18next';
+import { useAppDialogs } from '../common/AppDialogs';
 import './TipTapEditor.css';
 
 /* ── Color palette ── */
@@ -77,6 +76,7 @@ interface TipTapEditorProps {
 
 export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEditorProps) {
   const { t } = useTranslation();
+  const { showPrompt } = useAppDialogs();
 
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [showFontSize, setShowFontSize] = useState(false);
@@ -85,6 +85,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
   const [showLineSpacing, setShowLineSpacing] = useState(false);
   const [currentFont, setCurrentFont] = useState('');
   const [currentFontSize, setCurrentFontSize] = useState('');
+  const [currentLineSpacing, setCurrentLineSpacing] = useState('');
 
   const fontRef = useRef<HTMLDivElement>(null);
   const fontSizeRef = useRef<HTMLDivElement>(null);
@@ -105,10 +106,8 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
       StarterKit,
       Underline,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      TextStyle,
-      Color,
+      TextStyleKit,
       Highlight.configure({ multicolor: true }),
-      FontFamily,
       TaskList,
       TaskItem.configure({ nested: true }),
       Image,
@@ -121,7 +120,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
       TableRow,
       TableHeader,
       TableCell,
-      Placeholder.configure({ placeholder: 'Start typing...' }),
+      Placeholder.configure({ placeholder: t('editor.start_typing', 'Start typing...') }),
     ],
     content: initialContent,
     onUpdate: ({ editor }: { editor: Editor }) => {
@@ -134,11 +133,25 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
     autofocus: autofocus ? 'end' : false,
   });
 
+  const getLineSpacingLabel = useCallback((label: string) => {
+    switch (label) {
+      case 'Tight':
+        return t('editor.line_spacing.tight', 'Tight');
+      case 'Normal':
+        return t('editor.line_spacing.normal', 'Normal');
+      case 'Loose':
+        return t('editor.line_spacing.loose', 'Loose');
+      default:
+        return label;
+    }
+  }, [t]);
+
   const extractMarks = useCallback((ed: Editor) => {
     try {
       const attrs = ed.getAttributes('textStyle');
       setCurrentFont(attrs?.fontFamily || '');
       setCurrentFontSize(attrs?.fontSize || '');
+      setCurrentLineSpacing(attrs?.lineHeight || '');
     } catch { /* editor might be in transition */ }
   }, []);
 
@@ -187,8 +200,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
   };
 
   const handleSetFontSize = (size: string) => {
-    // TipTap TextStyle doesn't natively manage fontSize, so we do it via inline style
-    editor.chain().focus().setMark('textStyle', { fontSize: size }).run();
+    editor.chain().focus().setFontSize(size).run();
     setShowFontSize(false);
   };
 
@@ -203,12 +215,44 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
   };
 
   const handleSetLineSpacing = (val: string) => {
-    // Apply line-height to the current block(s) using a CSS variable on the wrapper
-    // TipTap doesn't have built-in line spacing, so we use the editor wrapper
-    const editorEl = editor.view.dom;
-    editorEl.style.setProperty('--line-height', val);
+    editor.chain().focus().setLineHeight(val).run();
     setShowLineSpacing(false);
   };
+
+  const handleEditLink = useCallback(async () => {
+    const previousUrl = editor.getAttributes('link').href ?? '';
+    const url = await showPrompt({
+      title: t('tooltips.link', 'Link'),
+      message: t('dialogs.link_url', 'URL'),
+      defaultValue: previousUrl,
+      inputType: 'url',
+      inputMode: 'url',
+      allowEmpty: true,
+      confirmLabel: t('actions.apply', 'APPLY'),
+    });
+
+    if (url === null) return;
+    if (url === '') {
+      editor.chain().focus().extendMarkRange('link').unsetLink().run();
+      return;
+    }
+
+    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+  }, [editor, showPrompt, t]);
+
+  const handleInsertImage = useCallback(async () => {
+    const url = await showPrompt({
+      title: t('tooltips.image', 'Image'),
+      message: t('dialogs.image_url', 'Image URL:'),
+      inputType: 'url',
+      inputMode: 'url',
+      confirmLabel: t('actions.apply', 'APPLY'),
+    });
+
+    if (url) {
+      editor.chain().focus().setImage({ src: url }).run();
+    }
+  }, [editor, showPrompt, t]);
 
   return (
     <div className="cn-tiptap-editor">
@@ -229,7 +273,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
           >
             <IconType size={13} />
             <span className="cn-tiptap-toolbar__dropdown-label">
-              {currentFont ? currentFont.split(',')[0].replace(/'/g, '') : 'Font'}
+              {currentFont ? currentFont.split(',')[0].replace(/'/g, '') : t('editor.font', 'Font')}
             </span>
             <IconChevronDown size={10} />
           </button>
@@ -242,7 +286,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
                   style={f.value ? { fontFamily: `'${f.value}', sans-serif` } : {}}
                   onClick={() => handleSetFont(f.value)}
                 >
-                  {f.label}
+                  {f.value ? f.label : t('editor.default_font', 'Default')}
                   {currentFont === f.value && <span className="cn-tiptap-toolbar__check">✓</span>}
                 </button>
               ))}
@@ -258,7 +302,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
             title={t("tooltips.font_size", "Font Size")}
           >
             <span className="cn-tiptap-toolbar__dropdown-label">
-              {currentFontSize ? currentFontSize.replace('px', '') : 'Size'}
+              {currentFontSize ? currentFontSize.replace('px', '') : t('editor.size', 'Size')}
             </span>
             <IconChevronDown size={10} />
           </button>
@@ -276,9 +320,9 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
               ))}
               <button
                 className="cn-tiptap-toolbar__reset-btn"
-                onClick={() => { editor.chain().focus().unsetMark('textStyle').run(); setShowFontSize(false); }}
+                onClick={() => { editor.chain().focus().unsetFontSize().run(); setShowFontSize(false); }}
               >
-                Reset
+                {t('actions.reset', 'RESET')}
               </button>
             </div>
           )}
@@ -320,7 +364,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
                 className="cn-tiptap-toolbar__reset-btn"
                 onClick={() => { editor.chain().focus().unsetColor().run(); setShowColorPicker(false); }}
               >
-                Reset color
+                {t('editor.reset_color', 'Reset color')}
               </button>
             </div>
           )}
@@ -352,7 +396,7 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
                 className="cn-tiptap-toolbar__reset-btn"
                 onClick={() => { editor.chain().focus().unsetHighlight().run(); setShowHighlightPicker(false); }}
               >
-                Remove highlight
+                {t('editor.remove_highlight', 'Remove highlight')}
               </button>
             </div>
           )}
@@ -424,12 +468,18 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
               {LINE_SPACINGS.map((s) => (
                 <button
                   key={s.value}
-                  className="cn-tiptap-toolbar__spacing-item"
+                  className={`cn-tiptap-toolbar__spacing-item${currentLineSpacing === s.value ? ' is-active' : ''}`}
                   onClick={() => handleSetLineSpacing(s.value)}
                 >
-                  {s.label} ({s.value})
+                  {getLineSpacingLabel(s.label)} ({s.value})
                 </button>
               ))}
+              <button
+                className="cn-tiptap-toolbar__reset-btn"
+                onClick={() => { editor.chain().focus().unsetLineHeight().run(); setShowLineSpacing(false); }}
+              >
+                {t('actions.reset', 'RESET')}
+              </button>
             </div>
           )}
         </div>
@@ -439,17 +489,8 @@ export function TipTapEditor({ initialContent, onChange, autofocus }: TipTapEdit
         <div className="cn-tiptap-toolbar__group">
           <ToolbarBtn action={() => editor.chain().focus().toggleBlockquote().run()} isActive={editor.isActive('blockquote')} icon={IconQuote} title={t("tooltips.quote", "Quote")} />
           <ToolbarBtn action={() => editor.chain().focus().toggleCodeBlock().run()} isActive={editor.isActive('codeBlock')} icon={IconCode2} title={t("tooltips.code_block", "Code Block")} />
-          <ToolbarBtn action={() => {
-            const previousUrl = editor.getAttributes('link').href;
-            const url = window.prompt('URL', previousUrl);
-            if (url === null) return;
-            if (url === '') { editor.chain().focus().extendMarkRange('link').unsetLink().run(); return; }
-            editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-          }} isActive={editor.isActive('link')} icon={IconLink} title={t("tooltips.link", "Link")} />
-          <ToolbarBtn action={() => {
-            const url = window.prompt('Image URL');
-            if (url) { editor.chain().focus().setImage({ src: url }).run(); }
-          }} isActive={editor.isActive('image')} icon={IconImageIcon} title={t("tooltips.image", "Image")} />
+          <ToolbarBtn action={() => { void handleEditLink(); }} isActive={editor.isActive('link')} icon={IconLink} title={t("tooltips.link", "Link")} />
+          <ToolbarBtn action={() => { void handleInsertImage(); }} isActive={editor.isActive('image')} icon={IconImageIcon} title={t("tooltips.image", "Image")} />
           <ToolbarBtn action={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} isActive={editor.isActive('table')} icon={IconTable} title={t("tooltips.insert_table", "Insert Table")} />
         </div>
 

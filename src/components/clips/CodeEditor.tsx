@@ -1,10 +1,11 @@
 // CodeEditor.tsx — CodeMirror 6 wrapper for code clip editing
-import { useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightSpecialChars } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
-import { defaultKeymap, indentWithTab, history, historyKeymap } from '@codemirror/commands';
+import { Compartment, EditorState } from '@codemirror/state';
+import { defaultKeymap, indentWithTab, history, historyKeymap, redo, undo } from '@codemirror/commands';
 import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, bracketMatching, foldGutter, foldKeymap } from '@codemirror/language';
-import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import { search, searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { oneDark } from '@codemirror/theme-one-dark';
 
@@ -22,6 +23,8 @@ import { sql } from '@codemirror/lang-sql';
 import { xml } from '@codemirror/lang-xml';
 import { php } from '@codemirror/lang-php';
 
+import { IconRedo, IconSearch, IconUndo, IconWrapText } from '../common/BrutalIcons';
+import { formatCodeLanguageLabel } from '../../lib/saveClip';
 import './CodeEditor.css';
 
 interface CodeEditorProps {
@@ -31,7 +34,7 @@ interface CodeEditorProps {
   onSave?: () => void;
 }
 
-const langMap: Record<string, () => any> = {
+const langMap: Record<string, () => unknown> = {
   javascript: () => javascript({ jsx: true, typescript: false }),
   typescript: () => javascript({ jsx: true, typescript: true }),
   jsx: () => javascript({ jsx: true }),
@@ -61,14 +64,17 @@ function getLangExtension(lang?: string | null) {
 }
 
 export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const wrapCompartmentRef = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const [wrapEnabled, setWrapEnabled] = useState(true);
+
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
 
-  // Create editor on mount
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -99,6 +105,7 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
         foldGutter(),
         history(),
         oneDark,
+        search({ top: true }),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         ...getLangExtension(language),
         keymap.of([
@@ -111,7 +118,7 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
         ]),
         saveKeymap,
         updateListener,
-        EditorView.lineWrapping,
+        wrapCompartmentRef.current.of(wrapEnabled ? EditorView.lineWrapping : []),
       ],
     });
 
@@ -126,11 +133,10 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
       view.destroy();
       viewRef.current = null;
     };
-    // Only recreate on language change, not on value
+    // Only recreate on language change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
-  // Sync external value changes (but not user typing)
   const lastExternalValue = useRef(value);
   useEffect(() => {
     const view = viewRef.current;
@@ -146,5 +152,69 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
     }
   }, [value]);
 
-  return <div ref={containerRef} className="cn-code-editor" />;
+  const handleUndo = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    undo(view);
+    view.focus();
+  };
+
+  const handleRedo = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    redo(view);
+    view.focus();
+  };
+
+  const handleSearch = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    openSearchPanel(view);
+    view.focus();
+  };
+
+  const handleToggleWrap = () => {
+    const view = viewRef.current;
+    if (!view) return;
+    setWrapEnabled((prev) => {
+      const next = !prev;
+      view.dispatch({
+        effects: wrapCompartmentRef.current.reconfigure(next ? EditorView.lineWrapping : []),
+      });
+      view.focus();
+      return next;
+    });
+  };
+
+  return (
+    <div className="cn-code-editor">
+      <div className="cn-code-editor__toolbar">
+        <div className="cn-code-editor__tool-group">
+          <button className="cn-code-editor__tool-btn" onClick={handleUndo} title={t('tooltips.undo', 'Undo')} type="button">
+            <IconUndo size={14} />
+          </button>
+          <button className="cn-code-editor__tool-btn" onClick={handleRedo} title={t('tooltips.redo', 'Redo')} type="button">
+            <IconRedo size={14} />
+          </button>
+          <button className="cn-code-editor__tool-btn" onClick={handleSearch} title={t('tooltips.find', 'Find (Ctrl+F)')} type="button">
+            <IconSearch size={14} />
+          </button>
+          <button
+            className={`cn-code-editor__tool-btn${wrapEnabled ? ' cn-code-editor__tool-btn--active' : ''}`}
+            onClick={handleToggleWrap}
+            title={t('tooltips.toggle_wrap', 'Toggle wrap')}
+            type="button"
+          >
+            <IconWrapText size={14} />
+          </button>
+        </div>
+
+        <span className="cn-code-editor__lang-badge">
+          {formatCodeLanguageLabel(language ?? null)}
+        </span>
+      </div>
+
+      <div ref={containerRef} className="cn-code-editor__surface" />
+    </div>
+  );
 }

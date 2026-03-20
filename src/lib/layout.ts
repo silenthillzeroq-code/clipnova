@@ -97,27 +97,33 @@ export function layoutClips(clips: Clip[]): Clip[] {
   });
 }
 
+export function getMasonryColumnCount(clipCount: number): number {
+  if (clipCount <= 1) return 1;
+  return 2;
+}
+
 /**
- * Distribute clips into two columns (masonry style).
+ * Distribute clips into N masonry columns.
  * Each clip goes into whichever column is currently shorter.
- * Result: snake-like fill order, no vertical gaps.
  */
-export function masonryColumns(clips: Clip[]): [Clip[], Clip[]] {
-  const left: Clip[] = [];
-  const right: Clip[] = [];
-  let leftH = 0;
-  let rightH = 0;
+export function masonryColumns(clips: Clip[], columnCount = 2): Clip[][] {
+  const safeCount = Math.max(1, columnCount);
+  const columns = Array.from({ length: safeCount }, () => [] as Clip[]);
+  const heights = Array.from({ length: safeCount }, () => 0);
 
   for (const clip of clips) {
-    const h = getEstimatedHeight(clip);
-    if (leftH <= rightH) {
-      left.push(clip);
-      leftH += h;
-    } else {
-      right.push(clip);
-      rightH += h;
+    const estimatedHeight = getEstimatedHeight(clip);
+    let targetIndex = 0;
+
+    for (let index = 1; index < heights.length; index += 1) {
+      if (heights[index] < heights[targetIndex]) {
+        targetIndex = index;
+      }
     }
+
+    columns[targetIndex].push(clip);
+    heights[targetIndex] += estimatedHeight;
   }
 
-  return [left, right];
+  return columns;
 }

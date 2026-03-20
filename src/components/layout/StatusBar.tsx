@@ -8,6 +8,9 @@ import {
 } from '../common/BrutalIcons';
 import { invoke } from '@tauri-apps/api/core';
 import type { Clip, SectionId } from '../../lib/types';
+import { useCollectionStore } from '../../store/collectionStore';
+import { useClipStore } from '../../store/clipStore';
+import { useAppDialogs } from '../common/AppDialogs';
 import { PanelHelp } from '../common/PanelHelp';
 import './StatusBar.css';
 
@@ -29,51 +32,88 @@ export function StatusBar({
   activeClip = null,
 }: StatusBarProps) {
   const { t } = useTranslation();
+  const { showAlert, showPrompt, showConfirm } = useAppDialogs();
   const [showActions, setShowActions] = useState(false);
+  const createCollection = useCollectionStore((s) => s.createCollection);
 
   // ── Buffer actions ──────────────────────────
   const handleCreateCollection = useCallback(async () => {
+    setShowActions(false);
     try {
-      const name = prompt('Collection name:');
+      const name = await showPrompt({
+        title: t('actions.create_collection', 'CREATE COLLECTION'),
+        message: t('dialogs.collection_name', 'Collection name:'),
+        placeholder: t('dialogs.collection_name', 'Collection name:'),
+        confirmLabel: t('actions.create_collection', 'CREATE COLLECTION'),
+      });
       if (!name) return;
-      await invoke('create_collection', { name });
+      await createCollection(name);
     } catch (e) {
       console.error('[StatusBar] create_collection failed:', e);
     }
-    setShowActions(false);
-  }, []);
+  }, [createCollection, showPrompt, t]);
 
   const handleFindDuplicates = useCallback(async () => {
+    setShowActions(false);
     try {
       const dupes = await invoke<unknown[]>('find_duplicates');
-      alert(`Found ${dupes.length} duplicates`);
+      await showAlert({
+        title: t('actions.find_duplicates', 'FIND DUPLICATES'),
+        message: t('messages.found_duplicates', {
+          count: dupes.length,
+          defaultValue: `Found ${dupes.length} duplicates`,
+        }),
+      });
     } catch (e) {
       console.error('[StatusBar] find_duplicates failed:', e);
     }
-    setShowActions(false);
-  }, []);
+  }, [showAlert, t]);
 
   const handleCleanup = useCallback(async () => {
+    setShowActions(false);
     try {
-      const days = prompt('Delete clips older than (days):', '30');
+      const days = await showPrompt({
+        title: t('actions.cleanup_old', 'CLEANUP OLD'),
+        message: t('dialogs.delete_clips_older_than', 'Delete clips older than (days):'),
+        defaultValue: '30',
+        inputType: 'number',
+        inputMode: 'numeric',
+        confirmLabel: t('actions.cleanup_old', 'CLEANUP OLD'),
+        validate: (value) => {
+          const parsed = Number.parseInt(value, 10);
+          return Number.isInteger(parsed) && parsed > 0;
+        },
+      });
       if (!days) return;
       const count = await invoke<number>('cleanup_old_clips', { days: parseInt(days, 10) });
-      alert(`Cleaned up ${count} clips`);
+      useClipStore.getState().loadClips();
+      await showAlert({
+        title: t('actions.cleanup_old', 'CLEANUP OLD'),
+        message: t('messages.cleaned_up_clips', {
+          count,
+          defaultValue: `Cleaned up ${count} clips`,
+        }),
+      });
     } catch (e) {
       console.error('[StatusBar] cleanup_old_clips failed:', e);
     }
-    setShowActions(false);
-  }, []);
+  }, [showAlert, showPrompt, t]);
 
   const handleImport = useCallback(async () => {
     try {
       const count = await invoke<number>('import_clips_json');
-      alert(`Imported ${count} clips`);
+      await showAlert({
+        title: t('actions.import_json', 'IMPORT JSON'),
+        message: t('messages.imported_clips', {
+          count,
+          defaultValue: `Imported ${count} clips`,
+        }),
+      });
     } catch (e) {
       console.error('[StatusBar] import_clips_json failed:', e);
     }
     setShowActions(false);
-  }, []);
+  }, [showAlert, t]);
 
   const handleExportJson = useCallback(async () => {
     try {
@@ -124,44 +164,71 @@ export function StatusBar({
   // ── Actions popup ───────────────────────────
   const actionsPopup = showActions
     ? createPortal(
-        <>
-          <div
-            className="cn-statusbar__actions-backdrop"
-            onClick={() => setShowActions(false)}
-          />
-          <div className="cn-statusbar__actions-popup">
-            <span className="cn-statusbar__actions-title">{t('labels.buffer_actions')}</span>
-            <div className="cn-statusbar__actions-divider" />
-            <button className="cn-statusbar__actions-btn" onClick={handleCreateCollection}>
-              <IconCollectionAdd size={13} />
-              <span>+ COLLECTION</span>
-            </button>
-            <button className="cn-statusbar__actions-btn" onClick={handleFindDuplicates}>
-              <IconSearch size={13} />
-              <span>{t('actions.find_duplicates')}</span>
-            </button>
-            <div className="cn-statusbar__actions-divider" />
-            <button className="cn-statusbar__actions-btn" onClick={handleImport}>
-              <IconDownload size={13} />
-              <span>{t('actions.import_json')}</span>
-            </button>
-            <button className="cn-statusbar__actions-btn" onClick={handleExportJson}>
-              <IconUpload size={13} />
-              <span>{t('actions.export_json')}</span>
-            </button>
-            <button className="cn-statusbar__actions-btn" onClick={handleExportCsv}>
-              <IconUpload size={13} />
-              <span>{t('actions.export_csv')}</span>
-            </button>
-            <div className="cn-statusbar__actions-divider" />
-            <button className="cn-statusbar__actions-btn cn-statusbar__actions-btn--danger" onClick={handleCleanup}>
-              <IconDelete size={13} />
-              <span>{t('actions.cleanup_old')}</span>
-            </button>
-          </div>
-        </>,
-        document.body,
-      )
+      <>
+        <div
+          className="cn-statusbar__actions-backdrop"
+          onClick={() => setShowActions(false)}
+        />
+        <div className="cn-statusbar__actions-popup">
+          <span className="cn-statusbar__actions-title">{t('labels.buffer_actions')}</span>
+          <div className="cn-statusbar__actions-divider" />
+          <button className="cn-statusbar__actions-btn" onClick={handleCreateCollection}>
+            <IconCollectionAdd size={13} />
+            <span>{t('actions.create_collection', 'CREATE COLLECTION')}</span>
+          </button>
+          <button className="cn-statusbar__actions-btn" onClick={handleFindDuplicates}>
+            <IconSearch size={13} />
+            <span>{t('actions.find_duplicates')}</span>
+          </button>
+          <div className="cn-statusbar__actions-divider" />
+          <button className="cn-statusbar__actions-btn" onClick={handleImport}>
+            <IconDownload size={13} />
+            <span>{t('actions.import_json')}</span>
+          </button>
+          <button className="cn-statusbar__actions-btn" onClick={handleExportJson}>
+            <IconUpload size={13} />
+            <span>{t('actions.export_json')}</span>
+          </button>
+          <button className="cn-statusbar__actions-btn" onClick={handleExportCsv}>
+            <IconUpload size={13} />
+            <span>{t('actions.export_csv')}</span>
+          </button>
+          <div className="cn-statusbar__actions-divider" />
+          <button className="cn-statusbar__actions-btn cn-statusbar__actions-btn--danger" onClick={handleCleanup}>
+            <IconDelete size={13} />
+            <span>{t('actions.cleanup_old')}</span>
+          </button>
+          <button className="cn-statusbar__actions-btn cn-statusbar__actions-btn--danger" onClick={async () => {
+            setShowActions(false);
+            const confirmed = await showConfirm({
+              title: t('actions.delete_all', 'DELETE ALL'),
+              message: t('dialogs.confirm_delete_all', {
+                defaultValue: 'Delete ALL clips? This cannot be undone.',
+              }),
+              confirmLabel: t('actions.delete_all', 'DELETE ALL'),
+              dangerous: true,
+            });
+            if (!confirmed) return;
+            try {
+              await invoke('clear_history', {});
+              useClipStore.getState().loadClips();
+              await showAlert({
+                title: t('actions.delete_all', 'DELETE ALL'),
+                message: t('messages.all_clips_deleted', {
+                  defaultValue: 'All clips have been deleted.',
+                }),
+              });
+            } catch (e) {
+              console.error('[StatusBar] clear_history failed:', e);
+            }
+          }}>
+            <IconDelete size={13} />
+            <span>{t('actions.delete_all', 'DELETE ALL')}</span>
+          </button>
+        </div>
+      </>,
+      document.body,
+    )
     : null;
 
   return (

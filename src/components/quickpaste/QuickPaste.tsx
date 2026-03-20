@@ -1,6 +1,6 @@
 // QuickPaste.tsx — Quick paste popup window (Phase 1+2 complete)
 import './QuickPaste.css';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
@@ -9,14 +9,18 @@ import {
   IconHash, IconKey, IconClock, IconCalculator, IconLayoutGrid, IconList,
   IconType, IconNotes, IconBinary, IconLink, IconPalette, IconArrowUpDown,
   IconLanguages, IconBraces, IconRegex, IconCalendar, IconImageIcon,
-  IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck,
+  IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck, IconBrain,
 } from '../common/BrutalIcons';
-import type { Clip, Snippet, TransformInfo } from '../../lib/types';
+import type { AiConfig, Clip, Snippet, TransformInfo } from '../../lib/types';
+import { getAiReadiness, splitTransforms } from '../../lib/aiCapabilities';
+import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import VaultTab from './VaultTab';
 
-type QpTab = 'recent' | 'pinned' | 'smart' | 'snippets';
+type QpTab = 'recent' | 'pinned' | 'smart' | 'snippets' | 'vault';
 type QpMode = 'clips' | 'tools';
 type QpView = 'list' | 'grid';
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
+type TransformPanelMode = 'all' | 'ai';
 
 const TOOL_LIST = [
   { id: 'uuid', name: 'UUID', icon: IconHash, needsInput: false },
@@ -44,7 +48,7 @@ function loadPinnedTools(): string[] {
   try {
     const stored = localStorage.getItem(PINNED_TOOLS_KEY);
     if (stored) return JSON.parse(stored);
-  } catch {}
+  } catch { }
   return DEFAULT_PINNED_TOOLS;
 }
 
@@ -129,7 +133,7 @@ function QpThumb({ clipId }: { clipId: string }) {
     let cancelled = false;
     invoke<string>('get_image_thumbnail', { id: clipId })
       .then(data => { if (!cancelled) setSrc(data); })
-      .catch(() => {});
+      .catch(() => { });
     return () => { cancelled = true; };
   }, [clipId]);
 
@@ -151,7 +155,6 @@ export function QuickPaste() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [toolFilter, setToolFilter] = useState('');
   /** Highlighted search snippets from FTS5 (clip ID → HTML snippet) */
-  const [qpSnippets, setQpSnippets] = useState<Map<string, string>>(new Map());
 
   // Context menu
   const [ctxClip, setCtxClip] = useState<Clip | null>(null);
@@ -164,6 +167,8 @@ export function QuickPaste() {
   const [transformClip, setTransformClip] = useState<Clip | null>(null);
   const [transforms, setTransforms] = useState<TransformInfo[]>([]);
   const [transforming, setTransforming] = useState(false);
+  const [transformMode, setTransformMode] = useState<TransformPanelMode>('all');
+  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
 
   // Tool input
   const [toolInputId, setToolInputId] = useState<string | null>(null);
@@ -187,25 +192,31 @@ export function QuickPaste() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const aiReadiness = useMemo(() => getAiReadiness(aiConfig), [aiConfig]);
+  const groupedTransforms = useMemo(() => splitTransforms(transforms), [transforms]);
 
   // ── Load data ──────────────────────────────
+
+  const loadAiConfig = useCallback(async () => {
+    try {
+      const config = await invoke<AiConfig>('load_ai_config', {});
+      setAiConfig(config);
+    } catch (error) {
+      console.error('[QuickPaste] load_ai_config failed:', error);
+      setAiConfig(null);
+    }
+  }, []);
 
   const loadClips = useCallback(async () => {
     try {
       let result: Clip[];
-      let snippets = new Map<string, string>();
-
       if (tab === 'smart') {
         result = await invoke<Clip[]>('get_clips_predictive', {});
       } else if (search.trim()) {
-        // Use highlighted search for snippets
         try {
           type SR = Clip & { snippet: string | null };
           const highlighted = await invoke<SR[]>('search_clips_highlighted', { query: search, limit: 50 });
           result = highlighted.map(({ snippet: _s, ...clip }) => clip as Clip);
-          for (const r of highlighted) {
-            if (r.snippet) snippets.set(r.id, r.snippet);
-          }
         } catch {
           result = await invoke<Clip[]>('search_clips', { query: search, limit: 50 });
         }
@@ -223,7 +234,6 @@ export function QuickPaste() {
       }
 
       setClips(result);
-      setQpSnippets(snippets);
       setActiveIdx(0);
     } catch (e) {
       console.error('[QuickPaste] load failed:', e);
@@ -247,6 +257,10 @@ export function QuickPaste() {
     }
   }, [mode, tab, search, contentFilter, loadClips, loadSnippets]);
 
+  useEffect(() => {
+    void loadAiConfig();
+  }, [loadAiConfig]);
+
   // Listen for open event
   useEffect(() => {
     let unlistenFn: (() => void) | null = null;
@@ -261,13 +275,15 @@ export function QuickPaste() {
       setCtxClip(null);
       setPreviewClip(null);
       setTransformClip(null);
+      setTransformMode('all');
+      void loadAiConfig();
       setToolInputId(null);
       setOcrStatus(null);
       loadClips();
       setTimeout(() => searchRef.current?.focus(), 50);
     })
       .then(fn => { unlistenFn = fn; })
-      .catch(() => {});
+      .catch(() => { });
 
     const syncTheme = () => {
       if (document.visibilityState === 'visible') {
@@ -277,16 +293,16 @@ export function QuickPaste() {
     };
     document.addEventListener('visibilitychange', syncTheme);
     return () => { unlistenFn?.(); document.removeEventListener('visibilitychange', syncTheme); };
-  }, [loadClips]);
+  }, [loadAiConfig, loadClips]);
 
   // Listen for clip updates
   useEffect(() => {
     let u1fn: (() => void) | null = null;
     let u2fn: (() => void) | null = null;
     listen('clip:new', () => { if (tab !== 'snippets') loadClips(); })
-      .then(fn => { u1fn = fn; }).catch(() => {});
+      .then(fn => { u1fn = fn; }).catch(() => { });
     listen('clip:updated', () => { if (tab !== 'snippets') loadClips(); })
-      .then(fn => { u2fn = fn; }).catch(() => {});
+      .then(fn => { u2fn = fn; }).catch(() => { });
     return () => { u1fn?.(); u2fn?.(); };
   }, [tab, loadClips]);
 
@@ -395,7 +411,7 @@ export function QuickPaste() {
   };
 
   const closePopup = async () => {
-    try { await invoke('close_quickpaste', {}); } catch {}
+    try { await invoke('close_quickpaste', {}); } catch { }
   };
 
   const openMainWindow = async (clipId?: string) => {
@@ -422,12 +438,13 @@ export function QuickPaste() {
     }
   };
 
-  const openTransform = async (clip: Clip) => {
+  const openTransform = async (clip: Clip, mode: TransformPanelMode = 'all') => {
     try {
       const list = await invoke<TransformInfo[]>('get_transforms', {
         content: clip.content, contentType: clip.content_type,
       });
       setTransforms(list);
+      setTransformMode(mode);
       setTransformClip(clip);
     } catch (e) {
       console.error('[QuickPaste] get transforms failed:', e);
@@ -488,7 +505,7 @@ export function QuickPaste() {
 
   const deleteSelected = async () => {
     for (const id of selectedIds) {
-      try { await invoke('delete_clip', { id }); } catch {}
+      try { await invoke('delete_clip', { id }); } catch { }
     }
     setSelectedIds(new Set());
     loadClips();
@@ -501,6 +518,16 @@ export function QuickPaste() {
       await invoke('paste_and_close', { content: combined, contentType: 'text' });
     } catch (e) {
       console.error('[QuickPaste] sequential paste failed:', e);
+    }
+  };
+
+  const startStack = async () => {
+    const ids = selectedClips.map(c => c.id);
+    if (ids.length === 0) return;
+    try {
+      await invoke('stack_start', { clipIds: ids });
+    } catch (e) {
+      console.error('[QuickPaste] stack start failed:', e);
     }
   };
 
@@ -552,7 +579,7 @@ export function QuickPaste() {
   const addToCollection = async (collectionId: string) => {
     const ids = selectedIds.size > 0 ? [...selectedIds] : (ctxClip ? [ctxClip.id] : []);
     for (const clipId of ids) {
-      try { await invoke('add_clip_to_collection', { collectionId, clipId }); } catch {}
+      try { await invoke('add_clip_to_collection', { collectionId, clipId }); } catch { }
     }
     setShowCollections(false);
     clearSelection();
@@ -651,7 +678,7 @@ export function QuickPaste() {
       // Tab → cycle tabs
       if (e.key === 'Tab') {
         e.preventDefault();
-        const tabs: QpTab[] = ['recent', 'pinned', 'smart', 'snippets'];
+        const tabs: QpTab[] = ['recent', 'pinned', 'smart', 'snippets', 'vault'];
         const cur = tabs.indexOf(tab);
         setTab(tabs[(cur + 1) % tabs.length]);
       }
@@ -670,9 +697,9 @@ export function QuickPaste() {
   // ── Filter tools ───────────────────────────
   const filteredTools = toolFilter
     ? TOOL_LIST.filter(tl =>
-        t(`tools.${tl.id}`).toLowerCase().includes(toolFilter.toLowerCase()) ||
-        tl.id.toLowerCase().includes(toolFilter.toLowerCase())
-      )
+      t(`tools.${tl.id}`).toLowerCase().includes(toolFilter.toLowerCase()) ||
+      tl.id.toLowerCase().includes(toolFilter.toLowerCase())
+    )
     : TOOL_LIST;
 
   // ── Render helpers ────────────────────────
@@ -680,6 +707,9 @@ export function QuickPaste() {
   const renderClipRow = (clip: Clip, i: number) => {
     const isPrivate = clip.privacy_flag;
     const isSelected = selectedIds.has(clip.id);
+    const highlightedSnippet = !isPrivate && search.trim()
+      ? buildHighlightedSnippet(clip.content, search)
+      : null;
     return (
       <div
         key={clip.id}
@@ -705,8 +735,11 @@ export function QuickPaste() {
           </span>
         )}
         <span className="qp__row-content">
-          {qpSnippets.get(clip.id) ? (
-            <span dangerouslySetInnerHTML={{ __html: qpSnippets.get(clip.id)! }} />
+          {highlightedSnippet ? (
+            <span>
+              {highlightedSnippet.map((part, index) =>
+                part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+            </span>
           ) : (
             clipPreview(clip, isPrivate, t)
           )}
@@ -733,6 +766,9 @@ export function QuickPaste() {
   const renderClipCard = (clip: Clip, i: number) => {
     const isPrivate = clip.privacy_flag;
     const isSelected = selectedIds.has(clip.id);
+    const highlightedSnippet = !isPrivate && search.trim()
+      ? buildHighlightedSnippet(clip.content, search, 28)
+      : null;
     return (
       <div
         key={clip.id}
@@ -751,11 +787,12 @@ export function QuickPaste() {
               {badgeLabel(clip.content_type)}
             </span>
             <span className="qp__grid-card__content">
-              {isPrivate ? t('quickpaste.private_content') : qpSnippets.get(clip.id) ? (
-                <span dangerouslySetInnerHTML={{ __html: qpSnippets.get(clip.id)! }} />
-              ) : (
-                clip.content.slice(0, 80)
-              )}
+              {isPrivate
+                ? t('quickpaste.private_content')
+                : highlightedSnippet
+                  ? highlightedSnippet.map((part, index) =>
+                    part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)
+                  : clip.content.slice(0, 80)}
             </span>
           </div>
         )}
@@ -820,7 +857,7 @@ export function QuickPaste() {
       {mode === 'clips' && (
         <div className="qp__tabs-bar">
           <div className="qp__tabs">
-            {(['recent', 'pinned', 'smart', 'snippets'] as QpTab[]).map(tabKey => (
+            {(['recent', 'pinned', 'smart', 'snippets', 'vault'] as QpTab[]).map(tabKey => (
               <button
                 key={tabKey}
                 className={`qp__tab ${tab === tabKey ? 'qp__tab--active' : ''}`}
@@ -830,7 +867,7 @@ export function QuickPaste() {
               </button>
             ))}
           </div>
-          {tab !== 'snippets' && (
+          {tab !== 'snippets' && tab !== 'vault' && (
             <div className="qp__filters">
               {CONTENT_FILTERS.map(f => (
                 <button
@@ -900,6 +937,9 @@ export function QuickPaste() {
               );
             })}
           </div>
+        ) : tab === 'vault' ? (
+          /* ── Vault Tab ── */
+          <VaultTab />
         ) : tab === 'snippets' ? (
           /* ── Snippets List ── */
           <div className="qp__list" ref={listRef}>
@@ -1011,9 +1051,15 @@ export function QuickPaste() {
               <IconZap size={11} />
             </button>
             {selectedIds.size >= 2 && (
-              <button className="qp__sel-btn" onClick={mergeSelected} title={t('quickpaste.sel_merge')}>
-                <IconPlus size={11} />
-              </button>
+              <>
+                <button className="qp__sel-btn" onClick={mergeSelected} title={t('quickpaste.sel_merge')}>
+                  <IconPlus size={11} />
+                </button>
+                <button className="qp__sel-btn qp__sel-btn--stack" onClick={startStack} title={t('stack.start')}>
+                  <IconZap size={11} />
+                  <span style={{ fontSize: 9, marginLeft: 2 }}>STACK</span>
+                </button>
+              </>
             )}
             <button className="qp__sel-btn" onClick={copySelected} title={t('quickpaste.sel_copy')}>
               <IconCopy size={11} />
@@ -1110,6 +1156,14 @@ export function QuickPaste() {
             <IconStar size={12} /> {ctxClip.favorited ? t('quickpaste.context.unfavorite') : t('quickpaste.context.favorite')}
           </button>
           {ctxClip.content_type !== 'image' && (
+            <button
+              className="qp__ctx-item"
+              onClick={() => { openTransform(ctxClip, 'ai'); setCtxClip(null); }}
+            >
+              <IconBrain size={12} /> {t('quickpaste.context.ai_transform')}
+            </button>
+          )}
+          {ctxClip.content_type !== 'image' && (
             <button className="qp__ctx-item" onClick={() => { openTransform(ctxClip); setCtxClip(null); }}>
               <IconZap size={12} /> {t('quickpaste.context.transform')}
             </button>
@@ -1200,24 +1254,70 @@ export function QuickPaste() {
           <div className="qp__transform-popup">
             <div className="qp__transform-header">
               <span>{t('quickpaste.transform.title')}</span>
-              <button className="qp__icon-btn" onClick={() => setTransformClip(null)}>
+              <button className="qp__icon-btn" onClick={() => { setTransformClip(null); setTransformMode('all'); }}>
                 <IconClose size={12} />
               </button>
             </div>
+            <div className="qp__transform-status">
+              <span className="qp__transform-badge">
+                {t(transformMode === 'ai' ? 'quickpaste.transform.ai_mode' : 'quickpaste.transform.all_mode')}
+              </span>
+              <span className={`qp__transform-badge${aiReadiness.isConfigured ? '' : ' qp__transform-badge--danger'}`}>
+                {t(aiReadiness.isConfigured ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
+              </span>
+            </div>
             <div className="qp__transform-list">
-              {transforms.map(tr => (
+              {transformMode === 'ai' && !aiReadiness.canUseAiTransforms && (
+                <div className="qp__transform-note">{t('quickpaste.ai_setup_required')}</div>
+              )}
+              {(transformMode === 'ai' ? groupedTransforms.ai : []).map(tr => (
                 <button
                   key={tr.id}
-                  className="qp__transform-item"
+                  className="qp__transform-item qp__transform-item--ai"
                   onClick={() => applyTransform(tr.id)}
-                  disabled={transforming}
+                  disabled={transforming || !aiReadiness.canUseAiTransforms}
                 >
                   <span className="qp__transform-name">{tr.name}</span>
                   <span className="qp__transform-desc">{tr.description}</span>
                 </button>
               ))}
+              {transformMode === 'all' && groupedTransforms.ai.length > 0 && (
+                <>
+                  <div className="qp__transform-group-label">{t('quickpaste.transform.ai_group')}</div>
+                  {groupedTransforms.ai.map(tr => (
+                    <button
+                      key={tr.id}
+                      className="qp__transform-item qp__transform-item--ai"
+                      onClick={() => applyTransform(tr.id)}
+                      disabled={transforming || !aiReadiness.canUseAiTransforms}
+                    >
+                      <span className="qp__transform-name">{tr.name}</span>
+                      <span className="qp__transform-desc">{tr.description}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+              {transformMode === 'all' && groupedTransforms.standard.length > 0 && (
+                <>
+                  <div className="qp__transform-group-label">{t('quickpaste.transform.standard_group')}</div>
+                  {groupedTransforms.standard.map(tr => (
+                    <button
+                      key={tr.id}
+                      className="qp__transform-item"
+                      onClick={() => applyTransform(tr.id)}
+                      disabled={transforming}
+                    >
+                      <span className="qp__transform-name">{tr.name}</span>
+                      <span className="qp__transform-desc">{tr.description}</span>
+                    </button>
+                  ))}
+                </>
+              )}
               {transforms.length === 0 && (
                 <div className="qp__empty">{t('quickpaste.no_clips')}</div>
+              )}
+              {transformMode === 'ai' && groupedTransforms.ai.length === 0 && (
+                <div className="qp__empty">{t('quickpaste.transform.no_ai_transforms')}</div>
               )}
             </div>
           </div>

@@ -1,10 +1,14 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { IconCopy, IconPin, IconDelete, IconGlobe } from '../common/BrutalIcons';
+import { IconCopy, IconPin, IconDelete, IconGlobe, IconEye } from '../common/BrutalIcons';
+import { highlightToHtml } from '../../lib/syntaxHighlight';
 import type { Clip } from '../../lib/types';
 import { getEstimatedHeight } from '../../lib/layout';
+import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { openExternalUrl } from '../../lib/openExternal';
 import { useClipStore } from '../../store/clipStore';
+import { useAppDialogs } from '../common/AppDialogs';
 import './ClipCard.css';
 
 /* ── Color detection regex ── */
@@ -25,8 +29,9 @@ interface ClipCardProps {
   isActive: boolean;
   isSelected?: boolean;
   isComposeMode?: boolean;
-  /** Highlighted search snippet HTML (contains <mark> tags) */
-  snippet?: string;
+  focusIndex?: number;
+  /** Query used to build a safe highlighted preview from clip.content */
+  highlightQuery?: string;
   onClick: (clip: Clip, e: React.MouseEvent) => void;
   onStartDrag?: (clip: Clip, e: React.MouseEvent) => void;
   onPin?: (clip: Clip) => void;
@@ -40,7 +45,8 @@ export function ClipCard({
   isActive,
   isSelected = false,
   isComposeMode = false,
-  snippet,
+  focusIndex,
+  highlightQuery,
   onClick,
   onStartDrag,
   onPin,
@@ -49,9 +55,11 @@ export function ClipCard({
   onContextMenu,
 }: ClipCardProps) {
   const { t } = useTranslation();
+  const { showAlert, showConfirm } = useAppDialogs();
   const ref = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [thumbSrc, setThumbSrc] = useState<string | null>(null);
+  const [ocrBusy, setOcrBusy] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -135,11 +143,21 @@ export function ClipCard({
   }, [clip.privacy_flag, clip.pinned, clip.favorited]);
 
   const badgeLabel = useMemo(() => {
-    const map: Record<string, string> = {
-      text: 'TEXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE',
-    };
-    return map[clip.content_type] ?? 'TEXT';
-  }, [clip.content_type]);
+    switch (clip.content_type) {
+      case 'text':
+        return t('clip_types.text', 'TEXT');
+      case 'code':
+        return t('clip_types.code', 'CODE');
+      case 'link':
+        return t('clip_types.link', 'LINK');
+      case 'image':
+        return t('clip_types.image', 'IMG');
+      case 'file':
+        return t('clip_types.file', 'FILE');
+      default:
+        return t('clip_types.text', 'TEXT');
+    }
+  }, [clip.content_type, t]);
 
   // Extract hostname and full URL for browser clips
   const { hostname, fullUrl } = useMemo(() => {
@@ -162,13 +180,31 @@ export function ClipCard({
   const handleOpenUrl = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (!fullUrl) return;
-    const shortUrl = fullUrl.length > 60 ? fullUrl.slice(0, 57) + '...' : fullUrl;
-    if (window.confirm(`Open in browser?\n\n${shortUrl}`)) {
-      invoke('plugin:shell|open', { path: fullUrl }).catch(() => {
-        window.open(fullUrl, '_blank');
+    void (async () => {
+      const shortUrl = fullUrl.length > 60 ? fullUrl.slice(0, 57) + '...' : fullUrl;
+      const shouldOpen = await showConfirm({
+        title: t('actions.open', 'OPEN'),
+        message: t('dialogs.open_in_browser', {
+          url: shortUrl,
+          defaultValue: `Open in browser?\n\n${shortUrl}`,
+        }),
+        confirmLabel: t('actions.open', 'OPEN'),
+        cancelLabel: t('actions.cancel', 'CANCEL'),
       });
-    }
-  }, [fullUrl]);
+      if (!shouldOpen) return;
+
+      const opened = await openExternalUrl(fullUrl);
+      if (!opened) {
+        await showAlert({
+          title: t('actions.open', 'OPEN'),
+          message: t('messages.could_not_open_url', {
+            url: shortUrl,
+            defaultValue: `Could not open:\n\n${shortUrl}`,
+          }),
+        });
+      }
+    })();
+  }, [fullUrl, showAlert, showConfirm, t]);
 
   const contentClass = useMemo(() => {
     if (clip.content_type === 'image') return 'cn-clip-content cn-clip-content--image';
@@ -176,6 +212,40 @@ export function ClipCard({
     if (clip.content_type === 'text' && clip.content.length > 80) return 'cn-clip-content cn-clip-content--long-text';
     return 'cn-clip-content';
   }, [clip.content_type, clip.content.length]);
+
+  const highlightedSnippet = useMemo(
+    () => (highlightQuery ? buildHighlightedSnippet(clip.content, highlightQuery) : null),
+    [clip.content, highlightQuery],
+  );
+
+  // Syntax highlighting for code clips
+  const syntaxHtml = useMemo(() => {
+    if (clip.content_type !== 'code' || highlightQuery) return null;
+    return highlightToHtml(clip.content, 500);
+  }, [clip.content, clip.content_type, highlightQuery]);
+
+  // OCR handler for image clips
+  const handleOcr = useCallback(async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (ocrBusy) return;
+    setOcrBusy(true);
+    try {
+      const text = await invoke<string>('ocr_image', { id: clip.id });
+      if (text) {
+        await navigator.clipboard.writeText(text);
+        await showAlert({
+          title: t('actions.ocr', 'OCR'),
+          message: t('messages.ocr_copied', {
+            chars: text.length,
+            defaultValue: `Extracted ${text.length} characters and copied to clipboard.`,
+          }),
+        });
+      }
+    } catch (err) {
+      console.error('[ClipCard] OCR failed:', err);
+    }
+    setOcrBusy(false);
+  }, [clip.id, ocrBusy, showAlert, t]);
 
   // ── Build className ────────────────────────
   const wrapperClass = useMemo(() => {
@@ -199,6 +269,7 @@ export function ClipCard({
     <div
       ref={ref}
       className={wrapperClass}
+      data-focus-idx={focusIndex}
       onClick={(e) => onClick(clip, e)}
       onMouseDown={(e) => {
         // Left button + compose mode → start drag immediately
@@ -243,6 +314,11 @@ export function ClipCard({
             ) : clip.source_app && (
               <span className="cn-clip-visual__source">{clip.source_app}</span>
             )}
+            {clip.source_file_name && clip.source_file_kind !== 'unsaved' && (
+              <span className="cn-clip-visual__file-chip" title={clip.source_file_path || clip.source_file_name}>
+                📄 {clip.source_file_name}
+              </span>
+            )}
           </div>
           <span className={`cn-clip-visual__status${statusClass}`} />
         </div>
@@ -252,13 +328,18 @@ export function ClipCard({
             thumbSrc ? (
               <img loading="lazy" src={thumbSrc} alt="" />
             ) : (
-              <span className="cn-clip-content__loading">Loading...</span>
+              <span className="cn-clip-content__loading">{t('status.loading', 'LOADING...')}</span>
             )
-          ) : snippet ? (
-            <span
-              className="cn-clip-content__highlighted"
-              dangerouslySetInnerHTML={{ __html: snippet }}
+          ) : syntaxHtml ? (
+            <pre
+              className="cn-clip-content__syntax"
+              dangerouslySetInnerHTML={{ __html: syntaxHtml }}
             />
+          ) : highlightedSnippet ? (
+            <span className="cn-clip-content__highlighted">
+              {highlightedSnippet.map((part, index) =>
+                part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+            </span>
           ) : (
             clip.content.slice(0, 500)
           )}
@@ -286,6 +367,16 @@ export function ClipCard({
 
           {/* ── Quick actions (inline in footer) ── */}
           <div className="cn-clip-actions">
+            {clip.content_type === 'image' && (
+              <button
+                className={`cn-clip-actions__btn${ocrBusy ? ' cn-clip-actions__btn--busy' : ''}`}
+                onClick={handleOcr}
+                title={t('actions.ocr', 'OCR')}
+                disabled={ocrBusy}
+              >
+                <IconEye size={10} />
+              </button>
+            )}
             {onCopy && (
               <button
                 className="cn-clip-actions__btn"

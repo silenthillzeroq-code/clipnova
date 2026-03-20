@@ -1,13 +1,16 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import {
   IconCopy, IconPin, IconStar, IconEye, IconEyeOff, IconLink, IconBrain, IconTag, IconDelete,
   IconArrowRight, IconNotes,
 } from '../common/BrutalIcons';
-import type { Clip, ViewMode } from '../../lib/types';
+import type { AiConfig, Clip, SelectionWorkflowMode, ViewMode } from '../../lib/types';
 import { CalendarView } from './CalendarView';
-import { masonryColumns } from '../../lib/layout';
+import { getAiReadiness } from '../../lib/aiCapabilities';
+import { getMasonryColumnCount, masonryColumns } from '../../lib/layout';
+import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { useClipStore } from '../../store/clipStore';
 import { useComposeStore } from '../../store/composeStore';
 import { useDragClipStore } from '../../store/dragClipStore';
@@ -15,7 +18,9 @@ import { useNoteStore } from '../../store/noteStore';
 import { BufferHeader } from './BufferHeader';
 import { ClipCard } from './ClipCard';
 import { SelectionToolbar } from './SelectionToolbar';
+import { SelectionWorkflowDialog } from './SelectionWorkflowDialog';
 import { ContextMenu, type ContextMenuEntry } from '../common/ContextMenu';
+import { useAppDialogs } from '../common/AppDialogs';
 import './BufferMatrix.css';
 
 /* ── Tiny thumbnail for list view ──────────────── */
@@ -25,7 +30,7 @@ function ListThumb({ clipId }: { clipId: string }) {
     let cancelled = false;
     invoke<string>('get_image_thumbnail', { id: clipId })
       .then((data) => { if (!cancelled) setSrc(data); })
-      .catch(() => {});
+      .catch(() => { });
     return () => { cancelled = true; };
   }, [clipId]);
 
@@ -42,8 +47,8 @@ interface BufferMatrixProps {
   onViewModeChange: (mode: ViewMode) => void;
   isComposeActive?: boolean;
   isNotesActive?: boolean;
-  onCreateNoteFromClips?: (clipIds: string[]) => void;
-  onCreateComposeFromClips?: (clipIds: string[]) => void;
+  onCreateNoteFromClips?: (clipIds: string[], mode?: SelectionWorkflowMode) => Promise<boolean> | boolean | void;
+  onCreateComposeFromClips?: (clipIds: string[], mode?: SelectionWorkflowMode) => Promise<boolean> | boolean | void;
   onAddClipsToCollection?: (clipIds: string[]) => void;
 }
 
@@ -62,9 +67,16 @@ export function BufferMatrix({
   onAddClipsToCollection,
 }: BufferMatrixProps) {
   const { t } = useTranslation();
+  const { showAlert, showConfirm } = useAppDialogs();
+  const deleteClipStore = useClipStore((s) => s.deleteClip);
+  const setActiveClip = useClipStore((s) => s.setActiveClip);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showCalendar, setShowCalendar] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [selectionWorkflowKind, setSelectionWorkflowKind] = useState<'note' | 'compose' | null>(null);
+  const [selectionWorkflowBusyMode, setSelectionWorkflowBusyMode] = useState<SelectionWorkflowMode | null>(null);
+  const [selectionAiConfig, setSelectionAiConfig] = useState<AiConfig | null>(null);
+  const [selectionAiLoading, setSelectionAiLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Compose-mode multi-select
@@ -108,17 +120,77 @@ export function BufferMatrix({
     }
   }, [wasDropped, clearDropFlag]);
 
+  useEffect(() => {
+    if (!selectionWorkflowKind) {
+      setSelectionAiLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSelectionAiLoading(true);
+    invoke<AiConfig>('load_ai_config', {})
+      .then((config) => {
+        if (!cancelled) {
+          setSelectionAiConfig(config);
+        }
+      })
+      .catch((error) => {
+        console.error('[BufferMatrix] load_ai_config failed:', error);
+        if (!cancelled) {
+          setSelectionAiConfig(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSelectionAiLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectionWorkflowKind]);
+
   // Store actions
   const togglePin = useClipStore((s) => s.togglePin);
   const deleteClip = useClipStore((s) => s.deleteClip);
   const getDisplayClips = useClipStore((s) => s.getDisplayClips);
   const searchSnippets = useClipStore((s) => s.searchSnippets);
+  const searchQuery = useClipStore((s) => s.searchQuery);
+  const sortKey = useClipStore((s) => s.sortKey);
+  const filterKeys = useClipStore((s) => s.filterKeys);
+  const dateFrom = useClipStore((s) => s.dateFrom);
+  const dateTo = useClipStore((s) => s.dateTo);
 
   // Use store's sorted + filtered clips
-  const displayClips = useMemo(() => getDisplayClips(), [clips, getDisplayClips]);
+  const displayClips = useMemo(
+    () => getDisplayClips(),
+    [clips, getDisplayClips, sortKey, filterKeys, dateFrom, dateTo],
+  );
   const visibleClips = useMemo(() => displayClips.slice(0, visibleCount), [displayClips, visibleCount]);
-  const [leftCol, rightCol] = useMemo(() => masonryColumns(visibleClips), [visibleClips]);
+  const selectionAiReadiness = useMemo(() => getAiReadiness(selectionAiConfig), [selectionAiConfig]);
+  const clipIndexById = useMemo(
+    () => new Map(visibleClips.map((clip, index) => [clip.id, index])),
+    [visibleClips],
+  );
+  const masonryColumnCount = useMemo(
+    () => getMasonryColumnCount(visibleClips.length),
+    [visibleClips.length],
+  );
+  const masonryCols = useMemo(
+    () => masonryColumns(visibleClips, masonryColumnCount),
+    [visibleClips, masonryColumnCount],
+  );
   const hasMore = displayClips.length > visibleCount;
+
+  // ── Auto-focus so arrow-key navigation works immediately ──
+  useEffect(() => {
+    // Focus the buffer container on mount so keyboard nav works without clicking
+    const timer = setTimeout(() => {
+      containerRef.current?.focus();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
 
   // ── Keyboard navigation ──────────────────
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -149,8 +221,40 @@ export function BufferMatrix({
     } else if (e.key === 'Enter' && focusedIndex >= 0 && focusedIndex < total) {
       e.preventDefault();
       onClipClick(visibleClips[focusedIndex]);
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      // Delete the focused clip with confirmation
+      if (focusedIndex >= 0 && focusedIndex < total) {
+        e.preventDefault();
+        const clip = visibleClips[focusedIndex];
+        void (async () => {
+          const confirmed = await showConfirm({
+            title: t('actions.delete', 'DELETE'),
+            message: t('dialogs.confirm_delete_clip', {
+              defaultValue: `Delete this clip?`,
+            }),
+            confirmLabel: t('actions.delete', 'DELETE'),
+            dangerous: true,
+          });
+          if (confirmed) {
+            await deleteClipStore(clip.id);
+          }
+        })();
+      }
+    } else if (e.key === 'Escape') {
+      // Deselect active clip
+      setActiveClip(null);
+      setFocusedIndex(-1);
+    } else if (e.key === 'c' && (e.ctrlKey || e.metaKey)) {
+      // Copy focused clip content
+      if (focusedIndex >= 0 && focusedIndex < total) {
+        e.preventDefault();
+        const clip = visibleClips[focusedIndex];
+        if (clip.content_type !== 'image') {
+          void navigator.clipboard.writeText(clip.content);
+        }
+      }
     }
-  }, [showCalendar, visibleClips, focusedIndex, onClipClick]);
+  }, [showCalendar, visibleClips, focusedIndex, onClipClick, showConfirm, deleteClipStore, setActiveClip, t]);
 
   // ── Infinite scroll: auto-load next page when sentinel is visible ──
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -273,6 +377,40 @@ export function BufferMatrix({
     setSelectedClipIds(new Set());
   }, [editorInsertClip, selectedClipIds, visibleClips]);
 
+  const closeSelectionWorkflow = useCallback(() => {
+    if (selectionWorkflowBusyMode !== null) return;
+    setSelectionWorkflowKind(null);
+  }, [selectionWorkflowBusyMode]);
+
+  const handleRunSelectionWorkflow = useCallback(async (mode: SelectionWorkflowMode) => {
+    const ids = Array.from(selectedClipIds);
+    if (ids.length === 0 || !selectionWorkflowKind) return;
+
+    const callback = selectionWorkflowKind === 'note'
+      ? onCreateNoteFromClips
+      : onCreateComposeFromClips;
+
+    if (!callback) return;
+
+    setSelectionWorkflowBusyMode(mode);
+
+    try {
+      const result = await callback(ids, mode);
+      if (result !== false) {
+        setSelectedClipIds(new Set());
+        setSelectionWorkflowKind(null);
+      }
+    } catch (error) {
+      console.error('[BufferMatrix] selection workflow failed:', error);
+      await showAlert({
+        title: t('labels.ai', 'AI'),
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      });
+    } finally {
+      setSelectionWorkflowBusyMode(null);
+    }
+  }, [onCreateComposeFromClips, onCreateNoteFromClips, selectedClipIds, selectionWorkflowKind, showAlert, t]);
+
   // ── Start custom drag (mousedown on selected clip) ──
   const handleStartDrag = useCallback((clip: Clip, e: React.MouseEvent) => {
     if (!integrationMode) return;
@@ -353,7 +491,15 @@ export function BufferMatrix({
       case 'workflows':
         try {
           const applied = await invoke<string[]>('run_workflows_on_clip', { clipId: clip.id });
-          if (applied.length > 0) alert(`Applied ${applied.length} workflow(s)`);
+          if (applied.length > 0) {
+            await showAlert({
+              title: t('actions.run_workflows', 'RUN WORKFLOWS'),
+              message: t('messages.workflows_applied', {
+                count: applied.length,
+                defaultValue: `Applied ${applied.length} workflow(s)`,
+              }),
+            });
+          }
         } catch (e) { console.error(e); }
         break;
       case 'ai':
@@ -362,7 +508,7 @@ export function BufferMatrix({
       default: break;
     }
     setCtxMenu(null);
-  }, [ctxMenu, handleCopy, togglePin, toggleFavorite, togglePrivacy, deleteClip]);
+  }, [ctxMenu, deleteClip, handleCopy, onClipClick, showAlert, t, toggleFavorite, togglePin, togglePrivacy]);
 
   const badgeMap: Record<string, string> = {
     text: 'TEXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE',
@@ -371,21 +517,24 @@ export function BufferMatrix({
   return (
     <div className="cn-buffer" ref={containerRef} tabIndex={0} onKeyDown={handleKeyDown} style={{ outline: 'none' }}>
       <BufferHeader
-        clipCount={clips.length}
+        clipCount={displayClips.length}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
         onCalendarToggle={() => setShowCalendar((v) => !v)}
         isCalendarOpen={showCalendar}
       />
 
-      {clips.length === 0 ? (
+      {displayClips.length === 0 ? (
         <div className="cn-buffer__empty">
           <span>{t('empty_state.no_clips')}</span>
         </div>
       ) : viewMode === 'matrix' ? (
         <>
-          <div className="cn-buffer__masonry">
-            {[leftCol, rightCol].map((col, colIdx) => (
+          <div
+            className="cn-buffer__masonry"
+            data-columns={masonryColumnCount}
+          >
+            {masonryCols.map((col, colIdx) => (
               <div className="cn-buffer__masonry-col" key={colIdx}>
                 {col.map((clip) => (
                   <ClipCard
@@ -394,7 +543,8 @@ export function BufferMatrix({
                     isActive={clip.id === activeClipId}
                     isSelected={selectedClipIds.has(clip.id)}
                     isComposeMode={integrationMode}
-                    snippet={searchSnippets.get(clip.id)}
+                    focusIndex={clipIndexById.get(clip.id)}
+                    highlightQuery={searchSnippets.has(clip.id) ? searchQuery : undefined}
                     onClick={handleCardClick}
                     onStartDrag={handleStartDrag}
                     onCopy={handleCopy}
@@ -411,6 +561,9 @@ export function BufferMatrix({
       ) : viewMode === 'list' ? (
         <div className="cn-buffer__list">
           {visibleClips.map((clip) => {
+            const highlightedSnippet = searchSnippets.has(clip.id)
+              ? buildHighlightedSnippet(clip.content, searchQuery)
+              : null;
             const statusClass = clip.privacy_flag
               ? ' cn-buffer__list-status--private'
               : clip.pinned
@@ -426,12 +579,13 @@ export function BufferMatrix({
             } catch { /* fallback */ }
 
             const isSelected = selectedClipIds.has(clip.id);
+            const clipIndex = clipIndexById.get(clip.id) ?? -1;
 
             return (
               <div
                 key={clip.id}
-                data-focus-idx={visibleClips.indexOf(clip)}
-                className={`cn-buffer__list-item${clip.id === activeClipId ? ' cn-buffer__list-item--active' : ''}${isSelected ? ' cn-buffer__list-item--selected' : ''}${visibleClips.indexOf(clip) === focusedIndex ? ' cn-buffer__list-item--focused' : ''}`}
+                data-focus-idx={clipIndex}
+                className={`cn-buffer__list-item${clip.id === activeClipId ? ' cn-buffer__list-item--active' : ''}${isSelected ? ' cn-buffer__list-item--selected' : ''}${clipIndex === focusedIndex ? ' cn-buffer__list-item--focused' : ''}`}
                 onClick={(e) => handleClipClick(clip, e)}
                 onContextMenu={(e) => { e.preventDefault(); handleContextMenu(e, clip); }}
                 onMouseDown={(e) => {
@@ -447,11 +601,11 @@ export function BufferMatrix({
                 {/* Thumbnail for images */}
                 {clip.content_type === 'image' ? (
                   <ListThumb clipId={clip.id} />
-                ) : searchSnippets.get(clip.id) ? (
-                  <span
-                    className="cn-buffer__list-content cn-buffer__list-content--highlighted"
-                    dangerouslySetInnerHTML={{ __html: searchSnippets.get(clip.id)! }}
-                  />
+                ) : highlightedSnippet ? (
+                  <span className="cn-buffer__list-content cn-buffer__list-content--highlighted">
+                    {highlightedSnippet.map((part, index) =>
+                      part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+                  </span>
                 ) : (
                   <span className="cn-buffer__list-content">
                     {clip.content.slice(0, 100)}
@@ -468,14 +622,14 @@ export function BufferMatrix({
                   <button
                     className="cn-buffer__list-action-btn"
                     onClick={(e) => { e.stopPropagation(); handleCopy(clip); }}
-                    title={t('actions.IconCopy')}
+                    title={t('actions.copy')}
                   >
                     <IconCopy size={12} />
                   </button>
                   <button
                     className={`cn-buffer__list-action-btn${clip.pinned ? ' cn-buffer__list-action-btn--active' : ''}`}
                     onClick={(e) => { e.stopPropagation(); handlePin(clip); }}
-                    title={clip.pinned ? t('actions.unpin') : t('actions.IconPin')}
+                    title={clip.pinned ? t('actions.unpin') : t('actions.pin')}
                   >
                     <IconPin size={12} />
                   </button>
@@ -529,14 +683,10 @@ export function BufferMatrix({
         <SelectionToolbar
           count={selectedClipIds.size}
           onCreateNote={() => {
-            const ids = Array.from(selectedClipIds);
-            onCreateNoteFromClips?.(ids);
-            setSelectedClipIds(new Set());
+            setSelectionWorkflowKind('note');
           }}
           onCreateCompose={() => {
-            const ids = Array.from(selectedClipIds);
-            onCreateComposeFromClips?.(ids);
-            setSelectedClipIds(new Set());
+            setSelectionWorkflowKind('compose');
           }}
           onAddToCollection={() => {
             const ids = Array.from(selectedClipIds);
@@ -563,8 +713,20 @@ export function BufferMatrix({
             }
           }}
           onDelete={async () => {
+            const count = selectedClipIds.size;
+            if (count === 0) return;
+            const confirmed = await showConfirm({
+              title: t('actions.delete', 'DELETE'),
+              message: t('dialogs.confirm_delete_selected', {
+                count,
+                defaultValue: `Delete ${count} selected clips?`,
+              }),
+              confirmLabel: t('actions.delete', 'DELETE'),
+              dangerous: true,
+            });
+            if (!confirmed) return;
             for (const id of selectedClipIds) {
-              await deleteClip(id);
+              await deleteClipStore(id);
             }
             setSelectedClipIds(new Set());
           }}
@@ -577,6 +739,18 @@ export function BufferMatrix({
       )}
 
       {/* ── Context Menu ── */}
+      {selectionWorkflowKind && selectedClipIds.size > 0 && (
+        <SelectionWorkflowDialog
+          kind={selectionWorkflowKind}
+          count={selectedClipIds.size}
+          aiEnabled={selectionAiReadiness.canUseComposeAi}
+          aiLoading={selectionAiLoading}
+          busyMode={selectionWorkflowBusyMode}
+          onClose={closeSelectionWorkflow}
+          onSelect={(mode) => { void handleRunSelectionWorkflow(mode); }}
+        />
+      )}
+
       {ctxMenu && (
         <ContextMenu
           x={ctxMenu.x}

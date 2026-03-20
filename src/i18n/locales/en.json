@@ -23,7 +23,34 @@
     "all": "ALL",
     "clear": "Clear Selection",
     "generate_snippet": "Generate Snippet",
-    "snippet": "SNIPPET"
+    "snippet": "SNIPPET",
+    "workflow": {
+      "note_title": "CREATE NOTE FROM SELECTION",
+      "compose_title": "CREATE COMPOSE FROM SELECTION",
+      "note_subtitle": "Choose how the selected clips should be turned into a note.",
+      "compose_subtitle": "Choose how the selected clips should be turned into a Compose document.",
+      "selection_count": "{{count}} selected clips",
+      "ai_requires_setup": "Configure AI in Settings to unlock the AI workflows.",
+      "ai_badge": "AI",
+      "processing": "PROCESSING...",
+      "ai_empty_result": "AI returned no content for this selection.",
+      "note_plain_title": "PLAIN NOTE",
+      "note_plain_description": "Keep clip boundaries and original formatting in a new note.",
+      "note_summary_title": "AI SUMMARY NOTE",
+      "note_summary_description": "Turn the selected clips into a concise AI summary note.",
+      "note_structure_title": "AI STRUCTURED NOTE",
+      "note_structure_description": "Create a cleaner note with sections and headings from the selection.",
+      "note_report_title": "AI REPORT NOTE",
+      "note_report_description": "Generate a polished report-style note from the selected clips.",
+      "compose_plain_title": "CLIP BLOCKS",
+      "compose_plain_description": "Create one Compose block per selected clip.",
+      "compose_summary_title": "AI SUMMARY DOC",
+      "compose_summary_description": "Generate a summarized Compose document from the selection.",
+      "compose_structure_title": "AI OUTLINE DOC",
+      "compose_structure_description": "Turn the selected clips into a structured Compose outline.",
+      "compose_report_title": "AI REPORT DOC",
+      "compose_report_description": "Generate a report-style Compose document from the selected clips."
+    }
   },
   "panels": {
     "buffer": "BUFFER_MATRIX",
@@ -43,6 +70,7 @@
     "export": "EXPORT",
     "cancel": "CANCEL",
     "save": "SAVE",
+    "save_to_file": "SAVE TO FILE",
     "new": "NEW",
     "find": "Find...",
     "replace": "Replace...",
@@ -73,7 +101,21 @@
     "create_note": "CREATE NOTE",
     "import_csv": "IMPORT CSV",
     "format": "FORMAT",
-    "run_workflows": "RUN WORKFLOWS"
+    "run_workflows": "RUN WORKFLOWS",
+    "add_to_canvas": "ADD TO CANVAS ({{count}})",
+    "add_to_note": "ADD TO NOTE ({{count}})",
+    "ai_process": "AI PROCESS",
+    "apply": "APPLY",
+    "create_collection": "CREATE COLLECTION",
+    "hide": "HIDE",
+    "related": "RELATED",
+    "reset": "RESET",
+    "show": "SHOW",
+    "tags": "TAGS",
+    "ok": "OK",
+    "open": "OPEN",
+    "ocr": "OCR",
+    "delete_all": "DELETE ALL"
   },
   "clip_types": {
     "text": "TEXT",
@@ -109,7 +151,8 @@
       "sync": "SYNC",
       "excluded_apps": "EXCL.APPS",
       "language": "LANGUAGE",
-      "extension": "EXTENSION"
+      "extension": "EXTENSION",
+      "collections": "COLLECTIONS"
     },
     "appearance": {
       "theme": "THEME",
@@ -121,10 +164,38 @@
       "api_key": "API KEY",
       "model": "MODEL",
       "base_url": "BASE URL",
+      "status": "STATUS",
+      "local_provider": "LOCAL",
+      "cloud_provider": "CLOUD",
+      "status_ready": "READY",
+      "status_needs_setup": "SETUP REQUIRED",
+      "summary_ready": "Cloud AI is configured. Smart search, clip processing, transforms, and Compose AI are available.",
+      "summary_local": "Local AI is selected. Clip processing, transforms, semantic search, and Compose AI can run without a cloud key.",
+      "summary_needs_key": "Add an API key to enable clip processing, smart search, AI transforms, and Compose AI.",
+      "summary_no_embeddings": "This provider can process clips and transforms, but semantic search and embeddings are unavailable.",
+      "capabilities": "CAPABILITIES",
+      "capability_labels": {
+        "clip_processing": "CLIP PROCESSING",
+        "ai_transforms": "AI TRANSFORMS",
+        "smart_search": "SMART SEARCH",
+        "semantic_search": "SEMANTIC SEARCH",
+        "embeddings": "EMBEDDINGS",
+        "ocr": "OCR",
+        "compose": "COMPOSE AI"
+      },
+      "capability_ready": "READY",
+      "capability_requires_setup": "NEEDS SETUP",
+      "capability_provider_limit": "PROVIDER LIMIT",
+      "capability_available": "AVAILABLE",
       "auto_categorize": "AUTO CATEGORIZE",
       "auto_summary": "AUTO SUMMARY",
       "validate": "VALIDATE KEY",
+      "embed_clips": "EMBED CLIPS",
+      "embeddings_running": "EMBEDDING...",
+      "embeddings_done": "EMBEDDINGS READY",
+      "embeddings_failed": "EMBEDDING FAILED",
       "save": "SAVE CONFIG",
+      "config_saved": "CONFIG SAVED",
       "valid": "VALID",
       "invalid": "INVALID"
     },
@@ -136,12 +207,21 @@
       "pin_set": "PIN IS SET",
       "no_pin": "NO PIN SET",
       "clear_on_lock": "CLEAR ON LOCK",
-      "auto_expire": "AUTO EXPIRE (HOURS)"
+      "clear_clipboard": "CLEAR CLIPBOARD",
+      "clear_history": "CLEAR HISTORY",
+      "auto_expire": "AUTO EXPIRE (HOURS)",
+      "expire_enabled": "Enable Auto-Expire",
+      "expire_hours": "Max Age (hours)",
+      "expire_now": "Expire Now",
+      "expire_sensitive": "Auto-Expire Sensitive Clips",
+      "expire_sensitive_desc": "Automatically delete clips flagged as sensitive (passwords, tokens, keys) after a set period."
     },
     "hotkeys": {
       "global_hotkey": "GLOBAL HOTKEY",
       "modifiers": "MODIFIERS",
       "key": "KEY",
+      "modifiers_placeholder": "Ctrl+Shift",
+      "key_placeholder": "V",
       "apply": "APPLY"
     },
     "storage": {
@@ -162,7 +242,12 @@
       "app_name": "APPLICATION NAME",
       "add": "ADD APP",
       "remove": "REMOVE",
-      "no_apps": "NO EXCLUDED APPS"
+      "no_apps": "NO EXCLUDED APPS",
+      "apps_title": "EXCLUDED APPS",
+      "urls_title": "BLACKLISTED URLS",
+      "urls_desc": "Clips from these URLs/domains will not be saved.",
+      "url_placeholder": "e.g. facebook.com",
+      "no_urls": "No blacklisted URLs"
     },
     "extension": {
       "connection": "CONNECTION",
@@ -175,7 +260,20 @@
       "domain_placeholder": "domain (e.g. github.com)",
       "tag_placeholder": "tag",
       "add_rule": "ADD RULE",
-      "no_rules": "NO AUTO-TAG RULES"
+      "no_rules": "NO AUTO-TAG RULES",
+      "token_title": "🔑 AUTH TOKEN",
+      "token_desc": "Copy this token and paste it in the browser extension to authorize the connection.",
+      "regenerate": "REGENERATE"
+    },
+    "collections": {
+      "title": "SMART COLLECTIONS",
+      "desc": "Create rule-based collections that auto-match clips.",
+      "new": "NEW COLLECTION",
+      "name_placeholder": "Collection Name",
+      "match_mode": "Match Mode",
+      "add_rule": "ADD RULE",
+      "create": "CREATE",
+      "existing": "EXISTING COLLECTIONS"
     }
   },
   "tools": {
@@ -218,7 +316,13 @@
     "ph_regex_test": "/pattern/ text to search",
     "ph_timestamp": "Unix timestamp (or leave empty)",
     "ph_color": "#ff5733 or rgb(255, 87, 51)",
-    "ph_default": "Enter input..."
+    "ph_default": "Enter input...",
+    "strength_levels": {
+      "weak": "WEAK",
+      "fair": "FAIR",
+      "strong": "STRONG",
+      "very_strong": "VERY STRONG"
+    }
   },
   "empty_state": {
     "no_clips": "NO CLIPS YET",
@@ -237,12 +341,54 @@
     "restore": "RESTORE",
     "auto_saved": "AUTO",
     "manual_save": "SAVE VERSION",
+    "manual_version": "MANUAL",
     "search_placeholder": "SEARCH NOTES...",
     "words": "WORDS",
     "confirm_delete": "DELETE THIS NOTE?",
+    "restore_version_confirm": "Restore this saved version? Current content will be replaced.",
     "version_restored": "VERSION RESTORED",
     "select_note": "SELECT A NOTE",
-    "select_hint": "← Select a note from the list"
+    "select_hint": "← Select a note from the list",
+    "back_to_notes": "BACK TO NOTES",
+    "copy_as_markdown": "COPY AS MARKDOWN",
+    "copy_as_text": "COPY AS TEXT",
+    "create_first": "CREATE YOUR FIRST NOTE",
+    "editor_error": "EDITOR ERROR",
+    "empty_note": "Empty note",
+    "file_name": "note",
+    "from_clips_title": "Note from {{count}} clips",
+    "image_clip_placeholder": "Image clip: {{id}}",
+    "insert_selected": "INSERT {{count}}",
+    "no_matches": "NO MATCHES",
+    "no_versions_yet": "NO SAVED VERSIONS YET",
+    "clean_text": "CLEAN TEXT",
+    "uppercase": "UPPERCASE",
+    "lowercase": "LOWERCASE",
+    "format_text": "FORMAT",
+    "spell_check": "SPELL",
+    "fix_all": "FIX ALL",
+    "selection_scope": "SELECTION",
+    "note_scope": "NOTE",
+    "spell_no_errors": "NO SPELLING ISSUES",
+    "save_html": "SAVE .HTML",
+    "save_md": "SAVE .MD",
+    "saved": "✓ SAVED",
+    "saving": "● SAVING...",
+    "share": "Share",
+    "share_email": "EMAIL",
+    "try_different_search": "TRY DIFFERENT SEARCH",
+    "unknown_error": "Unknown error",
+    "word_count": "{{count}} words",
+    "word_count_compact": "{{count}}w",
+    "ai": {
+      "uses_selection": "AI will transform the current selection.",
+      "uses_document": "AI will transform the whole note.",
+      "needs_setup": "Configure AI in Settings to enable note transformations.",
+      "empty": "There is no text to transform yet."
+    },
+    "from_clips_summary_title": "AI summary from {{count}} clips",
+    "from_clips_structure_title": "Structured note from {{count}} clips",
+    "from_clips_report_title": "Report from {{count}} clips"
   },
   "compose": {
     "title": "COMPOSE",
@@ -296,7 +442,96 @@
     "document_selector": "DOCUMENTS",
     "edit_title": "EDIT TITLE",
     "type_here": "TYPE HERE...",
-    "connection_type": "TYPE"
+    "connection_type": "TYPE",
+    "ai_actions": {
+      "summarize": "SUMMARIZE",
+      "expand": "EXPAND",
+      "translate": "TRANSLATE",
+      "fix_grammar": "FIX GRAMMAR",
+      "structure": "STRUCTURE",
+      "summary": "SUMMARY",
+      "to_table": "TABLE",
+      "readme": "README",
+      "report": "REPORT",
+      "explain": "EXPLAIN",
+      "translate_en": "TO ENGLISH",
+      "translate_ru": "TO RUSSIAN",
+      "tone_formal": "FORMAL TONE",
+      "tone_casual": "CASUAL TONE",
+      "tone_technical": "TECHNICAL TONE"
+    },
+    "auto_save_name": "Auto-save {{time}}",
+    "block_count": "{{count}} blocks",
+    "connection_types": {
+      "flow": "Flow",
+      "related": "Related",
+      "contains": "Contains",
+      "contradicts": "Contradicts"
+    },
+    "convert_to_csv_text": "→ CSV TEXT",
+    "convert_to_table": "→ TABLE",
+    "current_state": "Current State",
+    "extract_links_summary": "EXTRACT LINKS ({{count}})",
+    "flatten_markdown": "FLATTEN (STRIP MD)",
+    "footnotes": "FOOTNOTES",
+    "from_clips_title": "Compose from {{count}} clips",
+    "manual_save_name": "Manual save {{time}}",
+    "minutes_short": "m",
+    "no_snapshots": "NO SNAPSHOTS YET",
+    "preview": "PREVIEW",
+    "read_time": "READ TIME:",
+    "reading_time_summary": "READING TIME: ~{{count}}m",
+    "restore": "RESTORE",
+    "save_now": "SAVE NOW",
+    "settings_font": "FONT",
+    "settings_theme": "THEME",
+    "settings_width": "WIDTH",
+    "status": {
+      "linked": "Linked",
+      "modified": "Modified",
+      "saved": "Saved"
+    },
+    "templates": {
+      "blank": "BLANK",
+      "readme": "README",
+      "report": "REPORT",
+      "meeting": "MEETING NOTES",
+      "blog": "BLOG POST",
+      "changelog": "CHANGELOG"
+    },
+    "text_encode_tools": "TEXT / ENCODE",
+    "text_tools": {
+      "uppercase": "UPPERCASE",
+      "lowercase": "lowercase",
+      "title_case": "Title Case",
+      "trim": "Trim",
+      "sort_lines": "Sort Lines",
+      "dedup_lines": "Dedup Lines",
+      "base64_encode": "Base64 Enc",
+      "base64_decode": "Base64 Dec",
+      "url_encode": "URL Encode",
+      "url_decode": "URL Decode"
+    },
+    "themes": {
+      "default": "APP",
+      "default_full": "App Theme",
+      "light": "LGT",
+      "light_full": "Light",
+      "dark": "DRK",
+      "dark_full": "Dark",
+      "sepia": "SEP",
+      "sepia_full": "Sepia"
+    },
+    "unsaved_changes_warning": "Unsaved changes will be lost if you restore a previous version.",
+    "word_count_summary": "WORD COUNT: {{count}}w",
+    "words": "WORDS:",
+    "zen_mode_indicator": "ZEN · Ctrl+Shift+Z to exit",
+    "ai_suggestions_title": "AI CONNECTION SUGGESTIONS",
+    "ai_suggestions_empty": "No new connections were suggested.",
+    "ai_apply_all": "APPLY ALL",
+    "from_clips_summary_title": "AI summary from {{count}} clips",
+    "from_clips_structure_title": "Structured compose from {{count}} clips",
+    "from_clips_report_title": "Report from {{count}} clips"
   },
   "tools_ui": {
     "title": "TOOLS",
@@ -396,11 +631,13 @@
     "visual_settings": "Visual Settings",
     "print_preview": "Print Preview A4",
     "save": "Save",
+    "save_to_file": "Save current editor content to file",
     "favorite": "Favorite",
     "pin": "Pin",
     "delete": "Delete",
     "expand": "Expand",
     "connect_blocks": "Connect blocks",
+    "toggle_wrap": "Toggle wrap",
     "version_history": "Version History",
     "generate_toc": "Generate Auto-TOC",
     "auto_layout": "Auto-layout",
@@ -439,7 +676,11 @@
     "move_row_down": "Move Row Down",
     "move_column_left": "Move Column Left",
     "move_column_right": "Move Column Right",
-    "text_transform_tools": "Text transform tools"
+    "text_transform_tools": "Text transform tools",
+    "back": "Back",
+    "help": "Help",
+    "new_note": "New note",
+    "search": "Search"
   },
   "labels": {
     "history": "HISTORY",
@@ -466,7 +707,27 @@
     "pinned_clips": "PINNED CLIPS",
     "ext": "EXT",
     "related": "RELATED",
-    "no_related": "NO RELATED CLIPS"
+    "no_related": "NO RELATED CLIPS",
+    "app": "APP:",
+    "category": "CATEGORY:",
+    "desc": "DESC:",
+    "lang": "LANG:",
+    "summary": "SUMMARY:",
+    "time": "TIME:",
+    "url": "URL:"
+  },
+  "detail": {
+    "ai_ready": "AI actions are ready for this clip.",
+    "ai_needs_setup": "Configure AI in Settings to enable processing, smart search, and AI transforms.",
+    "ai_transforms": "AI TRANSFORMS",
+    "save_clip_title": "SAVE CLIP TO FILE",
+    "save_clip_text_description": "Save the current text clip as a UTF-8 text file.",
+    "save_clip_code_description": "Save the current code clip with a suggested file extension.",
+    "save_clip_name": "FILE NAME",
+    "save_clip_format": "FORMAT",
+    "save_clip_detected_language": "DETECTED LANGUAGE",
+    "save_clip_preview": "FINAL NAME",
+    "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content."
   },
   "welcome": {
     "skip": "Skip intro",
@@ -498,7 +759,8 @@
       "recent": "RECENT",
       "pinned": "PINNED",
       "smart": "SMART",
-      "snippets": "SNIPPETS"
+      "snippets": "SNIPPETS",
+      "vault": "VAULT"
     },
     "search": "Search...",
     "search_tools": "Filter tools...",
@@ -533,8 +795,14 @@
     "transform": {
       "title": "TRANSFORM",
       "apply": "APPLY",
-      "applying": "APPLYING..."
+      "applying": "APPLYING...",
+      "ai_mode": "AI BEFORE PASTE",
+      "all_mode": "ALL TRANSFORMS",
+      "ai_group": "AI TRANSFORMS",
+      "standard_group": "STANDARD TRANSFORMS",
+      "no_ai_transforms": "No AI transforms available for this clip yet"
     },
+    "ai_setup_required": "Configure AI in Settings to use AI transforms before paste.",
     "tool_input": "Input...",
     "tool_run": "RUN",
     "ocr_processing": "Processing OCR...",
@@ -561,6 +829,7 @@
       "unpin": "UNPIN",
       "favorite": "FAVORITE",
       "unfavorite": "UNFAVORITE",
+      "ai_transform": "AI TRANSFORM",
       "transform": "TRANSFORM",
       "ocr": "OCR",
       "open_main": "OPEN IN APP",
@@ -807,6 +1076,213 @@
     "to_collection": "TO COLLECTION",
     "select_all": "SELECT ALL",
     "clear": "CLEAR",
-    "ai_search": "AI SEARCH"
+    "ai_search": "AI SEARCH",
+    "mode_fts": "Full-text search",
+    "mode_fts_short": "FTS",
+    "mode_semantic": "Semantic search",
+    "mode_semantic_short": "SEM",
+    "semantic_unavailable": "This provider does not support embeddings, so semantic search is unavailable.",
+    "ai_setup_required": "Configure AI in Settings before using semantic or smart AI search."
+  },
+  "calendar": {
+    "title": "CALENDAR",
+    "today": "TODAY",
+    "select_date": "SELECT A DATE",
+    "no_clips": "NO CLIPS FOR THIS DATE",
+    "clips_count": "{{count}} clips",
+    "week_activity": "7-DAY ACTIVITY"
+  },
+  "collections": {
+    "new": "NEW COLLECTION",
+    "name_placeholder": "Collection name...",
+    "create_hint": "Create your first collection to organize clips.",
+    "no_collections": "NO COLLECTIONS YET",
+    "add_hint": "Select clips and add them to a collection.",
+    "no_clips": "NO CLIPS IN THIS COLLECTION",
+    "remove_clip": "REMOVE CLIP",
+    "confirm_delete": "DELETE THIS COLLECTION?"
+  },
+  "common": {
+    "on": "ON",
+    "off": "OFF"
+  },
+  "tray": {
+    "title": "TRAY HUB",
+    "subtitle": "RIGHT-CLICK CONTROL CENTER",
+    "open_app": "OPEN APP",
+    "quick_paste": "QUICK PASTE",
+    "spotlight": "SPOTLIGHT",
+    "settings": "SETTINGS",
+    "recent_clips": "RECENT CLIPS",
+    "recent_hint": "CLICK TO COPY",
+    "no_recent": "NO RECENT CLIPS",
+    "monitoring": "MONITORING",
+    "monitoring_on": "Clipboard monitoring is active.",
+    "monitoring_off": "Clipboard monitoring is paused.",
+    "clear_history": "CLEAR HISTORY",
+    "quit": "QUIT",
+    "copy_failed": "Could not copy this clip from the tray.",
+    "clear_failed": "Could not clear clip history.",
+    "monitoring_toggle_failed": "Could not change monitoring state."
+  },
+  "dialogs": {
+    "add_to_collection": "Add {{count}} clips to collection. Enter collection name:",
+    "collection_name": "Collection name:",
+    "delete_clips_older_than": "Delete clips older than (days):",
+    "image_url": "Image URL:",
+    "link_url": "URL",
+    "open_in_browser": "Open in browser?\n\n{{url}}",
+    "youtube_url": "YouTube URL:",
+    "confirm_delete_clip": "Delete this clip?",
+    "confirm_delete_all": "Delete ALL clips? This cannot be undone.",
+    "confirm_delete_selected": "Delete {{count}} selected clips?"
+  },
+  "editor": {
+    "cyrillic_badge": "CYR",
+    "default_font": "Default",
+    "emoji_categories": {
+      "smileys": "😀 Smileys",
+      "hands": "👋 Hands",
+      "objects": "🎉 Objects",
+      "symbols": "🏳️ Symbols"
+    },
+    "font": "Font",
+    "font_categories": {
+      "sans": "Sans-Serif",
+      "serif": "Serif",
+      "mono": "Monospace",
+      "calligraphy": "✦ Calligraphy",
+      "handwriting": "✎ Handwriting",
+      "elegant": "♛ Elegant",
+      "decorative": "★ Decorative",
+      "terminal": "⌨ Terminal"
+    },
+    "line_spacing": {
+      "tight": "Tight",
+      "normal": "Normal",
+      "loose": "Loose"
+    },
+    "remove_highlight": "Remove highlight",
+    "reset_color": "Reset color",
+    "reset_size": "Reset size",
+    "size": "Size",
+    "slash": {
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bullet_list": "Bullet List",
+      "ordered_list": "Numbered List",
+      "task_list": "Task List",
+      "blockquote": "Blockquote",
+      "code_block": "Code Block",
+      "horizontal_rule": "Horizontal Rule",
+      "table": "Table (3x3)",
+      "image": "Image (URL)",
+      "youtube": "YouTube Video",
+      "mermaid": "Mermaid Diagram",
+      "math": "Math (KaTeX)"
+    },
+    "slash_groups": {
+      "text": "Text",
+      "lists": "Lists",
+      "blocks": "Blocks",
+      "media": "Media",
+      "advanced": "Advanced"
+    },
+    "start_typing": "Start typing...",
+    "start_writing": "Start writing... (type / for commands)"
+  },
+  "image_editor": {
+    "tools": {
+      "draw": "Draw",
+      "eraser": "Eraser",
+      "text": "Text",
+      "crop": "Crop",
+      "blur": "Blur",
+      "arrow": "Arrow"
+    }
+  },
+  "messages": {
+    "cleaned_up_clips": "Cleaned up {{count}} clips",
+    "found_duplicates": "Found {{count}} duplicates",
+    "imported_clips": "Imported {{count}} clips",
+    "workflows_applied": "Applied {{count}} workflow(s)",
+    "could_not_open_url": "Could not open:\n\n{{url}}",
+    "ai_action_failed": "AI action failed. Check provider settings and try again.",
+    "ocr_copied": "Extracted {{chars}} characters and copied to clipboard.",
+    "all_clips_deleted": "All clips have been deleted.",
+    "spell_check_failed": "Spell check failed. Make sure local dictionaries are available and try again.",
+    "spell_fix_failed": "Could not fix spelling in this note.",
+    "save_clip_saved": "Saved {{fileName}}.",
+    "save_clip_download_started": "Save started for {{fileName}}.",
+    "save_clip_failed": "Could not save this clip to a file."
+  },
+  "tool_categories": {
+    "generate": "Generate",
+    "convert": "Convert",
+    "dev": "Developer",
+    "text": "Text"
+  },
+  "topbar": {
+    "date_range": "DATE RANGE",
+    "from": "FROM",
+    "to": "TO",
+    "pick_start": "PICK START",
+    "pick_end": "PICK END",
+    "clear_dates": "CLEAR DATES",
+    "this_week": "THIS WEEK",
+    "reset_all": "RESET ALL",
+    "sort": {
+      "newest": "NEWEST FIRST",
+      "oldest": "OLDEST FIRST",
+      "app": "BY APP",
+      "type": "BY TYPE"
+    },
+    "filter": {
+      "pinned": "[⫽] PINNED",
+      "favorites": "[★] FAVORITES"
+    }
+  },
+  "stack": {
+    "title": "Paste Stack",
+    "start": "Start Stack",
+    "select": "Select clips for the stack",
+    "active": "{{current}}/{{total}}",
+    "done": "Stack complete",
+    "cancel": "Cancel stack"
+  },
+  "vault": {
+    "search": "🔍 Search vault...",
+    "add": "Add",
+    "import": "Import",
+    "empty": "No credentials yet",
+    "field_title": "Title",
+    "field_username": "Username / Email",
+    "field_password": "Password",
+    "field_url": "URL",
+    "field_notes": "Notes",
+    "generate": "Generate password",
+    "cat_login": "Login",
+    "cat_card": "Card",
+    "cat_note": "Secure Note",
+    "cat_identity": "Identity",
+    "copy_user": "User",
+    "copy_pw": "Pass",
+    "username_copied": "Username copied",
+    "password_copied": "Password copied",
+    "imported": "Imported",
+    "suggest_for": "Suggested for",
+    "auto_type": "Auto-fill",
+    "auto_typed": "⚡ Credentials filled"
+  },
+  "form_memory": {
+    "form_memory": "Form Memory",
+    "form_memory_desc": "Automatically captures form submissions for quick refill",
+    "sessions": "Saved sessions",
+    "clear_domain": "Clear domain",
+    "no_sessions": "No saved form sessions",
+    "field_count": "{{count}} fields",
+    "form_saved": "Form saved",
+    "filled": "Filled {{count}} fields"
   }
 }

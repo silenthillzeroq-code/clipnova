@@ -23,6 +23,10 @@ export interface Clip {
   page_language: string | null;
   via_extension: boolean;
   tags: string[];
+  source_file_name: string | null;
+  source_file_path: string | null;
+  source_file_kind: string | null;  // 'local' | 'wsl' | 'network' | 'unsaved'
+  source_file_meta: string | null;  // JSON: {confidence, method}
   image_width?: number;
   image_height?: number;
 }
@@ -142,6 +146,8 @@ export interface TransformInfo {
   id: string;
   name: string;
   description: string;
+  icon?: string;
+  requires_ai?: boolean;
 }
 
 export interface HotkeyConfig {
@@ -158,11 +164,15 @@ export interface SyncConfig {
 
 export interface ClearOnLockConfig {
   enabled: boolean;
-  clear_private: boolean;
+  clear_clipboard: boolean;
+  clear_history: boolean;
 }
 
 export interface ExcludedAppsConfig {
-  apps: string[];
+  excluded_apps: string[];
+  excluded_titles: string[];
+  excluded_urls: string[];
+  auto_clear_seconds: number;
 }
 
 export interface LinkPreview {
@@ -190,14 +200,8 @@ export interface TextExpander {
   description: string;
 }
 
-export interface CollectionInfo {
-  id: string;
-  name: string;
-  icon: string | null;
-  clip_count: number;
-  created_at: string;
-}
-
 export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections';
 
 export type ViewMode = 'matrix' | 'list' | 'calendar';
+
+export type SelectionWorkflowMode = 'plain' | 'summary' | 'structure' | 'report';

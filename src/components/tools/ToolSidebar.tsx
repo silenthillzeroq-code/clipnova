@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   IconFingerprint, IconKey, IconTextInput, IconCalc, IconPalette, IconSwap,
   IconCalendar, IconClock, IconHash, IconAlignLeft, IconType, IconGlobe2,
-  IconTranslate, IconBraces, IconSearch, IconRegex, IconZap, IconArrowUpDown, IconTools, IconNotes,
+  IconTranslate, IconBraces, IconSearch, IconRegex, IconZap, IconArrowUpDown,
 } from '../common/BrutalIcons';
 import './ToolSidebar.css';
 
@@ -48,11 +48,11 @@ const TOOLS: ToolDef[] = [
 ];
 
 const CATEGORIES = [
-  { key: 'all',      label: 'ALL',      icon: IconTools },
-  { key: 'generate', label: '⚡',       icon: IconZap },
-  { key: 'convert',  label: '🔄',       icon: IconArrowUpDown },
-  { key: 'dev',      label: '🔧',       icon: IconBraces },
-  { key: 'text',     label: '📝',       icon: IconNotes },
+  { key: 'all', label: 'ALL' },
+  { key: 'generate', label: '⚡' },
+  { key: 'convert', label: '🔄' },
+  { key: 'dev', label: '🔧' },
+  { key: 'text', label: '📝' },
 ] as const;
 
 interface ToolSidebarProps {
@@ -64,6 +64,23 @@ export function ToolSidebar({ activeTool, onSelectTool }: ToolSidebarProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('all');
+
+  const getCategoryTitle = (key: string) => {
+    switch (key) {
+      case 'all':
+        return t('quickpaste.filter.all', 'ALL');
+      case 'generate':
+        return t('tool_categories.generate', 'Generate');
+      case 'convert':
+        return t('tool_categories.convert', 'Convert');
+      case 'dev':
+        return t('tool_categories.dev', 'Developer');
+      case 'text':
+        return t('tool_categories.text', 'Text');
+      default:
+        return key;
+    }
+  };
 
   const filtered = useMemo(() => {
     return TOOLS.filter((tool) => {
@@ -98,9 +115,9 @@ export function ToolSidebar({ activeTool, onSelectTool }: ToolSidebarProps) {
             key={cat.key}
             className={`cn-tool-sidebar__cat${category === cat.key ? ' cn-tool-sidebar__cat--active' : ''}`}
             onClick={() => setCategory(cat.key)}
-            title={cat.label}
+            title={getCategoryTitle(cat.key)}
           >
-            {cat.label}
+            {cat.key === 'all' ? t('quickpaste.filter.all', 'ALL') : cat.label}
           </button>
         ))}
       </div>

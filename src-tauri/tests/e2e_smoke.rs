@@ -76,6 +76,10 @@ fn test_clip(id: &str, content: &str) -> Clip {
         page_language: None,
         via_extension: false,
         tags: vec![],
+        source_file_name: None,
+        source_file_path: None,
+        source_file_kind: None,
+        source_file_meta: None,
     }
 }
 

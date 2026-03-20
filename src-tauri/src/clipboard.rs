@@ -1,14 +1,37 @@
 use crate::database::{Clip, Database};
 use crate::ai;
+use crate::source_file;
 use arboard::Clipboard;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+static MONITORING_ENABLED: AtomicBool = AtomicBool::new(true);
+static IS_AUTO_TYPING: AtomicBool = AtomicBool::new(false);
+
+pub fn is_monitoring_enabled() -> bool {
+    MONITORING_ENABLED.load(Ordering::SeqCst)
+}
+
+pub fn toggle_monitoring() -> bool {
+    let previous = MONITORING_ENABLED.fetch_xor(true, Ordering::SeqCst);
+    !previous
+}
+
+/// Set auto-typing flag (prevents clipboard self-capture during vault auto-type)
+pub fn set_auto_typing(val: bool) {
+    IS_AUTO_TYPING.store(val, Ordering::SeqCst);
+}
+
+pub fn is_auto_typing() -> bool {
+    IS_AUTO_TYPING.load(Ordering::SeqCst)
+}
+
 /// Get the title of the currently focused window (Windows only)
 #[cfg(target_os = "windows")]
-fn get_foreground_window_title() -> Option<String> {
+pub fn get_foreground_window_title() -> Option<String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 
     unsafe {
@@ -34,8 +57,20 @@ fn get_foreground_window_title() -> Option<String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn get_foreground_window_title() -> Option<String> {
+pub fn get_foreground_window_title() -> Option<String> {
     None
+}
+
+/// Get the foreground window HWND for focus pinning (Windows only)
+#[cfg(target_os = "windows")]
+pub fn get_foreground_hwnd() -> isize {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    unsafe { GetForegroundWindow() as isize }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn get_foreground_hwnd() -> isize {
+    0
 }
 
 /// Get the foreground window process name (Windows only)
@@ -135,6 +170,8 @@ fn extract_browser_info(window_title: &str, process_name: &str) -> (Option<Strin
 pub struct ExcludedAppsConfig {
     pub excluded_apps: Vec<String>,
     pub excluded_titles: Vec<String>,
+    #[serde(default)]
+    pub excluded_urls: Vec<String>,
     pub auto_clear_seconds: u64,
 }
 
@@ -149,8 +186,25 @@ impl Default for ExcludedAppsConfig {
                 "password".into(), "пароль".into(), "пароли".into(), "master password".into(),
                 "unlock vault".into(), "credentials".into(), "sign in".into(), "log in".into(),
             ],
+            excluded_urls: vec![],
             auto_clear_seconds: 30,
         }
+    }
+}
+
+/// Check if a source URL matches any blacklisted URL patterns
+pub fn is_blacklisted_url(source_url: Option<&str>, config: &ExcludedAppsConfig) -> bool {
+    if config.excluded_urls.is_empty() {
+        return false;
+    }
+    if let Some(url) = source_url {
+        let url_lower = url.to_lowercase();
+        config.excluded_urls.iter().any(|pattern| {
+            let p = pattern.to_lowercase();
+            url_lower.contains(&p)
+        })
+    } else {
+        false
     }
 }
 
@@ -402,6 +456,9 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
         let ai_enabled = (ai_config.auto_categorize || ai_config.auto_summary)
             && (!ai_config.api_key.is_empty() || ai_config.provider == ai::AiProvider::Ollama);
 
+        // Load source file detection rules
+        let source_rules = source_file::load_rules(&app_data_dir);
+
         // Pre-create a tokio runtime for async AI calls
         let rt = if ai_enabled {
             match tokio::runtime::Runtime::new() {
@@ -417,6 +474,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
 
         loop {
             std::thread::sleep(Duration::from_millis(800));
+
+            if !is_monitoring_enabled() || is_auto_typing() {
+                continue;
+            }
 
             // === IMAGE CHECK ===
             // Only get process info AFTER we detect a change (saves CPU on every idle poll)
@@ -470,6 +531,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 page_language: None,
                                 via_extension: false,
                                 tags: vec!["image".to_string()],
+                                source_file_name: None,
+                                source_file_path: None,
+                                source_file_kind: None,
+                                source_file_meta: None,
                             };
 
                             if let Err(e) = db.insert_clip(&clip) {
@@ -540,11 +605,28 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 let (source_url, source_title) = extract_browser_info(&window_title, &process_name);
                 let source_app = if process_name.is_empty() { None } else { Some(process_name.clone()) };
 
+                // ── Blacklist URL check ──
+                if is_blacklisted_url(source_url.as_deref(), &excluded_config) {
+                    continue;
+                }
+
                 // Run AI categorization — real API if configured, otherwise offline
                 let ai_meta = if let Some(ref rt) = rt {
                     rt.block_on(ai::process_clip_with_ai(trimmed, &content_type, &ai_config))
                 } else {
                     ai::categorize_offline(trimmed, &content_type)
+                };
+
+                // ── Source File Detection (sync, < 1ms) ──
+                let sf = source_file::detect_source_file(&window_title, &process_name, &source_rules);
+                let (sf_name, sf_path, sf_kind, sf_meta) = match sf {
+                    Some(info) => (
+                        info.file_name,
+                        info.file_path,
+                        Some(serde_json::to_string(&info.kind).unwrap_or_default().trim_matches('"').to_string()),
+                        Some(serde_json::to_string(&info.meta).unwrap_or_default()),
+                    ),
+                    None => (None, None, None, None),
                 };
 
                 let clip = Clip {
@@ -572,6 +654,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     page_language: None,
                     via_extension: false,
                     tags: ai_meta.suggested_tags,
+                    source_file_name: sf_name,
+                    source_file_path: sf_path,
+                    source_file_kind: sf_kind,
+                    source_file_meta: sf_meta,
                 };
 
                 // Insert into DB

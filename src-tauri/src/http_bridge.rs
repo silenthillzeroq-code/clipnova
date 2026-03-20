@@ -349,6 +349,10 @@ fn handle_request(
                                 page_language: None,
                                 via_extension: true,
                                 tags: vec![],
+                                source_file_name: None,
+                                source_file_path: None,
+                                source_file_kind: None,
+                                source_file_meta: None,
                             };
 
                             match db.insert_clip(&new_clip) {

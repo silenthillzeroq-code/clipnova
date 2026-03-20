@@ -188,6 +188,23 @@
     text-transform: lowercase;
   }
 
+  /* ── Source File Chip ──────────────────────── */
+
+  .cn-clip-visual__file-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--accent-2, var(--text-muted));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+    padding: 0 3px;
+    border-left: 1.5px solid color-mix(in srgb, var(--accent-2, var(--border)) 50%, transparent);
+  }
+
   /* ── Status Dot ─────────────────────────────── */
 
   .cn-clip-visual__status {
@@ -408,6 +425,115 @@
   .cn-clip-wrapper--active .cn-card__link-desc {
     color: var(--accent-1-text);
     opacity: 0.75;
+  }
+
+  /* ── Syntax Highlighting Tokens ────────────── */
+
+  .cn-clip-content__syntax {
+    font-family: var(--font-data);
+    font-size: var(--fs-ui);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
+    -webkit-box-orient: vertical;
+  }
+
+  .syn-keyword {
+    color: #c678dd;
+    font-weight: 700;
+  }
+
+  .syn-string {
+    color: #98c379;
+  }
+
+  .syn-number {
+    color: #d19a66;
+  }
+
+  .syn-comment {
+    color: #5c6370;
+    font-style: italic;
+  }
+
+  .syn-operator {
+    color: #56b6c2;
+  }
+
+  .syn-bracket {
+    color: #e6c07b;
+  }
+
+  .syn-tag {
+    color: #e06c75;
+  }
+
+  .syn-func {
+    color: #61afef;
+  }
+
+  .syn-property {
+    color: #e5c07b;
+  }
+
+  .syn-attr {
+    color: #d19a66;
+  }
+
+  /* Light themes: adjust token contrast */
+  [data-theme="light-default"] .syn-keyword,
+  [data-theme="paper"] .syn-keyword,
+  [data-theme="e-ink"] .syn-keyword,
+  [data-theme="catppuccin-latte"] .syn-keyword {
+    color: #7c3aed;
+  }
+
+  [data-theme="light-default"] .syn-string,
+  [data-theme="paper"] .syn-string,
+  [data-theme="e-ink"] .syn-string,
+  [data-theme="catppuccin-latte"] .syn-string {
+    color: #16a34a;
+  }
+
+  [data-theme="light-default"] .syn-comment,
+  [data-theme="paper"] .syn-comment,
+  [data-theme="e-ink"] .syn-comment,
+  [data-theme="catppuccin-latte"] .syn-comment {
+    color: #9ca3af;
+  }
+
+  [data-theme="light-default"] .syn-func,
+  [data-theme="paper"] .syn-func,
+  [data-theme="e-ink"] .syn-func,
+  [data-theme="catppuccin-latte"] .syn-func {
+    color: #2563eb;
+  }
+
+  /* ── OCR Button Busy State ─────────────────── */
+
+  .cn-clip-actions__btn--busy {
+    opacity: 0.5;
+    cursor: wait;
+    animation: ocrPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes ocrPulse {
+
+    0%,
+    100% {
+      opacity: 0.5;
+    }
+
+    50% {
+      opacity: 1;
+    }
   }
 
 }

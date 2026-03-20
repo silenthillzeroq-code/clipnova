@@ -9,6 +9,7 @@ import {
 import { IconCheck } from '../common/BrutalIcons';
 import type { Clip } from '../../lib/types';
 import { useCollectionStore } from '../../store/collectionStore';
+import { useAppDialogs } from '../common/AppDialogs';
 import './CollectionsView.css';
 
 /* ── Icon Picker Palette ── */
@@ -35,6 +36,7 @@ function ClipThumb({ clipId }: { clipId: string }) {
 
 export function CollectionsView() {
   const { t } = useTranslation();
+  const { showConfirm } = useAppDialogs();
 
   const collections = useCollectionStore((s) => s.collections);
   const activeCollection = useCollectionStore((s) => s.activeCollection);
@@ -86,10 +88,17 @@ export function CollectionsView() {
 
   // ── Delete ──
   const handleDelete = useCallback(async (id: string) => {
-    if (confirm(t('collections.confirm_delete', 'Delete this collection? Clips will not be deleted.'))) {
+    const shouldDelete = await showConfirm({
+      title: t('actions.delete', 'DELETE'),
+      message: t('collections.confirm_delete', 'Delete this collection? Clips will not be deleted.'),
+      confirmLabel: t('actions.delete', 'DELETE'),
+      cancelLabel: t('actions.cancel', 'CANCEL'),
+      dangerous: true,
+    });
+    if (shouldDelete) {
       await deleteCollection(id);
     }
-  }, [deleteCollection, t]);
+  }, [deleteCollection, showConfirm, t]);
 
   // ── Copy clip ──
   const handleCopyClip = useCallback(async (clip: Clip) => {

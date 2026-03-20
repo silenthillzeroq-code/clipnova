@@ -1,24 +1,38 @@
 <!doctype html>
-<html lang="en" data-theme="deep-space">
+<html lang="en" data-theme="dark-default">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clipnova</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('clipnova_theme') || 'dark-default';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch (_) {
+      document.documentElement.setAttribute('data-theme', 'dark-default');
+    }
+  </script>
+  <link rel="stylesheet" href="/src/styles/globals.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet" />
   <style>
+    html {
+      background: var(--bg-main, #0a0a14);
+    }
+
     body {
       margin: 0;
-      background: #0a0a14;
+      background: var(--bg-main, #0a0a14);
+      color: var(--text-main, #e0e0e0);
       overflow: hidden;
     }
 
-    /* Inline splash — visible immediately, before JS loads */
+    /* Inline splash: visible immediately, before JS loads */
     #inline-splash {
       position: fixed;
       inset: 0;
@@ -27,30 +41,65 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #0a0a14;
+      isolation: isolate;
+      background:
+        radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent-1, #ff5e1a) 18%, transparent), transparent 32%),
+        linear-gradient(180deg, color-mix(in srgb, var(--bg-panel, #111827) 38%, var(--bg-main, #0a0a14)) 0%, var(--bg-main, #0a0a14) 100%);
       transition: opacity 0.4s ease, visibility 0.4s ease;
     }
+
+    #inline-splash::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        linear-gradient(color-mix(in srgb, var(--border, #e0e0e0) 10%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--border, #e0e0e0) 10%, transparent) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(circle at 50% 45%, black 0%, black 40%, transparent 82%);
+      -webkit-mask-image: radial-gradient(circle at 50% 45%, black 0%, black 40%, transparent 82%);
+    }
+
+    #inline-splash::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent-1, #ff5e1a) 14%, transparent), transparent 40%),
+        radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--bg-panel, #111827) 64%, transparent), transparent 44%);
+    }
+
     #inline-splash.hidden {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
     }
+
     #inline-splash svg {
       width: 80px;
       height: 80px;
+      color: var(--text-main, #e0e0e0);
       animation: _splashPulse 1.8s ease-in-out infinite;
-      filter: drop-shadow(0 0 16px rgba(255, 94, 26, 0.3));
+      filter: drop-shadow(0 0 18px color-mix(in srgb, var(--accent-1, #ff5e1a) 34%, transparent));
     }
+
+    #inline-splash .splash-logo-shadow {
+      opacity: 0.18;
+    }
+
     #inline-splash .splash-title {
       margin-top: 20px;
-      font-family: 'Inter', 'Segoe UI', sans-serif;
+      font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
       font-size: 18px;
       font-weight: 700;
-      color: #e0e0e0;
-      letter-spacing: 0.1em;
+      color: var(--text-main, #e0e0e0);
+      letter-spacing: 0.16em;
       opacity: 0;
       animation: _splashFadeUp 0.5s ease-out 0.2s forwards;
     }
+
     #inline-splash .splash-dots {
       display: flex;
       gap: 6px;
@@ -58,28 +107,48 @@
       opacity: 0;
       animation: _splashFadeUp 0.5s ease-out 0.5s forwards;
     }
+
     #inline-splash .splash-dot {
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: #FF5E1A;
+      background: var(--accent-1, #ff5e1a);
       animation: _splashBounce 1.4s ease-in-out infinite;
     }
-    #inline-splash .splash-dot:nth-child(2) { animation-delay: 0.2s; }
-    #inline-splash .splash-dot:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes _splashPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
-    @keyframes _splashFadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
-    @keyframes _splashBounce { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+    #inline-splash .splash-dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    #inline-splash .splash-dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes _splashPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    @keyframes _splashFadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes _splashBounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
   </style>
 </head>
 
 <body>
-  <!-- Inline splash: shows instantly, hidden by React when ready -->
   <div id="inline-splash">
     <svg viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="#e0e0e0" stroke-width="48" stroke-linecap="square"/>
-      <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="#e0e0e0" stroke-width="48" stroke-linecap="square"/>
-      <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="#FF5E1A"/>
+      <path class="splash-logo-shadow" d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="currentColor" stroke-width="58" stroke-linecap="square" />
+      <path class="splash-logo-shadow" d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="currentColor" stroke-width="58" stroke-linecap="square" />
+      <path d="M 128 80 L 64 80 L 64 432 L 128 432" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="square" />
+      <path d="M 384 80 L 448 80 L 448 432 L 384 432" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="square" />
+      <path d="M 304 48 L 144 272 L 272 272 L 208 464 L 368 240 L 240 240 Z" fill="var(--accent-1, #ff5e1a)" />
     </svg>
     <div class="splash-title">CLIPNOVA</div>
     <div class="splash-dots">

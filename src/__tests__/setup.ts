@@ -63,6 +63,15 @@ Object.defineProperty(navigator, 'clipboard', {
 });
 
 // ── Mock URL.createObjectURL / revokeObjectURL ──
+class MockClipboardItem {
+  constructor(public items: Record<string, Blob>) {}
+}
+
+Object.defineProperty(globalThis, 'ClipboardItem', {
+  value: MockClipboardItem,
+  configurable: true,
+});
+
 if (typeof URL.createObjectURL !== 'function') {
   URL.createObjectURL = vi.fn(() => 'blob:mock-url');
   URL.revokeObjectURL = vi.fn();

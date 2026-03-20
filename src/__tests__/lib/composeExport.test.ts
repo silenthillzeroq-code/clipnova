@@ -1,9 +1,10 @@
 // Unit tests for src/lib/composeExport.ts
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   blocksToMarkdown,
   blocksToPlainText,
   blocksToHtml,
+  copyRichText,
 } from '../../lib/composeExport';
 import type { ComposeBlock } from '../../lib/types';
 
@@ -28,6 +29,10 @@ function makeBlock(overrides: Partial<ComposeBlock> = {}): ComposeBlock {
     ...overrides,
   };
 }
+
+beforeEach(() => {
+  vi.mocked(navigator.clipboard.write).mockClear();
+});
 
 // ==================== blocksToMarkdown ====================
 
@@ -203,6 +208,19 @@ describe('blocksToHtml', () => {
     ]);
     expect(html).toContain('href="https://test.com"');
   });
+
+  it('escapes title inside the <title> tag', () => {
+    const html = blocksToHtml([], '<script>alert(1)</script>');
+    expect(html).toContain('<title>&lt;script&gt;alert(1)&lt;/script&gt;</title>');
+  });
+
+  it('escapes quotes in link href attributes', () => {
+    const html = blocksToHtml([
+      makeBlock({ block_type: 'link', content: 'https://test.com" onclick="alert(1)' }),
+    ]);
+    expect(html).toContain('href="https://test.com&quot; onclick=&quot;alert(1)"');
+    expect(html).not.toContain('onclick="alert(1)"');
+  });
 });
 
 // ==================== Edge Cases ====================
@@ -240,9 +258,15 @@ describe('composeExport edge cases', () => {
     expect(md).toContain('Block 99');
   });
 
-  it('XSS in title is escaped in HTML', () => {
-    const html = blocksToHtml([], '<script>alert(1)</script>');
-    // Title in <title> tag is not escaped (browser handles it), but in <h1> it IS escaped
-    expect(html).toContain('&lt;script&gt;');
+  it('copyRichText escapes unsafe link attributes before writing to clipboard', async () => {
+    await copyRichText([
+      makeBlock({ block_type: 'link', content: 'https://safe.test" onclick="alert(1)' }),
+    ]);
+
+    expect(navigator.clipboard.write).toHaveBeenCalledTimes(1);
+    const payload = vi.mocked(navigator.clipboard.write).mock.calls[0][0] as unknown as Array<{ items: Record<string, Blob> }>;
+    const html = await payload[0].items['text/html'].text();
+    expect(html).toContain('href="https://safe.test&quot; onclick=&quot;alert(1)"');
+    expect(html).not.toContain('onclick="alert(1)"');
   });
 });

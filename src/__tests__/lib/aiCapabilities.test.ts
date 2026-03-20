@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+
+import { getAiReadiness, splitTransforms } from '../../lib/aiCapabilities';
+import type { AiConfig, TransformInfo } from '../../lib/types';
+
+function makeConfig(overrides: Partial<AiConfig> = {}): AiConfig {
+  return {
+    provider: 'openai',
+    api_key: 'test-key',
+    model: null,
+    base_url: null,
+    auto_categorize: false,
+    auto_summary: false,
+    ...overrides,
+  };
+}
+
+describe('aiCapabilities', () => {
+  it('treats Ollama as configured without an API key', () => {
+    const readiness = getAiReadiness(makeConfig({ provider: 'ollama', api_key: '' }));
+
+    expect(readiness.provider.isLocal).toBe(true);
+    expect(readiness.isConfigured).toBe(true);
+    expect(readiness.canUseSmartSearch).toBe(true);
+    expect(readiness.canManageEmbeddings).toBe(true);
+  });
+
+  it('marks Anthropic semantic features as provider-limited', () => {
+    const readiness = getAiReadiness(makeConfig({ provider: 'anthropic' }));
+
+    expect(readiness.canUseSemanticSearch).toBe(false);
+    expect(readiness.canManageEmbeddings).toBe(false);
+    expect(readiness.capabilities.find((item) => item.id === 'semantic_search')?.status).toBe('provider_limit');
+    expect(readiness.capabilities.find((item) => item.id === 'embeddings')?.status).toBe('provider_limit');
+  });
+
+  it('requires setup for cloud providers without credentials', () => {
+    const readiness = getAiReadiness(makeConfig({ provider: 'gemini', api_key: '' }));
+
+    expect(readiness.isConfigured).toBe(false);
+    expect(readiness.canUseSmartSearch).toBe(false);
+    expect(readiness.capabilities.find((item) => item.id === 'clip_processing')?.status).toBe('requires_setup');
+  });
+
+  it('splits standard and AI transforms', () => {
+    const transforms: TransformInfo[] = [
+      { id: 'clean_text', name: 'Clean Text', description: 'Normalize whitespace' },
+      { id: 'summarize', name: 'Summarize', description: 'Summarize content', requires_ai: true },
+    ];
+
+    const result = splitTransforms(transforms);
+
+    expect(result.standard).toHaveLength(1);
+    expect(result.standard[0].id).toBe('clean_text');
+    expect(result.ai).toHaveLength(1);
+    expect(result.ai[0].id).toBe('summarize');
+  });
+});

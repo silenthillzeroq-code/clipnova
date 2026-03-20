@@ -186,7 +186,9 @@
     z-index: 1;
   }
 
-  .cn-cal-popup__day--muted { opacity: 0.25; }
+  .cn-cal-popup__day--muted {
+    opacity: 0.25;
+  }
 
   .cn-cal-popup__day--today {
     border-color: var(--accent-1);
@@ -310,40 +312,6 @@
     position: relative;
   }
 
-  /* ── Timeline scrubber ── */
-  .cn-cal-popup__timeline {
-    width: 24px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 4px 0;
-    border-left: 1.5px solid var(--border);
-    gap: 1px;
-    overflow-y: auto;
-    order: 2;
-  }
-
-  .cn-cal-popup__timeline-hour {
-    width: 22px;
-    padding: 3px 0;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
-    color: var(--text-muted);
-    font-family: var(--font-data);
-    font-size: 8px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.1s;
-    text-align: center;
-  }
-
-  .cn-cal-popup__timeline-hour:hover {
-    background: var(--accent-1);
-    color: var(--accent-1-text);
-  }
-
   /* ── Cards grid (4-5 cols) ── */
   .cn-cal-popup__clips-grid {
     flex: 1;
@@ -353,10 +321,9 @@
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: 4px;
     align-content: start;
-    order: 1;
   }
 
-  .cn-cal-popup__clips-grid > div {
+  .cn-cal-popup__clips-grid>div {
     display: contents;
   }
 
@@ -481,10 +448,9 @@
   .cn-cal-popup__clips-list {
     flex: 1;
     overflow-y: auto;
-    order: 1;
   }
 
-  .cn-cal-popup__clips-list > div {
+  .cn-cal-popup__clips-list>div {
     display: contents;
   }
 
@@ -518,6 +484,174 @@
     font-size: 10px;
     color: var(--text-muted);
     flex-shrink: 0;
+  }
+
+  /* ══════════════════════════════════════════
+     WEEKLY ACTIVITY SPARKLINE
+     ══════════════════════════════════════════ */
+
+  .cn-cal-popup__week-spark {
+    border-top: 1.5px solid var(--border);
+    padding: 6px 4px 4px;
+    flex-shrink: 0;
+  }
+
+  .cn-cal-popup__week-spark-label {
+    font-family: var(--font-ui);
+    font-size: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    padding: 0 2px;
+  }
+
+  .cn-cal-popup__week-spark-bars {
+    display: flex;
+    gap: 2px;
+    height: 36px;
+    align-items: flex-end;
+  }
+
+  .cn-cal-popup__week-spark-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+    gap: 2px;
+    cursor: default;
+  }
+
+  .cn-cal-popup__week-spark-bar {
+    width: 100%;
+    background: color-mix(in srgb, var(--accent-1) 50%, var(--bg-main));
+    border: 1px solid var(--accent-1);
+    transition: height 0.3s ease;
+    min-height: 2px;
+  }
+
+  .cn-cal-popup__week-spark-bar--active {
+    background: var(--accent-1);
+  }
+
+  .cn-cal-popup__week-spark-day {
+    font-family: var(--font-data);
+    font-size: 7px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    line-height: 1;
+  }
+
+  /* ══════════════════════════════════════════
+     CONTENT-TYPE FILTER PILLS
+     ══════════════════════════════════════════ */
+
+  .cn-cal-popup__type-bar {
+    display: flex;
+    gap: 3px;
+    padding: 4px 8px;
+    border-bottom: 1.5px solid var(--border);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .cn-cal-popup__type-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+
+  .cn-cal-popup__type-pill:hover {
+    border-color: var(--accent-1);
+    color: var(--text-main);
+  }
+
+  .cn-cal-popup__type-pill--active {
+    background: var(--accent-1);
+    border-color: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-cal-popup__type-pill-label {
+    font-weight: 800;
+  }
+
+  .cn-cal-popup__type-pill-count {
+    font-family: var(--font-data);
+    font-size: 8px;
+    opacity: 0.7;
+  }
+
+  /* ══════════════════════════════════════════
+     VISUAL 24H TIMELINE BAR CHART
+     ══════════════════════════════════════════ */
+
+  .cn-cal-popup__timeline-24h {
+    display: flex;
+    gap: 1px;
+    height: 44px;
+    padding: 4px 8px 0;
+    border-bottom: 1.5px solid var(--border);
+    flex-shrink: 0;
+    align-items: flex-end;
+  }
+
+  .cn-cal-popup__tl-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: flex-end;
+    gap: 0;
+    cursor: default;
+    background: transparent;
+    border: none;
+    padding: 0;
+    position: relative;
+  }
+
+  .cn-cal-popup__tl-bar-wrap--has {
+    cursor: pointer;
+  }
+
+  .cn-cal-popup__tl-bar-wrap--has:hover .cn-cal-popup__tl-bar {
+    background: var(--accent-1);
+    box-shadow: 0 0 4px var(--accent-1);
+  }
+
+  .cn-cal-popup__tl-bar {
+    width: 100%;
+    max-width: 14px;
+    background: color-mix(in srgb, var(--accent-1) 50%, var(--bg-main));
+    border-top: 1px solid var(--accent-1);
+    transition: height 0.3s ease, background 0.15s;
+  }
+
+  .cn-cal-popup__tl-label {
+    font-family: var(--font-data);
+    font-size: 7px;
+    font-weight: 700;
+    color: var(--text-muted);
+    line-height: 1;
+    position: absolute;
+    bottom: -10px;
   }
 
 }

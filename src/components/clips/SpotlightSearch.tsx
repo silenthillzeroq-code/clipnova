@@ -3,11 +3,13 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain } from '../common/BrutalIcons';
-import type { Clip } from '../../lib/types';
+import type { AiConfig, Clip } from '../../lib/types';
+import { getAiReadiness } from '../../lib/aiCapabilities';
+import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import './SpotlightSearch.css';
 
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
-type SearchMode = 'fts' | 'ai';
+type SearchMode = 'fts' | 'semantic' | 'ai';
 type SearchResult = Clip & { snippet: string | null };
 
 interface SpotlightSearchProps {
@@ -18,14 +20,7 @@ interface SpotlightSearchProps {
   onAddToCollection?: (clipIds: string[]) => void;
 }
 
-const FILTERS: { key: ContentFilter; label: string }[] = [
-  { key: 'all', label: 'ALL' },
-  { key: 'text', label: 'TXT' },
-  { key: 'code', label: 'CODE' },
-  { key: 'link', label: 'LINK' },
-  { key: 'image', label: 'IMG' },
-  { key: 'file', label: 'FILE' },
-];
+const FILTERS: ContentFilter[] = ['all', 'text', 'code', 'link', 'image', 'file'];
 
 export function SpotlightSearch({
   isOpen,
@@ -41,23 +36,64 @@ export function SpotlightSearch({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Clip[]>([]);
   const [snippets, setSnippets] = useState<Map<string, string>>(new Map());
+  const [highlightQuery, setHighlightQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [activeFilter, setActiveFilter] = useState<ContentFilter>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
   const [searchMode, setSearchMode] = useState<SearchMode>('fts');
+  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
+  const [modeNoticeKey, setModeNoticeKey] = useState<string | null>(null);
+
+  const aiReadiness = useMemo(() => getAiReadiness(aiConfig), [aiConfig]);
+
+  const getFilterLabel = useCallback((filter: ContentFilter) => {
+    switch (filter) {
+      case 'all':
+        return t('quickpaste.filter.all', 'ALL');
+      case 'text':
+        return t('quickpaste.filter.text', 'TXT');
+      case 'code':
+        return t('quickpaste.filter.code', 'CODE');
+      case 'link':
+        return t('quickpaste.filter.link', 'LINK');
+      case 'image':
+        return t('quickpaste.filter.image', 'IMG');
+      case 'file':
+        return t('quickpaste.filter.file', 'FILE');
+    }
+  }, [t]);
+
+  const getContentTypeLabel = useCallback((contentType: Clip['content_type']) => {
+    switch (contentType) {
+      case 'text':
+        return t('quickpaste.filter.text', 'TXT');
+      case 'code':
+        return t('quickpaste.filter.code', 'CODE');
+      case 'link':
+        return t('quickpaste.filter.link', 'LINK');
+      case 'image':
+        return t('quickpaste.filter.image', 'IMG');
+      case 'file':
+        return t('quickpaste.filter.file', 'FILE');
+    }
+  }, [t]);
 
   // Debounced search
   const debounceRef = useRef<number>(0);
 
-  const doSearch = useCallback(async (q: string) => {
+  const doSearch = useCallback(async (q: string, modeOverride?: SearchMode) => {
+    const activeMode = modeOverride ?? searchMode;
+    setModeNoticeKey(null);
+
     if (!q.trim()) {
       // Show recent clips when empty
       try {
         const clips = await invoke<Clip[]>('get_clips', { limit: 100 });
         setResults(clips);
         setSnippets(new Map());
+        setHighlightQuery('');
       } catch { setResults([]); }
       setIsSearching(false);
       return;
@@ -71,12 +107,34 @@ export function SpotlightSearch({
       sourceFilter = srcMatch[1].toLowerCase();
       actualQuery = srcMatch[2] || '';
     }
+    setHighlightQuery(actualQuery.trim());
 
     setIsSearching(true);
     try {
       let clips: Clip[];
 
-      if (searchMode === 'ai' && actualQuery.trim()) {
+      if (activeMode === 'semantic' && actualQuery.trim()) {
+        if (!aiReadiness.canUseSemanticSearch) {
+          setResults([]);
+          setSnippets(new Map());
+          setModeNoticeKey(
+            aiReadiness.isConfigured
+              ? 'spotlight.semantic_unavailable'
+              : 'spotlight.ai_setup_required',
+          );
+          setIsSearching(false);
+          return;
+        }
+        clips = await invoke<Clip[]>('semantic_search', { query: actualQuery });
+        setSnippets(new Map());
+      } else if (activeMode === 'ai' && actualQuery.trim()) {
+        if (!aiReadiness.canUseSmartSearch) {
+          setResults([]);
+          setSnippets(new Map());
+          setModeNoticeKey('spotlight.ai_setup_required');
+          setIsSearching(false);
+          return;
+        }
         // AI-powered search
         clips = await invoke<Clip[]>('ai_smart_search', { query: actualQuery });
         setSnippets(new Map());
@@ -115,7 +173,7 @@ export function SpotlightSearch({
       setSnippets(new Map());
     }
     setIsSearching(false);
-  }, [searchMode]);
+  }, [aiReadiness.canUseSemanticSearch, aiReadiness.canUseSmartSearch, aiReadiness.isConfigured, searchMode]);
 
   // Handle input change with debounce
   const handleInput = useCallback((val: string) => {
@@ -133,13 +191,37 @@ export function SpotlightSearch({
 
   // Focus input on open
   useEffect(() => {
+    if (!isOpen) return;
+
+    let cancelled = false;
+    invoke<AiConfig>('load_ai_config', {})
+      .then((config) => {
+        if (!cancelled) {
+          setAiConfig(config);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAiConfig(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (isOpen) {
       setQuery('');
       setResults([]);
       setSnippets(new Map());
+      setHighlightQuery('');
+      setModeNoticeKey(null);
       setSelectedIds(new Set());
       setFocusedIdx(-1);
       setActiveFilter('all');
+      setSearchMode('fts');
       // Load recent clips
       doSearch('');
       setTimeout(() => inputRef.current?.focus(), 100);
@@ -333,24 +415,40 @@ export function SpotlightSearch({
 
           {/* Type filters + AI toggle */}
           <div className="cn-spotlight__filters">
-            {FILTERS.map(f => (
+            {FILTERS.map((filter) => (
               <button
-                key={f.key}
-                className={`cn-spotlight__filter ${activeFilter === f.key ? 'cn-spotlight__filter--active' : ''}`}
-                onClick={() => setActiveFilter(f.key)}
+                key={filter}
+                className={`cn-spotlight__filter ${activeFilter === filter ? 'cn-spotlight__filter--active' : ''}`}
+                onClick={() => setActiveFilter(filter)}
               >
-                {f.label}
+                {getFilterLabel(filter)}
               </button>
             ))}
             <span className="cn-spotlight__filter-divider" />
-            <button
-              className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
-              onClick={() => { setSearchMode(prev => prev === 'fts' ? 'ai' : 'fts'); if (query) doSearch(query); }}
-              title={t('spotlight.ai_search', 'AI SEARCH')}
-            >
-              <IconBrain size={12} />
-              <span>AI</span>
-            </button>
+            <div className="cn-spotlight__mode-buttons">
+              <button
+                className={`cn-spotlight__filter${searchMode === 'fts' ? ' cn-spotlight__filter--active' : ''}`}
+                onClick={() => { setSearchMode('fts'); if (query) void doSearch(query, 'fts'); }}
+                title={t('spotlight.mode_fts', 'FULL TEXT')}
+              >
+                <span>{t('spotlight.mode_fts_short', 'FTS')}</span>
+              </button>
+              <button
+                className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'semantic' ? 'cn-spotlight__filter--active' : ''}`}
+                onClick={() => { setSearchMode('semantic'); if (query) void doSearch(query, 'semantic'); }}
+                title={t('spotlight.mode_semantic', 'SEMANTIC')}
+              >
+                <span>{t('spotlight.mode_semantic_short', 'SEM')}</span>
+              </button>
+              <button
+                className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
+                onClick={() => { setSearchMode('ai'); if (query) void doSearch(query, 'ai'); }}
+                title={t('spotlight.ai_search', 'AI SEARCH')}
+              >
+                <IconBrain size={12} />
+                <span>{t('labels.ai', 'AI')}</span>
+              </button>
+            </div>
           </div>
 
           {/* Result count + keyboard hints */}
@@ -362,6 +460,7 @@ export function SpotlightSearch({
               ↑↓ {t('spotlight.hint_nav', 'NAV')} · Enter {t('spotlight.hint_select', 'SELECT')} · Ctrl+A {t('spotlight.hint_all', 'ALL')} · Esc {t('spotlight.hint_close', 'CLOSE')}
             </span>
           </div>
+          {modeNoticeKey && <div className="cn-spotlight__notice">{t(modeNoticeKey)}</div>}
         </div>
 
         {/* ── Results Grid ── */}
@@ -376,7 +475,9 @@ export function SpotlightSearch({
               filteredResults.map((clip, i) => {
                 const isSelected = selectedIds.has(clip.id);
                 const isFocused = i === focusedIdx;
-                const snip = snippets.get(clip.id);
+                const highlightedSnippet = snippets.has(clip.id)
+                  ? buildHighlightedSnippet(clip.content, highlightQuery)
+                  : null;
                 const isImage = clip.content_type === 'image';
 
                 return (
@@ -390,10 +491,7 @@ export function SpotlightSearch({
                     {/* Badge */}
                     <div className="cn-spotlight__card-header">
                       <span className="cn-spotlight__card-badge">
-                        {clip.content_type === 'text' ? 'TXT' :
-                         clip.content_type === 'code' ? 'CODE' :
-                         clip.content_type === 'link' ? 'LINK' :
-                         clip.content_type === 'image' ? 'IMG' : 'FILE'}
+                        {getContentTypeLabel(clip.content_type)}
                       </span>
                       {clip.source_app && (
                         <span className="cn-spotlight__card-source">{clip.source_app}</span>
@@ -412,13 +510,13 @@ export function SpotlightSearch({
                         thumbCache.has(clip.id) ? (
                           <img className="cn-spotlight__card-img" src={thumbCache.get(clip.id)} alt="" />
                         ) : (
-                          <span className="cn-spotlight__card-img-placeholder">IMG</span>
+                          <span className="cn-spotlight__card-img-placeholder">{t('quickpaste.filter.image', 'IMG')}</span>
                         )
-                      ) : snip ? (
-                        <span
-                          className="cn-spotlight__card-text cn-spotlight__card-text--highlighted"
-                          dangerouslySetInnerHTML={{ __html: snip }}
-                        />
+                      ) : highlightedSnippet ? (
+                        <span className="cn-spotlight__card-text cn-spotlight__card-text--highlighted">
+                          {highlightedSnippet.map((part, index) =>
+                            part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+                        </span>
                       ) : (
                         <span className="cn-spotlight__card-text">
                           {clip.content.slice(0, 200)}

@@ -26,5 +26,27 @@
         "pin": "Pin",
         "delete": "Delete",
         "deleted": "Deleted"
+    },
+    "content": {
+        "selectionSaved": "Saved to Clipnova",
+        "pageSaved": "Page saved to Clipnova",
+        "formSaved": "Form saved",
+        "formSaveFailed": "Could not save form",
+        "formBlocked": "Form Memory is blocked for this site",
+        "formDisabled": "Form Memory is currently disabled",
+        "formFillReady": "Saved form ready",
+        "formChooseTitle": "Choose saved form",
+        "formFillSingle": "Fill {n} saved fields",
+        "formFillMultiple": "{n} saved forms available for this page",
+        "formMatchedFields": "{n} matching fields",
+        "formFallbackTitle": "Saved form",
+        "formScore": "Score {n}",
+        "formFillAction": "Fill",
+        "formFilled": "Filled {n} fields",
+        "close": "Close",
+        "justNow": "Just now",
+        "minsAgo": "{n}m ago",
+        "hoursAgo": "{n}h ago",
+        "daysAgo": "{n}d ago"
     }
 }

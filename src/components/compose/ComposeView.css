@@ -1,4 +1,3 @@
-/* ComposeView.css */
 @layer components {
 
   .cn-compose-view {
@@ -9,22 +8,48 @@
     position: relative;
   }
 
-  /* ── Workspace: canvas fills all ───────── */
-
-  .cn-compose-view__workspace {
+  .cn-compose-view__builder-shell {
     display: flex;
     flex: 1;
     overflow: hidden;
   }
 
-  .cn-compose-view__canvas-area {
+  .cn-compose-view__builder-surface {
     flex: 1;
     min-width: 300px;
     overflow: hidden;
     display: flex;
+    position: relative;
   }
 
-  /* ── Preview popup overlay ─────────────── */
+  .cn-compose-view__loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--bg-main) 78%, transparent);
+    border-top: var(--border-width) solid var(--border);
+    z-index: 2;
+  }
+
+  .cn-compose-view__loading-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 140px;
+    min-height: 40px;
+    padding: 0 18px;
+    font-family: var(--font-display);
+    font-size: var(--fs-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent-1-text);
+    background: var(--accent-1);
+    border: var(--border-heavy) solid var(--accent-1-text);
+    box-shadow: 8px 8px 0 var(--border);
+  }
 
   .cn-compose-view__preview-overlay {
     position: fixed;
@@ -38,23 +63,19 @@
   .cn-compose-view__preview-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(4px);
+    background: color-mix(in srgb, var(--bg-main) 84%, transparent);
   }
 
   .cn-compose-view__preview-popup {
     position: relative;
     width: min(85vw, 800px);
     height: min(85vh, 900px);
-    background: var(--bg-1);
-    border: 1px solid var(--gutter);
-    border-radius: 12px;
+    background: var(--bg-panel);
+    border: var(--border-heavy) solid var(--border);
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    box-shadow:
-      0 24px 80px rgba(0, 0, 0, 0.5),
-      0 4px 16px rgba(0, 0, 0, 0.3);
+    box-shadow: 12px 12px 0 var(--border);
     animation: cn-preview-popup-in 0.2s ease-out;
   }
 

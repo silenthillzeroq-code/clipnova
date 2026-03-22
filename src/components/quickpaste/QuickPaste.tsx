@@ -11,8 +11,10 @@ import {
   IconLanguages, IconBraces, IconRegex, IconCalendar, IconImageIcon,
   IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck, IconBrain,
 } from '../common/BrutalIcons';
-import type { AiConfig, Clip, Snippet, TransformInfo } from '../../lib/types';
-import { getAiReadiness, splitTransforms } from '../../lib/aiCapabilities';
+import type { Clip, Snippet, TransformInfo } from '../../lib/types';
+import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
+import { useAiReadiness } from '../../lib/aiReadiness';
+import { localAiModeLabelKey } from '../../lib/localAi';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import VaultTab from './VaultTab';
 
@@ -168,7 +170,6 @@ export function QuickPaste() {
   const [transforms, setTransforms] = useState<TransformInfo[]>([]);
   const [transforming, setTransforming] = useState(false);
   const [transformMode, setTransformMode] = useState<TransformPanelMode>('all');
-  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
 
   // Tool input
   const [toolInputId, setToolInputId] = useState<string | null>(null);
@@ -192,20 +193,11 @@ export function QuickPaste() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const aiReadiness = useMemo(() => getAiReadiness(aiConfig), [aiConfig]);
+  const { readiness: aiReadiness } = useAiReadiness();
   const groupedTransforms = useMemo(() => splitTransforms(transforms), [transforms]);
+  const canUseQuickPasteOcr = canUseAiTask(aiReadiness, 'ocr');
 
   // ── Load data ──────────────────────────────
-
-  const loadAiConfig = useCallback(async () => {
-    try {
-      const config = await invoke<AiConfig>('load_ai_config', {});
-      setAiConfig(config);
-    } catch (error) {
-      console.error('[QuickPaste] load_ai_config failed:', error);
-      setAiConfig(null);
-    }
-  }, []);
 
   const loadClips = useCallback(async () => {
     try {
@@ -257,10 +249,6 @@ export function QuickPaste() {
     }
   }, [mode, tab, search, contentFilter, loadClips, loadSnippets]);
 
-  useEffect(() => {
-    void loadAiConfig();
-  }, [loadAiConfig]);
-
   // Listen for open event
   useEffect(() => {
     let unlistenFn: (() => void) | null = null;
@@ -276,12 +264,11 @@ export function QuickPaste() {
       setPreviewClip(null);
       setTransformClip(null);
       setTransformMode('all');
-      void loadAiConfig();
-      setToolInputId(null);
-      setOcrStatus(null);
-      loadClips();
-      setTimeout(() => searchRef.current?.focus(), 50);
-    })
+        setToolInputId(null);
+        setOcrStatus(null);
+        loadClips();
+        setTimeout(() => searchRef.current?.focus(), 50);
+      })
       .then(fn => { unlistenFn = fn; })
       .catch(() => { });
 
@@ -293,7 +280,7 @@ export function QuickPaste() {
     };
     document.addEventListener('visibilitychange', syncTheme);
     return () => { unlistenFn?.(); document.removeEventListener('visibilitychange', syncTheme); };
-  }, [loadAiConfig, loadClips]);
+  }, [loadClips]);
 
   // Listen for clip updates
   useEffect(() => {
@@ -428,6 +415,9 @@ export function QuickPaste() {
   };
 
   const runOcr = async (clip: Clip) => {
+    if (!canUseQuickPasteOcr) {
+      return;
+    }
     try {
       setOcrStatus(t('quickpaste.ocr_processing'));
       const text = await invoke<string>('ocr_image', { id: clip.id });
@@ -441,7 +431,9 @@ export function QuickPaste() {
   const openTransform = async (clip: Clip, mode: TransformPanelMode = 'all') => {
     try {
       const list = await invoke<TransformInfo[]>('get_transforms', {
-        content: clip.content, contentType: clip.content_type,
+        content: clip.content,
+        contentType: clip.content_type,
+        privacySensitive: clip.privacy_flag,
       });
       setTransforms(list);
       setTransformMode(mode);
@@ -453,10 +445,13 @@ export function QuickPaste() {
 
   const applyTransform = async (transformId: string) => {
     if (!transformClip) return;
+    if (!canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: transformClip.privacy_flag })) return;
     try {
       setTransforming(true);
       const result = await invoke<string>('apply_transform', {
-        content: transformClip.content, transformId,
+        content: transformClip.content,
+        transformId,
+        privacySensitive: transformClip.privacy_flag,
       });
       await invoke('paste_and_close', { content: result, contentType: 'text' });
     } catch (e) {
@@ -537,15 +532,46 @@ export function QuickPaste() {
     clearSelection();
   };
 
+  const canGenerateSnippetWithAi = useCallback((snippetClips: Clip[]) => {
+    if (snippetClips.length === 0) {
+      return false;
+    }
+
+    if (snippetClips.some((clip) => clip.content_type === 'image')) {
+      return false;
+    }
+
+    return canUseAiTask(aiReadiness, 'compose', {
+      sensitive: snippetClips.some((clip) => clip.privacy_flag),
+    });
+  }, [aiReadiness]);
+
+  const showSnippetCreatedStatus = useCallback(() => {
+    setOcrStatus(t('quickpaste.snippet_created'));
+    setTimeout(() => setOcrStatus(null), 2000);
+  }, [t]);
+
+  const refreshSnippetsIfVisible = useCallback(async () => {
+    if (tab === 'snippets') {
+      await loadSnippets();
+    }
+  }, [loadSnippets, tab]);
+
   const createSnippetFromClip = async (clip: Clip) => {
     try {
-      await invoke('create_snippet', {
-        title: clip.content.slice(0, 40).replace(/\n/g, ' '),
-        content: clip.content,
-        category: clip.content_type,
-      });
-      setOcrStatus(t('quickpaste.snippet_created'));
-      setTimeout(() => setOcrStatus(null), 2000);
+      if (canGenerateSnippetWithAi([clip])) {
+        await invoke<string>('generate_snippet_from_clips', {
+          clipIds: [clip.id],
+        });
+      } else {
+        await invoke('create_snippet', {
+          title: clip.content.slice(0, 40).replace(/\n/g, ' '),
+          content: clip.content,
+          category: clip.content_type,
+        });
+      }
+      await refreshSnippetsIfVisible();
+      showSnippetCreatedStatus();
     } catch (e) {
       console.error('[QuickPaste] create snippet failed:', e);
     }
@@ -554,13 +580,19 @@ export function QuickPaste() {
   const createSnippetFromSelected = async () => {
     const combined = selectedClips.map(c => c.content).join('\n\n');
     try {
-      await invoke('create_snippet', {
-        title: combined.slice(0, 40).replace(/\n/g, ' '),
-        content: combined,
-        category: 'text',
-      });
-      setOcrStatus(t('quickpaste.snippet_created'));
-      setTimeout(() => setOcrStatus(null), 2000);
+      if (canGenerateSnippetWithAi(selectedClips)) {
+        await invoke<string>('generate_snippet_from_clips', {
+          clipIds: selectedClips.map((clip) => clip.id),
+        });
+      } else {
+        await invoke('create_snippet', {
+          title: combined.slice(0, 40).replace(/\n/g, ' '),
+          content: combined,
+          category: 'text',
+        });
+      }
+      await refreshSnippetsIfVisible();
+      showSnippetCreatedStatus();
       clearSelection();
     } catch (e) {
       console.error('[QuickPaste] create snippet failed:', e);
@@ -1027,7 +1059,7 @@ export function QuickPaste() {
               <button className="qp__preview-btn" onClick={() => pastePlainText(previewClip)}>
                 {t('quickpaste.context.paste_plain')}
               </button>
-              {previewClip.content_type === 'image' && (
+              {previewClip.content_type === 'image' && canUseQuickPasteOcr && (
                 <button className="qp__preview-btn" onClick={() => runOcr(previewClip)}>
                   {t('quickpaste.context.ocr')}
                 </button>
@@ -1155,7 +1187,7 @@ export function QuickPaste() {
           <button className="qp__ctx-item" onClick={() => { toggleFav(ctxClip); setCtxClip(null); }}>
             <IconStar size={12} /> {ctxClip.favorited ? t('quickpaste.context.unfavorite') : t('quickpaste.context.favorite')}
           </button>
-          {ctxClip.content_type !== 'image' && (
+          {ctxClip.content_type !== 'image' && canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: ctxClip.privacy_flag }) && (
             <button
               className="qp__ctx-item"
               onClick={() => { openTransform(ctxClip, 'ai'); setCtxClip(null); }}
@@ -1168,7 +1200,7 @@ export function QuickPaste() {
               <IconZap size={12} /> {t('quickpaste.context.transform')}
             </button>
           )}
-          {ctxClip.content_type === 'image' && (
+          {ctxClip.content_type === 'image' && canUseQuickPasteOcr && (
             <>
               <button className="qp__ctx-item" onClick={() => { runOcr(ctxClip); setCtxClip(null); }}>
                 <IconEye size={12} /> {t('quickpaste.context.ocr')}
@@ -1262,12 +1294,12 @@ export function QuickPaste() {
               <span className="qp__transform-badge">
                 {t(transformMode === 'ai' ? 'quickpaste.transform.ai_mode' : 'quickpaste.transform.all_mode')}
               </span>
-              <span className={`qp__transform-badge${aiReadiness.isConfigured ? '' : ' qp__transform-badge--danger'}`}>
-                {t(aiReadiness.isConfigured ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
+              <span className={`qp__transform-badge${aiReadiness.canUseAnyAi ? '' : ' qp__transform-badge--danger'}`}>
+                {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
               </span>
             </div>
             <div className="qp__transform-list">
-              {transformMode === 'ai' && !aiReadiness.canUseAiTransforms && (
+              {transformMode === 'ai' && !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: transformClip?.privacy_flag }) && (
                 <div className="qp__transform-note">{t('quickpaste.ai_setup_required')}</div>
               )}
               {(transformMode === 'ai' ? groupedTransforms.ai : []).map(tr => (
@@ -1275,13 +1307,13 @@ export function QuickPaste() {
                   key={tr.id}
                   className="qp__transform-item qp__transform-item--ai"
                   onClick={() => applyTransform(tr.id)}
-                  disabled={transforming || !aiReadiness.canUseAiTransforms}
+                  disabled={transforming || !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: transformClip?.privacy_flag })}
                 >
                   <span className="qp__transform-name">{tr.name}</span>
                   <span className="qp__transform-desc">{tr.description}</span>
                 </button>
               ))}
-              {transformMode === 'all' && groupedTransforms.ai.length > 0 && (
+              {transformMode === 'all' && groupedTransforms.ai.length > 0 && aiReadiness.mode !== 'no_ai' && (
                 <>
                   <div className="qp__transform-group-label">{t('quickpaste.transform.ai_group')}</div>
                   {groupedTransforms.ai.map(tr => (
@@ -1289,7 +1321,7 @@ export function QuickPaste() {
                       key={tr.id}
                       className="qp__transform-item qp__transform-item--ai"
                       onClick={() => applyTransform(tr.id)}
-                      disabled={transforming || !aiReadiness.canUseAiTransforms}
+                      disabled={transforming || !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: transformClip?.privacy_flag })}
                     >
                       <span className="qp__transform-name">{tr.name}</span>
                       <span className="qp__transform-desc">{tr.description}</span>

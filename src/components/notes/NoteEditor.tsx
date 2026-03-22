@@ -41,7 +41,9 @@ import { useNoteStore } from '../../store/noteStore';
 import { useClipStore } from '../../store/clipStore';
 import { useDragClipStore } from '../../store/dragClipStore';
 import { useAppDialogs } from '../common/AppDialogs';
-import { getAiReadiness } from '../../lib/aiCapabilities';
+import { canUseAiTask } from '../../lib/aiCapabilities';
+import { useAiReadiness } from '../../lib/aiReadiness';
+import { localAiModeLabelKey } from '../../lib/localAi';
 import { NOTE_AI_ACTIONS } from '../../lib/composeAiActions';
 import { buildNoteExportHtml } from '../../lib/noteExport';
 import { checkText, detectLang, fixAll, type SpellError, type SpellLang } from '../../lib/spellcheck';
@@ -53,7 +55,6 @@ import {
   type NoteTextScopeKind,
 } from '../../lib/noteTextTools';
 import { findNextTextMatch, findTextMatches } from '../../lib/prosemirrorTextSearch';
-import type { AiConfig } from '../../lib/types';
 import './NoteEditor.css';
 
 /* ── Font sizes ── */
@@ -265,7 +266,6 @@ export function NoteEditor() {
   const editorBodyRef = useRef<HTMLDivElement>(null);
   const [currentFont, setCurrentFont] = useState('');
   const [currentFontSize, setCurrentFontSize] = useState('');
-  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   const [aiBusyAction, setAiBusyAction] = useState<string | null>(null);
   const [spellErrors, setSpellErrors] = useState<SpellError[]>([]);
   const [spellLang, setSpellLang] = useState<SpellLang | null>(null);
@@ -364,7 +364,6 @@ export function NoteEditor() {
     }
   }, [t]);
 
-  const aiReadiness = useMemo(() => getAiReadiness(aiConfig), [aiConfig]);
   const notesPopupStyle = useClampedPopupStyle(notesListRef, showNotesList, 280, 'left');
   const aiMenuStyle = useClampedPopupStyle(aiMenuRef, showAiMenu, 260, 'right');
   const colorPopupStyle = useClampedPopupStyle(colorPickerRef, showColorPicker, 192, 'left');
@@ -440,26 +439,6 @@ export function NoteEditor() {
       extractMarks(ed as any);
     },
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    invoke<AiConfig>('load_ai_config', {})
-      .then((config) => {
-        if (!cancelled) {
-          setAiConfig(config);
-        }
-      })
-      .catch((error) => {
-        console.error('[NoteEditor] load_ai_config failed:', error);
-        if (!cancelled) {
-          setAiConfig(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Sync title when note changes
   useEffect(() => {
@@ -573,7 +552,7 @@ export function NoteEditor() {
     : '';
 
   const handleRunAiAction = useCallback(async (action: (typeof NOTE_AI_ACTIONS)[number]['id']) => {
-    if (!editor || !aiReadiness.isConfigured) return;
+    if (!editor || !canUseAiTask(aiReadiness, 'compose')) return;
     const selection = editor.state.selection;
     const hasSelection = selection.from !== selection.to;
     const sourceText = (
@@ -621,7 +600,7 @@ export function NoteEditor() {
     } finally {
       setAiBusyAction(null);
     }
-  }, [aiReadiness.isConfigured, editor, showAlert, t]);
+  }, [aiReadiness, editor, showAlert, t]);
 
   const formatVersionTimestamp = useCallback((value: string) => {
     try {
@@ -1115,58 +1094,62 @@ export function NoteEditor() {
             </button>
           )}
           <div ref={aiMenuRef} className="cn-note-editor__popup-anchor">
-            <button
-              className={`cn-note-editor__hdr-btn${showAiMenu ? ' cn-note-editor__hdr-btn--active' : ''}`}
-              onClick={() => {
-                setShowAiMenu((prev) => !prev);
-                setShowNotesList(false);
-                setShowShare(false);
-                setShowVersions(false);
-              }}
-              title={t('tooltips.ai')}
-            >
-              <IconSparkles size={14} />
-            </button>
-            {showAiMenu && (
-              <div className="cn-note-editor__ai-menu" style={aiMenuStyle}>
-                <div className="cn-note-editor__ai-header">
-                  <span>{t('labels.ai', 'AI')}</span>
-                  <span className={`cn-note-editor__ai-badge${aiReadiness.isConfigured ? '' : ' cn-note-editor__ai-badge--danger'}`}>
-                    {t(aiReadiness.isConfigured ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
-                  </span>
-                </div>
-                <div className="cn-note-editor__ai-note">
-                  {t(
-                    noteAiHasSelection ? 'notes.ai.uses_selection' : 'notes.ai.uses_document',
-                    noteAiHasSelection
-                      ? 'AI will transform the current selection.'
-                      : 'AI will transform the whole note.',
-                  )}
-                </div>
-                {!aiReadiness.isConfigured && (
-                  <div className="cn-note-editor__ai-note">
-                    {t('notes.ai.needs_setup', 'Configure AI in Settings to enable note transformations.')}
+            {aiReadiness.mode !== 'no_ai' && (
+              <>
+                <button
+                  className={`cn-note-editor__hdr-btn${showAiMenu ? ' cn-note-editor__hdr-btn--active' : ''}`}
+                  onClick={() => {
+                    setShowAiMenu((prev) => !prev);
+                    setShowNotesList(false);
+                    setShowShare(false);
+                    setShowVersions(false);
+                  }}
+                  title={t('tooltips.ai')}
+                >
+                  <IconSparkles size={14} />
+                </button>
+                {showAiMenu && (
+                  <div className="cn-note-editor__ai-menu" style={aiMenuStyle}>
+                    <div className="cn-note-editor__ai-header">
+                      <span>{t('labels.ai', 'AI')}</span>
+                      <span className={`cn-note-editor__ai-badge${aiReadiness.canUseAnyAi ? '' : ' cn-note-editor__ai-badge--danger'}`}>
+                        {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
+                      </span>
+                    </div>
+                    <div className="cn-note-editor__ai-note">
+                      {t(
+                        noteAiHasSelection ? 'notes.ai.uses_selection' : 'notes.ai.uses_document',
+                        noteAiHasSelection
+                          ? 'AI will transform the current selection.'
+                          : 'AI will transform the whole note.',
+                      )}
+                    </div>
+                    {!canUseAiTask(aiReadiness, 'compose') && (
+                      <div className="cn-note-editor__ai-note">
+                        {t('notes.ai.needs_setup', 'Configure AI in Settings to enable note transformations.')}
+                      </div>
+                    )}
+                    {noteAiSourceText.length === 0 && (
+                      <div className="cn-note-editor__ai-note">
+                        {t('notes.ai.empty', 'There is no text to transform yet.')}
+                      </div>
+                    )}
+                    <div className="cn-note-editor__ai-actions">
+                      {NOTE_AI_ACTIONS.map((action) => (
+                        <button
+                          key={action.id}
+                          className="cn-note-editor__ai-action"
+                          onClick={() => void handleRunAiAction(action.id)}
+                          disabled={!canUseAiTask(aiReadiness, 'compose') || aiBusyAction !== null || noteAiSourceText.length === 0}
+                        >
+                          <span>{t(action.labelKey, action.defaultLabel)}</span>
+                          {aiBusyAction === action.id && <span>{t('status.loading', 'LOADING...')}</span>}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-                {noteAiSourceText.length === 0 && (
-                  <div className="cn-note-editor__ai-note">
-                    {t('notes.ai.empty', 'There is no text to transform yet.')}
-                  </div>
-                )}
-                <div className="cn-note-editor__ai-actions">
-                  {NOTE_AI_ACTIONS.map((action) => (
-                    <button
-                      key={action.id}
-                      className="cn-note-editor__ai-action"
-                      onClick={() => void handleRunAiAction(action.id)}
-                      disabled={!aiReadiness.isConfigured || aiBusyAction !== null || noteAiSourceText.length === 0}
-                    >
-                      <span>{t(action.labelKey, action.defaultLabel)}</span>
-                      {aiBusyAction === action.id && <span>{t('status.loading', 'LOADING...')}</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              </>
             )}
           </div>
           <button className="cn-note-editor__hdr-btn" onClick={() => setShowSearch(s => !s)} title={t('tooltips.find')}>
@@ -1659,3 +1642,4 @@ export function NoteEditor() {
     </div>
   );
 }
+  const { readiness: aiReadiness } = useAiReadiness();

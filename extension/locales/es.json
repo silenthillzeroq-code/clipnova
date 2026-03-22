@@ -17,5 +17,27 @@
         "daysAgo": "Hace {n}d",
         "image": "Imagen",
         "openImageHint": "Abrir en Clipnova para copiar imágenes"
+    },
+    "content": {
+        "selectionSaved": "Guardado en Clipnova",
+        "pageSaved": "P?gina guardada en Clipnova",
+        "formSaved": "Formulario guardado",
+        "formSaveFailed": "No se pudo guardar el formulario",
+        "formBlocked": "Form Memory est? bloqueado para este sitio",
+        "formDisabled": "Form Memory est? desactivado",
+        "formFillReady": "Formulario guardado listo",
+        "formChooseTitle": "Elegir formulario guardado",
+        "formFillSingle": "Rellenar {n} campos guardados",
+        "formFillMultiple": "Hay {n} formularios guardados para esta p?gina",
+        "formMatchedFields": "{n} campos coincidentes",
+        "formFallbackTitle": "Formulario guardado",
+        "formScore": "Puntaje {n}",
+        "formFillAction": "Rellenar",
+        "formFilled": "Se rellenaron {n} campos",
+        "close": "Cerrar",
+        "justNow": "Ahora mismo",
+        "minsAgo": "hace {n} min",
+        "hoursAgo": "hace {n} h",
+        "daysAgo": "hace {n} d"
     }
 }

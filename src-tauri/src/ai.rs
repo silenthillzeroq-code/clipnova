@@ -77,17 +77,28 @@ async fn fetch_openai_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
     }
 
     #[derive(Deserialize)]
-    struct OpenAiModel { id: String }
+    struct OpenAiModel {
+        id: String,
+    }
     #[derive(Deserialize)]
-    struct OpenAiResponse { data: Vec<OpenAiModel> }
+    struct OpenAiResponse {
+        data: Vec<OpenAiModel>,
+    }
 
-    let body: OpenAiResponse = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let body: OpenAiResponse = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
 
-    let mut models: Vec<ModelInfo> = body.data
+    let mut models: Vec<ModelInfo> = body
+        .data
         .into_iter()
         .filter(|m| {
             let id = m.id.to_lowercase();
-            id.starts_with("gpt-") || id.starts_with("o1") || id.starts_with("o3") || id.starts_with("o4")
+            id.starts_with("gpt-")
+                || id.starts_with("o1")
+                || id.starts_with("o3")
+                || id.starts_with("o4")
                 || id.contains("chatgpt")
         })
         .map(|m| ModelInfo {
@@ -125,18 +136,28 @@ async fn fetch_gemini_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
         description: Option<String>,
     }
     #[derive(Deserialize)]
-    struct GeminiResponse { models: Vec<GeminiModel> }
+    struct GeminiResponse {
+        models: Vec<GeminiModel>,
+    }
 
-    let body: GeminiResponse = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let body: GeminiResponse = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
 
-    let models: Vec<ModelInfo> = body.models
+    let models: Vec<ModelInfo> = body
+        .models
         .into_iter()
         .filter(|m| {
             let name = m.name.to_lowercase();
             name.contains("gemini") && !name.contains("embedding")
         })
         .map(|m| {
-            let id = m.name.strip_prefix("models/").unwrap_or(&m.name).to_string();
+            let id = m
+                .name
+                .strip_prefix("models/")
+                .unwrap_or(&m.name)
+                .to_string();
             ModelInfo {
                 name: m.display_name.unwrap_or_else(|| id.clone()),
                 id,
@@ -175,7 +196,10 @@ async fn fetch_anthropic_models(api_key: &str) -> Result<Vec<ModelInfo>, String>
         data: Option<Vec<AnthropicModel>>,
     }
 
-    let body: AnthropicResponse = resp.json().await.unwrap_or(AnthropicResponse { data: None });
+    let body: AnthropicResponse = resp
+        .json()
+        .await
+        .unwrap_or(AnthropicResponse { data: None });
 
     if let Some(data) = body.data {
         let models: Vec<ModelInfo> = data
@@ -193,9 +217,21 @@ async fn fetch_anthropic_models(api_key: &str) -> Result<Vec<ModelInfo>, String>
 
     // Fallback: well-known models
     Ok(vec![
-        ModelInfo { id: "claude-sonnet-4-20250514".into(), name: "Claude Sonnet 4".into(), description: Some("Best balance of speed and intelligence".into()) },
-        ModelInfo { id: "claude-opus-4-20250514".into(), name: "Claude Opus 4".into(), description: Some("Most capable model".into()) },
-        ModelInfo { id: "claude-3-5-haiku-20241022".into(), name: "Claude 3.5 Haiku".into(), description: Some("Fastest model".into()) },
+        ModelInfo {
+            id: "claude-sonnet-4-20250514".into(),
+            name: "Claude Sonnet 4".into(),
+            description: Some("Best balance of speed and intelligence".into()),
+        },
+        ModelInfo {
+            id: "claude-opus-4-20250514".into(),
+            name: "Claude Opus 4".into(),
+            description: Some("Most capable model".into()),
+        },
+        ModelInfo {
+            id: "claude-3-5-haiku-20241022".into(),
+            name: "Claude 3.5 Haiku".into(),
+            description: Some("Fastest model".into()),
+        },
     ])
 }
 
@@ -224,15 +260,22 @@ async fn fetch_ollama_models(base_url: Option<&str>) -> Result<Vec<ModelInfo>, S
         models: Option<Vec<OllamaModel>>,
     }
 
-    let body: OllamaResponse = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let body: OllamaResponse = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
 
-    let models: Vec<ModelInfo> = body.models
+    let models: Vec<ModelInfo> = body
+        .models
         .unwrap_or_default()
         .into_iter()
         .map(|m| {
             let size_str = m.size.map(|s| {
-                if s > 1_000_000_000 { format!("{:.1}GB", s as f64 / 1e9) }
-                else { format!("{:.0}MB", s as f64 / 1e6) }
+                if s > 1_000_000_000 {
+                    format!("{:.1}GB", s as f64 / 1e9)
+                } else {
+                    format!("{:.0}MB", s as f64 / 1e6)
+                }
             });
             ModelInfo {
                 name: m.name.clone(),
@@ -284,11 +327,20 @@ pub fn categorize_offline(content: &str, content_type: &str) -> AiClipMeta {
         "link" => {
             if lower.contains("github.com") || lower.contains("gitlab.com") {
                 Some("Development".to_string())
-            } else if lower.contains("youtube.com") || lower.contains("twitch.tv") || lower.contains("spotify.com") {
+            } else if lower.contains("youtube.com")
+                || lower.contains("twitch.tv")
+                || lower.contains("spotify.com")
+            {
                 Some("Entertainment".to_string())
-            } else if lower.contains("docs.") || lower.contains("wiki") || lower.contains("stackoverflow.com") {
+            } else if lower.contains("docs.")
+                || lower.contains("wiki")
+                || lower.contains("stackoverflow.com")
+            {
                 Some("Documentation".to_string())
-            } else if lower.contains("amazon.") || lower.contains("ebay.") || lower.contains("aliexpress") {
+            } else if lower.contains("amazon.")
+                || lower.contains("ebay.")
+                || lower.contains("aliexpress")
+            {
                 Some("Shopping".to_string())
             } else {
                 Some("Web".to_string())
@@ -299,7 +351,9 @@ pub fn categorize_offline(content: &str, content_type: &str) -> AiClipMeta {
         "text" => {
             if lower.contains('@') && lower.contains('.') && lower.len() < 100 {
                 Some("Contact".to_string())
-            } else if lower.starts_with('+') || lower.chars().filter(|c| c.is_ascii_digit()).count() >= 8 {
+            } else if lower.starts_with('+')
+                || lower.chars().filter(|c| c.is_ascii_digit()).count() >= 8
+            {
                 Some("Contact".to_string())
             } else if lower.contains("http") {
                 Some("Web".to_string())
@@ -339,7 +393,8 @@ pub fn categorize_offline(content: &str, content_type: &str) -> AiClipMeta {
         let first_line = content.lines().next().unwrap_or("");
         let truncated = if first_line.len() > 80 {
             // Find the last char boundary at or before byte 80
-            let end = first_line.char_indices()
+            let end = first_line
+                .char_indices()
                 .take_while(|(i, _)| *i <= 80)
                 .last()
                 .map(|(i, _)| i)
@@ -379,7 +434,7 @@ struct StoredAiConfig {
     base_url: Option<String>,
 }
 
-use crate::crypto::{dpapi_encrypt, dpapi_decrypt};
+use crate::crypto::{dpapi_decrypt, dpapi_encrypt};
 
 /// Save AI config to file (API key is DPAPI-encrypted)
 pub fn save_config(config: &AiConfig, app_data_dir: &std::path::Path) -> Result<(), String> {
@@ -421,12 +476,10 @@ pub fn load_config(app_data_dir: &std::path::Path) -> AiConfig {
     let api_key = if !stored.encrypted_api_key.is_empty() {
         // Decrypt DPAPI-encrypted key
         match base64::engine::general_purpose::STANDARD.decode(&stored.encrypted_api_key) {
-            Ok(encrypted_bytes) => {
-                match dpapi_decrypt(&encrypted_bytes) {
-                    Ok(decrypted) => String::from_utf8(decrypted).unwrap_or_default(),
-                    Err(_) => String::new(),
-                }
-            }
+            Ok(encrypted_bytes) => match dpapi_decrypt(&encrypted_bytes) {
+                Ok(decrypted) => String::from_utf8(decrypted).unwrap_or_default(),
+                Err(_) => String::new(),
+            },
             Err(_) => String::new(),
         }
     } else if !stored.api_key.is_empty() {
@@ -464,8 +517,16 @@ impl Default for StoredAiConfig {
 // Real AI Processing — calls LLM APIs
 // ────────────────────────────────────────────────────────
 
-const AI_SYSTEM_PROMPT: &str = r#"You are a clipboard content analyzer. Given clipboard content, respond ONLY with a JSON object (no markdown fences):
+pub(crate) const AI_SYSTEM_PROMPT: &str = r#"You are a clipboard content analyzer. Given clipboard content, respond ONLY with a JSON object (no markdown fences):
 {"category":"<one of: Development, Documentation, Entertainment, Shopping, Web, Contact, Article, Note, Files, Media, Finance, Social, Communication, Design, Research>","summary":"<max 60 character summary of the content>","tags":["tag1","tag2"]}"#;
+
+pub(crate) fn build_clip_analysis_prompt(content: &str, content_type: &str) -> String {
+    format!(
+        "Content type: clipboard {}\nContent:\n{}",
+        content_type,
+        &content[..content.len().min(1500)]
+    )
+}
 
 /// Call OpenAI-compatible API (works for OpenAI + Ollama with base_url)
 async fn call_openai_api(
@@ -479,7 +540,10 @@ async fn call_openai_api(
         base_url.unwrap_or("https://api.openai.com")
     );
 
-    let user_msg = format!("Content type: clipboard text\nContent:\n{}", &content[..content.len().min(1500)]);
+    let user_msg = format!(
+        "Content type: clipboard text\nContent:\n{}",
+        &content[..content.len().min(1500)]
+    );
 
     let body = serde_json::json!({
         "model": model,
@@ -505,7 +569,10 @@ async fn call_openai_api(
         return Err(format!("AI API error: HTTP {}", resp.status().as_u16()));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let text = json["choices"][0]["message"]["content"]
         .as_str()
         .unwrap_or("{}");
@@ -514,17 +581,17 @@ async fn call_openai_api(
 }
 
 /// Call Google Gemini API
-async fn call_gemini_api(
-    content: &str,
-    api_key: &str,
-    model: &str,
-) -> Result<AiClipMeta, String> {
+async fn call_gemini_api(content: &str, api_key: &str, model: &str) -> Result<AiClipMeta, String> {
     let url = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
         model, api_key
     );
 
-    let user_msg = format!("{}\n\nContent type: clipboard text\nContent:\n{}", AI_SYSTEM_PROMPT, &content[..content.len().min(1500)]);
+    let user_msg = format!(
+        "{}\n\nContent type: clipboard text\nContent:\n{}",
+        AI_SYSTEM_PROMPT,
+        &content[..content.len().min(1500)]
+    );
 
     let body = serde_json::json!({
         "contents": [{
@@ -549,7 +616,10 @@ async fn call_gemini_api(
         return Err(format!("Gemini API error: HTTP {}", resp.status().as_u16()));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let text = json["candidates"][0]["content"]["parts"][0]["text"]
         .as_str()
         .unwrap_or("{}");
@@ -563,7 +633,10 @@ async fn call_anthropic_api(
     api_key: &str,
     model: &str,
 ) -> Result<AiClipMeta, String> {
-    let user_msg = format!("Content type: clipboard text\nContent:\n{}", &content[..content.len().min(1500)]);
+    let user_msg = format!(
+        "Content type: clipboard text\nContent:\n{}",
+        &content[..content.len().min(1500)]
+    );
 
     let body = serde_json::json!({
         "model": model,
@@ -586,19 +659,23 @@ async fn call_anthropic_api(
         .map_err(|e| format!("Anthropic request failed: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Anthropic API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Anthropic API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
-    let text = json["content"][0]["text"]
-        .as_str()
-        .unwrap_or("{}");
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
+    let text = json["content"][0]["text"].as_str().unwrap_or("{}");
 
     parse_ai_response(text)
 }
 
 /// Parse the JSON response from any AI provider
-fn parse_ai_response(text: &str) -> Result<AiClipMeta, String> {
+pub(crate) fn parse_ai_response(text: &str) -> Result<AiClipMeta, String> {
     // Strip markdown code fences if present
     let cleaned = text
         .trim()
@@ -607,8 +684,8 @@ fn parse_ai_response(text: &str) -> Result<AiClipMeta, String> {
         .trim_end_matches("```")
         .trim();
 
-    let parsed: serde_json::Value =
-        serde_json::from_str(cleaned).map_err(|e| format!("Failed to parse AI JSON: {} — raw: {}", e, text))?;
+    let parsed: serde_json::Value = serde_json::from_str(cleaned)
+        .map_err(|e| format!("Failed to parse AI JSON: {} — raw: {}", e, text))?;
 
     Ok(AiClipMeta {
         category: parsed["category"].as_str().map(|s| s.to_string()),
@@ -654,7 +731,10 @@ pub async fn process_clip_with_ai(
         match describe_image_with_vision(content, &config.api_key, model).await {
             Ok(meta) => return meta,
             Err(e) => {
-                eprintln!("[Clipnova AI] Vision error: {} — falling back to offline", e);
+                eprintln!(
+                    "[Clipnova AI] Vision error: {} — falling back to offline",
+                    e
+                );
                 return categorize_offline(content, content_type);
             }
         }
@@ -666,17 +746,14 @@ pub async fn process_clip_with_ai(
     }
 
     let result = match config.provider {
-        AiProvider::OpenAI => {
-            call_openai_api(content, &config.api_key, model, None).await
-        }
-        AiProvider::Gemini => {
-            call_gemini_api(content, &config.api_key, model).await
-        }
-        AiProvider::Anthropic => {
-            call_anthropic_api(content, &config.api_key, model).await
-        }
+        AiProvider::OpenAI => call_openai_api(content, &config.api_key, model, None).await,
+        AiProvider::Gemini => call_gemini_api(content, &config.api_key, model).await,
+        AiProvider::Anthropic => call_anthropic_api(content, &config.api_key, model).await,
         AiProvider::Ollama => {
-            let base = config.base_url.as_deref().unwrap_or("http://localhost:11434");
+            let base = config
+                .base_url
+                .as_deref()
+                .unwrap_or("http://localhost:11434");
             call_openai_api(content, "", model, Some(base)).await
         }
     };
@@ -760,10 +837,17 @@ pub async fn ocr_with_gemini_vision(
     if !resp.status().is_success() {
         let status = resp.status().as_u16();
         let body_text = resp.text().await.unwrap_or_default();
-        return Err(format!("Gemini Vision API error: HTTP {} — {}", status, &body_text[..body_text.len().min(200)]));
+        return Err(format!(
+            "Gemini Vision API error: HTTP {} — {}",
+            status,
+            &body_text[..body_text.len().min(200)]
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let text = json["candidates"][0]["content"]["parts"][0]["text"]
         .as_str()
         .unwrap_or("")
@@ -800,7 +884,10 @@ async fn describe_image_with_vision(
         model, api_key
     );
 
-    let prompt = format!("{}\n\nContent type: clipboard image\nDescribe and categorize this image.", AI_SYSTEM_PROMPT);
+    let prompt = format!(
+        "{}\n\nContent type: clipboard image\nDescribe and categorize this image.",
+        AI_SYSTEM_PROMPT
+    );
 
     let body = serde_json::json!({
         "contents": [{
@@ -830,10 +917,16 @@ async fn describe_image_with_vision(
         .map_err(|e| format!("Gemini Vision request failed: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Gemini Vision API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Gemini Vision API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let text = json["candidates"][0]["content"]["parts"][0]["text"]
         .as_str()
         .unwrap_or("{}");
@@ -849,7 +942,11 @@ async fn describe_image_with_vision(
 /// Returns a Vec<f32> or an error.
 pub async fn generate_embedding(text: &str, config: &AiConfig) -> Result<Vec<f32>, String> {
     // Truncate to reasonable length for embedding APIs
-    let truncated = if text.len() > 8000 { &text[..8000] } else { text };
+    let truncated = if text.len() > 8000 {
+        &text[..8000]
+    } else {
+        text
+    };
 
     match config.provider {
         AiProvider::OpenAI => embed_openai(truncated, &config.api_key, None).await,
@@ -860,15 +957,30 @@ pub async fn generate_embedding(text: &str, config: &AiConfig) -> Result<Vec<f32
             Err("Anthropic does not support embeddings. Use OpenAI, Gemini, or Ollama.".to_string())
         }
         AiProvider::Ollama => {
-            let base = config.base_url.as_deref().unwrap_or("http://localhost:11434");
-            embed_ollama(truncated, base, config.model.as_deref().unwrap_or("nomic-embed-text")).await
+            let base = config
+                .base_url
+                .as_deref()
+                .unwrap_or("http://localhost:11434");
+            embed_ollama(
+                truncated,
+                base,
+                config.model.as_deref().unwrap_or("nomic-embed-text"),
+            )
+            .await
         }
     }
 }
 
 /// OpenAI Embeddings API
-async fn embed_openai(text: &str, api_key: &str, base_url: Option<&str>) -> Result<Vec<f32>, String> {
-    let url = format!("{}/v1/embeddings", base_url.unwrap_or("https://api.openai.com"));
+async fn embed_openai(
+    text: &str,
+    api_key: &str,
+    base_url: Option<&str>,
+) -> Result<Vec<f32>, String> {
+    let url = format!(
+        "{}/v1/embeddings",
+        base_url.unwrap_or("https://api.openai.com")
+    );
     let body = serde_json::json!({
         "model": "text-embedding-3-small",
         "input": text,
@@ -885,10 +997,16 @@ async fn embed_openai(text: &str, api_key: &str, base_url: Option<&str>) -> Resu
         .map_err(|e| format!("Embedding request failed: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Embeddings API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Embeddings API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let embedding = json["data"][0]["embedding"]
         .as_array()
         .ok_or("No embedding in response")?
@@ -918,10 +1036,16 @@ async fn embed_gemini(text: &str, api_key: &str) -> Result<Vec<f32>, String> {
         .map_err(|e| format!("Gemini embedding error: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Gemini Embedding API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Gemini Embedding API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let embedding = json["embedding"]["values"]
         .as_array()
         .ok_or("No embedding in response")?
@@ -948,10 +1072,16 @@ async fn embed_ollama(text: &str, base_url: &str, model: &str) -> Result<Vec<f32
         .map_err(|e| format!("Ollama embedding error: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Ollama Embedding error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Ollama Embedding error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     let embedding = json["embedding"]
         .as_array()
         .ok_or("No embedding in response")?
@@ -997,16 +1127,26 @@ pub async fn compose_ai_transform(
             compose_call_anthropic(system_prompt, truncated, &config.api_key, model).await
         }
         AiProvider::Ollama => {
-            let base = config.base_url.as_deref().unwrap_or("http://localhost:11434");
+            let base = config
+                .base_url
+                .as_deref()
+                .unwrap_or("http://localhost:11434");
             compose_call_openai(system_prompt, truncated, "", model, Some(base)).await
         }
     }
 }
 
 async fn compose_call_openai(
-    system_prompt: &str, content: &str, api_key: &str, model: &str, base_url: Option<&str>,
+    system_prompt: &str,
+    content: &str,
+    api_key: &str,
+    model: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
-    let url = format!("{}/v1/chat/completions", base_url.unwrap_or("https://api.openai.com"));
+    let url = format!(
+        "{}/v1/chat/completions",
+        base_url.unwrap_or("https://api.openai.com")
+    );
     let body = serde_json::json!({
         "model": model,
         "messages": [
@@ -1017,20 +1157,33 @@ async fn compose_call_openai(
         "temperature": 0.3
     });
     let client = reqwest::Client::new();
-    let resp = client.post(&url)
+    let resp = client
+        .post(&url)
         .header("Authorization", format!("Bearer {}", api_key))
         .header("Content-Type", "application/json")
-        .json(&body).send().await
+        .json(&body)
+        .send()
+        .await
         .map_err(|e| format!("AI request failed: {}", e))?;
     if !resp.status().is_success() {
         return Err(format!("AI API error: HTTP {}", resp.status().as_u16()));
     }
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
-    Ok(json["choices"][0]["message"]["content"].as_str().unwrap_or("").trim().to_string())
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
+    Ok(json["choices"][0]["message"]["content"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .to_string())
 }
 
 async fn compose_call_gemini(
-    system_prompt: &str, content: &str, api_key: &str, model: &str,
+    system_prompt: &str,
+    content: &str,
+    api_key: &str,
+    model: &str,
 ) -> Result<String, String> {
     let url = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
@@ -1042,19 +1195,32 @@ async fn compose_call_gemini(
         "generationConfig": { "maxOutputTokens": 4000, "temperature": 0.3 }
     });
     let client = reqwest::Client::new();
-    let resp = client.post(&url)
+    let resp = client
+        .post(&url)
         .header("Content-Type", "application/json")
-        .json(&body).send().await
+        .json(&body)
+        .send()
+        .await
         .map_err(|e| format!("Gemini request failed: {}", e))?;
     if !resp.status().is_success() {
         return Err(format!("Gemini API error: HTTP {}", resp.status().as_u16()));
     }
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
-    Ok(json["candidates"][0]["content"]["parts"][0]["text"].as_str().unwrap_or("").trim().to_string())
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
+    Ok(json["candidates"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .to_string())
 }
 
 async fn compose_call_anthropic(
-    system_prompt: &str, content: &str, api_key: &str, model: &str,
+    system_prompt: &str,
+    content: &str,
+    api_key: &str,
+    model: &str,
 ) -> Result<String, String> {
     let body = serde_json::json!({
         "model": model,
@@ -1063,17 +1229,30 @@ async fn compose_call_anthropic(
         "messages": [{ "role": "user", "content": content }]
     });
     let client = reqwest::Client::new();
-    let resp = client.post("https://api.anthropic.com/v1/messages")
+    let resp = client
+        .post("https://api.anthropic.com/v1/messages")
         .header("x-api-key", api_key)
         .header("anthropic-version", "2023-06-01")
         .header("Content-Type", "application/json")
-        .json(&body).send().await
+        .json(&body)
+        .send()
+        .await
         .map_err(|e| format!("Anthropic request failed: {}", e))?;
     if !resp.status().is_success() {
-        return Err(format!("Anthropic API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Anthropic API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
-    Ok(json["content"][0]["text"].as_str().unwrap_or("").trim().to_string())
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
+    Ok(json["content"][0]["text"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .to_string())
 }
 
 /// Cosine similarity between two vectors (1.0 = identical, 0.0 = orthogonal, -1.0 = opposite)
@@ -1090,7 +1269,11 @@ pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
         norm_b += b[i] * b[i];
     }
     let denom = norm_a.sqrt() * norm_b.sqrt();
-    if denom == 0.0 { 0.0 } else { dot / denom }
+    if denom == 0.0 {
+        0.0
+    } else {
+        dot / denom
+    }
 }
 
 // ────────────────────────────────────────────────────────
@@ -1107,7 +1290,11 @@ pub struct TransformInfo {
 }
 
 /// Get available transforms for a given content type
-pub fn get_available_transforms(content: &str, content_type: &str, ai_configured: bool) -> Vec<TransformInfo> {
+pub fn get_available_transforms(
+    content: &str,
+    content_type: &str,
+    ai_configured: bool,
+) -> Vec<TransformInfo> {
     let mut transforms = Vec::new();
 
     // Universal transforms (no AI needed)
@@ -1263,12 +1450,10 @@ pub fn apply_offline_transform(content: &str, transform_id: &str) -> Result<Stri
             let re = regex::Regex::new(r"\n{3,}").unwrap();
             Ok(re.replace_all(&cleaned, "\n\n").to_string())
         }
-        "format_json" => {
-            match serde_json::from_str::<serde_json::Value>(content.trim()) {
-                Ok(val) => serde_json::to_string_pretty(&val).map_err(|e| e.to_string()),
-                Err(e) => Err(format!("Invalid JSON: {}", e)),
-            }
-        }
+        "format_json" => match serde_json::from_str::<serde_json::Value>(content.trim()) {
+            Ok(val) => serde_json::to_string_pretty(&val).map_err(|e| e.to_string()),
+            Err(e) => Err(format!("Invalid JSON: {}", e)),
+        },
         "format_code" => {
             // Simple re-indentation: normalize tabs to 4 spaces, trim trailing whitespace
             let formatted: String = content
@@ -1312,6 +1497,33 @@ pub async fn transform_with_ai(
     transform_id: &str,
     config: &AiConfig,
 ) -> Result<String, String> {
+    let prompt = build_transform_prompt(content, transform_id)?;
+
+    // Use the same provider infrastructure as process_clip_with_ai
+    let model = config.model.as_deref().unwrap_or(match config.provider {
+        AiProvider::OpenAI => "gpt-4o-mini",
+        AiProvider::Gemini => "gemini-2.0-flash",
+        AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Ollama => "llama3.2",
+    });
+
+    let result = match config.provider {
+        AiProvider::OpenAI => call_openai_raw(&prompt, &config.api_key, model, None).await,
+        AiProvider::Gemini => call_gemini_raw(&prompt, &config.api_key, model).await,
+        AiProvider::Anthropic => call_anthropic_raw(&prompt, &config.api_key, model).await,
+        AiProvider::Ollama => {
+            let base = config
+                .base_url
+                .as_deref()
+                .unwrap_or("http://localhost:11434");
+            call_openai_raw(&prompt, "", model, Some(base)).await
+        }
+    };
+
+    result
+}
+
+pub(crate) fn build_transform_prompt(content: &str, transform_id: &str) -> Result<String, String> {
     let prompt = match transform_id {
         "translate_en" => format!(
             "Translate the following text to English. Return ONLY the translated text, nothing else.\n\n{}",
@@ -1343,32 +1555,7 @@ pub async fn transform_with_ai(
         ),
         _ => return Err(format!("Unknown AI transform: {}", transform_id)),
     };
-
-    // Use the same provider infrastructure as process_clip_with_ai
-    let model = config.model.as_deref().unwrap_or(match config.provider {
-        AiProvider::OpenAI => "gpt-4o-mini",
-        AiProvider::Gemini => "gemini-2.0-flash",
-        AiProvider::Anthropic => "claude-3-5-haiku-20241022",
-        AiProvider::Ollama => "llama3.2",
-    });
-
-    let result = match config.provider {
-        AiProvider::OpenAI => {
-            call_openai_raw(&prompt, &config.api_key, model, None).await
-        }
-        AiProvider::Gemini => {
-            call_gemini_raw(&prompt, &config.api_key, model).await
-        }
-        AiProvider::Anthropic => {
-            call_anthropic_raw(&prompt, &config.api_key, model).await
-        }
-        AiProvider::Ollama => {
-            let base = config.base_url.as_deref().unwrap_or("http://localhost:11434");
-            call_openai_raw(&prompt, "", model, Some(base)).await
-        }
-    };
-
-    result
+    Ok(prompt)
 }
 
 /// Call OpenAI API and return raw text response (not parsed as JSON)
@@ -1406,7 +1593,10 @@ async fn call_openai_raw(
         return Err(format!("AI API error: HTTP {}", resp.status().as_u16()));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     Ok(json["choices"][0]["message"]["content"]
         .as_str()
         .unwrap_or("")
@@ -1415,11 +1605,7 @@ async fn call_openai_raw(
 }
 
 /// Call Gemini API and return raw text response
-async fn call_gemini_raw(
-    prompt: &str,
-    api_key: &str,
-    model: &str,
-) -> Result<String, String> {
+async fn call_gemini_raw(prompt: &str, api_key: &str, model: &str) -> Result<String, String> {
     let url = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
         model, api_key
@@ -1443,7 +1629,10 @@ async fn call_gemini_raw(
         return Err(format!("Gemini API error: HTTP {}", resp.status().as_u16()));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     Ok(json["candidates"][0]["content"]["parts"][0]["text"]
         .as_str()
         .unwrap_or("")
@@ -1452,11 +1641,7 @@ async fn call_gemini_raw(
 }
 
 /// Call Anthropic API and return raw text response
-async fn call_anthropic_raw(
-    prompt: &str,
-    api_key: &str,
-    model: &str,
-) -> Result<String, String> {
+async fn call_anthropic_raw(prompt: &str, api_key: &str, model: &str) -> Result<String, String> {
     let body = serde_json::json!({
         "model": model,
         "max_tokens": 2000,
@@ -1475,14 +1660,19 @@ async fn call_anthropic_raw(
         .map_err(|e| format!("Anthropic request failed: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Anthropic API error: HTTP {}", resp.status().as_u16()));
+        return Err(format!(
+            "Anthropic API error: HTTP {}",
+            resp.status().as_u16()
+        ));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Parse error: {}", e))?;
+    let json: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
     Ok(json["content"][0]["text"]
         .as_str()
         .unwrap_or("")
         .trim()
         .to_string())
 }
-

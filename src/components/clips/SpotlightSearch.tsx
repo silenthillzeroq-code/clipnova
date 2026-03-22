@@ -3,8 +3,8 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain } from '../common/BrutalIcons';
-import type { AiConfig, Clip } from '../../lib/types';
-import { getAiReadiness } from '../../lib/aiCapabilities';
+import type { Clip } from '../../lib/types';
+import { useAiReadiness } from '../../lib/aiReadiness';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import './SpotlightSearch.css';
 
@@ -43,10 +43,8 @@ export function SpotlightSearch({
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
   const [searchMode, setSearchMode] = useState<SearchMode>('fts');
-  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   const [modeNoticeKey, setModeNoticeKey] = useState<string | null>(null);
-
-  const aiReadiness = useMemo(() => getAiReadiness(aiConfig), [aiConfig]);
+  const { readiness: aiReadiness } = useAiReadiness({ enabled: isOpen });
 
   const getFilterLabel = useCallback((filter: ContentFilter) => {
     switch (filter) {
@@ -118,7 +116,7 @@ export function SpotlightSearch({
           setResults([]);
           setSnippets(new Map());
           setModeNoticeKey(
-            aiReadiness.isConfigured
+            aiReadiness.canUseAnyAi
               ? 'spotlight.semantic_unavailable'
               : 'spotlight.ai_setup_required',
           );
@@ -173,7 +171,7 @@ export function SpotlightSearch({
       setSnippets(new Map());
     }
     setIsSearching(false);
-  }, [aiReadiness.canUseSemanticSearch, aiReadiness.canUseSmartSearch, aiReadiness.isConfigured, searchMode]);
+  }, [aiReadiness.canUseAnyAi, aiReadiness.canUseSemanticSearch, aiReadiness.canUseSmartSearch, searchMode]);
 
   // Handle input change with debounce
   const handleInput = useCallback((val: string) => {
@@ -190,27 +188,6 @@ export function SpotlightSearch({
   }, [results, activeFilter]);
 
   // Focus input on open
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let cancelled = false;
-    invoke<AiConfig>('load_ai_config', {})
-      .then((config) => {
-        if (!cancelled) {
-          setAiConfig(config);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAiConfig(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
-
   useEffect(() => {
     if (isOpen) {
       setQuery('');
@@ -433,21 +410,25 @@ export function SpotlightSearch({
               >
                 <span>{t('spotlight.mode_fts_short', 'FTS')}</span>
               </button>
-              <button
-                className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'semantic' ? 'cn-spotlight__filter--active' : ''}`}
-                onClick={() => { setSearchMode('semantic'); if (query) void doSearch(query, 'semantic'); }}
-                title={t('spotlight.mode_semantic', 'SEMANTIC')}
-              >
-                <span>{t('spotlight.mode_semantic_short', 'SEM')}</span>
-              </button>
-              <button
-                className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
-                onClick={() => { setSearchMode('ai'); if (query) void doSearch(query, 'ai'); }}
-                title={t('spotlight.ai_search', 'AI SEARCH')}
-              >
-                <IconBrain size={12} />
-                <span>{t('labels.ai', 'AI')}</span>
-              </button>
+              {aiReadiness.mode !== 'no_ai' && (
+                <>
+                  <button
+                    className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'semantic' ? 'cn-spotlight__filter--active' : ''}`}
+                    onClick={() => { setSearchMode('semantic'); if (query) void doSearch(query, 'semantic'); }}
+                    title={t('spotlight.mode_semantic', 'SEMANTIC')}
+                  >
+                    <span>{t('spotlight.mode_semantic_short', 'SEM')}</span>
+                  </button>
+                  <button
+                    className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
+                    onClick={() => { setSearchMode('ai'); if (query) void doSearch(query, 'ai'); }}
+                    title={t('spotlight.ai_search', 'AI SEARCH')}
+                  >
+                    <IconBrain size={12} />
+                    <span>{t('labels.ai', 'AI')}</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 

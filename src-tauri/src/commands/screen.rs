@@ -15,9 +15,9 @@ pub async fn pick_screen_color(app: tauri::AppHandle) -> Result<String, String> 
 
     #[cfg(target_os = "windows")]
     {
-        let result = std::thread::spawn(|| {
-            eyedropper_loop()
-        }).join().map_err(|_| "Eyedropper thread panicked".to_string())?;
+        let result = std::thread::spawn(|| eyedropper_loop())
+            .join()
+            .map_err(|_| "Eyedropper thread panicked".to_string())?;
 
         // Show window back
         if let Some(w) = app.get_webview_window("quickpaste") {
@@ -41,9 +41,9 @@ pub async fn pick_screen_color(app: tauri::AppHandle) -> Result<String, String> 
 #[cfg(target_os = "windows")]
 fn eyedropper_loop() -> Result<String, String> {
     use windows_sys::Win32::Foundation::{POINT, RECT};
-    use windows_sys::Win32::UI::WindowsAndMessaging::*;
     use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     const MAG_SIZE: i32 = 143; // 11 pixels * 13x zoom
     const CAPTURE_RADIUS: i32 = 5; // 11x11 region (5 on each side + center)
@@ -82,7 +82,10 @@ fn eyedropper_loop() -> Result<String, String> {
             class_name.as_ptr(),
             std::ptr::null(),
             style,
-            0, 0, MAG_SIZE + 4, MAG_SIZE + 4, // +4 for border
+            0,
+            0,
+            MAG_SIZE + 4,
+            MAG_SIZE + 4, // +4 for border
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             std::ptr::null_mut(),
@@ -96,11 +99,13 @@ fn eyedropper_loop() -> Result<String, String> {
         // Main loop: follow cursor, draw magnifier, wait for click
         loop {
             // Check for click (left mouse button)
-            if GetAsyncKeyState(0x01) & 0x01 != 0 { // VK_LBUTTON short press
+            if GetAsyncKeyState(0x01) & 0x01 != 0 {
+                // VK_LBUTTON short press
                 let mut pt = POINT { x: 0, y: 0 };
                 GetCursorPos(&mut pt);
                 let color = GetPixel(hdc_screen, pt.x, pt.y);
-                if color != 0xFFFFFFFF { // CLR_INVALID
+                if color != 0xFFFFFFFF {
+                    // CLR_INVALID
                     let r = (color & 0xFF) as u8;
                     let g = ((color >> 8) & 0xFF) as u8;
                     let b = ((color >> 16) & 0xFF) as u8;
@@ -110,13 +115,15 @@ fn eyedropper_loop() -> Result<String, String> {
             }
 
             // Check for Escape to cancel
-            if GetAsyncKeyState(0x1B) & 0x01 != 0 { // VK_ESCAPE
+            if GetAsyncKeyState(0x1B) & 0x01 != 0 {
+                // VK_ESCAPE
                 cancelled = true;
                 break;
             }
 
             // Check for right-click to cancel
-            if GetAsyncKeyState(0x02) & 0x01 != 0 { // VK_RBUTTON
+            if GetAsyncKeyState(0x02) & 0x01 != 0 {
+                // VK_RBUTTON
                 cancelled = true;
                 break;
             }
@@ -131,8 +138,10 @@ fn eyedropper_loop() -> Result<String, String> {
             SetWindowPos(
                 hwnd_mag,
                 HWND_TOPMOST,
-                mag_x, mag_y,
-                MAG_SIZE + 4, MAG_SIZE + 4,
+                mag_x,
+                mag_y,
+                MAG_SIZE + 4,
+                MAG_SIZE + 4,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
 
@@ -146,8 +155,10 @@ fn eyedropper_loop() -> Result<String, String> {
             // Capture region around cursor
             BitBlt(
                 hdc_mem,
-                0, 0,
-                capture_size, capture_size,
+                0,
+                0,
+                capture_size,
+                capture_size,
                 hdc_screen,
                 pt.x - CAPTURE_RADIUS,
                 pt.y - CAPTURE_RADIUS,
@@ -158,11 +169,15 @@ fn eyedropper_loop() -> Result<String, String> {
             SetStretchBltMode(hdc_mag, HALFTONE as i32);
             StretchBlt(
                 hdc_mag,
-                2, 2, // offset for border
-                MAG_SIZE, MAG_SIZE,
+                2,
+                2, // offset for border
+                MAG_SIZE,
+                MAG_SIZE,
                 hdc_mem,
-                0, 0,
-                capture_size, capture_size,
+                0,
+                0,
+                capture_size,
+                capture_size,
                 SRCCOPY,
             );
 
@@ -263,7 +278,10 @@ fn eyedropper_loop() -> Result<String, String> {
             Some((r, g, b)) => {
                 let hex = format!("#{:02x}{:02x}{:02x}", r, g, b);
                 let (h, s, l) = rgb_to_hsl(r, g, b);
-                Ok(format!("HEX: {}\nRGB: rgb({}, {}, {})\nHSL: hsl({}, {}%, {}%)", hex, r, g, b, h, s, l))
+                Ok(format!(
+                    "HEX: {}\nRGB: rgb({}, {}, {})\nHSL: hsl({}, {}%, {}%)",
+                    hex, r, g, b, h, s, l
+                ))
             }
             None => Err("Failed to capture color".to_string()),
         }

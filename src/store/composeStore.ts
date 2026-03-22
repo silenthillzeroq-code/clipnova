@@ -1,16 +1,34 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
-import type { ComposeDocument, ComposeBlock, ComposeConnection, ComposeSnapshot } from '../lib/types';
+import type {
+  ComposeDocument,
+  ComposeBlock,
+  ComposeDraftBlockSpec,
+  ComposeSeededDocumentResult,
+  ComposeSnapshot,
+} from '../lib/types';
+import type { AiReadiness } from '../lib/aiCapabilities';
+import { getAiReadiness } from '../lib/aiCapabilities';
+import { loadAiReadinessSnapshot } from '../lib/aiReadiness';
+import {
+  buildComposeListRows,
+  cloneComposeListRows,
+  COMPOSE_LIST_COLUMN_STEP,
+  COMPOSE_LIST_ROW_STEP,
+  getDefaultComposeBlockWidth,
+  insertComposeBlocksIntoRows,
+  normalizeComposeBlocks,
+  reflowComposeListRows,
+  type ComposeListDropTarget,
+} from '../lib/composeListLayout';
 
 interface ComposeStore {
   documents: ComposeDocument[];
   activeDocument: ComposeDocument | null;
   blocks: ComposeBlock[];
-  connections: ComposeConnection[];
   snapshots: ComposeSnapshot[];
+  aiReadiness: AiReadiness;
   selectedBlockId: string | null;
-  connectMode: boolean;
-  connectFromId: string | null;
   isLoading: boolean;
   expandBlockId: string | null;
 
@@ -18,45 +36,38 @@ interface ComposeStore {
   undoStack: ComposeBlock[][];
   redoStack: ComposeBlock[][];
 
-  // Canvas state
-  viewMode: 'canvas' | 'list';
-  zoom: number;
-  panOffset: { x: number; y: number };
-  snapToGrid: boolean;
-
   // Document CRUD
   loadDocuments: () => Promise<void>;
-  createDocument: (title: string, template?: string) => Promise<void>;
+  loadAiAvailability: () => Promise<void>;
+  createDocument: (title: string, template?: string) => Promise<ComposeDocument | null>;
+  createDocumentFromTemplate: (
+    title: string,
+    template: string,
+    specs: ComposeDraftBlockSpec[],
+  ) => Promise<ComposeDocument | null>;
   selectDocument: (id: string) => Promise<void>;
   deselectDocument: () => void;
   deleteDocument: (id: string) => Promise<void>;
   renameDocument: (id: string, title: string) => Promise<void>;
 
   // Block CRUD
-  addBlock: (documentId: string, blockType: string, content: string | null, x: number, y: number, sourceClipId?: string) => Promise<void>;
+  insertBlocksAtTarget: (
+    target: ComposeListDropTarget,
+    specs: ComposeDraftBlockSpec[],
+    selectedBlockId?: string | null,
+  ) => Promise<ComposeBlock[]>;
+  appendRowFromSpecs: (specs: ComposeDraftBlockSpec[], selectedBlockId?: string | null) => Promise<ComposeBlock[]>;
   updateBlock: (block: ComposeBlock) => Promise<void>;
-  updateBlockPosition: (blockId: string, x: number, y: number) => void;
+  applyListLayout: (blocks: ComposeBlock[], selectedBlockId?: string | null) => Promise<void>;
+  updateBlockSize: (blockId: string, width: number, height: number) => void;
   deleteBlock: (blockId: string) => Promise<void>;
   selectBlock: (blockId: string | null) => void;
-
-  // Connections
-  toggleConnectMode: () => void;
-  handleBlockClickForConnect: (blockId: string) => Promise<void>;
-  deleteConnection: (connectionId: string) => Promise<void>;
 
   // Snapshots
   createSnapshot: (name: string) => Promise<void>;
   deleteSnapshot: (snapshotId: string) => Promise<void>;
   restoreSnapshot: (snapshotId: string) => Promise<void>;
 
-  // Connection update
-  updateConnection: (conn: ComposeConnection) => Promise<void>;
-
-  // Canvas actions
-  setViewMode: (mode: 'canvas' | 'list') => void;
-  setZoom: (zoom: number) => void;
-  setPanOffset: (offset: { x: number; y: number }) => void;
-  toggleSnapToGrid: () => void;
   setExpandBlockId: (id: string | null) => void;
 
   // Undo/Redo
@@ -64,21 +75,47 @@ interface ComposeStore {
   undo: () => void;
   redo: () => void;
 
-  // Groups
-  groupBlocks: (blockIds: string[], groupId: string) => void;
-  ungroupBlocks: (groupId: string) => void;
-
-  // Merge
-  mergeBlocks: (sourceId: string, targetId: string) => Promise<void>;
-
   // Pin clip to block
   pinClipToBlock: (blockId: string, clipId: string) => void;
 }
 
 const blockPersistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let composeDocumentLoadSeq = 0;
+const EMPTY_AI_READINESS = getAiReadiness({
+  provider: 'openai',
+  api_key: '',
+  model: null,
+  base_url: null,
+  auto_categorize: false,
+  auto_summary: false,
+});
 
 function cloneBlocks(blocks: ComposeBlock[]): ComposeBlock[] {
   return blocks.map((block) => ({ ...block }));
+}
+
+function getChangedComposeBlocks(
+  currentBlocks: ComposeBlock[],
+  nextBlocks: ComposeBlock[],
+): ComposeBlock[] {
+  return nextBlocks.filter((block) => {
+    const current = currentBlocks.find((candidate) => candidate.id === block.id);
+    if (!current) {
+      return true;
+    }
+
+    return (
+      current.x !== block.x ||
+      current.y !== block.y ||
+      current.width !== block.width ||
+      current.height !== block.height ||
+      current.sort_order !== block.sort_order ||
+      current.content !== block.content ||
+      current.meta !== block.meta ||
+      current.block_type !== block.block_type ||
+      current.pinned_clip_ids !== block.pinned_clip_ids
+    );
+  });
 }
 
 async function persistComposeBlock(block: ComposeBlock): Promise<void> {
@@ -89,9 +126,31 @@ async function persistComposeBlock(block: ComposeBlock): Promise<void> {
   }
 }
 
-async function persistComposeBlocks(blocks: ComposeBlock[]): Promise<void> {
-  if (blocks.length === 0) return;
-  await Promise.all(blocks.map((block) => persistComposeBlock(block)));
+function resolveComposeDocumentId(
+  activeDocument: ComposeDocument | null,
+  blocks: ComposeBlock[],
+): string | null {
+  return activeDocument?.id ?? blocks[0]?.document_id ?? null;
+}
+
+async function persistComposeLayout(
+  activeDocument: ComposeDocument | null,
+  blocks: ComposeBlock[],
+): Promise<ComposeBlock[] | null> {
+  const documentId = resolveComposeDocumentId(activeDocument, blocks);
+  if (!documentId || blocks.length === 0) {
+    return null;
+  }
+
+  try {
+    return await invoke<ComposeBlock[]>('apply_compose_layout', {
+      documentId,
+      blocks,
+    });
+  } catch (error) {
+    console.error('[composeStore] apply_compose_layout failed:', error);
+    return null;
+  }
 }
 
 function scheduleComposeBlockPersist(
@@ -118,21 +177,13 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   documents: [],
   activeDocument: null,
   blocks: [],
-  connections: [],
   snapshots: [],
+  aiReadiness: EMPTY_AI_READINESS,
   selectedBlockId: null,
-  connectMode: false,
-  connectFromId: null,
   isLoading: false,
 
   undoStack: [],
   redoStack: [],
-
-  // Canvas state
-  viewMode: 'canvas',
-  zoom: 1,
-  panOffset: { x: 0, y: 0 },
-  snapToGrid: false,
   expandBlockId: null,
 
   loadDocuments: async () => {
@@ -146,78 +197,206 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     }
   },
 
+  loadAiAvailability: async () => {
+    try {
+      const snapshot = await loadAiReadinessSnapshot();
+      set({ aiReadiness: snapshot.readiness });
+    } catch (error) {
+      console.error('[composeStore] loadAiAvailability failed:', error);
+      set({ aiReadiness: EMPTY_AI_READINESS });
+    }
+  },
+
   createDocument: async (title, template) => {
     try {
       const doc = await invoke<ComposeDocument>('create_compose_document', { title, template });
+      composeDocumentLoadSeq += 1;
       set((state) => ({
         documents: [doc, ...state.documents],
         activeDocument: doc,
         blocks: [],
-        connections: [],
         snapshots: [],
         selectedBlockId: null,
+        expandBlockId: null,
+        undoStack: [],
+        redoStack: [],
+        isLoading: false,
       }));
+      return doc;
     } catch (error) {
       console.error('[composeStore] create_compose_document failed:', error);
+      return null;
+    }
+  },
+
+  createDocumentFromTemplate: async (title, template, specs) => {
+    try {
+      const seeded = await invoke<ComposeSeededDocumentResult>('create_seeded_compose_document', {
+        title,
+        template,
+        specs: specs.map((spec) => ({
+          blockType: spec.blockType,
+          content: spec.content,
+          meta: spec.meta ?? null,
+          width: spec.width ?? getDefaultComposeBlockWidth(spec.blockType),
+          height: spec.height ?? 120,
+          sourceClipId: spec.sourceClipId ?? null,
+          pinnedClipIds: spec.pinnedClipIds ?? null,
+        })),
+      });
+
+      const doc = seeded.document;
+      const seededBlocks = seeded.blocks;
+
+      composeDocumentLoadSeq += 1;
+      set((state) => ({
+        documents: [doc, ...state.documents],
+        activeDocument: doc,
+        blocks: seededBlocks,
+        snapshots: [],
+        selectedBlockId: seededBlocks[0]?.id ?? null,
+        expandBlockId: null,
+        undoStack: [],
+        redoStack: [],
+        isLoading: false,
+      }));
+      return doc;
+    } catch (error) {
+      console.error('[composeStore] createDocumentFromTemplate failed:', error);
+      return null;
     }
   },
 
   selectDocument: async (id) => {
+    const requestSeq = ++composeDocumentLoadSeq;
+    const knownDoc = get().documents.find((document) => document.id === id) ?? null;
+
+    set({
+      activeDocument: knownDoc,
+      blocks: [],
+      snapshots: [],
+      selectedBlockId: null,
+      expandBlockId: null,
+      undoStack: [],
+      redoStack: [],
+      isLoading: true,
+    });
+
     try {
-      const [doc, blocks, connections, snapshots] = await Promise.all([
+      const [doc, blocks, snapshots] = await Promise.all([
         invoke<ComposeDocument>('get_compose_document', { id }),
         invoke<ComposeBlock[]>('get_compose_blocks', { documentId: id }),
-        invoke<ComposeConnection[]>('get_compose_connections', { documentId: id }),
         invoke<ComposeSnapshot[]>('list_compose_snapshots', { documentId: id }),
       ]);
+
+      if (requestSeq !== composeDocumentLoadSeq) {
+        return;
+      }
+
+      const normalizedBlocks = normalizeComposeBlocks(blocks);
+      const changedBlocks = getChangedComposeBlocks(blocks, normalizedBlocks);
+
       set({
         activeDocument: doc,
-        blocks,
-        connections,
+        blocks: normalizedBlocks,
         snapshots,
         selectedBlockId: null,
-        connectMode: false,
-        connectFromId: null,
+        expandBlockId: null,
+        undoStack: [],
+        redoStack: [],
+        isLoading: false,
       });
+
+      if (changedBlocks.length > 0) {
+        void persistComposeLayout(doc, normalizedBlocks);
+      }
     } catch (error) {
       console.error('[composeStore] selectDocument failed:', error);
+      if (requestSeq !== composeDocumentLoadSeq) {
+        return;
+      }
+      set({ isLoading: false });
     }
   },
 
   deleteDocument: async (id) => {
     try {
       await invoke('delete_compose_document', { id });
+      composeDocumentLoadSeq += 1;
       set((state) => ({
         documents: state.documents.filter((d) => d.id !== id),
         activeDocument: state.activeDocument?.id === id ? null : state.activeDocument,
         blocks: state.activeDocument?.id === id ? [] : state.blocks,
-        connections: state.activeDocument?.id === id ? [] : state.connections,
         snapshots: state.activeDocument?.id === id ? [] : state.snapshots,
+        selectedBlockId: state.activeDocument?.id === id ? null : state.selectedBlockId,
+        expandBlockId: state.activeDocument?.id === id ? null : state.expandBlockId,
+        undoStack: state.activeDocument?.id === id ? [] : state.undoStack,
+        redoStack: state.activeDocument?.id === id ? [] : state.redoStack,
+        isLoading: state.activeDocument?.id === id ? false : state.isLoading,
       }));
     } catch (error) {
       console.error('[composeStore] delete_compose_document failed:', error);
     }
   },
 
-  addBlock: async (documentId, blockType, content, x, y, sourceClipId) => {
-    try {
-      const block = await invoke<ComposeBlock>('add_compose_block', {
-        documentId,
-        blockType,
-        content,
-        x,
-        y,
-        width: 220,
-        height: 120,
-        sourceClipId: sourceClipId ?? null,
-      });
-      set((state) => ({
-        blocks: [...state.blocks, block],
-        selectedBlockId: block.id,
-      }));
-    } catch (error) {
-      console.error('[composeStore] add_compose_block failed:', error);
+  insertBlocksAtTarget: async (target, specs, selectedBlockId) => {
+    const { activeDocument, blocks } = get();
+    if (!activeDocument || specs.length === 0) {
+      return [];
     }
+
+    const baseY = target.rowIndex * COMPOSE_LIST_ROW_STEP;
+    const createdBlocks: ComposeBlock[] = [];
+
+    try {
+      for (let index = 0; index < specs.length; index += 1) {
+        const spec = specs[index];
+        const created = await invoke<ComposeBlock>('add_compose_block', {
+          documentId: activeDocument.id,
+          blockType: spec.blockType,
+          content: spec.content,
+          x: index * COMPOSE_LIST_COLUMN_STEP,
+          y: baseY,
+          width: spec.width ?? getDefaultComposeBlockWidth(spec.blockType),
+          height: spec.height ?? 120,
+          sourceClipId: spec.sourceClipId ?? null,
+        });
+
+        createdBlocks.push({
+          ...created,
+          meta: spec.meta ?? created.meta,
+          width: spec.width ?? created.width ?? getDefaultComposeBlockWidth(spec.blockType),
+          height: spec.height ?? created.height,
+          pinned_clip_ids: spec.pinnedClipIds ?? created.pinned_clip_ids,
+        });
+      }
+
+      const currentRows = cloneComposeListRows(buildComposeListRows(blocks));
+      const nextRows = insertComposeBlocksIntoRows(currentRows, target, createdBlocks);
+
+      await get().applyListLayout(
+        reflowComposeListRows(nextRows),
+        selectedBlockId ?? createdBlocks[0]?.id ?? null,
+      );
+
+      return createdBlocks;
+    } catch (error) {
+      console.error('[composeStore] insertBlocksAtTarget failed:', error);
+      return [];
+    }
+  },
+
+  appendRowFromSpecs: async (specs, selectedBlockId) => {
+    const { blocks } = get();
+    if (specs.length === 0) {
+      return [];
+    }
+
+    return get().insertBlocksAtTarget(
+      { kind: 'row', rowIndex: buildComposeListRows(blocks).length },
+      specs,
+      selectedBlockId,
+    );
   },
 
   updateBlock: async (block) => {
@@ -227,14 +406,36 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     await persistComposeBlock(block);
   },
 
+  applyListLayout: async (blocks, selectedBlockId) => {
+    const currentBlocks = get().blocks;
+    const normalizedBlocks = normalizeComposeBlocks(blocks);
+    const activeDocument = get().activeDocument;
+
+    set((state) => ({
+      blocks: normalizedBlocks,
+      selectedBlockId: selectedBlockId ?? state.selectedBlockId,
+    }));
+
+    if (getChangedComposeBlocks(currentBlocks, normalizedBlocks).length === 0) {
+      return;
+    }
+
+    const persistedBlocks = await persistComposeLayout(activeDocument, normalizedBlocks);
+    if (!persistedBlocks) {
+      return;
+    }
+
+    set((state) => ({
+      blocks: persistedBlocks,
+      selectedBlockId: selectedBlockId ?? state.selectedBlockId,
+    }));
+  },
+
   deleteBlock: async (blockId) => {
     try {
       await invoke('delete_compose_block', { blockId });
       set((state) => ({
         blocks: state.blocks.filter((b) => b.id !== blockId),
-        connections: state.connections.filter(
-          (c) => c.from_block_id !== blockId && c.to_block_id !== blockId,
-        ),
         selectedBlockId: state.selectedBlockId === blockId ? null : state.selectedBlockId,
       }));
     } catch (error) {
@@ -244,68 +445,15 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
 
   selectBlock: (blockId) => set({ selectedBlockId: blockId }),
 
-  toggleConnectMode: () =>
-    set((state) => ({
-      connectMode: !state.connectMode,
-      connectFromId: null,
-    })),
-
-  handleBlockClickForConnect: async (blockId) => {
-    const { connectFromId, activeDocument } = get();
-    if (!activeDocument) return;
-
-    if (!connectFromId) {
-      set({ connectFromId: blockId });
-      return;
-    }
-
-    if (connectFromId === blockId) {
-      set({ connectFromId: null });
-      return;
-    }
-
-    // Create connection
-    try {
-      await invoke('add_compose_connection', {
-        documentId: activeDocument.id,
-        fromBlockId: connectFromId,
-        toBlockId: blockId,
-      });
-      const connections = await invoke<ComposeConnection[]>('get_compose_connections', {
-        documentId: activeDocument.id,
-      });
-      set({
-        connections,
-        connectFromId: null,
-        connectMode: false,
-      });
-    } catch (error) {
-      console.error('[composeStore] add_compose_connection failed:', error);
-      set({ connectFromId: null });
-    }
-  },
-
-  deleteConnection: async (connectionId) => {
-    try {
-      await invoke('delete_compose_connection', { connectionId });
-      set((state) => ({
-        connections: state.connections.filter((c) => c.id !== connectionId),
-      }));
-    } catch (error) {
-      console.error('[composeStore] delete_compose_connection failed:', error);
-    }
-  },
-
   createSnapshot: async (name) => {
-    const { activeDocument, blocks, connections } = get();
+    const { activeDocument, blocks } = get();
     if (!activeDocument) return;
 
     try {
       await invoke('create_compose_snapshot', {
         documentId: activeDocument.id,
         name,
-        blocksJson: JSON.stringify(blocks),
-        connectionsJson: JSON.stringify(connections),
+        blocksJson: JSON.stringify(normalizeComposeBlocks(blocks)),
       });
       const snapshots = await invoke<ComposeSnapshot[]>('list_compose_snapshots', {
         documentId: activeDocument.id,
@@ -335,52 +483,81 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
 
     try {
       const parsedBlocks: ComposeBlock[] = JSON.parse(snap.blocks_json || '[]');
+      const normalizedSnapshotBlocks = normalizeComposeBlocks(parsedBlocks);
 
-      // Re-fetch from backend to get the current actual state
-      const freshBlocks = await invoke<ComposeBlock[]>('get_compose_blocks', { documentId: activeDocument.id });
+      get().pushUndo();
 
-      // Update each block position/content from snapshot
-      for (const snapBlock of parsedBlocks) {
-        const existing = freshBlocks.find((b) => b.id === snapBlock.id);
-        if (existing) {
-          await invoke('update_compose_block', { block: { ...existing, ...snapBlock } });
+      const freshBlocks = await invoke<ComposeBlock[]>('get_compose_blocks', {
+        documentId: activeDocument.id,
+      });
+      const freshById = new Map(freshBlocks.map((block) => [block.id, block]));
+      const snapshotIds = new Set(normalizedSnapshotBlocks.map((block) => block.id));
+
+      for (const currentBlock of freshBlocks) {
+        if (!snapshotIds.has(currentBlock.id)) {
+          await invoke('delete_compose_block', { blockId: currentBlock.id });
         }
       }
 
-      // Re-fetch final state
-      const [finalBlocks, finalConns] = await Promise.all([
-        invoke<ComposeBlock[]>('get_compose_blocks', { documentId: activeDocument.id }),
-        invoke<ComposeConnection[]>('get_compose_connections', { documentId: activeDocument.id }),
-      ]);
-      set({ blocks: finalBlocks, connections: finalConns });
+      const restoredBlocks: ComposeBlock[] = [];
+
+      for (const snapshotBlock of normalizedSnapshotBlocks) {
+        const existing = freshById.get(snapshotBlock.id);
+
+        if (existing) {
+          restoredBlocks.push({
+            ...existing,
+            ...snapshotBlock,
+            document_id: activeDocument.id,
+          });
+          continue;
+        }
+
+        const created = await invoke<ComposeBlock>('add_compose_block', {
+          documentId: activeDocument.id,
+          blockType: snapshotBlock.block_type,
+          content: snapshotBlock.content,
+          x: snapshotBlock.x,
+          y: snapshotBlock.y,
+          width: snapshotBlock.width || getDefaultComposeBlockWidth(snapshotBlock.block_type),
+          height: snapshotBlock.height || 120,
+          sourceClipId: snapshotBlock.source_clip_id ?? null,
+        });
+
+        restoredBlocks.push({
+          ...created,
+          ...snapshotBlock,
+          id: created.id,
+          document_id: activeDocument.id,
+        });
+      }
+
+      const persistedBlocks =
+        (await persistComposeLayout(activeDocument, restoredBlocks)) ??
+        normalizeComposeBlocks(restoredBlocks);
+
+      set({
+        blocks: persistedBlocks,
+        selectedBlockId: persistedBlocks[0]?.id ?? null,
+      });
     } catch (error) {
       console.error('[composeStore] restoreSnapshot failed:', error);
     }
   },
 
-  updateConnection: async (conn) => {
-    try {
-      await invoke('update_compose_connection', { connection: conn });
-      set((state) => ({
-        connections: state.connections.map((c) => (c.id === conn.id ? conn : c)),
-      }));
-    } catch (error) {
-      console.error('[composeStore] update_compose_connection failed:', error);
-    }
-  },
-
-  deselectDocument: () =>
+  deselectDocument: () => {
+    composeDocumentLoadSeq += 1;
     set({
       activeDocument: null,
       blocks: [],
-      connections: [],
       snapshots: [],
       selectedBlockId: null,
-      connectMode: false,
-      connectFromId: null,
-      zoom: 1,
-      panOffset: { x: 0, y: 0 },
-    }),
+      expandBlockId: null,
+      undoStack: [],
+      redoStack: [],
+      isLoading: false,
+    });
+  },
 
   renameDocument: async (id, title) => {
     try {
@@ -397,14 +574,14 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     }
   },
 
-  updateBlockPosition: (blockId, x, y) =>
+  updateBlockSize: (blockId, width, height) =>
     set((state) => {
       const target = state.blocks.find((block) => block.id === blockId);
       if (!target) {
         return state;
       }
 
-      const updated = { ...target, x, y };
+      const updated = { ...target, width, height };
       scheduleComposeBlockPersist(get, blockId);
 
       return {
@@ -412,100 +589,50 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
       };
     }),
 
-  setViewMode: (mode) => set({ viewMode: mode }),
-  setZoom: (zoom) => set({ zoom: Math.max(0.5, Math.min(2, zoom)) }),
-  setPanOffset: (offset) => set({ panOffset: offset }),
-  toggleSnapToGrid: () => set((state) => ({ snapToGrid: !state.snapToGrid })),
   setExpandBlockId: (id) => set({ expandBlockId: id }),
 
   // ── Undo/Redo ─────────────────────────────
   pushUndo: () => {
     const { blocks, undoStack } = get();
-    const snapshot = cloneBlocks(blocks);
+    const snapshot = cloneBlocks(normalizeComposeBlocks(blocks));
     set({ undoStack: [...undoStack.slice(-49), snapshot], redoStack: [] });
   },
 
   undo: () => {
     const { undoStack, blocks, redoStack } = get();
     if (undoStack.length === 0) return;
-    const prev = undoStack[undoStack.length - 1];
+    const prev = normalizeComposeBlocks(undoStack[undoStack.length - 1]);
+    const currentSelectedBlockId = get().selectedBlockId;
     set({
       undoStack: undoStack.slice(0, -1),
       redoStack: [...redoStack, cloneBlocks(blocks)],
       blocks: cloneBlocks(prev),
+      selectedBlockId:
+        currentSelectedBlockId && prev.some((block) => block.id === currentSelectedBlockId)
+          ? currentSelectedBlockId
+          : prev[0]?.id ?? null,
     });
-    void persistComposeBlocks(prev);
+    void persistComposeLayout(get().activeDocument, prev);
   },
 
   redo: () => {
     const { redoStack, blocks, undoStack } = get();
     if (redoStack.length === 0) return;
-    const next = redoStack[redoStack.length - 1];
+    const next = normalizeComposeBlocks(redoStack[redoStack.length - 1]);
+    const currentSelectedBlockId = get().selectedBlockId;
     set({
       redoStack: redoStack.slice(0, -1),
       undoStack: [...undoStack, cloneBlocks(blocks)],
       blocks: cloneBlocks(next),
+      selectedBlockId:
+        currentSelectedBlockId && next.some((block) => block.id === currentSelectedBlockId)
+          ? currentSelectedBlockId
+          : next[0]?.id ?? null,
     });
-    void persistComposeBlocks(next);
+    void persistComposeLayout(get().activeDocument, next);
   },
 
   // ── Groups ────────────────────────────────
-  groupBlocks: (blockIds, groupId) => {
-    const updatedBlocks = get().blocks
-      .filter((block) => blockIds.includes(block.id))
-      .map((block) => ({ ...block, group_id: groupId }));
-
-    if (updatedBlocks.length === 0) return;
-
-    set((state) => ({
-      blocks: state.blocks.map((block) => {
-        const updated = updatedBlocks.find((candidate) => candidate.id === block.id);
-        return updated ?? block;
-      }),
-    }));
-
-    void persistComposeBlocks(updatedBlocks);
-  },
-
-  ungroupBlocks: (groupId) => {
-    const updatedBlocks = get().blocks
-      .filter((block) => block.group_id === groupId)
-      .map((block) => ({ ...block, group_id: null }));
-
-    if (updatedBlocks.length === 0) return;
-
-    set((state) => ({
-      blocks: state.blocks.map((block) => {
-        const updated = updatedBlocks.find((candidate) => candidate.id === block.id);
-        return updated ?? block;
-      }),
-    }));
-
-    void persistComposeBlocks(updatedBlocks);
-  },
-
-  mergeBlocks: async (sourceId: string, targetId: string) => {
-    const { blocks, updateBlock, deleteBlock } = get();
-    const source = blocks.find((b) => b.id === sourceId);
-    const target = blocks.find((b) => b.id === targetId);
-    
-    if (!source || !target) return;
-
-    // Merge content
-    const mergedContent = [target.content, source.content]
-      .filter(Boolean)
-      .join('\n\n');
-
-    // Update target
-    await updateBlock({
-      ...target,
-      content: mergedContent,
-    });
-
-    // Delete source
-    await deleteBlock(sourceId);
-  },
-
   pinClipToBlock: (blockId, clipId) => {
     const { blocks, pushUndo } = get();
     const block = blocks.find((b) => b.id === blockId);

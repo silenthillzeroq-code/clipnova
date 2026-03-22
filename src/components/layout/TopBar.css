@@ -33,6 +33,7 @@
     transform: translateX(-50%);
     display: flex;
     align-items: center;
+    gap: 6px;
     -webkit-app-region: no-drag;
   }
 
@@ -89,17 +90,6 @@
     letter-spacing: 0.15em;
   }
 
-  .cn-topbar__active-section {
-    font-family: var(--font-ui);
-    font-size: var(--fs-ui);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    opacity: 0.7;
-    padding-left: 4px;
-    border-left: 1.5px solid currentColor;
-  }
-
   .cn-topbar__menu-icon {
     opacity: 0.5;
     flex-shrink: 0;
@@ -107,6 +97,46 @@
 
   .cn-topbar__logo-svg {
     flex-shrink: 0;
+  }
+
+  .cn-topbar__section-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    background: transparent;
+    border: var(--border-width) solid transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-topbar__section-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+  }
+
+  .cn-topbar__section-btn:hover svg {
+    color: var(--accent-1-text);
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-topbar__section-btn-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
 
   /* ── Nav Popup ─────────────────────────────── */

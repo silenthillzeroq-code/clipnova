@@ -9,6 +9,7 @@ describe('SelectionWorkflowDialog', () => {
       <SelectionWorkflowDialog
         kind="note"
         count={3}
+        aiVisible={true}
         aiEnabled={false}
         aiLoading={false}
         busyMode={null}
@@ -33,6 +34,7 @@ describe('SelectionWorkflowDialog', () => {
       <SelectionWorkflowDialog
         kind="compose"
         count={2}
+        aiVisible={true}
         aiEnabled={true}
         aiLoading={false}
         busyMode={null}

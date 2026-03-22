@@ -11,6 +11,8 @@ let reconnectTimer = null;
 let reconnectDelay = 1000; // Start at 1s, exponential backoff up to 30s
 const MAX_RECONNECT_DELAY = 30000;
 let pingInterval = null;
+const pendingFormRequests = new Map();
+const pendingFormSaves = new Map();
 
 // ──── WebSocket Connection ────
 
@@ -79,6 +81,8 @@ function cleanup() {
     if (authState !== 'auth_failed') {
         authState = 'disconnected';
     }
+    pendingFormRequests.clear();
+    pendingFormSaves.clear();
     updateBadge(false);
     clearInterval(pingInterval);
     pingInterval = null;
@@ -162,15 +166,43 @@ function handleWSMessage(msg) {
             break;
 
         case 'FORM_RESPONSE':
-            // Forward form fill data to the active tab's content script
-            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                if (tabs[0]?.id) {
-                    chrome.tabs.sendMessage(tabs[0].id, {
+            {
+                const requestId = msg.request_id || null;
+                const targetTabId = requestId ? pendingFormRequests.get(requestId) : null;
+                if (requestId) pendingFormRequests.delete(requestId);
+
+                if (targetTabId) {
+                    chrome.tabs.sendMessage(targetTabId, {
                         type: 'clipnova-form-response',
                         sessions: msg.sessions || [],
                     }).catch(() => { });
+                } else {
+                    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        if (tabs[0]?.id) {
+                            chrome.tabs.sendMessage(tabs[0].id, {
+                                type: 'clipnova-form-response',
+                                sessions: msg.sessions || [],
+                            }).catch(() => { });
+                        }
+                    });
                 }
-            });
+            }
+            break;
+
+        case 'FORM_SAVE_ACK':
+            {
+                const requestId = msg.request_id || null;
+                const targetTabId = requestId ? pendingFormSaves.get(requestId) : null;
+                if (requestId) pendingFormSaves.delete(requestId);
+                if (targetTabId) {
+                    chrome.tabs.sendMessage(targetTabId, {
+                        type: 'clipnova-form-save-ack',
+                        ok: !!msg.ok,
+                        reason: msg.reason || null,
+                        sessionId: msg.session_id || null,
+                    }).catch(() => { });
+                }
+            }
             break;
 
         default:
@@ -213,6 +245,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             og_image: msg.og_image,
             og_description: msg.og_description,
             page_language: msg.page_language,
+            selected_text: msg.selected_text,
+            selected_hash: msg.selected_hash,
         });
         sendResponse({ ok: true });
         return false;
@@ -256,23 +290,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     // Forward FORM_SAVE from content script
     if (msg.type === 'clipnova-form-submit') {
-        sendToWS({
+        const requestId = msg.request_id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+        if (sender.tab?.id) {
+            pendingFormSaves.set(requestId, sender.tab.id);
+        }
+        const ok = sendToWS({
             type: 'FORM_SAVE',
+            request_id: requestId,
             url: msg.url,
             form_name: msg.form_name,
             fields: msg.fields,
         });
-        sendResponse({ ok: true });
+        if (!ok) {
+            pendingFormSaves.delete(requestId);
+        }
+        sendResponse({ ok, requestId });
         return false;
     }
 
     // Forward FORM_REQUEST from content script
     if (msg.type === 'clipnova-form-request') {
-        sendToWS({
+        const requestId = msg.request_id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+        if (sender.tab?.id) {
+            pendingFormRequests.set(requestId, sender.tab.id);
+        }
+        const ok = sendToWS({
             type: 'FORM_REQUEST',
+            request_id: requestId,
             url: msg.url,
+            forms: msg.forms || [],
         });
-        sendResponse({ ok: true });
+        if (!ok) {
+            pendingFormRequests.delete(requestId);
+        }
+        sendResponse({ ok, requestId });
         return false;
     }
 

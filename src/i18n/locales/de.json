@@ -7,7 +7,8 @@
     "settings": "EINSTELLUNGEN",
     "stats": "STATISTIKEN",
     "search": "SUCHE",
-    "collections": "SAMMLUNGEN"
+    "collections": "SAMMLUNGEN",
+    "vault": "TRESOR"
   },
   "selection": {
     "selected": "ausgewählt",
@@ -69,6 +70,7 @@
     "import": "IMPORTIEREN",
     "export": "EXPORTIEREN",
     "cancel": "ABBRECHEN",
+    "clear": "LEEREN",
     "save": "SPEICHERN",
     "new": "NEU",
     "find": "Suchen...",
@@ -88,7 +90,6 @@
     "format_json": "JSON FORMATIEREN",
     "minify_json": "JSON MINIFIZIEREN",
     "pin_as_footnote": "ALS FUSSNOTE ANHEFTEN",
-    "connect_action": "VERBINDEN",
     "replace_one": "EINS",
     "replace_all": "ALLE",
     "find_duplicates": "DUPLIKATE FINDEN",
@@ -101,7 +102,7 @@
     "import_csv": "CSV IMPORTIEREN",
     "format": "FORMATIEREN",
     "run_workflows": "WORKFLOWS AUSFÜHREN",
-    "add_to_canvas": "ZUR LEINWAND HINZUFÜGEN ({{count}})",
+    "add_to_compose": "ZU COMPOSE HINZUFÜGEN ({{count}})",
     "add_to_note": "ZUR NOTIZ HINZUFÜGEN ({{count}})",
     "ai_process": "KI-PROZESS",
     "apply": "ANWENDEN",
@@ -115,7 +116,14 @@
     "open": "?FFNEN",
     "ocr": "OCR",
     "delete_all": "ALLE LÖSCHEN",
-    "save_to_file": "IN DATEI SPEICHERN"
+    "save_to_file": "IN DATEI SPEICHERN",
+    "close": "SCHLIESSEN",
+    "copy_path": "PFAD KOPIEREN",
+    "open_file": "DATEI ÖFFNEN",
+    "reveal": "ANZEIGEN",
+    "reveal_in_explorer": "IM EXPLORER ANZEIGEN",
+    "show_all_from_file": "ALLES AUS DIESER DATEI ZEIGEN",
+    "refresh": "AKTUALISIEREN"
   },
   "clip_types": {
     "text": "TEXT",
@@ -129,7 +137,7 @@
     "sync_err": "SYNC: FEHLER",
     "loading": "LÄDT...",
     "hint_buffer": "↑↓ NAV · Enter KOPIE · Entf LÖSCHEN · Ctrl+F SUCHE",
-    "hint_compose": "Tab BLÖCKE · Ctrl+Z RÜCKG · Ctrl+S SPEICHERN",
+    "hint_compose": "Tab BL?CKE ? Alt+Pfeile VERSCHIEBEN ? Alt+Shift+?? REIHE ? Ctrl+Z R?CKG?NGIG",
     "hint_notes": "Ctrl+S SPEICH · Ctrl+P PREVIEW · Ctrl+Shift+F FOKUS",
     "hint_tools": "↑↓ WÄHLEN · Enter STARTEN · Tab WECHSELN",
     "hint_settings": "Tab BEREICHE",
@@ -138,7 +146,8 @@
     "chars": "ZEICHEN",
     "words": "WÖRTER",
     "lines": "ZEILEN",
-    "hint_search": "@APP FILTER · AI UMSCHALTEN · Ctrl+A ALLE"
+    "hint_search": "@APP FILTER · AI UMSCHALTEN · Ctrl+A ALLE",
+    "hint_vault": "ENTER ÖFFNEN / TIPPE ZUM SUCHEN / DANACH SPERREN"
   },
   "settings": {
     "title": "EINSTELLUNGEN",
@@ -157,10 +166,32 @@
     "appearance": {
       "theme": "THEMA",
       "language": "SPRACHE",
-      "current": "AKTUELL"
+      "current": "AKTUELL",
+      "theme_categories": {
+        "dark": "DUNKEL",
+        "light": "HELL",
+        "special": "SPEZIAL",
+        "low_fatigue": "AUGENSCHONEND"
+      },
+      "language_names": {
+        "en": "English",
+        "es": "Español",
+        "de": "Deutsch",
+        "fr": "Français",
+        "zh": "中文",
+        "pl": "Polski",
+        "ru": "Русский",
+        "uk": "Українська"
+      }
     },
     "ai": {
       "provider": "ANBIETER",
+      "providers": {
+        "openai": "OPENAI",
+        "gemini": "GEMINI",
+        "anthropic": "ANTHROPIC",
+        "ollama": "OLLAMA"
+      },
       "api_key": "API-SCHLÜSSEL",
       "model": "MODELL",
       "base_url": "BASIS-URL",
@@ -174,11 +205,18 @@
       "local_provider": "LOKAL",
       "cloud_provider": "CLOUD",
       "status_ready": "BEREIT",
+      "status_disabled": "DEAKTIVIERT",
       "status_needs_setup": "EINRICHTUNG ERFORDERLICH",
       "summary_ready": "Cloud-AI ist konfiguriert. Smart Search, Clip-Verarbeitung, Transformationen und Compose-AI sind verf?gbar.",
       "summary_local": "Lokale AI ist ausgew?hlt. Clip-Verarbeitung, Transformationen, semantische Suche und Compose-AI funktionieren ohne Cloud-Schl?ssel.",
       "summary_needs_key": "F?ge einen API-Schl?ssel hinzu, um Clip-Verarbeitung, Smart Search, AI-Transformationen und Compose-AI zu aktivieren.",
       "summary_no_embeddings": "Dieser Anbieter kann Clips und Transformationen verarbeiten, aber semantische Suche und Embeddings sind nicht verf?gbar.",
+      "route_labels": {
+        "disabled": "KEIN PFAD",
+        "local": "LOKAL",
+        "cloud": "CLOUD",
+        "hybrid": "HYBRID"
+      },
       "capabilities": "F?HIGKEITEN",
       "capability_labels": {
         "clip_processing": "CLIP-VERARBEITUNG",
@@ -193,14 +231,269 @@
       "capability_requires_setup": "EINRICHTUNG N?TIG",
       "capability_provider_limit": "ANBIETER-LIMIT",
       "capability_available": "VERF?GBAR",
+      "capability_blocked_mode": "DURCH MODUS GESPERRT",
+      "capability_blocked_privacy": "DURCH DATENSCHUTZ GESPERRT",
       "embed_clips": "CLIPS EINBETTEN",
       "embeddings_running": "EMBEDDINGS WERDEN ERSTELLT...",
       "embeddings_done": "EMBEDDINGS BEREIT",
       "embeddings_failed": "EMBEDDING FEHLGESCHLAGEN",
-      "config_saved": "KONFIG GESPEICHERT"
+      "config_saved": "KONFIG GESPEICHERT",
+      "cloud_title": "CLOUD / API KI",
+      "local": {
+        "title": "LOCAL AI FOUNDATION",
+        "mode": "KI-MODUS",
+        "mode_labels": {
+          "no_ai": "KEINE KI",
+          "local_only": "NUR LOKAL",
+          "hybrid": "HYBRID",
+          "cloud_only": "NUR CLOUD"
+        },
+        "mode_descriptions": {
+          "no_ai": "KI-Oberfl?chen in der ganzen App ausblenden.",
+          "local_only": "KI vollst?ndig privat und offline halten.",
+          "hybrid": "Zuerst lokale KI, Cloud nur wenn n?tig.",
+          "cloud_only": "Den aktuellen Cloud-Workflow beibehalten."
+        },
+        "sensitive_policy": "RICHTLINIE F?R SENSIBLE DATEN",
+        "policy_labels": {
+          "never_send": "NIE SENDEN",
+          "ask_every_time": "JEDES MAL FRAGEN",
+          "allow_cloud": "CLOUD ERLAUBEN"
+        },
+        "policy_descriptions": {
+          "never_send": "Sensible Clips bleiben immer lokal.",
+          "ask_every_time": "Vor dem Senden sensibler Daten best?tigen.",
+          "allow_cloud": "Vertrauensw?rdige Cloud-Anbieter d?rfen sie verarbeiten."
+        },
+        "runtime": "RUNTIME & HARDWARE",
+        "engine_status": {
+          "bundled": "WORKER GEFUNDEN",
+          "missing": "WORKER FEHLT",
+          "safe_mode": "SICHERER MODUS"
+        },
+        "system_ram": "SYSTEM-RAM",
+        "recommended_profile": "EMPFOHLENES PROFIL",
+        "selected_profile": "AUSGEW?HLTES PROFIL",
+        "worker_path": "WORKER-PFAD",
+        "no_gpu": "Noch kein kompatibles GPU-Ergebnis gefunden. CPU-first bleibt das sichere Standardprofil.",
+        "profile": "MODELLPROFILE",
+        "auto_profile": "AUTO-PROFIL",
+        "manual_profile": "MANUELLES PROFIL",
+        "clear_benchmark": "BENCHMARK L?SCHEN",
+        "save": "LOCAL AI SPEICHERN",
+        "saved": "LOCAL AI GESPEICHERT",
+        "safe_mode_title": "SAFE MODE AKTIV",
+        "safe_mode_desc": "Local AI wurde nach wiederholten Worker-Fehlern in den letzten 24 Stunden deaktiviert. Beheben Sie das Runtime-Problem und aktivieren Sie Local AI dann erneut.",
+        "safe_mode_reset": "LOCAL AI WIEDER AKTIVIEREN",
+        "safe_mode_reset_notice": "LOCAL AI SAFE MODE ZURÜCKGESETZT",
+        "safe_mode_crash_count": "{{count}} ABSTÜRZE / 24H",
+        "benchmark_cleared": "BENCHMARK-CACHE GEL?SCHT",
+        "recommended_badge": "EMPFOHLEN",
+        "generation_model": "GENERATION",
+        "embedding_model": "EMBEDDING",
+        "ocr_model": "OCR",
+        "keep_embedding_warm": "EMBEDDING-LANE WARM HALTEN",
+        "keep_generation_warm": "GENERATION-LANE WARM HALTEN",
+        "enable_vision_lane": "VISION-LANE AKTIVIEREN",
+        "run_benchmark": "BENCHMARK STARTEN",
+        "cancel_benchmark": "BENCHMARK ABBRECHEN",
+        "benchmark_started": "BENCHMARK GESTARTET",
+        "benchmark_cancel_requested": "BENCHMARK-ABBRUCH ANGEFORDERT",
+        "profile_labels": {
+          "cpu_first": "CPU-FIRST / IGP",
+          "d_gpu_4gb": "4 GB DGPU",
+          "baseline_6gb": "6 GB BASELINE",
+          "performance_8gb": "8+ GB PERFORMANCE",
+          "workstation_16gb": "16+ GB WORKSTATION"
+        },
+        "benchmark_state": {
+          "not_run": "BENCHMARK AUSSTEHEND",
+          "ready": "BENCHMARK BEREIT",
+          "unavailable": "BENCHMARK NICHT VERF?GBAR"
+        },
+        "benchmark_run_state": {
+          "idle": "BENCHMARK INAKTIV",
+          "running": "BENCHMARK LÄUFT",
+          "completed": "BENCHMARK ABGESCHLOSSEN",
+          "cancelled": "BENCHMARK ABGEBROCHEN",
+          "error": "BENCHMARK-FEHLER"
+        },
+        "benchmark_phase": {
+          "idle": "LEERLAUF",
+          "preparing": "BENCHMARK WIRD VORBEREITET",
+          "starting_backend": "BACKEND WIRD GESTARTET",
+          "loading_embedding": "EMBEDDING-MODELL WIRD GELADEN",
+          "benchmarking_embedding": "EMBEDDING-TEST LÄUFT",
+          "loading_generation": "GENERATION-MODELL WIRD GELADEN",
+          "benchmarking_generation": "GENERATION-TEST LÄUFT",
+          "restoring": "VORHERIGER RUNTIME-STATUS WIRD WIEDERHERGESTELLT",
+          "finalizing": "ERGEBNISSE WERDEN ABGESCHLOSSEN"
+        },
+        "benchmark_phase_label": "BENCHMARK-PHASE",
+        "lane_labels": {
+          "generation": "GENERIERUNG",
+          "embedding": "EMBEDDINGS"
+        },
+        "runtime_state": {
+          "stopped": "GESTOPPT",
+          "starting": "STARTET",
+          "ready": "BEREIT",
+          "error": "FEHLER"
+        },
+        "start_lane": "STARTEN",
+        "ping_lane": "PING",
+        "stop_lane": "STOPPEN",
+        "cancel_job": "JOB ABBRECHEN",
+        "pid": "PID",
+        "protocol_version": "PROTOKOLL",
+        "worker_version": "WORKER-VERSION",
+        "capabilities": "F?HIGKEITEN",
+        "backends": "BACKENDS",
+        "last_error": "LETZTER FEHLER",
+        "model_loaded": "MODELL GELADEN",
+        "runtime_path": "LLAMA.CPP-LAUFZEIT",
+        "runtime_missing": "Die geb?ndelte llama-server-Laufzeit wurde noch nicht gefunden.",
+        "runtime_activate": "AKTIVIEREN",
+        "runtime_active_badge": "AKTIV",
+        "runtime_activated_notice": "{{name}} aktiviert.",
+        "runtime_deleted_notice": "{{name}} aus dem lokalen Runtime-Speicher entfernt.",
+        "model_path": "MODELLEDATEI",
+        "model_path_placeholder": "Eine GGUF-Modelldatei ausw?hlen...",
+        "browse_model": "DURCHSUCHEN",
+        "load_model": "MODELL LADEN",
+        "unload_model": "MODELL ENTLADEN",
+        "loaded_model_path": "GELADENES MODELL",
+        "current_job": "AKTUELLER JOB",
+        "memory_usage": "SPEICHERNUTZUNG",
+        "model_path_required": "W?hlen Sie zuerst eine GGUF-Modelldatei aus.",
+        "model_loaded_notice": "MODELL GELADEN",
+        "model_unloaded_notice": "MODELL ENTLADEN",
+        "job_cancelled_notice": "JOB ABGEBROCHEN",
+        "generation_smoke": "GENERIERUNGS-SMOKE-TEST",
+        "embedding_smoke": "EMBEDDING-SMOKE-TEST",
+        "test_prompt": "Ein kurzer Prompt zum Pr?fen der Generation-Lane und der aktuellen Runtime-Einstellungen.",
+        "test_input": "Ein kurzer Text zum Pr?fen der Embedding-Lane und der Vektorausgabe.",
+        "test_prompt_default": "Fasse diesen Clip in einem Satz zusammen.",
+        "test_input_default": "ClipNova lokaler Embedding-Smoke-Test.",
+        "run_generation_test": "GENERIERUNGSTEST STARTEN",
+        "run_embedding_test": "EMBEDDING-TEST STARTEN",
+        "generation_result": "GENERIERUNGSERGEBNIS",
+        "embedding_result": "EMBEDDING-ERGEBNIS",
+        "output_empty": "Noch keine Ausgabe.",
+        "generation_test_done": "GENERIERUNGSTEST ABGESCHLOSSEN",
+        "embedding_test_done": "EMBEDDING-TEST ABGESCHLOSSEN",
+        "embedding_result_value": "{{count}} Vektor(en) | {{dims}} Dimensionen | {{preview}}",
+        "profile_descriptions": {
+          "cpu_first": "Embedding-zentriertes Profil f?r Systeme ohne stabile diskrete GPU. Generierung und OCR bleiben benchmark-gesteuert.",
+          "d_gpu_4gb": "Kompakte lokale Generierung f?r schw?chere GPUs. Embeddings bleiben der wichtigste immer aktive Gewinn; OCR ist standardm??ig aus.",
+          "baseline_6gb": "Empfohlenes Basisprofil f?r ClipNova. Ausgewogene lokale Generierung plus immer aktive Embeddings.",
+          "performance_8gb": "H?herwertige lokale Generierung mit mehr Spielraum f?r OCR und l?ngere Prompts.",
+          "workstation_16gb": "High-End-Profil mit optionalen schweren Generierungsmodellen und fortgeschrittenen Vision-Kandidaten."
+        },
+        "catalog_title": "MODEL CATALOG",
+        "catalog_desc": "Download verified GGUF packs into Local AI storage, then assign installed models to a lane before loading them.",
+        "catalog_storage": "MODEL STORAGE",
+        "catalog_lane": "LANE",
+        "catalog_license": "LICENSE",
+        "catalog_size": "SIZE",
+        "catalog_min_ram": "MIN RAM",
+        "catalog_min_vram": "MIN VRAM",
+        "catalog_use_model": "USE FOR {{lane}}",
+        "catalog_download": "DOWNLOAD",
+        "catalog_delete": "DELETE",
+        "catalog_cancel": "CANCEL DOWNLOAD",
+        "catalog_progress": "DOWNLOAD STATUS",
+        "catalog_no_models": "No approved local models are registered yet.",
+        "catalog_download_notice": "{{name}} download started.",
+        "catalog_model_selected": "{{lane}} now points at {{name}}.",
+        "catalog_model_deleted": "{{name}} deleted.",
+        "catalog_delete_confirm": "Delete {{name}} from local storage?",
+        "catalog_license_confirm": "Download {{name}} under license {{license}}?",
+        "catalog_revoked": "REVOKED",
+        "model_state": {
+          "not_downloaded": "NOT DOWNLOADED",
+          "downloading": "DOWNLOADING",
+          "downloaded": "INSTALLED",
+          "revoked": "REVOKED"
+        },
+        "download_state": {
+          "idle": "IDLE",
+          "downloading": "DOWNLOADING",
+          "verifying": "VERIFYING",
+          "completed": "COMPLETED",
+          "cancelled": "CANCELLED",
+          "error": "ERROR"
+        },
+        "queue_title": "HINTERGRUND-WARTESCHLANGE",
+        "queue_desc": "Hintergrund-AI-Jobs für Clips warten hier, bis der Hot Path wieder frei ist. Wartende Jobs können vor dem Start geprüft oder abgebrochen werden.",
+        "queue_pending": "AUSSTEHEND",
+        "queue_idle_ready": "IDLE BEREIT",
+        "queue_waiting_for_idle": "WARTET AUF IDLE",
+        "queue_running_none": "KEIN AKTIVER JOB",
+        "queue_empty": "Zurzeit warten keine lokalen Hintergrund-AI-Jobs.",
+        "queue_clear_pending": "WARTESCHLANGE LEEREN",
+        "queue_kind": {
+          "process_clip": "CLIP-VERARBEITUNG",
+          "embed_clip": "EMBEDDING"
+        },
+        "queue_priority": {
+          "medium": "MITTEL",
+          "low": "NIEDRIG"
+        },
+        "queue_attempt": "VERSUCH {{current}} / {{total}}",
+        "queue_next_retry": "NÄCHSTER VERSUCH",
+        "queue_last_error": "LETZTER FEHLER",
+        "queue_error_type": {
+          "model_not_found": "MODELL FEHLT",
+          "out_of_memory": "ZU WENIG SPEICHER",
+          "timeout": "ZEITÜBERSCHREITUNG",
+          "engine_crashed": "ENGINE ABGESTÜRZT",
+          "model_busy": "MODELL BELEGT",
+          "inference_error": "INFERENZFEHLER"
+        },
+        "setup_title": "EMPFOHLENES SETUP",
+        "setup_desc": "ClipNova w?hlt die beste Runtime und das beste Modellpaket f?r das aktuelle Profil, den Benchmark und bereits installierte Pakete.",
+        "setup_ready": "BEREIT",
+        "setup_not_ready": "AKTION ERFORDERLICH",
+        "setup_missing": "NICHT INSTALLIERT",
+        "setup_optional": "OPTIONAL",
+        "runtime_catalog_title": "RUNTIME-KATALOG",
+        "runtime_catalog_desc": "Installiere verifizierte llama.cpp-Runtime-Pakete und aktiviere die Variante, die zu deiner Hardware passt.",
+        "model_catalog_title": "MODELLKATALOG",
+        "model_catalog_desc": "Lade verifizierte GGUF-Pakete in den Local-AI-Speicher. Installierte Modelle werden vom lokalen Router automatisch verwendet.",
+        "setup_next_step": "N?CHSTER SCHRITT",
+        "setup_action_download_runtime": "RUNTIME HERUNTERLADEN",
+        "setup_action_activate_runtime": "RUNTIME AKTIVIEREN",
+        "setup_action_download_embedding": "EMBEDDING-MODELL LADEN",
+        "setup_action_download_generation": "GENERATION-MODELL LADEN",
+        "setup_action_wait": "AKTUELLEN DOWNLOAD ABWARTEN",
+        "setup_action_blocked": "SAFE MODE BLOCKIERT SETUP",
+        "setup_action_manual": "MANUELLE AKTION ERFORDERLICH",
+        "setup_action_ready": "LOCAL AI IST BEREIT",
+        "setup_notice_runtime_download_started": "Der Download der empfohlenen Runtime wurde gestartet.",
+        "setup_notice_runtime_activated": "Die empfohlene Runtime wurde aktiviert.",
+        "setup_notice_embedding_download_started": "Der Download des empfohlenen Embedding-Modells wurde gestartet.",
+        "setup_notice_generation_download_started": "Der Download des empfohlenen Generation-Modells wurde gestartet.",
+        "setup_notice_runtime_download_in_progress": "Der Runtime-Download l?uft bereits.",
+        "setup_notice_model_download_in_progress": "Der Modell-Download l?uft bereits.",
+        "setup_notice_blocked": "Deaktivieren Sie zuerst den Safe Mode, um das Local-AI-Setup fortzusetzen.",
+        "setup_notice_manual": "Das empfohlene Setup ben?tigt eine manuelle Aktion.",
+        "setup_notice_ready": "Das Local-AI-Setup ist bereits bereit.",
+        "setup_notice_cancelled": "Die gef?hrte Local-AI-Einrichtung wurde abgebrochen.",
+        "setup_orchestration_state": {
+          "idle": "LEERLAUF",
+          "running": "L?UFT",
+          "waiting_for_download": "WARTET",
+          "waiting_for_user": "BEN?TIGT AUFMERKSAMKEIT",
+          "completed": "ABGESCHLOSSEN",
+          "cancelled": "ABGEBROCHEN",
+          "error": "FEHLER"
+        }
+      }
     },
     "security": {
       "pin": "PIN-CODE",
+      "pin_placeholder": "PIN",
       "set_pin": "PIN FESTLEGEN",
       "remove_pin": "PIN ENTFERNEN",
       "change_pin": "PIN ÄNDERN",
@@ -214,7 +507,17 @@
       "expire_hours": "Maximales Alter (Stunden)",
       "expire_now": "Jetzt ablaufen lassen",
       "expire_sensitive": "Sensible Clips automatisch löschen",
-      "expire_sensitive_desc": "Clips mit Passwörtern, Tokens und Schlüsseln nach einem festgelegten Zeitraum automatisch löschen."
+      "expire_sensitive_desc": "Clips mit Passwörtern, Tokens und Schlüsseln nach einem festgelegten Zeitraum automatisch löschen.",
+      "block": "SPERREN",
+      "block_domain": "DOMAIN SPERREN",
+      "block_domain_placeholder": "example.com",
+      "blocked_domains": "GESPERRTE DOMAINS",
+      "clear_domain": "LEEREN",
+      "form_memory_enabled": "Form Memory aktivieren",
+      "saved_forms": "GESPEICHERTE FORMULARE",
+      "saved_forms_desc": "Form Memory speichert Formulardaten, wenn du Formulare in der Browser-Erweiterung absendest. Verwalte hier die gespeicherten Daten und Domain-Regeln.",
+      "total_sessions": "Gesamt gespeichert",
+      "unblock": "ENTSPERREN"
     },
     "hotkeys": {
       "global_hotkey": "GLOBALER HOTKEY",
@@ -222,7 +525,159 @@
       "key": "TASTE",
       "modifiers_placeholder": "Ctrl+Shift",
       "key_placeholder": "V",
-      "apply": "ANWENDEN"
+      "apply": "ANWENDEN",
+      "title": "TASTENKÜRZEL",
+      "summary": "Lege globale Kürzel für Fenster, Bereiche, QuickPaste und Systemaktionen fest. Klicke auf AUFNEHMEN, drücke ein Kürzel und speichere es dann.",
+      "recording_hint": "AUFNAHME: Kürzel drücken • Esc bricht ab • Backspace löscht",
+      "finish_recording": "Schließe die Aufnahme zuerst ab oder brich sie ab.",
+      "conflicts_detected": "Behebe widersprüchliche Kürzel vor dem Speichern.",
+      "conflict": "KONFLIKT",
+      "press_shortcut": "KÜRZEL DRÜCKEN",
+      "not_set": "NICHT GESETZT",
+      "enabled": "AKTIV",
+      "disabled": "INAKTIV",
+      "saved": "TASTENKÜRZEL GESPEICHERT",
+      "groups": {
+        "window": "FENSTER",
+        "quickpaste": "QUICKPASTE",
+        "sections": "BEREICHE",
+        "system": "SYSTEM",
+        "settings": "EINSTELLUNGS-TABS"
+      },
+      "buttons": {
+        "record": "AUFNEHMEN",
+        "enable": "AKTIVIEREN",
+        "disable": "DEAKTIVIEREN",
+        "reset_action": "STANDARD",
+        "clear": "LÖSCHEN",
+        "reset_all": "ALLES ZURÜCKSETZEN",
+        "revert": "VERWERFEN",
+        "apply": "ANWENDEN"
+      },
+      "actions": {
+        "toggle_main_window": {
+          "label": "HAUPTFENSTER UMSCHALTEN",
+          "description": "Das Hauptfenster von ClipNova ein- oder ausblenden."
+        },
+        "open_home": {
+          "label": "PUFFER ÖFFNEN",
+          "description": "Das Hauptfenster anzeigen und zum Puffer wechseln."
+        },
+        "open_search": {
+          "label": "SPOTLIGHT ÖFFNEN",
+          "description": "Das Hauptfenster anzeigen und die Suche fokussieren."
+        },
+        "show_quickpaste": {
+          "label": "QUICKPASTE ÖFFNEN",
+          "description": "QuickPaste öffnen oder fokussieren."
+        },
+        "paste_plain_text": {
+          "label": "ALS KLARTEXT EINFÜGEN",
+          "description": "Den Inhalt der Zwischenablage ohne Formatierung einfügen."
+        },
+        "paste_stack_previous": {
+          "label": "STACK ZURÜCK",
+          "description": "Zum vorherigen Element im aktiven Paste Stack wechseln."
+        },
+        "open_notes": {
+          "label": "NOTIZEN ÖFFNEN",
+          "description": "Den Notizbereich öffnen."
+        },
+        "open_compose": {
+          "label": "COMPOSE ÖFFNEN",
+          "description": "Den Compose-Bereich öffnen."
+        },
+        "open_tools": {
+          "label": "TOOLS ÖFFNEN",
+          "description": "Quick Tools öffnen."
+        },
+        "open_settings": {
+          "label": "EINSTELLUNGEN ÖFFNEN",
+          "description": "Die Einstellungen öffnen."
+        },
+        "open_stats": {
+          "label": "STATISTIK ÖFFNEN",
+          "description": "Die Statistik öffnen."
+        },
+        "open_collections": {
+          "label": "SAMMLUNGEN ÖFFNEN",
+          "description": "Die Sammlungen öffnen."
+        },
+        "open_vault": {
+          "label": "VAULT ÖFFNEN",
+          "description": "Vault öffnen."
+        },
+        "toggle_monitoring": {
+          "label": "MONITORING UMSCHALTEN",
+          "description": "Die Überwachung der Zwischenablage ein- oder ausschalten."
+        },
+        "paste_stack_next": {
+          "label": "STACK NÄCHSTER",
+          "description": "Zum nächsten Element im aktiven Paste Stack wechseln."
+        },
+        "paste_stack_cancel": {
+          "label": "STACK PAUSIEREN",
+          "description": "Den aktiven Paste Stack pausieren und den Fortschritt behalten."
+        },
+        "open_settings_appearance": {
+          "label": "EINSTELLUNGEN · DESIGN",
+          "description": "Einstellungen im Tab Design öffnen."
+        },
+        "open_settings_language": {
+          "label": "EINSTELLUNGEN · SPRACHE",
+          "description": "Einstellungen im Tab Sprache öffnen."
+        },
+        "open_settings_ai": {
+          "label": "EINSTELLUNGEN · KI",
+          "description": "Einstellungen im KI-Tab öffnen."
+        },
+        "open_settings_security": {
+          "label": "EINSTELLUNGEN · SICHERHEIT",
+          "description": "Einstellungen im Sicherheits-Tab öffnen."
+        },
+        "open_settings_hotkeys": {
+          "label": "EINSTELLUNGEN · HOTKEYS",
+          "description": "Einstellungen im Hotkey-Tab öffnen."
+        },
+        "open_settings_storage": {
+          "label": "EINSTELLUNGEN · SPEICHER",
+          "description": "Einstellungen im Speicher-Tab öffnen."
+        },
+        "open_settings_sync": {
+          "label": "EINSTELLUNGEN · SYNC",
+          "description": "Einstellungen im Sync-Tab öffnen."
+        },
+        "open_settings_excluded_apps": {
+          "label": "EINSTELLUNGEN · AUSGESCHL. APPS",
+          "description": "Einstellungen im Tab ausgeschlossene Apps öffnen."
+        },
+        "open_settings_collections": {
+          "label": "EINSTELLUNGEN · KOLLEKTIONEN",
+          "description": "Einstellungen im Kollektions-Tab öffnen."
+        },
+        "open_settings_extension": {
+          "label": "EINSTELLUNGEN · ERWEITERUNG",
+          "description": "Einstellungen im Erweiterungs-Tab öffnen."
+        },
+        "paste_stack_resume": {
+          "label": "STACK RESUME",
+          "description": "Resume the paused Paste Stack from the current item."
+        },
+        "paste_stack_restart": {
+          "label": "STACK RESTART",
+          "description": "Restart the current Paste Stack from the first item."
+        },
+        "paste_stack_dismiss": {
+          "label": "STACK DISMISS",
+          "description": "Dismiss the current Paste Stack and clear it."
+        }
+      },
+      "search_placeholder": "Shortcuts oder Aktionen suchen",
+      "total_count": "AKTIONEN",
+      "assigned_count": "ZUGEWIESEN",
+      "enabled_count": "AKTIV",
+      "conflict_count": "KONFLIKTE",
+      "no_results": "Keine Shortcuts für diese Suche gefunden."
     },
     "storage": {
       "cleanup": "ALTE CLIPS LÖSCHEN",
@@ -252,6 +707,7 @@
     "extension": {
       "connection": "VERBINDUNG",
       "status": "STATUS",
+      "websocket_url": "WEBSOCKET-URL",
       "connected": "VERBUNDEN",
       "disconnected": "GETRENNT",
       "refresh": "AKTUALISIEREN",
@@ -261,9 +717,10 @@
       "tag_placeholder": "Tag",
       "add_rule": "REGEL HINZUFÜGEN",
       "no_rules": "KEINE REGELN",
-      "token_title": "🔑 AUTH-TOKEN",
+      "token_title": "AUTH-TOKEN",
       "token_desc": "Kopieren Sie dieses Token und fügen Sie es in die Browser-Erweiterung ein, um die Verbindung zu autorisieren.",
-      "regenerate": "NEU GENERIEREN"
+      "regenerate": "NEU GENERIEREN",
+      "auth_failures": "AUTH-FEHLER"
     },
     "collections": {
       "title": "SMART COLLECTIONS",
@@ -271,6 +728,26 @@
       "new": "NEUE SAMMLUNG",
       "name_placeholder": "Sammlungsname",
       "match_mode": "Übereinstimmungsmodus",
+      "match_all": "UND (alle Regeln müssen passen)",
+      "match_any": "ODER (eine Regel reicht aus)",
+      "match_all_short": "UND",
+      "match_any_short": "ODER",
+      "value_placeholder": "Wert",
+      "fields": {
+        "content_type": "Inhaltstyp",
+        "source_app": "Quell-App",
+        "source_url": "Quell-URL",
+        "content": "Inhalt",
+        "ai_category": "KI-Kategorie",
+        "tag": "Tag"
+      },
+      "operators": {
+        "equals": "ist gleich",
+        "contains": "enthält",
+        "starts_with": "beginnt mit",
+        "not_contains": "enthält nicht",
+        "regex": "Regex"
+      },
       "add_rule": "REGEL HINZUFÜGEN",
       "create": "ERSTELLEN",
       "existing": "VORHANDENE SAMMLUNGEN"
@@ -400,25 +877,15 @@
     "restore_snapshot": "WIEDERHERSTELLEN",
     "delete_snapshot": "LÖSCHEN",
     "blocks": "BLÖCKE",
-    "connections": "VERBINDUNGEN",
     "no_documents": "NOCH KEINE DOKUMENTE",
     "no_blocks": "ZIEHE CLIPS ODER FÜGE BLÖCKE HINZU",
     "select_document": "DOKUMENT AUSWÄHLEN ODER ERSTELLEN",
     "create_first": "DEIN ERSTES DOKUMENT ERSTELLEN",
     "last_opened": "ZULETZT GEÖFFNET",
     "open": "ÖFFNEN",
-    "connect_mode": "VERBINDEN",
-    "connect_hint": "KLICKE AUF ZWEI BLÖCKE",
     "delete_block": "ALLGEMEINE LÖSCHUNG",
-    "delete_connection": "LÖSCHEN",
     "back_to_list": "ZURÜCK",
     "add_block": "BLOCK HINZUFÜGEN",
-    "zoom_in": "VERGRÖSSERN",
-    "zoom_out": "VERKLEINERN",
-    "zoom_fit": "ANPASSEN",
-    "snap_grid": "RASTER",
-    "view_canvas": "LEINWAND",
-    "view_list": "LISTE",
     "document_count": "DOKUMENTE",
     "block_types": {
       "text": "TEXT",
@@ -442,7 +909,6 @@
     "document_selector": "DOKUMENTE",
     "edit_title": "TITEL BEARBEITEN",
     "type_here": "HIER TIPPEN...",
-    "connection_type": "TYP",
     "ai_actions": {
       "summarize": "ZUSAMMENFASSEN",
       "expand": "EXPANDIEREN",
@@ -462,12 +928,6 @@
     },
     "auto_save_name": "Automatisches Speichern {{time}}",
     "block_count": "{{count}} Bl?cke",
-    "connection_types": {
-      "flow": "Fließen",
-      "related": "Verwandt",
-      "contains": "Enthält",
-      "contradicts": "Widerspricht"
-    },
     "convert_to_csv_text": "→ CSV-TEXT",
     "convert_to_table": "→ TABELLE",
     "current_state": "Aktueller Stand",
@@ -499,6 +959,19 @@
       "blog": "BLOG-POST",
       "changelog": "?NDERUNGSPROTOKOLL"
     },
+    "row_templates": {
+      "comparison": "VERGLEICH",
+      "checklist": "CHECKLISTE",
+      "notes_grid": "NOTIZRASTER"
+    },
+    "row_template_content": {
+      "pros": "PRO",
+      "cons": "CONTRA",
+      "checklist": "CHECKLISTE",
+      "notes": "NOTIZEN",
+      "actions": "AKTIONEN",
+      "follow_up": "N?CHSTE SCHRITTE"
+    },
     "text_encode_tools": "TEXT / KODIERUNG",
     "text_tools": {
       "uppercase": "GROSSBUCHSTABEN",
@@ -526,12 +999,34 @@
     "word_count_summary": "W?RTER: {{count}}W",
     "words": "WÖRTER:",
     "zen_mode_indicator": "ZEN · Strg+Umschalt+Z zum Beenden",
-    "ai_suggestions_title": "AI-VERBINDUNGSVORSCHL?GE",
-    "ai_suggestions_empty": "Es wurden keine neuen Verbindungen vorgeschlagen.",
     "ai_apply_all": "ALLE ANWENDEN",
     "from_clips_summary_title": "KI-Zusammenfassung aus {{count}} Clips",
     "from_clips_structure_title": "Strukturiertes Compose aus {{count}} Clips",
-    "from_clips_report_title": "Bericht aus {{count}} Clips"
+    "from_clips_report_title": "Bericht aus {{count}} Clips",
+    "copy_all_rich": "ALLES ALS RICH KOPIEREN",
+    "export_html": "HTML EXPORTIEREN",
+    "export_markdown": "MARKDOWN EXPORTIEREN",
+    "export_plain_text": "KLARTEXT EXPORTIEREN",
+    "export_powerpoint": "POWERPOINT EXPORTIEREN",
+    "quick_two_columns": "2 SPALTEN",
+    "quick_three_columns": "3 SPALTEN",
+    "row_label": "ZEILE {{count}}",
+    "row_actions": {
+      "add_text": "TEXT HINZUFÜGEN",
+      "add_code": "CODE HINZUFÜGEN",
+      "add_table": "TABELLE HINZUFÜGEN",
+      "equalize": "BREITEN ANGLEICHEN",
+      "duplicate_row": "ZEILE DUPLIZIEREN",
+      "insert_divider": "TRENNER DARUNTER",
+      "add_heading": "?BERSCHRIFT",
+      "add_callout": "HINWEIS",
+      "insert_above": "ZEILE OBEN",
+      "insert_below": "ZEILE UNTEN",
+      "move_row_up": "ZEILE HOCH",
+      "move_row_down": "ZEILE RUNTER"
+    },
+    "quick_four_columns": "4 SPALTEN",
+    "workspace_summary": "{{blocks}} Blöcke · {{rows}} Zeilen"
   },
   "tools_ui": {
     "title": "WERKZEUGE",
@@ -597,6 +1092,7 @@
     "emoji": "Emoji",
     "cyrillic": "Unterstützt Kyrillisch",
     "delete_version": "Version löschen",
+    "clear_source_scope": "Dateifilter zurücksetzen",
     "search_blocks": "Blöcke suchen...",
     "search_notes": "Notizen suchen...",
     "replace_with": "Ersetzen mit...",
@@ -635,14 +1131,11 @@
     "pin": "Anheften",
     "delete": "Löschen",
     "expand": "Erweitern",
-    "connect_blocks": "Blöcke verbinden",
     "version_history": "Versionsverlauf",
     "generate_toc": "Auto-TOC generieren",
-    "auto_layout": "Auto-Layout",
     "export_md": ".md exportieren",
     "rich_text_copy": "RTF Kopie",
     "export_pptx": ".pptx exportieren",
-    "ai_suggest_connections": "KI Vorschläge",
     "preview": "Vorschau",
     "case_sensitive": "Groß-/Kleinschreibung",
     "find_replace": "Suche & Ersetzen (Strg+H)",
@@ -714,7 +1207,12 @@
     "lang": "SPRACHE:",
     "summary": "ZUSAMMENFASSUNG:",
     "time": "ZEIT:",
-    "url": "ADRESSE:"
+    "url": "ADRESSE:",
+    "file": "DATEI:",
+    "path": "PFAD:",
+    "file_scope": "DATEIKONTEXT",
+    "no_source_file": "OHNE QUELLDATEI",
+    "not_found": "NICHT GEFUNDEN"
   },
   "welcome": {
     "skip": "Überspringen",
@@ -729,8 +1227,8 @@
     "slide3_title": "Sammlungen & Notizen",
     "slide3_desc": "Clips organisieren und Notizen schreiben.",
     "slide3_tip": "Mit Ctrl+Klick mehrere auswählen!",
-    "slide4_title": "Dokumenten-Leinwand",
-    "slide4_desc": "Verbinde Blöcke visuell.",
+    "slide4_title": "Compose-Builder",
+    "slide4_desc": "Baue Dokumente in flexiblen Zeilen, ordne Bl?cke frei neu und exportiere saubere Ergebnisse.",
     "slide4_tip": "Der visuelle Document Builder.",
     "slide5_title": "Werkzeuge",
     "slide5_desc": "Generatoren, Rechner, Farbwähler.",
@@ -933,26 +1431,25 @@
       "title": "Komponieren",
       "items": [
         {
-          "label": "Blöcke per Drag-and-drop"
+          "label": "Ordne Bl?cke in flexiblen Zeilen an"
         },
         {
-          "label": "Verbindungen bauen",
-          "shortcut": "Link mode"
+          "label": "Verschiebe Bl?cke frei im Dokument"
         },
         {
-          "label": "Versionen"
+          "label": "Speichere Snapshots f?r Versionskontrolle"
         },
         {
-          "label": "Am Raster prüfen"
+          "label": "Schnelle Zeilenwerkzeuge f?r Text, Code, Tabellen und Trenner"
         },
         {
-          "label": "Export"
+          "label": "Export als MD, TXT, HTML, PPTX"
         },
         {
-          "label": "KI-Analyse"
+          "label": "KI: Blockinhalt umschreiben und erweitern"
         },
         {
-          "label": "Inhaltsverzeichnis"
+          "label": "Auto-Layout und automatische Inhalts?bersicht"
         }
       ]
     },
@@ -1036,6 +1533,35 @@
         },
         {
           "label": "Top Apps"
+        }
+      ]
+    },
+    "vault": {
+      "title": "Tresor",
+      "items": [
+        {
+          "label": "Wähle einen Eintrag aus, um die Details zu sehen",
+          "shortcut": "ENTER"
+        },
+        {
+          "label": "Suche nach Titel, Benutzername oder URL",
+          "shortcut": "TIPPEN"
+        },
+        {
+          "label": "Erstelle einen neuen Zugangseintrag",
+          "shortcut": "ADD"
+        },
+        {
+          "label": "Importiere Chrome CSV oder Bitwarden JSON",
+          "shortcut": "IMPORT"
+        },
+        {
+          "label": "Kopiere Benutzername oder Passwort sicher",
+          "shortcut": "COPY"
+        },
+        {
+          "label": "Sperre den Tresor nach der Arbeit",
+          "shortcut": "LOCK"
         }
       ]
     }
@@ -1122,13 +1648,14 @@
     "youtube_url": "YouTube-URL:",
     "confirm_delete_clip": "Diesen Clip löschen?",
     "confirm_delete_all": "Alle Clips löschen? Dies kann nicht rückgängig gemacht werden.",
-    "confirm_delete_selected": "{{count}} ausgewählte Clips löschen?"
+    "confirm_delete_selected": "{{count}} ausgewählte Clips löschen?",
+    "edit_tags": "Bearbeite die Tags dieses Clips als kommagetrennte Liste."
   },
   "editor": {
     "cyrillic_badge": "CYR",
     "default_font": "Standard",
     "emoji_categories": {
-      "smileys": "😀 Smileys",
+      "smileys": "рџЂ Smileys",
       "hands": "👋 Hände",
       "objects": "🎉 Objekte",
       "symbols": "🏳️ Symbole"
@@ -1141,7 +1668,7 @@
       "calligraphy": "✦ Kalligraphie",
       "handwriting": "✎ Handschrift",
       "elegant": "♛ Elegant",
-      "decorative": "★ Dekorativ",
+      "decorative": "в… Dekorativ",
       "terminal": "⌨ Terminal"
     },
     "line_spacing": {
@@ -1202,7 +1729,14 @@
     "save_clip_download_started": "Speichern f?r {{fileName}} wurde gestartet.",
     "save_clip_failed": "Dieser Clip konnte nicht in eine Datei gespeichert werden.",
     "spell_check_failed": "Die Rechtschreibpr?fung ist fehlgeschlagen. Stelle sicher, dass lokale W?rterb?cher verf?gbar sind, und versuche es erneut.",
-    "spell_fix_failed": "Die Rechtschreibung in dieser Notiz konnte nicht korrigiert werden."
+    "spell_fix_failed": "Die Rechtschreibung in dieser Notiz konnte nicht korrigiert werden.",
+    "source_file_scope_failed": "Clips aus dieser Quelldatei konnten nicht geladen werden.",
+    "source_file_copy_failed": "Der Pfad der Quelldatei konnte nicht kopiert werden.",
+    "source_file_reveal_failed": "Diese Datei konnte im Explorer nicht angezeigt werden.",
+    "source_file_open_failed": "Diese Quelldatei konnte nicht geöffnet werden.",
+    "workflows_none_applied": "F?r diesen Clip wurden keine Workflows gefunden.",
+    "ai_action_done": "Die AI-Verarbeitung f?r diesen Clip ist abgeschlossen.",
+    "tags_update_failed": "Die Tags dieses Clips konnten nicht aktualisiert werden."
   },
   "tool_categories": {
     "generate": "Erzeugen",
@@ -1211,6 +1745,7 @@
     "text": "Text"
   },
   "topbar": {
+    "search_placeholder": "SUCHE / file:main.rs",
     "date_range": "DATUMSBEREICH",
     "from": "VON",
     "to": "BIS",
@@ -1223,11 +1758,12 @@
       "newest": "NEUESTE ZUERST",
       "oldest": "ÄLTESTE ZUERST",
       "app": "PER APP",
-      "type": "NACH TYP"
+      "type": "NACH TYP",
+      "source_file": "NACH DATEI"
     },
     "filter": {
       "pinned": "[⫽] GEPINNT",
-      "favorites": "[★] FAVORITEN"
+      "favorites": "[в…] FAVORITEN"
     }
   },
   "detail": {
@@ -1249,10 +1785,14 @@
     "select": "Clips für den Stapel auswählen",
     "active": "{{current}}/{{total}}",
     "done": "Stapel abgeschlossen",
-    "cancel": "Stapel abbrechen"
+    "cancel": "Stapel abbrechen",
+    "resume": "Fortsetzen",
+    "restart": "Neu starten",
+    "close": "Schließen",
+    "paused": "Pausiert"
   },
   "vault": {
-    "search": "🔍 Tresor durchsuchen...",
+    "search": "Tresor durchsuchen...",
     "add": "Hinzufügen",
     "import": "Import",
     "empty": "Noch keine Zugangsdaten",
@@ -1266,14 +1806,101 @@
     "cat_card": "Karte",
     "cat_note": "Sichere Notiz",
     "cat_identity": "Identität",
-    "copy_user": "Benutzer",
-    "copy_pw": "Passwort",
+    "copy_user": "Benutzername kopieren",
+    "copy_pw": "Passwort kopieren",
     "username_copied": "Benutzername kopiert",
     "password_copied": "Passwort kopiert",
     "imported": "Importiert",
     "suggest_for": "Vorgeschlagen für",
-    "auto_type": "Auto-Ausfüllen",
-    "auto_typed": "⚡ Zugangsdaten eingegeben"
+    "auto_type": "Automatisch ausfüllen",
+    "auto_typed": "Zugangsdaten eingefügt",
+    "lock": "Tresor sperren",
+    "management_empty": "Wähle einen Eintrag aus, um ihn zu prüfen, zu bearbeiten oder Zugangsdaten sicher zu kopieren.",
+    "field_category": "Kategorie",
+    "toggle_password": "Passwort ein- oder ausblenden",
+    "password_copied_secure": "Passwort kopiert / Zwischenablage wird in {{seconds}}s geleert",
+    "import_summary_title": "Importübersicht",
+    "import_title": "Tresordaten importieren",
+    "import_format": "Format",
+    "import_conflicts": "Konfliktbehandlung",
+    "import_hint": "Wähle ein Format, eine Konfliktstrategie und dann eine Exportdatei aus Chrome CSV oder Bitwarden JSON.",
+    "pick_import_file": "Datei wählen",
+    "import_format_auto": "Automatisch erkennen",
+    "import_format_csv": "Chrome CSV",
+    "import_format_bitwarden": "Bitwarden JSON",
+    "import_strategy_skip": "Konflikte überspringen",
+    "import_strategy_update": "Vorhandene aktualisieren",
+    "import_strategy_keep_both": "Beide behalten",
+    "import_processed": "Verarbeitet",
+    "import_created": "Erstellt",
+    "import_updated": "Aktualisiert",
+    "import_kept_both": "Beide behalten",
+    "import_duplicates": "Exakte Duplikate",
+    "import_conflicts_skipped": "Übersprungene Konflikte",
+    "import_duplicate_examples": "Beispiele für Duplikate",
+    "import_conflict_examples": "Beispiele für Konflikte",
+    "edit_title": "Eintrag bearbeiten",
+    "add_title": "Neuer Eintrag",
+    "detail_failed": "Der ausgewählte Eintrag konnte nicht geladen werden.",
+    "mp_too_short": "Das Passwort muss mindestens 4 Zeichen lang sein",
+    "mp_mismatch": "Die Passwörter stimmen nicht überein",
+    "mp_wrong": "Falsches Passwort",
+    "entry_updated": "Eintrag aktualisiert",
+    "entry_created": "Eintrag erstellt",
+    "save_failed": "Der Tresor-Eintrag konnte nicht gespeichert werden.",
+    "confirm_delete": "Diesen Eintrag löschen?",
+    "entry_deleted": "Eintrag gelöscht",
+    "copy_failed": "Das Passwort konnte nicht kopiert werden.",
+    "auto_type_failed": "Automatisches Ausfüllen ist für diesen Eintrag fehlgeschlagen.",
+    "import_unknown_format": "Das Importformat konnte nicht erkannt werden. Wähle Chrome CSV oder Bitwarden JSON explizit aus.",
+    "import_failed": "Die ausgewählte Datei konnte nicht importiert werden.",
+    "setup_title": "Master-Passwort einrichten",
+    "setup_desc": "Schütze den Zugriff auf den Tresor mit einem Master-Passwort, bevor du gespeicherte Zugangsdaten verwendest.",
+    "mp_placeholder": "Master-Passwort",
+    "mp_confirm": "Passwort bestätigen",
+    "setup_btn": "Master-Passwort setzen",
+    "unlock_title": "Tresor gesperrt",
+    "unlock_desc": "Gib das Master-Passwort ein, um auf gespeicherte Zugangsdaten zuzugreifen.",
+    "unlock_btn": "Entsperren",
+    "setup_hardening_hint": "Das Setzen des Master-Passworts migriert gespeicherte Passwörter auf Wrapped-Key-Schutz, ohne ihren Inhalt zu ändern.",
+    "hardening_title": "Speicherschutz",
+    "hardening_mode_wrapped": "DPAPI + WRAPPED KEY",
+    "hardening_mode_session": "NUR SITZUNGSSPERRE",
+    "hardening_mode_dpapi": "NUR DPAPI",
+    "hardening_desc_wrapped": "Gespeicherte Passwörter sind durch DPAPI und einen mit dem Master-Passwort umhüllten Vault-Schlüssel geschützt.",
+    "hardening_desc_session": "Der Zugriff auf den Tresor ist bereits durch das Master-Passwort gesperrt, aber ältere Daten brauchen noch das Wrapped-Key-Upgrade.",
+    "hardening_desc_dpapi": "Bis ein Master-Passwort konfiguriert ist, verlassen sich gespeicherte Passwörter nur auf DPAPI.",
+    "hardening_protected": "Geschützt: {{count}}",
+    "hardening_legacy": "Legacy: {{count}}",
+    "clipboard_clearing": "Zwischenablage wird in {{seconds}}s geleert",
+    "no_username": "Kein Benutzername",
+    "remove_favorite": "Favorit entfernen",
+    "mark_favorite": "Favorit",
+    "created_at": "Erstellt",
+    "updated_at": "Aktualisiert",
+    "favorites_count": "{{count}} Favorit(en)",
+    "favorites_only": "Nur Favoriten",
+    "field_auto_type_profile": "Auto-Fill-Vorlage",
+    "profile_username_tab_password": "Benutzername -> Tab -> Passwort",
+    "profile_email_tab_password": "E-Mail -> Tab -> Passwort",
+    "profile_username_tab_tab_password": "Benutzername -> Tab -> Tab -> Passwort",
+    "profile_username_enter_password": "Benutzername -> Enter -> Passwort",
+    "profile_password_only": "Nur Passwort",
+    "profile_username_only": "Nur Benutzername",
+    "profile_password_enter": "Passwort -> Enter",
+    "detected_password_unknown_source": "Clipboard watcher",
+    "detected_password_notes": "Erfasst von {{source}} ? {{date}}",
+    "suggestion_reason_favorite": "Favorit",
+    "suggestion_reason_recent": "k?rzlich verwendet",
+    "suggestion_reason_title": "Titel: {{keyword}}",
+    "suggestion_reason_url": "URL: {{keyword}}",
+    "suggestion_reason_username": "Benutzername: {{keyword}}",
+    "suggestion_reason_notes": "Notizen: {{keyword}}",
+    "detected_password_prompt": "Passwort?hnlicher Zwischenablage-Inhalt aus {{source}} erkannt. Im Vault speichern?",
+    "detected_password_confirm": "IM VAULT SPEICHERN",
+    "detected_password_title": "PASSWORT ERKANNT",
+    "detected_password_banner": "Der Clipboard watcher hat passwort?hnlichen Inhalt aus {{source}} erkannt. Pr?fe den Eintrag und speichere ihn im Vault, wenn das so gedacht ist.",
+    "suggestion_score": "Score {{score}}"
   },
   "form_memory": {
     "form_memory": "Formular-Speicher",

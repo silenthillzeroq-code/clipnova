@@ -7,7 +7,8 @@
     "settings": "НАЛАШТУВАННЯ",
     "stats": "СТАТИСТИКА",
     "search": "ПОШУК",
-    "collections": "КОЛЕКЦІЇ"
+    "collections": "КОЛЕКЦІЇ",
+    "vault": "СХОВИЩЕ"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -26,6 +27,7 @@
     "import": "ІМПОРТ",
     "export": "ЕКСПОРТ",
     "cancel": "СКАСУВАТИ",
+    "clear": "СКИНУТИ",
     "save": "ЗБЕРЕГТИ",
     "new": "СТВОРИТИ",
     "find": "знайти...",
@@ -45,7 +47,6 @@
     "format_json": "ФОРМАТУВАТИ JSON",
     "minify_json": "МІНІФІКУВАТИ JSON",
     "pin_as_footnote": "ЗАКРІПИТИ ЯК ЗНОСКУ",
-    "connect_action": "ПІДКЛЮЧАЙТЕСЯ",
     "replace_one": "ОДИН",
     "replace_all": "ВСЕ",
     "find_duplicates": "ЗНАЙТИ ДУБЛІКАТИ",
@@ -58,7 +59,7 @@
     "import_csv": "ІМПОРТ З CSV",
     "format": "ФОРМАТУВАТИ",
     "run_workflows": "ЗАПУСТИТИ ПРАВИЛА",
-    "add_to_canvas": "ДОДАТИ НА ПОЛОТНО ({{count}})",
+    "add_to_compose": "ДОДАТИ В COMPOSE ({{count}})",
     "add_to_note": "ДОДАТИ ДО ПРИМІТКИ ({{count}})",
     "ai_process": "ПРОЦЕС ШІ",
     "apply": "ЗАСТОСУВАТИСЯ",
@@ -68,11 +69,18 @@
     "reset": "СКИДАННЯ",
     "show": "ПОКАЗАТИ",
     "tags": "МІТКИ",
-    "ok": "??",
-    "open": "????????",
+    "ok": "OK",
+    "open": "ВІДКРИТИ",
     "ocr": "OCR",
     "delete_all": "ВИДАЛИТИ ВСЕ",
-    "save_to_file": "???????? ? ????"
+    "save_to_file": "ЗБЕРЕГТИ У ФАЙЛ",
+    "close": "ЗАКРИТИ",
+    "copy_path": "КОПІЮВАТИ ШЛЯХ",
+    "open_file": "ВІДКРИТИ ФАЙЛ",
+    "reveal": "ПОКАЗАТИ",
+    "reveal_in_explorer": "ПОКАЗАТИ В ПРОВІДНИКУ",
+    "show_all_from_file": "ПОКАЗАТИ ВСЕ З ФАЙЛУ",
+    "refresh": "ОНОВИТИ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -86,7 +94,7 @@
     "sync_err": "СИНХР: ПОМИЛКА",
     "loading": "ЗАВАНТАЖЕННЯ...",
     "hint_buffer": "↑↓ НАВ · Enter КОПІЮВ · Del ВИДАЛИТИ · Ctrl+F ПОШУК",
-    "hint_compose": "Tab БЛОКИ · Ctrl+Z ВІДМІНА · Ctrl+S ЗБЕРЕГТИ",
+    "hint_compose": "Tab РОЗДІЛИ · Alt+СТРІЛКИ БЛОКИ · Alt+Shift+↑↓ РЯДИ · Ctrl+Z СКАСУВАТИ",
     "hint_notes": "Ctrl+S ЗБЕРЕГТИ · Ctrl+P ПЕРЕГЛЯД · Ctrl+Shift+F ФОКУС",
     "hint_tools": "↑↓ ВИБІР · Enter ЗАПУСК · Tab ПЕРЕМКН",
     "hint_settings": "Tab РОЗДІЛИ",
@@ -95,7 +103,8 @@
     "chars": "СИМВ",
     "words": "СЛІВ",
     "lines": "РЯДКІВ",
-    "hint_search": "@ДОДАТОК ФІЛЬТР · AI ПЕРЕМКН · Ctrl+A ВСІ"
+    "hint_search": "@ДОДАТОК ФІЛЬТР · AI ПЕРЕМКН · Ctrl+A ВСІ",
+    "hint_vault": "ENTER ВІДКРИТИ / ДРУКУЙТЕ ДЛЯ ПОШУКУ / ЗАБЛОКУЙТЕ ПІСЛЯ"
   },
   "settings": {
     "title": "НАЛАШТУВАННЯ",
@@ -114,10 +123,32 @@
     "appearance": {
       "theme": "ТЕМА",
       "language": "МОВА",
-      "current": "ПОТОЧНА"
+      "current": "ПОТОЧНА",
+      "theme_categories": {
+        "dark": "ТЕМНІ",
+        "light": "СВІТЛІ",
+        "special": "ОСОБЛИВІ",
+        "low_fatigue": "НИЗЬКЕ НАВАНТАЖЕННЯ"
+      },
+      "language_names": {
+        "en": "English",
+        "es": "Español",
+        "de": "Deutsch",
+        "fr": "Français",
+        "zh": "中文",
+        "pl": "Polski",
+        "ru": "Русский",
+        "uk": "Українська"
+      }
     },
     "ai": {
       "provider": "ПРОВАЙДЕР",
+      "providers": {
+        "openai": "OPENAI",
+        "gemini": "GEMINI",
+        "anthropic": "ANTHROPIC",
+        "ollama": "OLLAMA"
+      },
       "api_key": "API КЛЮЧ",
       "model": "МОДЕЛЬ",
       "base_url": "БАЗОВИЙ URL",
@@ -127,51 +158,323 @@
       "save": "ЗБЕРЕГТИ",
       "valid": "ДІЙСНИЙ",
       "invalid": "НЕДІЙСНИЙ",
-      "status": "??????",
-      "local_provider": "?????????",
-      "cloud_provider": "???????",
-      "status_ready": "??????",
-      "status_needs_setup": "???????? ????????????",
-      "summary_ready": "??????? AI ???????????. ???????? ???????? ?????, ??????? ??????, ????????????? ?? AI ? Compose.",
-      "summary_local": "??????? ????????? AI. ??????? ??????, ?????????????, ??????????? ????? ? AI ? Compose ???????? ??? ???????? ?????.",
-      "summary_needs_key": "??????? API-????, ??? ????????? ??????? ??????, ???????? ?????, AI-????????????? ?? AI ? Compose.",
-      "summary_no_embeddings": "??? ????????? ???? ????????? ????? ? ?????????????, ??? ??????????? ????? ?? ?????????? ??????????.",
-      "capabilities": "??????????",
-      "capability_labels": {
-        "clip_processing": "??????? ??????",
-        "ai_transforms": "AI-?????????????",
-        "smart_search": "???????? ?????",
-        "semantic_search": "??????????? ?????",
-        "embeddings": "??????????",
-        "ocr": "OCR",
-        "compose": "AI ? COMPOSE"
+      "status": "СТАТУС",
+      "local_provider": "ЛОКАЛЬНИЙ",
+      "cloud_provider": "ХМАРНИЙ",
+      "status_ready": "ГОТОВО",
+      "status_disabled": "\u0412\u0418\u041c\u041a\u041d\u0415\u041d\u041e",
+      "status_needs_setup": "ПОТРІБНЕ НАЛАШТУВАННЯ",
+      "summary_ready": "Хмарний ШІ налаштовано. Доступні розумний пошук, обробка кліпів, перетворення та ШІ в Compose.",
+      "summary_local": "Обрано локальний ШІ. Обробка кліпів, перетворення, семантичний пошук і ШІ в Compose можуть працювати без хмарного ключа.",
+      "summary_needs_key": "Додайте API-ключ, щоб увімкнути обробку кліпів, розумний пошук, AI-перетворення та ШІ в Compose.",
+      "summary_no_embeddings": "Цей провайдер може обробляти кліпи та перетворення, але семантичний пошук і ембеддинги недоступні.",
+      "route_labels": {
+        "disabled": "\u041c\u0410\u0420\u0428\u0420\u0423\u0422 \u041d\u0415\u0414\u041e\u0421\u0422\u0423\u041f\u041d\u0418\u0419",
+        "local": "\u041b\u041e\u041a\u0410\u041b\u042c\u041d\u041e",
+        "cloud": "\u0425\u041c\u0410\u0420\u0410",
+        "hybrid": "\u0413\u0406\u0411\u0420\u0418\u0414"
       },
-      "capability_ready": "??????",
-      "capability_requires_setup": "???????? ????????????",
-      "capability_provider_limit": "????????? ??????????",
-      "capability_available": "????????",
-      "embed_clips": "???????? ??????????",
-      "embeddings_running": "????????? ???????????...",
-      "embeddings_done": "?????????? ??????",
-      "embeddings_failed": "??????? ???????????",
-      "config_saved": "?????? ?????????"
+      "capabilities": "МОЖЛИВОСТІ",
+      "capability_labels": {
+        "clip_processing": "ОБРОБКА КЛІПІВ",
+        "ai_transforms": "AI-ПЕРЕТВОРЕННЯ",
+        "smart_search": "РОЗУМНИЙ ПОШУК",
+        "semantic_search": "СЕМАНТИЧНИЙ ПОШУК",
+        "embeddings": "ЕМБЕДДИНГИ",
+        "ocr": "OCR",
+        "compose": "AI У COMPOSE"
+      },
+      "capability_ready": "ГОТОВО",
+      "capability_requires_setup": "ПОТРІБНЕ НАЛАШТУВАННЯ",
+      "capability_provider_limit": "ОБМЕЖЕННЯ ПРОВАЙДЕРА",
+      "capability_available": "ДОСТУПНО",
+      "capability_blocked_mode": "\u0411\u041b\u041e\u041a\u0423\u0404 \u0420\u0415\u0416\u0418\u041c",
+      "capability_blocked_privacy": "\u0411\u041b\u041e\u041a\u0423\u0404 \u041f\u041e\u041b\u0406\u0422\u0418\u041a\u0410",
+      "embed_clips": "СТВОРИТИ ЕМБЕДДИНГИ",
+      "embeddings_running": "СТВОРЕННЯ ЕМБЕДДИНГІВ...",
+      "embeddings_done": "ЕМБЕДДИНГИ ГОТОВІ",
+      "embeddings_failed": "ПОМИЛКА ЕМБЕДДИНГІВ",
+      "config_saved": "КОНФІГ ЗБЕРЕЖЕНО",
+      "cloud_title": "ХМАРНИЙ / API ШІ",
+      "local": {
+        "title": "ОСНОВА ЛОКАЛЬНОГО ШІ",
+        "mode": "РЕЖИМ ШІ",
+        "mode_labels": {
+          "no_ai": "БЕЗ ШІ",
+          "local_only": "ЛИШЕ ЛОКАЛЬНИЙ",
+          "hybrid": "ГІБРИД",
+          "cloud_only": "ЛИШЕ ХМАРНИЙ"
+        },
+        "mode_descriptions": {
+          "no_ai": "Сховати AI-поверхні по всьому застосунку.",
+          "local_only": "Тримати ШІ приватним і повністю офлайн.",
+          "hybrid": "Спочатку використовувати локальний ШІ, а хмару лише за потреби.",
+          "cloud_only": "Залишити поточний хмарний сценарій роботи."
+        },
+        "sensitive_policy": "ПОЛІТИКА ЧУТЛИВИХ ДАНИХ",
+        "policy_labels": {
+          "never_send": "НІКОЛИ НЕ НАДСИЛАТИ",
+          "ask_every_time": "ПИТАТИ ЩОРАЗУ",
+          "allow_cloud": "ДОЗВОЛИТИ ХМАРУ"
+        },
+        "policy_descriptions": {
+          "never_send": "Чутливі кліпи обробляються лише локально.",
+          "ask_every_time": "Запитувати підтвердження перед надсиланням чутливих даних.",
+          "allow_cloud": "Дозволити довіреним хмарним провайдерам обробляти такі дані."
+        },
+        "runtime": "RUNTIME І ЗАЛІЗО",
+        "engine_status": {
+          "bundled": "WORKER ЗНАЙДЕНО",
+          "missing": "WORKER НЕ ЗНАЙДЕНО",
+          "safe_mode": "БЕЗПЕЧНИЙ РЕЖИМ"
+        },
+        "system_ram": "СИСТЕМНА RAM",
+        "recommended_profile": "РЕКОМЕНДОВАНИЙ ПРОФІЛЬ",
+        "selected_profile": "ОБРАНИЙ ПРОФІЛЬ",
+        "worker_path": "ШЛЯХ ДО WORKER",
+        "no_gpu": "Сумісний GPU поки не знайдено. CPU-first профіль лишається безпечним варіантом за замовчуванням.",
+        "profile": "ПРОФІЛІ МОДЕЛЕЙ",
+        "auto_profile": "АВТО-ПРОФІЛЬ",
+        "manual_profile": "РУЧНИЙ ПРОФІЛЬ",
+        "clear_benchmark": "ОЧИСТИТИ BENCHMARK",
+        "save": "ЗБЕРЕГТИ LOCAL AI",
+        "saved": "LOCAL AI ЗБЕРЕЖЕНО",
+        "safe_mode_title": "УВІМКНЕНО БЕЗПЕЧНИЙ РЕЖИМ",
+        "safe_mode_desc": "Локальний ШІ було вимкнено після повторних збоїв worker за останні 24 години. Виправте проблему runtime і потім знову ввімкніть Local AI.",
+        "safe_mode_reset": "ЗНОВУ УВІМКНУТИ LOCAL AI",
+        "safe_mode_reset_notice": "БЕЗПЕЧНИЙ РЕЖИМ LOCAL AI СКИНУТО",
+        "safe_mode_crash_count": "{{count}} ЗБОЇВ / 24Г",
+        "benchmark_cleared": "КЕШ BENCHMARK ОЧИЩЕНО",
+        "recommended_badge": "РЕКОМЕНДОВАНО",
+        "generation_model": "GENERATION",
+        "embedding_model": "EMBEDDING",
+        "ocr_model": "OCR",
+        "keep_embedding_warm": "ТРИМАТИ EMBEDDING LANE ТЕПЛИМ",
+        "keep_generation_warm": "ТРИМАТИ GENERATION LANE ТЕПЛИМ",
+        "enable_vision_lane": "УВІМКНУТИ VISION LANE",
+        "run_benchmark": "ЗАПУСТИТИ БЕНЧМАРК",
+        "cancel_benchmark": "СКАСУВАТИ БЕНЧМАРК",
+        "benchmark_started": "БЕНЧМАРК ЗАПУЩЕНО",
+        "benchmark_cancel_requested": "СКАСУВАННЯ БЕНЧМАРКА ЗАПРОШЕНО",
+        "profile_labels": {
+          "cpu_first": "CPU-FIRST / IGP",
+          "d_gpu_4gb": "4 GB DGPU",
+          "baseline_6gb": "6 GB BASELINE",
+          "performance_8gb": "8+ GB PERFORMANCE",
+          "workstation_16gb": "16+ GB WORKSTATION"
+        },
+        "benchmark_state": {
+          "not_run": "BENCHMARK НЕ ЗАПУЩЕНО",
+          "ready": "BENCHMARK ГОТОВИЙ",
+          "unavailable": "BENCHMARK НЕДОСТУПНИЙ"
+        },
+        "benchmark_run_state": {
+          "idle": "БЕНЧМАРК НЕ ЗАПУЩЕНО",
+          "running": "БЕНЧМАРК ВИКОНУЄТЬСЯ",
+          "completed": "БЕНЧМАРК ЗАВЕРШЕНО",
+          "cancelled": "БЕНЧМАРК СКАСОВАНО",
+          "error": "ПОМИЛКА БЕНЧМАРКА"
+        },
+        "benchmark_phase": {
+          "idle": "ОЧІКУВАННЯ",
+          "preparing": "ПІДГОТОВКА БЕНЧМАРКА",
+          "starting_backend": "ЗАПУСК BACKEND",
+          "loading_embedding": "ЗАВАНТАЖЕННЯ МОДЕЛІ EMBEDDING",
+          "benchmarking_embedding": "ТЕСТ EMBEDDING",
+          "loading_generation": "ЗАВАНТАЖЕННЯ МОДЕЛІ GENERATION",
+          "benchmarking_generation": "ТЕСТ GENERATION",
+          "restoring": "ВІДНОВЛЕННЯ ПОПЕРЕДНЬОГО СТАНУ RUNTIME",
+          "finalizing": "ЗБЕРЕЖЕННЯ РЕЗУЛЬТАТІВ"
+        },
+        "benchmark_phase_label": "ЕТАП БЕНЧМАРКА",
+        "lane_labels": {
+          "generation": "ЛЕЙН ГЕНЕРАЦІЇ",
+          "embedding": "ЛЕЙН ЕМБЕДДИНГІВ"
+        },
+        "runtime_state": {
+          "stopped": "ЗУПИНЕНО",
+          "starting": "ЗАПУСК",
+          "ready": "ГОТОВИЙ",
+          "error": "ПОМИЛКА"
+        },
+        "start_lane": "ЗАПУСТИТИ ЛЕЙН",
+        "ping_lane": "PING ЛЕЙНА",
+        "stop_lane": "ЗУПИНИТИ ЛЕЙН",
+        "cancel_job": "СКАСУВАТИ JOB",
+        "pid": "PID",
+        "protocol_version": "ПРОТОКОЛ",
+        "worker_version": "ВЕРСІЯ WORKER",
+        "capabilities": "МОЖЛИВОСТІ",
+        "backends": "БЕКЕНДИ",
+        "last_error": "ОСТАННЯ ПОМИЛКА",
+        "model_loaded": "МОДЕЛЬ ЗАВАНТАЖЕНА",
+        "runtime_path": "LLAMA.CPP RUNTIME",
+        "runtime_missing": "Вбудований runtime llama-server поки не знайдено.",
+        "runtime_activate": "АКТИВУВАТИ",
+        "runtime_active_badge": "АКТИВНИЙ",
+        "runtime_activated_notice": "{{name}} активовано.",
+        "runtime_deleted_notice": "{{name}} видалено з локального сховища runtime.",
+        "model_path": "ФАЙЛ МОДЕЛІ",
+        "model_path_placeholder": "Виберіть GGUF-файл моделі...",
+        "browse_model": "ОГЛЯД",
+        "load_model": "ЗАВАНТАЖИТИ МОДЕЛЬ",
+        "unload_model": "ВИВАНТАЖИТИ МОДЕЛЬ",
+        "loaded_model_path": "ЗАВАНТАЖЕНА МОДЕЛЬ",
+        "current_job": "ПОТОЧНЕ ЗАВДАННЯ",
+        "memory_usage": "ВИКОРИСТАННЯ ПАМ'ЯТІ",
+        "model_path_required": "Спочатку виберіть GGUF-файл моделі.",
+        "model_loaded_notice": "МОДЕЛЬ ЗАВАНТАЖЕНО",
+        "model_unloaded_notice": "МОДЕЛЬ ВИВАНТАЖЕНО",
+        "job_cancelled_notice": "JOB СКАСОВАНО",
+        "generation_smoke": "SMOKE-ТЕСТ ГЕНЕРАЦІЇ",
+        "embedding_smoke": "SMOKE-ТЕСТ ЕМБЕДДИНГІВ",
+        "test_prompt": "Використайте короткий запит, щоб перевірити lane генерації та поточні налаштування runtime.",
+        "test_input": "Використайте короткий текст, щоб перевірити lane ембеддингів і векторний вивід.",
+        "test_prompt_default": "Коротко підсумуй цей кліп одним реченням.",
+        "test_input_default": "Локальний smoke-тест ембеддингів ClipNova.",
+        "run_generation_test": "ЗАПУСТИТИ ТЕСТ ГЕНЕРАЦІЇ",
+        "run_embedding_test": "ЗАПУСТИТИ ТЕСТ ЕМБЕДДИНГІВ",
+        "generation_result": "РЕЗУЛЬТАТ ГЕНЕРАЦІЇ",
+        "embedding_result": "РЕЗУЛЬТАТ ЕМБЕДДИНГІВ",
+        "output_empty": "Результату поки немає.",
+        "generation_test_done": "ТЕСТ ГЕНЕРАЦІЇ ЗАВЕРШЕНО",
+        "embedding_test_done": "ТЕСТ ЕМБЕДДИНГІВ ЗАВЕРШЕНО",
+        "embedding_result_value": "{{count}} вектор(ів) | {{dims}} вимірів | {{preview}}",
+        "profile_descriptions": {
+          "cpu_first": "Профіль з акцентом на ембеддинги для систем без стабільного дискретного GPU. Генерація та OCR лишаються за benchmark-порогом.",
+          "d_gpu_4gb": "Компактна локальна генерація для слабших GPU. Ембеддинги лишаються головною постійно доступною перевагою; OCR вимкнено за замовчуванням.",
+          "baseline_6gb": "Рекомендований базовий профіль для ClipNova. Збалансована локальна генерація плюс завжди активні ембеддинги.",
+          "performance_8gb": "Якісніша локальна генерація із запасом для OCR і довших запитів.",
+          "workstation_16gb": "Профіль для потужних систем із важкими моделями генерації та просунутими кандидатами для vision."
+        },
+        "catalog_title": "КАТАЛОГ МОДЕЛЕЙ",
+        "catalog_desc": "Завантажуйте перевірені GGUF-паки у сховище Local AI, а потім призначайте встановлені моделі потрібному лейну перед завантаженням.",
+        "catalog_storage": "СХОВИЩЕ МОДЕЛЕЙ",
+        "catalog_lane": "ЛЕЙН",
+        "catalog_license": "ЛІЦЕНЗІЯ",
+        "catalog_size": "РОЗМІР",
+        "catalog_min_ram": "МІН. RAM",
+        "catalog_min_vram": "МІН. VRAM",
+        "catalog_use_model": "ВИКОРИСТАТИ ДЛЯ {{lane}}",
+        "catalog_download": "ЗАВАНТАЖИТИ",
+        "catalog_delete": "ВИДАЛИТИ",
+        "catalog_cancel": "СКАСУВАТИ ЗАВАНТАЖЕННЯ",
+        "catalog_progress": "СТАН ЗАВАНТАЖЕННЯ",
+        "catalog_no_models": "Поки немає зареєстрованих локальних моделей.",
+        "catalog_download_notice": "Завантаження {{name}} запущено.",
+        "catalog_model_selected": "{{lane}} тепер використовує {{name}}.",
+        "catalog_model_deleted": "{{name}} видалено.",
+        "catalog_delete_confirm": "Видалити {{name}} з локального сховища?",
+        "catalog_license_confirm": "Завантажити {{name}} за ліцензією {{license}}?",
+        "catalog_revoked": "ВІДКЛИКАНА",
+        "model_state": {
+          "not_downloaded": "НЕ ЗАВАНТАЖЕНА",
+          "downloading": "ЗАВАНТАЖУЄТЬСЯ",
+          "downloaded": "ВСТАНОВЛЕНА",
+          "revoked": "ВІДКЛИКАНА"
+        },
+        "download_state": {
+          "idle": "ОЧІКУВАННЯ",
+          "downloading": "ЗАВАНТАЖЕННЯ",
+          "verifying": "ПЕРЕВІРКА",
+          "completed": "ГОТОВО",
+          "cancelled": "СКАСОВАНО",
+          "error": "ПОМИЛКА"
+        },
+        "queue_title": "ФОНОВА ЧЕРГА",
+        "queue_desc": "Фонові AI-задачі для кліпів чекають тут, поки hot path не стане вільним. Очікувані задачі можна переглянути або скасувати до запуску.",
+        "queue_pending": "У ЧЕРЗІ",
+        "queue_idle_ready": "IDLE ГОТОВИЙ",
+        "queue_waiting_for_idle": "ЧЕКАЄ IDLE",
+        "queue_running_none": "НЕМАЄ АКТИВНОЇ ЗАДАЧІ",
+        "queue_empty": "Зараз немає фонових local AI задач, що очікують.",
+        "queue_clear_pending": "ОЧИСТИТИ ЧЕРГУ",
+        "queue_kind": {
+          "process_clip": "ОБРОБКА КЛІПА",
+          "embed_clip": "ЕМБЕДДІНГИ"
+        },
+        "queue_priority": {
+          "medium": "СЕРЕДНІЙ",
+          "low": "НИЗЬКИЙ"
+        },
+        "queue_attempt": "СПРОБА {{current}} / {{total}}",
+        "queue_next_retry": "НАСТУПНИЙ ПОВТОР",
+        "queue_last_error": "ОСТАННЯ ПОМИЛКА",
+        "queue_error_type": {
+          "model_not_found": "МОДЕЛЬ НЕ ЗНАЙДЕНО",
+          "out_of_memory": "НЕ ВИСТАЧАЄ ПАМ'ЯТІ",
+          "timeout": "ТАЙМАУТ",
+          "engine_crashed": "ЗБІЙ ДВИЖКА",
+          "model_busy": "МОДЕЛЬ ЗАЙНЯТА",
+          "inference_error": "ПОМИЛКА ІНФЕРЕНСУ"
+        },
+        "setup_title": "РЕКОМЕНДОВАНЕ НАЛАШТУВАННЯ",
+        "setup_desc": "ClipNova може провести runtime і моделі через базові кроки для локального запуску, спираючись на вже виявлені профілі.",
+        "setup_ready": "ГОТОВО",
+        "setup_not_ready": "ПОТРЕБУЄ НАЛАШТУВАННЯ",
+        "setup_missing": "НЕ ВСТАНОВЛЕНО",
+        "setup_optional": "ОПЦІЙНО",
+        "runtime_catalog_title": "КАТАЛОГ RUNTIME",
+        "runtime_catalog_desc": "Керуйте вбудованими пакетами llama.cpp runtime і активним runtime для всіх lane.",
+        "model_catalog_title": "КАТАЛОГ МОДЕЛЕЙ",
+        "model_catalog_desc": "Завантажуйте вбудовані GGUF-пакети у Local AI storage. Встановлені моделі можна одразу призначати потрібному лейну.",
+        "setup_next_step": "НАСТУПНИЙ КРОК",
+        "setup_action_download_runtime": "ЗАВАНТАЖИТИ RUNTIME",
+        "setup_action_activate_runtime": "АКТИВУВАТИ RUNTIME",
+        "setup_action_download_embedding": "ЗАВАНТАЖИТИ EMBEDDING-МОДЕЛЬ",
+        "setup_action_download_generation": "ЗАВАНТАЖИТИ GENERATION-МОДЕЛЬ",
+        "setup_action_wait": "ДОЧЕКАТИСЯ ЗАВЕРШЕННЯ ЗАВАНТАЖЕННЯ",
+        "setup_action_blocked": "SAFE MODE БЛОКУЄ НАЛАШТУВАННЯ",
+        "setup_action_manual": "ПОТРІБЕН РУЧНИЙ КРОК",
+        "setup_action_ready": "LOCAL AI ГОТОВИЙ",
+        "setup_notice_runtime_download_started": "Запущено завантаження вбудованого runtime.",
+        "setup_notice_runtime_activated": "Вибраний runtime активовано.",
+        "setup_notice_embedding_download_started": "Запущено завантаження рекомендованої embedding-моделі.",
+        "setup_notice_generation_download_started": "Запущено завантаження рекомендованої generation-моделі.",
+        "setup_notice_runtime_download_in_progress": "Завантаження runtime вже виконується.",
+        "setup_notice_model_download_in_progress": "Завантаження моделі вже виконується.",
+        "setup_notice_blocked": "Спочатку вимкніть safe mode, щоб продовжити налаштування Local AI.",
+        "setup_notice_manual": "Для продовження потрібно виконати ручний крок.",
+        "setup_notice_ready": "Локальний AI вже готовий до роботи.",
+        "setup_notice_cancelled": "Покрокове налаштування Local AI скасовано.",
+        "setup_orchestration_state": {
+          "idle": "ОЧІКУВАННЯ",
+          "running": "У РОБОТІ",
+          "waiting_for_download": "ОЧІКУВАННЯ ЗАВАНТАЖЕННЯ",
+          "waiting_for_user": "ПОТРІБНА УВАГА",
+          "completed": "ЗАВЕРШЕНО",
+          "cancelled": "СКАСОВАНО",
+          "error": "ПОМИЛКА"
+        }
+      }
     },
     "security": {
       "pin": "PIN КОД",
+      "pin_placeholder": "PIN",
       "set_pin": "ВСТАНОВИТИ PIN",
       "remove_pin": "ВИДАЛИТИ PIN",
       "change_pin": "ЗМІНИТИ PIN",
       "pin_set": "PIN ВСТАНОВЛЕНО",
       "no_pin": "PIN НЕ ВСТАНОВЛЕНО",
       "clear_on_lock": "ОЧИЩАТИ ПРИ БЛОКУВАННІ",
-      "clear_clipboard": "??????? ?????",
-      "clear_history": "??????? ???????",
+      "clear_clipboard": "ОЧИЩАТИ БУФЕР",
+      "clear_history": "ОЧИЩАТИ ІСТОРІЮ",
       "auto_expire": "АВТО-ВИДАЛЕННЯ (ГОДИНИ)",
       "expire_enabled": "Увімкнути авто-видалення",
       "expire_hours": "Максимальний вік (години)",
       "expire_now": "Видалити зараз",
       "expire_sensitive": "Авто-видалення чутливих кліпів",
-      "expire_sensitive_desc": "Автоматично видаляти кліпи з паролями, токенами та ключами після заданого періоду."
+      "expire_sensitive_desc": "Автоматично видаляти кліпи з паролями, токенами та ключами після заданого періоду.",
+      "block": "ЗАБЛОКУВАТИ",
+      "block_domain": "ЗАБЛОКУВАТИ ДОМЕН",
+      "block_domain_placeholder": "example.com",
+      "blocked_domains": "ЗАБЛОКОВАНІ ДОМЕНИ",
+      "clear_domain": "ОЧИСТИТИ",
+      "form_memory_enabled": "Увімкнути пам’ять форм",
+      "saved_forms": "ЗБЕРЕЖЕНІ ФОРМИ",
+      "saved_forms_desc": "Form Memory зберігає дані форм, коли ви надсилаєте форми у браузерному розширенні. Тут можна керувати збереженими даними та правилами для доменів.",
+      "total_sessions": "Усього збережено",
+      "unblock": "РОЗБЛОКУВАТИ"
     },
     "hotkeys": {
       "global_hotkey": "ГЛОБАЛЬНА КЛАВІША",
@@ -179,7 +482,159 @@
       "key": "КЛАВІША",
       "modifiers_placeholder": "Ctrl+Shift",
       "key_placeholder": "V",
-      "apply": "ЗАСТОСУВАТИ"
+      "apply": "ЗАСТОСУВАТИ",
+      "title": "ГАРЯЧІ КЛАВІШІ",
+      "summary": "Налаштуйте глобальні поєднання для вікна, робочих розділів, вкладок налаштувань, QuickPaste і системних дій. Запишіть поєднання, усуньте конфлікти й застосуйте зміни.",
+      "recording_hint": "ЗАПИС: натисніть поєднання • Esc скасовує • Backspace очищає",
+      "finish_recording": "Спочатку завершіть запис або скасуйте його.",
+      "conflicts_detected": "Виправте конфліктні поєднання перед збереженням.",
+      "conflict": "КОНФЛІКТ",
+      "press_shortcut": "НАТИСНІТЬ ПОЄДНАННЯ",
+      "not_set": "НЕ ЗАДАНО",
+      "enabled": "УВІМКНЕНО",
+      "disabled": "ВИМКНЕНО",
+      "saved": "ГАРЯЧІ КЛАВІШІ ЗБЕРЕЖЕНО",
+      "groups": {
+        "window": "ВІКНО",
+        "quickpaste": "QUICKPASTE",
+        "sections": "РОЗДІЛИ",
+        "system": "СИСТЕМА",
+        "settings": "ВКЛАДКИ НАЛАШТУВАНЬ"
+      },
+      "buttons": {
+        "record": "ЗАПИСАТИ",
+        "enable": "УВІМКНУТИ",
+        "disable": "ВИМКНУТИ",
+        "reset_action": "ЗА ЗАМОВЧУВАННЯМ",
+        "clear": "ОЧИСТИТИ",
+        "reset_all": "СКИНУТИ ВСЕ",
+        "revert": "СКАСУВАТИ",
+        "apply": "ЗАСТОСУВАТИ"
+      },
+      "actions": {
+        "toggle_main_window": {
+          "label": "ПЕРЕМИКНУТИ ГОЛОВНЕ ВІКНО",
+          "description": "Показати або приховати головне вікно ClipNova."
+        },
+        "open_home": {
+          "label": "ВІДКРИТИ БУФЕР",
+          "description": "Показати головне вікно і перейти до буфера."
+        },
+        "open_search": {
+          "label": "ВІДКРИТИ SPOTLIGHT",
+          "description": "Показати головне вікно і відкрити пошук."
+        },
+        "show_quickpaste": {
+          "label": "ВІДКРИТИ QUICKPASTE",
+          "description": "Відкрити або сфокусувати вікно QuickPaste."
+        },
+        "paste_plain_text": {
+          "label": "ВСТАВИТИ ЯК ТЕКСТ",
+          "description": "Вставити вміст буфера без форматування."
+        },
+        "paste_stack_previous": {
+          "label": "ПОПЕРЕДНІЙ У СТЕКУ",
+          "description": "Повернутися до попереднього елемента активного Paste Stack."
+        },
+        "open_notes": {
+          "label": "ВІДКРИТИ НОТАТКИ",
+          "description": "Відкрити розділ нотаток."
+        },
+        "open_compose": {
+          "label": "ВІДКРИТИ COMPOSE",
+          "description": "Відкрити робочу область Compose."
+        },
+        "open_tools": {
+          "label": "ВІДКРИТИ ІНСТРУМЕНТИ",
+          "description": "Відкрити Швидкі інструменти."
+        },
+        "open_settings": {
+          "label": "ВІДКРИТИ НАЛАШТУВАННЯ",
+          "description": "Відкрити налаштування програми."
+        },
+        "open_stats": {
+          "label": "ВІДКРИТИ СТАТИСТИКУ",
+          "description": "Відкрити статистику."
+        },
+        "open_collections": {
+          "label": "ВІДКРИТИ КОЛЕКЦІЇ",
+          "description": "Відкрити колекції."
+        },
+        "open_vault": {
+          "label": "ВІДКРИТИ VAULT",
+          "description": "Відкрити Vault."
+        },
+        "toggle_monitoring": {
+          "label": "ПЕРЕМИКНУТИ МОНІТОРИНГ",
+          "description": "Увімкнути або вимкнути моніторинг буфера обміну."
+        },
+        "paste_stack_next": {
+          "label": "НАСТУПНИЙ У СТЕКУ",
+          "description": "Перейти до наступного елемента активного Paste Stack."
+        },
+        "paste_stack_cancel": {
+          "label": "ПАУЗА СТЕКА",
+          "description": "Поставити активний Paste Stack на паузу та зберегти прогрес."
+        },
+        "open_settings_appearance": {
+          "label": "НАЛАШТУВАННЯ · ЗОВНІШНІЙ ВИГЛЯД",
+          "description": "Відкрити Налаштування на вкладці зовнішнього вигляду."
+        },
+        "open_settings_language": {
+          "label": "НАЛАШТУВАННЯ · МОВА",
+          "description": "Відкрити Налаштування на вкладці мови."
+        },
+        "open_settings_ai": {
+          "label": "НАЛАШТУВАННЯ · ШІ",
+          "description": "Відкрити Налаштування на вкладці ШІ."
+        },
+        "open_settings_security": {
+          "label": "НАЛАШТУВАННЯ · БЕЗПЕКА",
+          "description": "Відкрити Налаштування на вкладці безпеки."
+        },
+        "open_settings_hotkeys": {
+          "label": "НАЛАШТУВАННЯ · ГАРЯЧІ КЛАВІШІ",
+          "description": "Відкрити Налаштування на вкладці гарячих клавіш."
+        },
+        "open_settings_storage": {
+          "label": "НАЛАШТУВАННЯ · СХОВИЩЕ",
+          "description": "Відкрити Налаштування на вкладці сховища."
+        },
+        "open_settings_sync": {
+          "label": "НАЛАШТУВАННЯ · СИНХРОНІЗАЦІЯ",
+          "description": "Відкрити Налаштування на вкладці синхронізації."
+        },
+        "open_settings_excluded_apps": {
+          "label": "НАЛАШТУВАННЯ · ВИНЯТКИ",
+          "description": "Відкрити Налаштування на вкладці винятків для застосунків."
+        },
+        "open_settings_collections": {
+          "label": "НАЛАШТУВАННЯ · КОЛЕКЦІЇ",
+          "description": "Відкрити Налаштування на вкладці колекцій."
+        },
+        "open_settings_extension": {
+          "label": "НАЛАШТУВАННЯ · РОЗШИРЕННЯ",
+          "description": "Відкрити Налаштування на вкладці розширення."
+        },
+        "paste_stack_resume": {
+          "label": "ПРОДОВЖИТИ СТЕК",
+          "description": "Продовжити призупинений Paste Stack з поточного елемента."
+        },
+        "paste_stack_restart": {
+          "label": "ПЕРЕЗАПУСТИТИ СТЕК",
+          "description": "Перезапустити поточний Paste Stack з першого елемента."
+        },
+        "paste_stack_dismiss": {
+          "label": "ЗАКРИТИ СТЕК",
+          "description": "Завершити поточний Paste Stack і очистити його."
+        }
+      },
+      "search_placeholder": "Пошук поєднань і дій",
+      "total_count": "ДІЙ",
+      "assigned_count": "ПРИЗНАЧЕНО",
+      "enabled_count": "УВІМКНЕНО",
+      "conflict_count": "КОНФЛІКТІВ",
+      "no_results": "Для цього запиту поєднань не знайдено."
     },
     "storage": {
       "cleanup": "ОЧИЩЕННЯ СТАРИХ КЛІПІВ",
@@ -209,6 +664,7 @@
     "extension": {
       "connection": "З'ЄДНАННЯ",
       "status": "СТАТУС",
+      "websocket_url": "АДРЕСА WEBSOCKET",
       "connected": "ПІДКЛЮЧЕНО",
       "disconnected": "ВІДКЛЮЧЕНО",
       "refresh": "ОНОВИТИ",
@@ -218,9 +674,10 @@
       "tag_placeholder": "тег",
       "add_rule": "ДОДАТИ",
       "no_rules": "НЕМАЄ ПРАВИЛ",
-      "token_title": "🔑 ТОКЕН АВТОРИЗАЦІЇ",
+      "token_title": "ТОКЕН АВТОРИЗАЦІЇ",
       "token_desc": "Скопіюйте цей токен і вставте його в розширення браузера для авторизації підключення.",
-      "regenerate": "ПЕРЕГЕНЕРУВАТИ"
+      "regenerate": "ПЕРЕГЕНЕРУВАТИ",
+      "auth_failures": "ПОМИЛКИ АВТОРИЗАЦІЇ"
     },
     "collections": {
       "title": "РОЗУМНІ КОЛЕКЦІЇ",
@@ -228,6 +685,26 @@
       "new": "НОВА КОЛЕКЦІЯ",
       "name_placeholder": "Назва колекції",
       "match_mode": "Режим збігу",
+      "match_all": "І (усі правила мають збігатися)",
+      "match_any": "АБО (достатньо будь-якого правила)",
+      "match_all_short": "І",
+      "match_any_short": "АБО",
+      "value_placeholder": "значення",
+      "fields": {
+        "content_type": "Тип контенту",
+        "source_app": "Програма-джерело",
+        "source_url": "URL-джерело",
+        "content": "Вміст",
+        "ai_category": "AI-категорія",
+        "tag": "Тег"
+      },
+      "operators": {
+        "equals": "дорівнює",
+        "contains": "містить",
+        "starts_with": "починається з",
+        "not_contains": "не містить",
+        "regex": "регулярний вираз"
+      },
       "add_rule": "ДОДАТИ ПРАВИЛО",
       "create": "СТВОРИТИ",
       "existing": "НАЯВНІ КОЛЕКЦІЇ"
@@ -323,29 +800,29 @@
     "share_email": "ЕЛЕКТРОННА ПОШТА",
     "try_different_search": "СПРОБУЙТЕ ІНШИЙ ПОШУК",
     "unknown_error": "Невідома помилка",
-    "word_count": "{{count}} ????",
-    "word_count_compact": "{{count}}??",
+    "word_count": "{{count}} слів",
+    "word_count_compact": "{{count}}с",
     "ai": {
-      "uses_selection": "AI ??????????? ??????? ?????????.",
-      "uses_document": "AI ??????????? ??? ???????.",
-      "needs_setup": "?????????? AI ? Settings, ??? ????????? ????????????? ???????.",
-      "empty": "???? ?? ????? ?????? ??? ?????????????."
+      "uses_selection": "ШІ перетворить поточне виділення.",
+      "uses_document": "ШІ перетворить усю нотатку.",
+      "needs_setup": "Налаштуйте ШІ в Settings, щоб увімкнути перетворення нотаток.",
+      "empty": "Поки що немає тексту для перетворення."
     },
-    "from_clips_summary_title": "AI-???????? ? {{count}} ??????",
-    "from_clips_structure_title": "????????????? ??????? ? {{count}} ??????",
-    "from_clips_report_title": "???? ? {{count}} ??????",
-    "manual_version": "?????",
-    "restore_version_confirm": "????????? ?? ????????? ??????? ???????? ????? ???? ????????.",
-    "no_versions_yet": "?????????? ?????? ???? ?????",
-    "clean_text": "???????? ?????",
-    "uppercase": "? ??????? ???????",
-    "lowercase": "? ?????? ???????",
-    "format_text": "??????",
-    "spell_check": "????",
-    "fix_all": "????????? ???",
-    "selection_scope": "?????????",
-    "note_scope": "???????",
-    "spell_no_errors": "????????????? ??????? ?????"
+    "from_clips_summary_title": "AI-резюме з {{count}} кліпів",
+    "from_clips_structure_title": "Структурована нотатка з {{count}} кліпів",
+    "from_clips_report_title": "Звіт з {{count}} кліпів",
+    "manual_version": "ВРУЧНУ",
+    "restore_version_confirm": "Відновити цю збережену версію? Поточний вміст буде замінено.",
+    "no_versions_yet": "ЗБЕРЕЖЕНИХ ВЕРСІЙ ЩЕ НЕМАЄ",
+    "clean_text": "ОЧИСТИТИ ТЕКСТ",
+    "uppercase": "У ВЕРХНІЙ РЕГІСТР",
+    "lowercase": "У НИЖНІЙ РЕГІСТР",
+    "format_text": "ФОРМАТ",
+    "spell_check": "ПРАВОПИС",
+    "fix_all": "ВИПРАВИТИ ВСЕ",
+    "selection_scope": "ВИДІЛЕННЯ",
+    "note_scope": "НОТАТКА",
+    "spell_no_errors": "ПОМИЛОК НЕ ЗНАЙДЕНО"
   },
   "compose": {
     "title": "РЕДАКТОР",
@@ -357,25 +834,15 @@
     "restore_snapshot": "ВІДНОВИТИ",
     "delete_snapshot": "ВИДАЛИТИ",
     "blocks": "БЛОКИ",
-    "connections": "ЗВ'ЯЗКИ",
     "no_documents": "ПОКИ НЕМАЄ ДОКУМЕНТІВ",
     "no_blocks": "ПЕРЕТЯГНІТЬ КЛІПИ АБО ДОДАЙТЕ БЛОКИ",
     "select_document": "ОБЕРІТЬ АБО СТВОРІТЬ ДОКУМЕНТ",
     "create_first": "СТВОРІТЬ ПЕРШИЙ ДОКУМЕНТ",
     "last_opened": "ОСТАННІ",
     "open": "ВІДКРИТИ",
-    "connect_mode": "ЗВ'ЯЗАТИ",
-    "connect_hint": "ОБЕРІТЬ ДВА БЛОКИ ДЛЯ ЗВ'ЯЗКУ",
     "delete_block": "ВИДАЛИТИ БЛОК",
-    "delete_connection": "ВИДАЛИТИ",
     "back_to_list": "НАЗАД",
     "add_block": "ДОДАТИ БЛОК",
-    "zoom_in": "НАБЛИЗИТИ",
-    "zoom_out": "ВІДДАЛИТИ",
-    "zoom_fit": "ЗА РОЗМІРОМ",
-    "snap_grid": "СІТКА",
-    "view_canvas": "ПОЛОТНО",
-    "view_list": "СПИСОК",
     "document_count": "ДОКУМЕНТИ",
     "block_types": {
       "text": "ТЕКСТ",
@@ -399,32 +866,25 @@
     "document_selector": "ДОКУМЕНТИ",
     "edit_title": "ЗМІНИТИ НАЗВУ",
     "type_here": "ВВОДЬТЕ ТУТ...",
-    "connection_type": "ТИП",
     "ai_actions": {
       "summarize": "ПІДСУМУЙТЕ",
       "expand": "РОЗШИРИТИ",
       "translate": "ПЕРЕКЛАДАЙТЕ",
       "fix_grammar": "ВИПРАВИТИ ГРАМАТИКУ",
-      "structure": "?????????",
-      "summary": "????????",
-      "to_table": "? ???????",
+      "structure": "СТРУКТУРА",
+      "summary": "ПІДСУМОК",
+      "to_table": "У ТАБЛИЦЮ",
       "readme": "README",
-      "report": "????",
-      "explain": "????????",
-      "translate_en": "???????????",
-      "translate_ru": "??????????",
-      "tone_formal": "?????????? ???",
-      "tone_casual": "???????????? ???",
-      "tone_technical": "????????? ???"
+      "report": "ЗВІТ",
+      "explain": "ПОЯСНИТИ",
+      "translate_en": "АНГЛІЙСЬКОЮ",
+      "translate_ru": "РОСІЙСЬКОЮ",
+      "tone_formal": "ФОРМАЛЬНИЙ ТОН",
+      "tone_casual": "НЕФОРМАЛЬНИЙ ТОН",
+      "tone_technical": "ТЕХНІЧНИЙ ТОН"
     },
     "auto_save_name": "Автоматичне збереження {{time}}",
-    "block_count": "{{count}} ??????",
-    "connection_types": {
-      "flow": "Потік",
-      "related": "Пов'язані",
-      "contains": "Містить",
-      "contradicts": "Суперечить"
-    },
+    "block_count": "{{count}} блоків",
     "convert_to_csv_text": "→ CSV ТЕКСТ",
     "convert_to_table": "→ ТАБЛИЦЯ",
     "current_state": "Поточний стан",
@@ -433,11 +893,11 @@
     "footnotes": "ВИНОСКИ",
     "from_clips_title": "Створіть із {{count}} кліпів",
     "manual_save_name": "Зберегти вручну {{time}}",
-    "minutes_short": "??",
+    "minutes_short": "хв",
     "no_snapshots": "ЗНІМКІВ ПОЩЕ НЕМАЄ",
     "preview": "ПОПЕРЕДНІЙ ПЕРЕГЛЯД",
     "read_time": "ЧАС ЧИТАННЯ:",
-    "reading_time_summary": "??? ???????: ~{{count}}??",
+    "reading_time_summary": "ЧАС ЧИТАННЯ: ~{{count}}хв",
     "restore": "ВІДНОВИТИ",
     "save_now": "ЕКОНОМІЙ ЗАРАЗ",
     "settings_font": "ШРИФТ",
@@ -456,6 +916,19 @@
       "blog": "ПОСТ У БЛОГІ",
       "changelog": "ЖУРНАЛ ЗМІН"
     },
+    "row_templates": {
+      "comparison": "ПОРІВНЯННЯ",
+      "checklist": "ЧЕКЛІСТ",
+      "notes_grid": "СІТКА НОТАТОК"
+    },
+    "row_template_content": {
+      "pros": "ПЛЮСИ",
+      "cons": "МІНУСИ",
+      "checklist": "ЧЕКЛІСТ",
+      "notes": "НОТАТКИ",
+      "actions": "ДІЇ",
+      "follow_up": "ДАЛІ"
+    },
     "text_encode_tools": "ТЕКСТ / ЗАКОДУВАТИ",
     "text_tools": {
       "uppercase": "ВЕРХНИЙ РЕГІСТ",
@@ -464,7 +937,7 @@
       "trim": "Обрізка",
       "sort_lines": "Сортування рядків",
       "dedup_lines": "Дедуповані лінії",
-      "base64_encode": "????????? BASE64",
+      "base64_encode": "BASE64 КОД",
       "base64_decode": "Base64 груд",
       "url_encode": "Кодування URL-адреси",
       "url_decode": "Декодування URL-адреси"
@@ -480,15 +953,37 @@
       "sepia_full": "сепія"
     },
     "unsaved_changes_warning": "Незбережені зміни буде втрачено, якщо відновити попередню версію.",
-    "word_count_summary": "????: {{count}}??",
+    "word_count_summary": "СЛІВ: {{count}}",
     "words": "СЛОВА:",
     "zen_mode_indicator": "ZEN · Ctrl+Shift+Z для виходу",
-    "ai_suggestions_title": "AI-?????????? ????????",
-    "ai_suggestions_empty": "????? ???????? ?? ?????????????.",
-    "ai_apply_all": "??????????? ???",
-    "from_clips_summary_title": "AI-???????? ? {{count}} ??????",
-    "from_clips_structure_title": "?????????????? Compose ? {{count}} ??????",
-    "from_clips_report_title": "???? ? {{count}} ??????"
+    "ai_apply_all": "ЗАСТОСУВАТИ ВСЕ",
+    "from_clips_summary_title": "AI-резюме з {{count}} кліпів",
+    "from_clips_structure_title": "Структурований Compose з {{count}} кліпів",
+    "from_clips_report_title": "Звіт з {{count}} кліпів",
+    "copy_all_rich": "КОПІЮВАТИ ВСЕ RICH",
+    "export_html": "ЕКСПОРТ HTML",
+    "export_markdown": "ЕКСПОРТ MARKDOWN",
+    "export_plain_text": "ЕКСПОРТ ТЕКСТУ",
+    "export_powerpoint": "ЕКСПОРТ POWERPOINT",
+    "quick_two_columns": "2 КОЛОНКИ",
+    "quick_three_columns": "3 КОЛОНКИ",
+    "row_label": "РЯДОК {{count}}",
+    "row_actions": {
+      "add_text": "ДОДАТИ ТЕКСТ",
+      "add_code": "ДОДАТИ КОД",
+      "add_table": "ДОДАТИ ТАБЛИЦЮ",
+      "equalize": "ВИРІВНЯТИ ШИРИНИ",
+      "duplicate_row": "ДУБЛЮВАТИ РЯДОК",
+      "insert_divider": "РОЗДІЛЬНИК НИЖЧЕ",
+      "add_heading": "ДОДАТИ ЗАГОЛОВОК",
+      "add_callout": "ДОДАТИ ВИНОСКУ",
+      "insert_above": "РЯД ВИЩЕ",
+      "insert_below": "РЯД НИЖЧЕ",
+      "move_row_up": "РЯД ВГОРУ",
+      "move_row_down": "РЯД ВНИЗ"
+    },
+    "quick_four_columns": "4 КОЛОНКИ",
+    "workspace_summary": "{{blocks}} блоків · {{rows}} рядків"
   },
   "tools_ui": {
     "title": "ІНСТРУМЕНТИ",
@@ -554,6 +1049,7 @@
     "emoji": "Емодзі",
     "cyrillic": "Підтримує кирилицю (RU/UA)",
     "delete_version": "Видалити цю версію",
+    "clear_source_scope": "Скинути фільтр файлу",
     "search_blocks": "Пошук блоків...",
     "search_notes": "Пошук нотаток...",
     "replace_with": "Замінити на...",
@@ -589,17 +1085,14 @@
     "print_preview": "Попередній перегляд A4",
     "save": "зберегти",
     "favorite": "улюблений",
-    "pin": "?????????",
+    "pin": "Закріпити",
     "delete": "Видалити",
     "expand": "Розгорнути",
-    "connect_blocks": "З'єднуйте блоки",
     "version_history": "Історія версій",
     "generate_toc": "Створити Auto-TOC",
-    "auto_layout": "Автоверстка",
     "export_md": "Експортувати .md",
     "rich_text_copy": "Копіювання форматованого тексту",
     "export_pptx": "Експорт .pptx",
-    "ai_suggest_connections": "ШІ пропонує підключення",
     "preview": "Попередній перегляд",
     "case_sensitive": "Чутливий до регістру",
     "find_replace": "Знайти й замінити (Ctrl+H)",
@@ -636,8 +1129,8 @@
     "help": "Довідка",
     "new_note": "Нова нотатка",
     "search": "Пошук",
-    "save_to_file": "???????? ???????? ????? ????????? ? ????",
-    "toggle_wrap": "?????????? ??????????? ??????"
+    "save_to_file": "Зберегти поточний вміст редактора у файл",
+    "toggle_wrap": "Перемкнути перенесення рядків"
   },
   "labels": {
     "history": "ІСТОРІЯ",
@@ -657,7 +1150,7 @@
     "source_clip": "ВИХІДНИЙ КЛІП",
     "templates": "ШАБЛОНИ",
     "calendar_view": "ПЕРЕГЛЯД КАЛЕНДАРЯ",
-    "src": "???????",
+    "src": "ДЖЕРЕЛО",
     "source": "ДЖЕРЕЛО",
     "ai": "ШІ",
     "ai_meta": "ШІ МЕТА",
@@ -665,13 +1158,18 @@
     "ext": "РОЗШИРЕННЯ",
     "related": "СХОЖІ",
     "no_related": "НЕМАЄ СХОЖИХ КЛІПІВ",
-    "app": "?????.:",
-    "category": "?????????:",
-    "desc": "????:",
-    "lang": "????:",
-    "summary": "????????:",
-    "time": "???:",
-    "url": "?????????:"
+    "app": "ПРОГР.:",
+    "category": "КАТЕГОРІЯ:",
+    "desc": "ОПИС:",
+    "lang": "МОВА:",
+    "summary": "РЕЗЮМЕ:",
+    "time": "ЧАС:",
+    "url": "URL:",
+    "file": "ФАЙЛ:",
+    "path": "ШЛЯХ:",
+    "file_scope": "ФАЙЛОВИЙ ФОКУС",
+    "no_source_file": "БЕЗ ФАЙЛУ-ДЖЕРЕЛА",
+    "not_found": "НЕ ЗНАЙДЕНО"
   },
   "welcome": {
     "skip": "Пропустити",
@@ -686,8 +1184,8 @@
     "slide3_title": "Колекції та нотатки",
     "slide3_desc": "Організуйте кліпи у колекції. Створюйте нотатки. Перетягуйте кліпи.",
     "slide3_tip": "Обирайте кілька кліпів через Ctrl+Click!",
-    "slide4_title": "Холст Compose",
-    "slide4_desc": "Розміщуйте кліпи на вільному холсті. З'єднуйте блоки, прив'язка до сітки, експорт у MD/HTML.",
+    "slide4_title": "Конструктор Compose",
+    "slide4_desc": "Збирайте документи в гнучких рядах, вільно переставляйте блоки та експортуйте чистий результат.",
     "slide4_tip": "Візуальний конструктор документів з ваших кліпів.",
     "slide5_title": "Швидкі інструменти",
     "slide5_desc": "Генератор UUID, паролів, калькулятор, вибір кольору, форматування JSON — 16 інструментів.",
@@ -735,7 +1233,7 @@
       "quick_tools": "ІНСТРУМЕНТИ",
       "create_snippet": "ЗБЕРЕГТИ ЯК СНІПЕТ",
       "add_collection": "ДО КОЛЕКЦІЇ",
-      "ai_transform": "AI ??????."
+      "ai_transform": "AI ПЕРЕТВОРЕННЯ"
     },
     "filter": {
       "all": "ВСІ",
@@ -758,11 +1256,11 @@
       "title": "ПЕРЕТВОРЕННЯ",
       "apply": "ЗАСТОСУВАТИ",
       "applying": "ЗАСТОСОВУЄТЬСЯ...",
-      "ai_mode": "AI-?????",
-      "all_mode": "??? ?????????????",
-      "ai_group": "AI-?????????????",
-      "standard_group": "??????????",
-      "no_ai_transforms": "??? ????? ????? ????? AI-?????????????."
+      "ai_mode": "AI ПЕРЕД ВСТАВКОЮ",
+      "all_mode": "УСІ ПЕРЕТВОРЕННЯ",
+      "ai_group": "AI-ПЕРЕТВОРЕННЯ",
+      "standard_group": "СТАНДАРТНІ",
+      "no_ai_transforms": "Для цього кліпа поки немає AI-перетворень."
     },
     "tool_input": "Введення...",
     "tool_run": "ЗАПУСК",
@@ -821,7 +1319,7 @@
       "icon_transform": "Трансформація",
       "icon_help": "Ця довідка"
     },
-    "ai_setup_required": "?????????? AI ? Settings, ??? ??????????????? AI-?????????????."
+    "ai_setup_required": "Налаштуйте AI в Settings, щоб використовувати AI-перетворення перед вставкою."
   },
   "help_panel": {
     "buffer": {
@@ -890,26 +1388,27 @@
       "title": "РЕДАКТОР COMPOSE",
       "items": [
         {
-          "label": "Перетягування блоків на вільному полотні"
+          "label": "Перетягуйте кліпи або додавайте блоки в робочу область"
         },
         {
-          "label": "З'єднання блоків лініями",
-          "shortcut": "Link mode"
+          "label": "Перетягуйте блоки між рядками та колонками",
+          "shortcut": "DRAG"
         },
         {
-          "label": "Збереження знімків для контролю версій"
+          "label": "Використовуйте інструменти рядка для тексту, коду й таблиць"
         },
         {
-          "label": "Прив'язка до сітки для вирівнювання"
+          "label": "Вставляйте роздільники та швидкі багатоколонкові ряди"
         },
         {
-          "label": "Експорт в MD, TXT, HTML, PPTX"
+          "label": "Натисніть Enter, щоб розгорнути вибраний блок",
+          "shortcut": "ENTER"
         },
         {
-          "label": "ШІ: пропозиції зв'язків між блоками"
+          "label": "Зберігайте знімки як історію версій"
         },
         {
-          "label": "Авто-розташування та генерація змісту"
+          "label": "Експортуйте в MD, TXT, HTML, PPTX"
         }
       ]
     },
@@ -995,6 +1494,35 @@
           "label": "Популярні додатки та історія"
         }
       ]
+    },
+    "vault": {
+      "title": "Сховище",
+      "items": [
+        {
+          "label": "Виберіть запис, щоб відкрити його деталі",
+          "shortcut": "ENTER"
+        },
+        {
+          "label": "Шукайте за назвою, логіном або URL",
+          "shortcut": "ДРУК"
+        },
+        {
+          "label": "Створіть новий запис з обліковими даними",
+          "shortcut": "ADD"
+        },
+        {
+          "label": "Імпортуйте Chrome CSV або Bitwarden JSON",
+          "shortcut": "IMPORT"
+        },
+        {
+          "label": "Безпечно копіюйте логін або пароль",
+          "shortcut": "COPY"
+        },
+        {
+          "label": "Блокуйте сховище після завершення",
+          "shortcut": "LOCK"
+        }
+      ]
     }
   },
   "tips": {
@@ -1021,12 +1549,12 @@
     "select_all": "ОБРАТИ ВСЕ",
     "clear": "СКИНУТИ",
     "ai_search": "AI ПОШУК",
-    "mode_fts": "?????? ?????",
+    "mode_fts": "ПОВНИЙ ТЕКСТ",
     "mode_fts_short": "FTS",
-    "mode_semantic": "?????????",
+    "mode_semantic": "СЕМАНТИЧНИЙ",
     "mode_semantic_short": "SEM",
-    "semantic_unavailable": "???????? AI-????????? ?? ????????? ??????????? ?????.",
-    "ai_setup_required": "?????????? AI ? Settings, ??? ??????????????? ???????? ? ??????????? ?????."
+    "semantic_unavailable": "Цей AI-провайдер не підтримує ембеддинги, тому семантичний пошук недоступний.",
+    "ai_setup_required": "Налаштуйте AI в Settings перед використанням семантичного або розумного AI-пошуку."
   },
   "selection": {
     "selected": "обрано",
@@ -1044,31 +1572,31 @@
     "generate_snippet": "Створити сніпет",
     "snippet": "СНІПЕТ",
     "workflow": {
-      "note_title": "???????? ??????? ? ?????????",
-      "compose_title": "???????? COMPOSE ? ?????????",
-      "note_subtitle": "?????, ?? ??????????? ???????? ????? ?? ???????.",
-      "compose_subtitle": "?????, ?? ??????????? ???????? ????? ?? ???????? Compose.",
-      "selection_count": "{{count}} ???????? ??????",
-      "ai_requires_setup": "???????? AI ? Settings, ??? ???????? AI-????????.",
+      "note_title": "СТВОРИТИ НОТАТКУ З ВИДІЛЕННЯ",
+      "compose_title": "СТВОРИТИ COMPOSE З ВИДІЛЕННЯ",
+      "note_subtitle": "Оберіть, як виділені кліпи мають перетворитися на нотатку.",
+      "compose_subtitle": "Оберіть, як виділені кліпи мають перетворитися на Compose-документ.",
+      "selection_count": "{{count}} вибраних кліпів",
+      "ai_requires_setup": "Налаштуйте AI в Settings, щоб відкрити AI-сценарії.",
       "ai_badge": "AI",
-      "processing": "???????...",
-      "ai_empty_result": "AI ?? ???????? ????? ??? ????? ?????????.",
-      "note_plain_title": "???????? ???????",
-      "note_plain_description": "???????? ???? ?????? ? ????????? ???????????? ? ????? ???????.",
-      "note_summary_title": "AI-????????",
-      "note_summary_description": "??????????? ???????? ????? ?? ?????? ???????-???????? ?? ????????? AI.",
-      "note_structure_title": "AI-????????????? ???????",
-      "note_structure_description": "???????? ???????? ??????? ? ????????? ?? ??????????? ? ???????? ??????.",
-      "note_report_title": "AI-????",
-      "note_report_description": "??????????? ???????? ??????? ? ??????? ????? ? ????????? ??????.",
-      "compose_plain_title": "????? ? ??????",
-      "compose_plain_description": "???????? ?? ?????? ????? Compose ??? ??????? ????????? ?????.",
-      "compose_summary_title": "AI-???????? ?????????",
-      "compose_summary_description": "??????????? ??????? ???????? Compose ?? ?????? ?????????.",
-      "compose_structure_title": "AI-?????????????? ????????",
-      "compose_structure_description": "??????????? ???????? ????? ?? ?????????????? outline ??? Compose.",
-      "compose_report_title": "AI-???? ?????????",
-      "compose_report_description": "??????????? ???????? Compose ? ??????? ????? ? ????????? ??????."
+      "processing": "ОБРОБКА...",
+      "ai_empty_result": "AI не повернув вміст для цього виділення.",
+      "note_plain_title": "ПРОСТА НОТАТКА",
+      "note_plain_description": "Зберегти межі кліпів і вихідне форматування в новій нотатці.",
+      "note_summary_title": "AI-РЕЗЮМЕ",
+      "note_summary_description": "Перетворити вибрані кліпи на стислу AI-нотатку з підсумком.",
+      "note_structure_title": "AI-СТРУКТУРНА НОТАТКА",
+      "note_structure_description": "Створити охайнішу нотатку з секціями та заголовками з виділення.",
+      "note_report_title": "AI-ЗВІТ",
+      "note_report_description": "Згенерувати акуратну нотатку у стилі звіту з вибраних кліпів.",
+      "compose_plain_title": "КЛІПИ ПО БЛОКАХ",
+      "compose_plain_description": "Створити по одному блоку Compose для кожного вибраного кліпа.",
+      "compose_summary_title": "AI-РЕЗЮМЕ ДОКУМЕНТА",
+      "compose_summary_description": "Згенерувати стислий Compose-документ із виділення.",
+      "compose_structure_title": "AI-СТРУКТУРНИЙ ДОКУМЕНТ",
+      "compose_structure_description": "Перетворити вибрані кліпи на структурований outline для Compose.",
+      "compose_report_title": "AI-ЗВІТ ДОКУМЕНТА",
+      "compose_report_description": "Згенерувати Compose-документ у стилі звіту з вибраних кліпів."
     }
   },
   "calendar": {
@@ -1076,7 +1604,7 @@
     "today": "СЬОГОДНІ",
     "select_date": "ОБЕРІТЬ ДАТУ",
     "no_clips": "НА ЦЮ ДАТУ НЕМАЄ КЛІПІВ",
-    "clips_count": "{{count}} ??????",
+    "clips_count": "{{count}} кліпів",
     "week_activity": "АКТИВНІСТЬ ЗА 7 ДНІВ"
   },
   "collections": {
@@ -1118,11 +1646,12 @@
     "delete_clips_older_than": "Видалити кліпи, старші за (днів):",
     "image_url": "URL зображення:",
     "link_url": "URL",
-    "open_in_browser": "???????? ? ?????????\n\n{{url}}",
+    "open_in_browser": "Відкрити у браузері?\n\n{{url}}",
     "youtube_url": "URL YouTube:",
     "confirm_delete_clip": "Видалити цей кліп?",
     "confirm_delete_all": "Видалити ВСІ кліпи? Цю дію не можна скасувати.",
-    "confirm_delete_selected": "Видалити {{count}} обраних кліпів?"
+    "confirm_delete_selected": "Видалити {{count}} обраних кліпів?",
+    "edit_tags": "Відредагуйте теги цього кліпа через кому."
   },
   "editor": {
     "cyrillic_badge": "CYR",
@@ -1194,15 +1723,22 @@
     "found_duplicates": "Знайдено {{count}} дублікатів",
     "imported_clips": "Імпортовано {{count}} кліпів",
     "workflows_applied": "Застосовано {{count}} робочих процесів",
-    "could_not_open_url": "?? ??????? ????????:\n\n{{url}}",
-    "ai_action_failed": "?? ??????? ???????? AI-???. ????????? ???????????? ?????????? ? ????????? ?? ???.",
+    "could_not_open_url": "Не вдалося відкрити:\n\n{{url}}",
+    "ai_action_failed": "Не вдалося виконати AI-дію. Перевірте налаштування провайдера і спробуйте ще раз.",
     "ocr_copied": "Витягнуто {{chars}} символів і скопійовано в буфер обміну.",
     "all_clips_deleted": "Всі кліпи видалено.",
-    "save_clip_saved": "???? {{fileName}} ?????????.",
-    "save_clip_download_started": "?????????? {{fileName}} ?????????.",
-    "save_clip_failed": "?? ??????? ???????? ??? ???? ? ????.",
-    "spell_check_failed": "?? ??????? ???????? ????????? ??????????. ?????????????, ?? ???????? ???????? ????????, ? ????????? ?? ???.",
-    "spell_fix_failed": "?? ??????? ????????? ?????????? ? ??? ???????."
+    "save_clip_saved": "Файл {{fileName}} збережено.",
+    "save_clip_download_started": "Почато збереження {{fileName}}.",
+    "save_clip_failed": "Не вдалося зберегти цей кліп у файл.",
+    "spell_check_failed": "Не вдалося виконати перевірку правопису. Переконайтеся, що локальні словники доступні, і спробуйте ще раз.",
+    "spell_fix_failed": "Не вдалося виправити правопис у цій нотатці.",
+    "source_file_scope_failed": "Не вдалося завантажити кліпи з цього файлу-джерела.",
+    "source_file_copy_failed": "Не вдалося скопіювати шлях до вихідного файлу.",
+    "source_file_reveal_failed": "Не вдалося показати цей файл у Провіднику.",
+    "source_file_open_failed": "Не вдалося відкрити цей вихідний файл.",
+    "workflows_none_applied": "Жоден workflow не підійшов для цього кліпа.",
+    "ai_action_done": "AI-обробку цього кліпа завершено.",
+    "tags_update_failed": "Не вдалося оновити теги кліпа."
   },
   "tool_categories": {
     "generate": "Генерувати",
@@ -1211,6 +1747,7 @@
     "text": "текст"
   },
   "topbar": {
+    "search_placeholder": "ПОШУК / file:main.rs",
     "date_range": "ДІАПАЗОН ДАТ",
     "from": "ВІД",
     "to": "ДО",
@@ -1223,7 +1760,8 @@
       "newest": "СПОЧАТКУ НАЙНОВІШЕ",
       "oldest": "СПОЧАТКУ НАЙСТАРШИЙ",
       "app": "ЗА ДОДАТКОМ",
-      "type": "ЗА ТИПОМ"
+      "type": "ЗА ТИПОМ",
+      "source_file": "ЗА ФАЙЛОМ"
     },
     "filter": {
       "pinned": "[⫽] ЗАКРІПЛЕНО",
@@ -1231,17 +1769,17 @@
     }
   },
   "detail": {
-    "ai_ready": "AI-??? ?????? ??? ????? ?????.",
-    "ai_needs_setup": "?????????? AI ? Settings, ??? ????????? ???????, ???????? ????? ? AI-?????????????.",
-    "ai_transforms": "AI-?????????????",
-    "save_clip_title": "???????? ???? ? ????",
-    "save_clip_text_description": "???????? ???????? ????????? ???? ?? UTF-8 ????????? ????.",
-    "save_clip_code_description": "???????? ???????? ???? ? ????? ?? ?????????????? ??????????? ?????.",
-    "save_clip_name": "???? ?????",
-    "save_clip_format": "??????",
-    "save_clip_detected_language": "????????? ????",
-    "save_clip_preview": "?????????? ????",
-    "save_clip_hint": "???? ClipNova ????????? ??????? ????? ??????????. ????????????? ???????? ????? ?????????."
+    "ai_ready": "AI-дії готові для цього кліпа.",
+    "ai_needs_setup": "Налаштуйте AI в Settings, щоб увімкнути обробку, розумний пошук і AI-перетворення.",
+    "ai_transforms": "AI-ПЕРЕТВОРЕННЯ",
+    "save_clip_title": "ЗБЕРЕГТИ КЛІП У ФАЙЛ",
+    "save_clip_text_description": "Зберегти поточний текстовий кліп як UTF-8 текстовий файл.",
+    "save_clip_code_description": "Зберегти поточний кодовий кліп із запропонованим розширенням файла.",
+    "save_clip_name": "ІМ’Я ФАЙЛА",
+    "save_clip_format": "ФОРМАТ",
+    "save_clip_detected_language": "ВИЗНАЧЕНА МОВА",
+    "save_clip_preview": "ПІДСУМКОВЕ ІМ’Я",
+    "save_clip_hint": "Далі ClipNova попросить вибрати місце призначення. Експортується поточний вміст редактора."
   },
   "stack": {
     "title": "Стек вставки",
@@ -1249,13 +1787,17 @@
     "select": "Оберіть кліпи для стеку",
     "active": "{{current}}/{{total}}",
     "done": "Стек завершено",
-    "cancel": "Скасувати стек"
+    "cancel": "Скасувати стек",
+    "resume": "Продовжити",
+    "restart": "Спочатку",
+    "close": "Закрити",
+    "paused": "Пауза"
   },
   "vault": {
-    "search": "🔍 Пошук у сейфі...",
+    "search": "Пошук у сховищі...",
     "add": "Додати",
     "import": "Імпорт",
-    "empty": "Поки що немає облікових даних",
+    "empty": "Облікових даних поки немає",
     "field_title": "Назва",
     "field_username": "Логін / Email",
     "field_password": "Пароль",
@@ -1265,15 +1807,102 @@
     "cat_login": "Логін",
     "cat_card": "Картка",
     "cat_note": "Захищена нотатка",
-    "cat_identity": "Особа",
-    "copy_user": "Логін",
-    "copy_pw": "Пароль",
+    "cat_identity": "Особистість",
+    "copy_user": "Копіювати логін",
+    "copy_pw": "Копіювати пароль",
     "username_copied": "Логін скопійовано",
     "password_copied": "Пароль скопійовано",
     "imported": "Імпортовано",
-    "suggest_for": "Пропоновано для",
+    "suggest_for": "Рекомендовано для",
     "auto_type": "Автозаповнення",
-    "auto_typed": "⚡ Дані введено"
+    "auto_typed": "Облікові дані заповнено",
+    "lock": "Заблокувати сховище",
+    "management_empty": "Виберіть запис, щоб переглянути, змінити або безпечно скопіювати дані.",
+    "field_category": "Категорія",
+    "toggle_password": "Показати або приховати пароль",
+    "password_copied_secure": "Пароль скопійовано / буфер очиститься через {{seconds}}с",
+    "import_summary_title": "Підсумок імпорту",
+    "import_title": "Імпорт даних сховища",
+    "import_format": "Формат",
+    "import_conflicts": "Обробка конфліктів",
+    "import_hint": "Оберіть формат, стратегію конфліктів, а потім файл експорту Chrome CSV або Bitwarden JSON.",
+    "pick_import_file": "Обрати файл",
+    "import_format_auto": "Визначити автоматично",
+    "import_format_csv": "Chrome CSV",
+    "import_format_bitwarden": "Bitwarden JSON",
+    "import_strategy_skip": "Пропускати конфлікти",
+    "import_strategy_update": "Оновлювати наявні",
+    "import_strategy_keep_both": "Зберігати обидва",
+    "import_processed": "Оброблено",
+    "import_created": "Створено",
+    "import_updated": "Оновлено",
+    "import_kept_both": "Збережено обидва",
+    "import_duplicates": "Точні дублікати",
+    "import_conflicts_skipped": "Пропущені конфлікти",
+    "import_duplicate_examples": "Приклади дублікатів",
+    "import_conflict_examples": "Приклади конфліктів",
+    "edit_title": "Редагувати запис",
+    "add_title": "Новий запис",
+    "detail_failed": "Не вдалося завантажити вибраний запис.",
+    "mp_too_short": "Пароль має містити щонайменше 4 символи",
+    "mp_mismatch": "Паролі не збігаються",
+    "mp_wrong": "Неправильний пароль",
+    "entry_updated": "Запис оновлено",
+    "entry_created": "Запис створено",
+    "save_failed": "Не вдалося зберегти запис сховища.",
+    "confirm_delete": "Видалити цей запис?",
+    "entry_deleted": "Запис видалено",
+    "copy_failed": "Не вдалося скопіювати пароль.",
+    "auto_type_failed": "Автозаповнення для цього запису не вдалося.",
+    "import_unknown_format": "Не вдалося визначити формат імпорту. Явно оберіть Chrome CSV або Bitwarden JSON.",
+    "import_failed": "Не вдалося імпортувати вибраний файл.",
+    "setup_title": "Налаштування майстер-пароля",
+    "setup_desc": "Захистіть доступ до сховища майстер-паролем перед використанням збережених даних.",
+    "mp_placeholder": "Майстер-пароль",
+    "mp_confirm": "Підтвердження пароля",
+    "setup_btn": "Встановити майстер-пароль",
+    "unlock_title": "Сховище заблоковано",
+    "unlock_desc": "Введіть майстер-пароль, щоб отримати доступ до збережених даних.",
+    "unlock_btn": "Розблокувати",
+    "setup_hardening_hint": "Встановлення майстер-пароля переведе збережені паролі на захист через wrapped key без зміни їхнього вмісту.",
+    "hardening_title": "Захист на диску",
+    "hardening_mode_wrapped": "DPAPI + WRAPPED KEY",
+    "hardening_mode_session": "ЛИШЕ БЛОКУВАННЯ СЕСІЇ",
+    "hardening_mode_dpapi": "ЛИШЕ DPAPI",
+    "hardening_desc_wrapped": "Збережені паролі захищені DPAPI та додатковим vault key, загорнутим майстер-паролем.",
+    "hardening_desc_session": "Доступ до Vault уже закритий майстер-паролем, але старі дані ще потребують апгрейду на wrapped-key захист.",
+    "hardening_desc_dpapi": "Поки майстер-пароль не налаштовано, збережені паролі захищені лише через DPAPI.",
+    "hardening_protected": "Захищено: {{count}}",
+    "hardening_legacy": "Legacy: {{count}}",
+    "clipboard_clearing": "Буфер очиститься через {{seconds}}с",
+    "no_username": "Без логіна",
+    "remove_favorite": "Прибрати з обраного",
+    "mark_favorite": "В обране",
+    "created_at": "Створено",
+    "updated_at": "Оновлено",
+    "favorites_count": "{{count}} в обраному",
+    "favorites_only": "Лише обране",
+    "field_auto_type_profile": "Шаблон автозаповнення",
+    "profile_username_tab_password": "Логін -> Tab -> Пароль",
+    "profile_email_tab_password": "Email -> Tab -> Пароль",
+    "profile_username_tab_tab_password": "Логін -> Tab -> Tab -> Пароль",
+    "profile_username_enter_password": "Логін -> Enter -> Пароль",
+    "profile_password_only": "Лише пароль",
+    "profile_username_only": "Лише логін",
+    "profile_password_enter": "Пароль -> Enter",
+    "detected_password_unknown_source": "Clipboard watcher",
+    "detected_password_notes": "Отримано з {{source}} {{date}}",
+    "suggestion_reason_favorite": "обране",
+    "suggestion_reason_recent": "нещодавно використано",
+    "suggestion_reason_title": "заголовок: {{keyword}}",
+    "suggestion_reason_url": "url: {{keyword}}",
+    "suggestion_reason_username": "логін: {{keyword}}",
+    "suggestion_reason_notes": "нотатки: {{keyword}}",
+    "detected_password_prompt": "Виявлено вміст буфера, схожий на пароль, із {{source}}. Зберегти його у Vault?",
+    "detected_password_confirm": "ЗБЕРЕГТИ У VAULT",
+    "detected_password_title": "ВИЯВЛЕНО ПАРОЛЬ",
+    "detected_password_banner": "Спостерігач буфера знайшов вміст, схожий на пароль, із {{source}}. Перевірте запис і збережіть його у Vault, якщо це очікувано.",
+    "suggestion_score": "Оцінка {{score}}"
   },
   "form_memory": {
     "form_memory": "Пам’ять форм",

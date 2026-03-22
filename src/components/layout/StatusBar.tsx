@@ -146,6 +146,8 @@ export function StatusBar({
         return t('status.hint_settings', 'Tab SECTIONS');
       case 'stats':
         return t('status.hint_stats', 'ANALYTICS & INSIGHTS');
+      case 'vault':
+        return t('status.hint_vault', 'ENTER INSPECT · TYPE SEARCH · LOCK WHEN DONE');
       default:
         return t('status.hint_buffer', '↑↓ NAV · Enter COPY · Del REMOVE · Ctrl+F SEARCH');
     }

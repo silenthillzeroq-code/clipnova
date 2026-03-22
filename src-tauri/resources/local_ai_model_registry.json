@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "revoked_models": [],
+  "models": [
+    {
+      "id": "qwen3_4b_instruct_2507_q3_k_l",
+      "lane": "generation",
+      "name": "Qwen3-4B-Instruct-2507",
+      "variant": "Q3_K_L",
+      "repo_id": "lmstudio-community/Qwen3-4B-Instruct-2507-GGUF",
+      "file_name": "Qwen3-4B-Instruct-2507-Q3_K_L.gguf",
+      "download_url": "https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q3_K_L.gguf?download=true",
+      "sha256": "10af05b79a9a8aa30d0f097400780a30058f469b585638ba637b8768a2ccdca9",
+      "size_bytes": 2239785408,
+      "license_id": "apache-2.0",
+      "license_name": "Apache-2.0",
+      "min_system_ram_gb": 8,
+      "min_vram_gb": 4,
+      "recommended_profiles": ["cpu_first", "d_gpu_4gb"]
+    },
+    {
+      "id": "qwen3_4b_instruct_2507_q4_k_m",
+      "lane": "generation",
+      "name": "Qwen3-4B-Instruct-2507",
+      "variant": "Q4_K_M",
+      "repo_id": "lmstudio-community/Qwen3-4B-Instruct-2507-GGUF",
+      "file_name": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+      "download_url": "https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf?download=true",
+      "sha256": "8cdb57cbb880d313736a9bc4e3d3d2485f145b5e19cf33783746e753e82641fc",
+      "size_bytes": 2497280448,
+      "license_id": "apache-2.0",
+      "license_name": "Apache-2.0",
+      "min_system_ram_gb": 12,
+      "min_vram_gb": 6,
+      "recommended_profiles": ["baseline_6gb", "performance_8gb"]
+    },
+    {
+      "id": "phi_4_mini_instruct_q4_k_m",
+      "lane": "generation",
+      "name": "Phi-4-mini-instruct",
+      "variant": "Q4_K_M",
+      "repo_id": "lmstudio-community/Phi-4-mini-instruct-GGUF",
+      "file_name": "Phi-4-mini-instruct-Q4_K_M.gguf",
+      "download_url": "https://huggingface.co/lmstudio-community/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf?download=true",
+      "sha256": "3c4d3cbdf3006d81444f6c7a5a56eb93d8e0f0e2ba5963b8ab62f9fd42604233",
+      "size_bytes": 2491874400,
+      "license_id": "mit",
+      "license_name": "MIT",
+      "min_system_ram_gb": 8,
+      "min_vram_gb": 4,
+      "recommended_profiles": ["cpu_first", "d_gpu_4gb", "baseline_6gb"]
+    },
+    {
+      "id": "nomic_embed_text_v2_moe_q4_0",
+      "lane": "embedding",
+      "name": "nomic-embed-text-v2-moe",
+      "variant": "Q4_0",
+      "repo_id": "nomic-ai/nomic-embed-text-v2-moe-GGUF",
+      "file_name": "nomic-embed-text-v2-moe.Q4_0.gguf",
+      "download_url": "https://huggingface.co/nomic-ai/nomic-embed-text-v2-moe-GGUF/resolve/main/nomic-embed-text-v2-moe.Q4_0.gguf?download=true",
+      "sha256": "c15fd36aa079618c10037d9ea3b37237d8a4147b9fc4f8325f32539437d38ae7",
+      "size_bytes": 324158432,
+      "license_id": "apache-2.0",
+      "license_name": "Apache-2.0",
+      "min_system_ram_gb": 4,
+      "min_vram_gb": 0,
+      "recommended_profiles": ["cpu_first", "d_gpu_4gb", "baseline_6gb", "performance_8gb", "workstation_16gb"]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ type SelectionWorkflowKind = 'note' | 'compose';
 interface SelectionWorkflowDialogProps {
   kind: SelectionWorkflowKind;
   count: number;
+  aiVisible: boolean;
   aiEnabled: boolean;
   aiLoading: boolean;
   busyMode: SelectionWorkflowMode | null;
@@ -29,6 +30,7 @@ interface WorkflowOption {
 export function SelectionWorkflowDialog({
   kind,
   count,
+  aiVisible,
   aiEnabled,
   aiLoading,
   busyMode,
@@ -153,7 +155,7 @@ export function SelectionWorkflowDialog({
           {t(descriptionKey, descriptionDefault)}
         </p>
 
-        {!aiEnabled && (
+        {aiVisible && !aiEnabled && (
           <div className="cn-selection-workflow__notice">
             <IconSparkles size={13} />
             <span>{t('selection.workflow.ai_requires_setup', 'Configure AI in Settings to unlock the AI workflows.')}</span>
@@ -161,7 +163,9 @@ export function SelectionWorkflowDialog({
         )}
 
         <div className="cn-selection-workflow__grid">
-          {options.map((option) => {
+          {options
+            .filter((option) => aiVisible || !option.requiresAi)
+            .map((option) => {
             const disabled = busyMode !== null || (option.requiresAi && (aiLoading || !aiEnabled));
             const isBusy = busyMode === option.mode;
 
@@ -193,7 +197,7 @@ export function SelectionWorkflowDialog({
                 )}
               </button>
             );
-          })}
+            })}
         </div>
 
         <div className="cn-selection-workflow__actions">

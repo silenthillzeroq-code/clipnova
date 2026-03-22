@@ -25,6 +25,7 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+local-ai-protocol = { path = "crates/local-ai-protocol" }
 
 # Clipboard monitoring
 arboard = "3"
@@ -41,6 +42,7 @@ hex = "0.4"
 base64 = "0.22"
 rand = "0.8"
 argon2 = "0.5"
+aes-gcm = "0.10"
 image = { version = "0.25", default-features = false, features = ["png"] }
 once_cell = "1"
 # Text Processing
@@ -49,8 +51,9 @@ regex = "1.10"
 html-escape = "0.2"
 
 # HTTP client for AI & Link Previews
-reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+reqwest = { version = "0.12", features = ["blocking", "json", "rustls-tls"], default-features = false }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # Native file dialogs for export/import
 rfd = "0.15"

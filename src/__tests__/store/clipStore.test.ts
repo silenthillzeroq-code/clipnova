@@ -1,7 +1,9 @@
 // Store logic tests for clipStore — pure getDisplayClips logic
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
 import { useClipStore } from '../../store/clipStore';
 import type { Clip } from '../../lib/types';
+import type { SourceFileContext } from '../../lib/sourceContext';
 
 /** Minimal clip factory */
 function makeClip(overrides: Partial<Clip> = {}): Clip {
@@ -54,8 +56,10 @@ describe('clipStore', () => {
       dateTo: null,
       searchSnippets: new Map(),
       searchQuery: '',
+      sourceFileContext: null,
       selectedClipIds: new Set(),
     });
+    vi.clearAllMocks();
   });
 
   // ==================== getDisplayClips — Sorting ====================
@@ -89,6 +93,32 @@ describe('clipStore', () => {
       useClipStore.setState({ clips, sortKey: 'type' });
       const result = useClipStore.getState().getDisplayClips();
       expect(result.map((c) => c.content_type)).toEqual(['code', 'link', 'text']);
+    });
+
+    it('sort by source file keeps strong file groups together and pushes ungrouped clips last', () => {
+      useClipStore.setState({
+        clips: [
+          makeClip({ id: 'ungrouped', source_file_name: null }),
+          makeClip({
+            id: 'file-b',
+            source_file_name: 'zeta.rs',
+            source_file_path: 'C:\\project\\zeta.rs',
+            source_file_kind: 'local',
+            source_file_meta: '{"confidence":"high","method":"title_parse"}',
+          }),
+          makeClip({
+            id: 'file-a',
+            source_file_name: 'alpha.rs',
+            source_file_path: 'C:\\project\\alpha.rs',
+            source_file_kind: 'local',
+            source_file_meta: '{"confidence":"high","method":"title_parse"}',
+          }),
+        ],
+        sortKey: 'source_file',
+      });
+
+      const result = useClipStore.getState().getDisplayClips();
+      expect(result.map((clip) => clip.id)).toEqual(['file-a', 'file-b', 'ungrouped']);
     });
   });
 
@@ -244,6 +274,28 @@ describe('clipStore', () => {
       expect(state.clips.find((c) => c.id === 'c1')?.content).toBe('updated!');
       expect(state.clips.find((c) => c.id === 'c2')?.content).toBe('other');
     });
+
+    it('keeps activeClip in sync when the updated clip is focused', () => {
+      const active = makeClip({ id: 'c1', content: 'original', source_url: null });
+      useClipStore.setState({
+        clips: [active, makeClip({ id: 'c2', content: 'other' })],
+        activeClip: active,
+      });
+
+      const updated = makeClip({
+        id: 'c1',
+        content: 'original',
+        source_url: 'https://example.com/post',
+        source_title: 'Example post',
+      });
+
+      useClipStore.getState().updateClipInList(updated);
+
+      const state = useClipStore.getState();
+      expect(state.activeClip?.id).toBe('c1');
+      expect(state.activeClip?.source_url).toBe('https://example.com/post');
+      expect(state.activeClip?.source_title).toBe('Example post');
+    });
   });
 
   // ==================== toggleFilterKey ====================
@@ -285,6 +337,118 @@ describe('clipStore', () => {
       const state = useClipStore.getState();
       expect(state.searchSnippets.size).toBe(0);
       expect(state.searchQuery).toBe('');
+    });
+  });
+
+  describe('source file scope', () => {
+    const sourceContext: SourceFileContext = {
+      key: 'path:C:\\project\\main.rs',
+      fileName: 'main.rs',
+      filePath: 'C:\\project\\main.rs',
+      kind: 'local',
+      meta: { confidence: 'high', method: 'title_parse' },
+    };
+
+    it('loadClipsBySourceFile stores the scope and loads matching clips', async () => {
+      const matching = [
+        makeClip({ id: 'sf1', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' }),
+        makeClip({ id: 'sf2', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' }),
+      ];
+
+      vi.mocked(invoke).mockResolvedValueOnce(matching);
+
+      await useClipStore.getState().loadClipsBySourceFile(sourceContext);
+
+      const state = useClipStore.getState();
+      expect(state.sourceFileContext).toEqual(sourceContext);
+      expect(state.clips.map((clip) => clip.id)).toEqual(['sf1', 'sf2']);
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('get_clips_by_source_file', expect.objectContaining({
+        fileName: 'main.rs',
+        filePath: 'C:\\project\\main.rs',
+      }));
+    });
+
+    it('searchClips narrows the current source-file scope without leaving it', async () => {
+      const matching = [
+        makeClip({ id: 'sf1', content: 'alpha match', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' }),
+        makeClip({ id: 'sf2', content: 'beta', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' }),
+      ];
+
+      useClipStore.setState({ sourceFileContext: sourceContext });
+      vi.mocked(invoke).mockResolvedValueOnce(matching);
+
+      await useClipStore.getState().searchClips('alpha');
+
+      const state = useClipStore.getState();
+      expect(state.sourceFileContext).toEqual(sourceContext);
+      expect(state.clips.map((clip) => clip.id)).toEqual(['sf1']);
+      expect(state.searchSnippets.has('sf1')).toBe(true);
+      expect(state.searchSnippets.has('sf2')).toBe(false);
+    });
+
+    it('searchClips stays inside the current source-file scope when scoped loading fails', async () => {
+      useClipStore.setState({
+        sourceFileContext: sourceContext,
+        clips: [makeClip({ id: 'sf1', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' })],
+      });
+
+      vi.mocked(invoke).mockRejectedValueOnce(new Error('scoped lookup failed'));
+
+      await useClipStore.getState().searchClips('alpha');
+
+      const state = useClipStore.getState();
+      expect(state.sourceFileContext).toEqual(sourceContext);
+      expect(state.clips.map((clip) => clip.id)).toEqual(['sf1']);
+      expect(vi.mocked(invoke)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('get_clips_by_source_file', expect.objectContaining({
+        fileName: 'main.rs',
+        filePath: 'C:\\project\\main.rs',
+      }));
+    });
+
+    it('clearSourceFileContext returns to the full clip list', async () => {
+      useClipStore.setState({
+        sourceFileContext: sourceContext,
+        clips: [makeClip({ id: 'sf1', source_file_name: 'main.rs', source_file_path: 'C:\\project\\main.rs' })],
+      });
+
+      vi.mocked(invoke).mockResolvedValueOnce([makeClip({ id: 'all-1' })]);
+
+      await useClipStore.getState().clearSourceFileContext();
+
+      const state = useClipStore.getState();
+      expect(state.sourceFileContext).toBeNull();
+      expect(state.clips.map((clip) => clip.id)).toEqual(['all-1']);
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('get_clips', expect.any(Object));
+    });
+
+    it('searchClips understands file: syntax and highlights only the remaining text term', async () => {
+      vi.mocked(invoke).mockResolvedValueOnce([
+        makeClip({
+          id: 'sf11',
+          content: 'panic handler in main',
+          source_file_name: 'main.rs',
+          source_file_path: 'C:\\project\\main.rs',
+        }),
+        makeClip({
+          id: 'sf12',
+          content: 'stack trace main',
+          source_file_name: 'main.rs',
+          source_file_path: 'C:\\project\\main.rs',
+        }),
+      ]);
+
+      await useClipStore.getState().searchClips('file:main.rs panic');
+
+      const state = useClipStore.getState();
+      expect(vi.mocked(invoke)).toHaveBeenCalledWith('search_clips_by_source_file', {
+        term: 'main.rs',
+        limit: 1000,
+      });
+      expect(state.clips.map((clip) => clip.id)).toEqual(['sf11']);
+      expect(state.searchQuery).toBe('panic');
+      expect(state.searchSnippets.has('sf11')).toBe(true);
+      expect(state.searchSnippets.has('sf12')).toBe(false);
     });
   });
 });

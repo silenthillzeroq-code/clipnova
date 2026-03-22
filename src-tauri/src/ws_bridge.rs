@@ -1,5 +1,6 @@
 use crate::database::{Clip, Database};
 use futures_util::{SinkExt, StreamExt};
+use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,6 +22,8 @@ pub struct PendingMeta {
     pub og_image: Option<String>,
     pub og_description: Option<String>,
     pub page_language: Option<String>,
+    pub selected_text: Option<String>,
+    pub selected_hash: Option<String>,
     pub expires_at: Instant,
 }
 
@@ -35,10 +38,9 @@ pub struct BrowserInfo {
 /// Shared state for the WebSocket bridge
 pub struct WsBridgeState {
     /// Sender halves of all connected clients
-    senders: Vec<futures_util::stream::SplitSink<
-        tokio_tungstenite::WebSocketStream<TcpStream>,
-        Message,
-    >>,
+    senders: Vec<
+        futures_util::stream::SplitSink<tokio_tungstenite::WebSocketStream<TcpStream>, Message>,
+    >,
     /// Connected browser info (parallel with senders)
     pub browsers: Vec<BrowserInfo>,
     /// Theme tokens to send on WELCOME
@@ -59,7 +61,25 @@ impl WsBridgeState {
     pub fn new(app_data_dir: &std::path::Path) -> Self {
         let auth_path = app_data_dir.join("ws_auth.json");
         let auth_token = load_or_generate_token(&auth_path);
-        eprintln!("[Clipnova WS] Auth token loaded: {}...{}", &auth_token[..4], &auth_token[auth_token.len()-4..]);
+        eprintln!(
+            "[Clipnova WS] Auth token loaded: {}...{}",
+            &auth_token[..4],
+            &auth_token[auth_token.len() - 4..]
+        );
+        Self {
+            senders: Vec::new(),
+            browsers: Vec::new(),
+            last_theme_tokens: None,
+            last_locale: None,
+            pending_meta: VecDeque::new(),
+            auth_token,
+            auth_path,
+            auth_failures: 0,
+        }
+    }
+
+    pub fn new_for_test(app_data_dir: &std::path::Path, auth_token: String) -> Self {
+        let auth_path = app_data_dir.join("ws_auth.json");
         Self {
             senders: Vec::new(),
             browsers: Vec::new(),
@@ -79,20 +99,20 @@ impl WsBridgeState {
     }
 
     /// Try to find a matching PendingMeta for a newly created clip
-    pub fn find_match(&mut self, clip_created_at: u64) -> Option<PendingMeta> {
+    pub fn find_match(&mut self, clip: &Clip) -> Option<PendingMeta> {
         self.drain_expired();
-        if let Some(pos) = self.pending_meta.iter().position(|m| {
-            let diff = if m.copied_at > clip_created_at {
-                m.copied_at - clip_created_at
-            } else {
-                clip_created_at - m.copied_at
-            };
-            diff < 1500 // 1.5 second window
-        }) {
-            Some(self.pending_meta.remove(pos).unwrap())
-        } else {
-            None
-        }
+
+        let best = self
+            .pending_meta
+            .iter()
+            .enumerate()
+            .filter_map(|(index, meta)| {
+                pending_meta_match_rank(clip, meta).map(|rank| (index, rank))
+            })
+            .min_by_key(|(_, rank)| *rank)
+            .map(|(index, _)| index);
+
+        best.and_then(|index| self.pending_meta.remove(index))
     }
 
     /// Add a pending metadata entry (called from both WS handler and HTTP /save-meta)
@@ -105,8 +125,14 @@ impl WsBridgeState {
         og_image: Option<String>,
         og_description: Option<String>,
         page_language: Option<String>,
+        selected_text: Option<String>,
+        selected_hash: Option<String>,
     ) {
         self.drain_expired();
+        let normalized_text = normalize_pending_meta_text(selected_text.as_deref());
+        let normalized_hash = selected_hash
+            .filter(|value| !value.trim().is_empty())
+            .or_else(|| normalized_text.as_deref().map(hash_pending_meta_text));
         self.pending_meta.push_back(PendingMeta {
             copied_at,
             url,
@@ -115,9 +141,14 @@ impl WsBridgeState {
             og_image,
             og_description,
             page_language,
+            selected_text: normalized_text,
+            selected_hash: normalized_hash,
             expires_at: Instant::now() + std::time::Duration::from_secs(2),
         });
-        eprintln!("[Clipnova WS] CLIP_META queued via add_pending_meta (pending: {})", self.pending_meta.len());
+        eprintln!(
+            "[Clipnova WS] CLIP_META queued via add_pending_meta (pending: {})",
+            self.pending_meta.len()
+        );
     }
 
     /// Broadcast a JSON message to all connected clients
@@ -140,6 +171,80 @@ impl WsBridgeState {
             }
         }
     }
+}
+
+fn abs_diff_u64(a: u64, b: u64) -> u64 {
+    a.abs_diff(b)
+}
+
+fn normalize_pending_meta_text(value: Option<&str>) -> Option<String> {
+    let raw = value?;
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let trimmed = collapsed.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let limited: String = trimmed.chars().take(240).collect();
+    Some(limited)
+}
+
+fn hash_pending_meta_text(value: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(value.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn matches_pending_meta_hash(clip_content: &str, selected_hash: &str) -> bool {
+    let Some(clip_text) = normalize_pending_meta_text(Some(clip_content)) else {
+        return false;
+    };
+
+    hash_pending_meta_text(&clip_text) == selected_hash
+}
+
+fn matches_pending_meta_text(clip_content: &str, selected_text: &str) -> bool {
+    let Some(clip_text) = normalize_pending_meta_text(Some(clip_content)) else {
+        return false;
+    };
+
+    clip_text == selected_text
+        || clip_text.starts_with(selected_text)
+        || selected_text.starts_with(&clip_text)
+        || clip_text.contains(selected_text)
+}
+
+fn pending_meta_match_rank(clip: &Clip, meta: &PendingMeta) -> Option<(u8, u64)> {
+    let time_diff = abs_diff_u64(meta.copied_at, clip.created_at as u64);
+    let has_explicit_match_signal = meta.selected_hash.is_some() || meta.selected_text.is_some();
+
+    if let Some(selected_hash) = meta.selected_hash.as_deref() {
+        if matches_pending_meta_hash(&clip.content, selected_hash) {
+            if time_diff < 8_000 {
+                return Some((0, time_diff));
+            }
+            return None;
+        }
+    }
+
+    if let Some(selected_text) = meta.selected_text.as_deref() {
+        if matches_pending_meta_text(&clip.content, selected_text) {
+            if time_diff < 5_000 {
+                return Some((1, time_diff));
+            }
+            return None;
+        }
+    }
+
+    if has_explicit_match_signal {
+        return None;
+    }
+
+    if time_diff < 1_500 {
+        return Some((2, time_diff));
+    }
+
+    None
 }
 
 /// Global shared state — accessible from other modules via Tauri managed state
@@ -168,7 +273,9 @@ fn load_or_generate_token(path: &std::path::Path) -> String {
                     // Migrate to credential store
                     if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
                         if entry.set_password(token).is_ok() {
-                            eprintln!("[Clipnova WS] Token migrated from JSON to OS credential store");
+                            eprintln!(
+                                "[Clipnova WS] Token migrated from JSON to OS credential store"
+                            );
                             let _ = std::fs::remove_file(path); // clean up plaintext
                         }
                     }
@@ -197,7 +304,10 @@ fn save_token(path: &std::path::Path, token: &str) {
     // Fallback to JSON file
     eprintln!("[Clipnova WS] Credential store unavailable, falling back to JSON file");
     let json = serde_json::json!({ "token": token });
-    let _ = std::fs::write(path, serde_json::to_string_pretty(&json).unwrap_or_default());
+    let _ = std::fs::write(
+        path,
+        serde_json::to_string_pretty(&json).unwrap_or_default(),
+    );
 }
 
 /// Start the WebSocket bridge server
@@ -225,10 +335,11 @@ pub fn start_ws_bridge(db: Arc<Database>, app: AppHandle) -> WsState {
                     eprintln!("[Clipnova WS] New connection from {}", peer);
                     let db = db.clone();
                     let state = state_clone.clone();
-                    let app = app.clone();
+                    let app_handle = app.clone();
 
                     tauri::async_runtime::spawn(async move {
-                        if let Err(e) = handle_connection(stream, db, state, app).await {
+                        if let Err(e) = handle_connection(stream, db, state, Some(app_handle)).await
+                        {
                             eprintln!("[Clipnova WS] Connection error: {}", e);
                         }
                     });
@@ -243,13 +354,13 @@ pub fn start_ws_bridge(db: Arc<Database>, app: AppHandle) -> WsState {
     state
 }
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 async fn handle_connection(
     stream: TcpStream,
     db: Arc<Database>,
     state: WsState,
-    _app: AppHandle,
+    app: Option<AppHandle>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let ws_stream = tokio_tungstenite::accept_async(stream).await?;
     let (mut sender, mut receiver) = ws_stream.split();
@@ -297,7 +408,11 @@ async fn handle_connection(
 
     if !auth_ok {
         let fail_msg = serde_json::json!({ "type": "AUTH_FAILED" });
-        let _ = sender.send(Message::Text(serde_json::to_string(&fail_msg).unwrap_or_default())).await;
+        let _ = sender
+            .send(Message::Text(
+                serde_json::to_string(&fail_msg).unwrap_or_default(),
+            ))
+            .await;
         let _ = sender.close().await;
         // Track auth failures for diagnostics
         let mut s = state.lock().await;
@@ -337,8 +452,16 @@ async fn handle_connection(
                     let msg_type = json.get("type").and_then(|v| v.as_str()).unwrap_or("");
                     match msg_type {
                         "HELLO" => {
-                            let browser = json.get("browser").and_then(|v| v.as_str()).unwrap_or("Unknown").to_string();
-                            let version = json.get("version").and_then(|v| v.as_str()).unwrap_or("0").to_string();
+                            let browser = json
+                                .get("browser")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Unknown")
+                                .to_string();
+                            let version = json
+                                .get("version")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("0")
+                                .to_string();
                             eprintln!("[Clipnova WS] HELLO from {} v{}", browser, version);
 
                             // Only update browser info — WELCOME already sent after AUTH
@@ -353,28 +476,95 @@ async fn handle_connection(
                         }
 
                         "CLIP_META" => {
-                            let copied_at = json.get("copied_at").and_then(|v| v.as_u64()).unwrap_or(0);
-                            let meta = PendingMeta {
-                                copied_at,
-                                url: json.get("url").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                title: json.get("title").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                favicon: json.get("favicon").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                og_image: json.get("og_image").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                og_description: json.get("og_description").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                page_language: json.get("page_language").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                                expires_at: Instant::now() + std::time::Duration::from_secs(2),
-                            };
+                            let copied_at =
+                                json.get("copied_at").and_then(|v| v.as_u64()).unwrap_or(0);
+                            let url = json
+                                .get("url")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let title = json
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let favicon = json
+                                .get("favicon")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let og_image = json
+                                .get("og_image")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let og_description = json
+                                .get("og_description")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let page_language = json
+                                .get("page_language")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let selected_text = json
+                                .get("selected_text")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let selected_hash = json
+                                .get("selected_hash")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
 
-                            let mut s = state.lock().await;
-                            s.drain_expired(); // GC on every incoming message
-                            s.pending_meta.push_back(meta);
-                            eprintln!("[Clipnova WS] CLIP_META queued (pending: {})", s.pending_meta.len());
+                            let attach_target = db
+                                .find_recent_clip_for_meta_attach(selected_text.as_deref())
+                                .ok()
+                                .flatten();
+
+                            if let Some(clip) = attach_target {
+                                if db
+                                    .update_source_metadata(
+                                        &clip.id,
+                                        url.as_deref(),
+                                        title.as_deref(),
+                                        favicon.as_deref(),
+                                        og_image.as_deref(),
+                                        og_description.as_deref(),
+                                        page_language.as_deref(),
+                                    )
+                                    .is_ok()
+                                {
+                                    if let (Some(app_handle), Ok(updated_clip)) =
+                                        (app.as_ref(), db.get_clip_by_id(&clip.id))
+                                    {
+                                        let _ = app_handle.emit("clip:updated", &updated_clip);
+                                    }
+                                }
+                            } else {
+                                let mut s = state.lock().await;
+                                s.add_pending_meta(
+                                    copied_at,
+                                    url,
+                                    title,
+                                    favicon,
+                                    og_image,
+                                    og_description,
+                                    page_language,
+                                    selected_text,
+                                    selected_hash,
+                                );
+                            }
                         }
 
                         "QUICK_CLIP" => {
-                            let content = json.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                            let url = json.get("url").and_then(|v| v.as_str()).map(|s| s.to_string());
-                            let title = json.get("title").and_then(|v| v.as_str()).map(|s| s.to_string());
+                            let content = json
+                                .get("content")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let url = json
+                                .get("url")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let title = json
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
 
                             if !content.is_empty() {
                                 use sha2::Digest;
@@ -417,7 +607,10 @@ async fn handle_connection(
                                 if let Err(e) = db.insert_clip(&clip) {
                                     eprintln!("[Clipnova WS] Quick clip insert error: {}", e);
                                 } else {
-                                    eprintln!("[Clipnova WS] Quick clip created: {}", &clip.id[..8]);
+                                    eprintln!(
+                                        "[Clipnova WS] Quick clip created: {}",
+                                        &clip.id[..8]
+                                    );
                                     // Broadcast to all clients
                                     let mut s = state.lock().await;
                                     let clip_msg = serde_json::json!({
@@ -430,12 +623,31 @@ async fn handle_connection(
                         }
 
                         "SAVE_PAGE" => {
-                            let content = json.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                            let url = json.get("url").and_then(|v| v.as_str()).map(|s| s.to_string());
-                            let title = json.get("title").and_then(|v| v.as_str()).map(|s| s.to_string());
-                            let favicon = json.get("favicon").and_then(|v| v.as_str()).map(|s| s.to_string());
-                            let og_image = json.get("og_image").and_then(|v| v.as_str()).map(|s| s.to_string());
-                            let og_description = json.get("og_description").and_then(|v| v.as_str()).map(|s| s.to_string());
+                            let content = json
+                                .get("content")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let url = json
+                                .get("url")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let title = json
+                                .get("title")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let favicon = json
+                                .get("favicon")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let og_image = json
+                                .get("og_image")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
+                            let og_description = json
+                                .get("og_description")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string());
 
                             if !content.is_empty() {
                                 use sha2::Digest;
@@ -446,7 +658,11 @@ async fn handle_connection(
 
                                 let clip = Clip {
                                     id: uuid::Uuid::new_v4().to_string(),
-                                    content: if content.len() > 10000 { content[..10000].to_string() } else { content },
+                                    content: if content.len() > 10000 {
+                                        content[..10000].to_string()
+                                    } else {
+                                        content
+                                    },
                                     content_type: "text".to_string(),
                                     content_hash: hash,
                                     created_at: now,
@@ -478,7 +694,10 @@ async fn handle_connection(
                                 if let Err(e) = db.insert_clip(&clip) {
                                     eprintln!("[Clipnova WS] Save page error: {}", e);
                                 } else {
-                                    eprintln!("[Clipnova WS] Page saved as clip: {}", &clip.id[..8]);
+                                    eprintln!(
+                                        "[Clipnova WS] Page saved as clip: {}",
+                                        &clip.id[..8]
+                                    );
                                     let mut s = state.lock().await;
                                     let clip_msg = serde_json::json!({
                                         "type": "CLIP_NEW",
@@ -491,15 +710,55 @@ async fn handle_connection(
 
                         "FORM_SAVE" => {
                             // Extension captured a form submit → save encrypted
-                            let url = json.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                            let form_name = json.get("form_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                            let fields_raw = json.get("fields").cloned().unwrap_or(serde_json::json!([]));
+                            let request_id = json
+                                .get("request_id")
+                                .and_then(|v| v.as_str())
+                                .map(|v| v.to_string());
+                            let url = json
+                                .get("url")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let form_name = json
+                                .get("form_name")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let fields_raw =
+                                json.get("fields").cloned().unwrap_or(serde_json::json!([]));
 
-                            if let Ok(fields) = serde_json::from_value::<Vec<crate::form_memory::FormField>>(fields_raw) {
+                            if let Ok(fields) = serde_json::from_value::<
+                                Vec<crate::form_memory::FormField>,
+                            >(fields_raw)
+                            {
                                 if !fields.is_empty() {
-                                    match crate::form_memory::save_form_session(&db, &url, &form_name, &fields) {
-                                        Ok(id) => eprintln!("[Clipnova WS] Form session saved: {} ({} fields)", &id[..8], fields.len()),
+                                    let save_result = crate::form_memory::save_form_session(
+                                        &db, &url, &form_name, &fields,
+                                    );
+                                    match &save_result {
+                                        Ok(id) => eprintln!(
+                                            "[Clipnova WS] Form session saved: {} ({} fields)",
+                                            &id[..8],
+                                            fields.len()
+                                        ),
                                         Err(e) => eprintln!("[Clipnova WS] Form save error: {}", e),
+                                    }
+
+                                    let response = serde_json::json!({
+                                        "type": "FORM_SAVE_ACK",
+                                        "request_id": request_id,
+                                        "ok": save_result.is_ok(),
+                                        "session_id": save_result.as_ref().ok(),
+                                        "reason": save_result.as_ref().err(),
+                                    });
+
+                                    let mut s = state.lock().await;
+                                    if client_idx < s.senders.len() {
+                                        let resp_str =
+                                            serde_json::to_string(&response).unwrap_or_default();
+                                        let _ = s.senders[client_idx]
+                                            .send(Message::Text(resp_str))
+                                            .await;
                                     }
                                 }
                             }
@@ -507,11 +766,31 @@ async fn handle_connection(
 
                         "FORM_REQUEST" => {
                             // Extension asks for form data for current URL → respond with FORM_RESPONSE
-                            let url = json.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                            let request_id = json
+                                .get("request_id")
+                                .and_then(|v| v.as_str())
+                                .map(|v| v.to_string());
+                            let url = json
+                                .get("url")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let forms_raw =
+                                json.get("forms").cloned().unwrap_or(serde_json::json!([]));
+                            let page_forms = serde_json::from_value::<
+                                Vec<crate::form_memory::FormRequestDescriptor>,
+                            >(forms_raw)
+                            .unwrap_or_default();
 
-                            let sessions = crate::form_memory::get_sessions_for_url(&db, &url).unwrap_or_default();
+                            let sessions = crate::form_memory::get_sessions_for_request(
+                                &db,
+                                &url,
+                                &page_forms,
+                            )
+                            .unwrap_or_default();
                             let response = serde_json::json!({
                                 "type": "FORM_RESPONSE",
+                                "request_id": request_id,
                                 "url": url,
                                 "sessions": sessions,
                             });
@@ -556,6 +835,23 @@ async fn handle_connection(
     }
 
     Ok(())
+}
+
+#[doc(hidden)]
+pub fn test_state(app_data_dir: &std::path::Path, auth_token: String) -> WsState {
+    Arc::new(Mutex::new(WsBridgeState::new_for_test(
+        app_data_dir,
+        auth_token,
+    )))
+}
+
+#[doc(hidden)]
+pub async fn handle_connection_for_test(
+    stream: TcpStream,
+    db: Arc<Database>,
+    state: WsState,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    handle_connection(stream, db, state, None).await
 }
 
 // ──── Public API functions (called from other modules) ────
@@ -630,4 +926,143 @@ pub async fn regenerate_ws_token(state: tauri::State<'_, WsState>) -> Result<Str
     s.browsers.clear();
     eprintln!("[Clipnova WS] Token regenerated, all clients disconnected");
     Ok(new_token)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_clip(overrides: impl FnOnce(&mut Clip)) -> Clip {
+        let mut clip = Clip {
+            id: "clip-1".to_string(),
+            content: "First line of copied text\nSecond line".to_string(),
+            content_type: "text".to_string(),
+            content_hash: "hash".to_string(),
+            created_at: 10_000,
+            updated_at: 10_000,
+            pinned: false,
+            favorited: false,
+            privacy_flag: false,
+            deleted: false,
+            source_app: Some("chrome.exe".to_string()),
+            source_url: None,
+            source_title: None,
+            ai_category: None,
+            ai_summary: None,
+            code_language: None,
+            file_name: None,
+            file_size: None,
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            via_extension: false,
+            tags: vec![],
+            source_file_name: None,
+            source_file_path: None,
+            source_file_kind: None,
+            source_file_meta: None,
+        };
+        overrides(&mut clip);
+        clip
+    }
+
+    fn pending_meta(copied_at: u64, selected_text: Option<&str>) -> PendingMeta {
+        let normalized_text = normalize_pending_meta_text(selected_text);
+        PendingMeta {
+            copied_at,
+            url: Some("https://example.com/post".to_string()),
+            title: Some("Example".to_string()),
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            selected_text: normalized_text.clone(),
+            selected_hash: normalized_text.as_deref().map(hash_pending_meta_text),
+            expires_at: Instant::now() + Duration::from_secs(2),
+        }
+    }
+
+    #[test]
+    fn find_match_prefers_selected_text_over_time_only_match() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut state = WsBridgeState::new_for_test(temp_dir.path(), "token".to_string());
+
+        state
+            .pending_meta
+            .push_back(pending_meta(10_100, Some("different text")));
+        state.pending_meta.push_back(pending_meta(
+            12_500,
+            Some("First line of copied text Second line"),
+        ));
+
+        let matched = state
+            .find_match(&make_clip(|_| {}))
+            .expect("meta should match");
+        assert_eq!(matched.url.as_deref(), Some("https://example.com/post"));
+        assert_eq!(
+            matched.selected_text.as_deref(),
+            Some("First line of copied text Second line")
+        );
+    }
+
+    #[test]
+    fn find_match_falls_back_to_time_window_when_selected_text_missing() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut state = WsBridgeState::new_for_test(temp_dir.path(), "token".to_string());
+
+        state.pending_meta.push_back(pending_meta(10_800, None));
+
+        let matched = state
+            .find_match(&make_clip(|_| {}))
+            .expect("time-only match should work");
+        assert!(matched.selected_text.is_none());
+    }
+
+    #[test]
+    fn find_match_allows_wider_window_for_text_match() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut state = WsBridgeState::new_for_test(temp_dir.path(), "token".to_string());
+
+        state.pending_meta.push_back(pending_meta(
+            13_800,
+            Some("First line of copied text Second line"),
+        ));
+
+        let matched = state
+            .find_match(&make_clip(|_| {}))
+            .expect("text match should survive longer");
+        assert_eq!(
+            matched.selected_text.as_deref(),
+            Some("First line of copied text Second line")
+        );
+    }
+
+    #[test]
+    fn find_match_accepts_hash_match_even_without_selected_text() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut state = WsBridgeState::new_for_test(temp_dir.path(), "token".to_string());
+        let expected_hash = hash_pending_meta_text("First line of copied text Second line");
+
+        state.pending_meta.push_back(PendingMeta {
+            copied_at: 12_900,
+            url: Some("https://example.com/post".to_string()),
+            title: Some("Example".to_string()),
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            selected_text: None,
+            selected_hash: Some(expected_hash.clone()),
+            expires_at: Instant::now() + Duration::from_secs(2),
+        });
+
+        let matched = state
+            .find_match(&make_clip(|_| {}))
+            .expect("hash match should work");
+        assert_eq!(
+            matched.selected_hash.as_deref(),
+            Some(expected_hash.as_str())
+        );
+    }
 }

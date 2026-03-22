@@ -2,8 +2,8 @@
 //! A compact floating window near the cursor for instant clipboard paste.
 //! Uses show/hide pattern (not create/destroy) for instant popup appearance.
 
-use tauri::{Manager, Emitter, WebviewUrl};
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{Emitter, Manager, WebviewUrl};
 
 static POPUP_OPEN: AtomicBool = AtomicBool::new(false);
 
@@ -54,7 +54,9 @@ pub fn open_popup(app_handle: &tauri::AppHandle) {
     // Try to reuse existing window (instant show) or create new one
     if let Some(window) = app_handle.get_webview_window("quickpaste") {
         // Window exists — just reposition, show, and focus
-        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(logical_x, logical_y)));
+        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(
+            logical_x, logical_y,
+        )));
         let _ = window.show();
         let _ = window.set_focus();
         POPUP_OPEN.store(true, Ordering::SeqCst);
@@ -136,7 +138,10 @@ fn get_cursor_position() -> (i32, i32) {
     #[cfg(target_os = "windows")]
     {
         #[repr(C)]
-        struct POINT { x: i32, y: i32 }
+        struct POINT {
+            x: i32,
+            y: i32,
+        }
         extern "system" {
             fn GetCursorPos(lp: *mut POINT) -> i32;
         }
@@ -159,10 +164,18 @@ fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {
     {
         #[repr(C)]
         #[derive(Default)]
-        struct RECT { left: i32, top: i32, right: i32, bottom: i32 }
+        struct RECT {
+            left: i32,
+            top: i32,
+            right: i32,
+            bottom: i32,
+        }
 
         #[repr(C)]
-        struct POINT { x: i32, y: i32 }
+        struct POINT {
+            x: i32,
+            y: i32,
+        }
 
         #[repr(C)]
         struct MONITORINFO {
@@ -179,7 +192,10 @@ fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {
 
         // GetDpiForMonitor from Shcore.dll — dynamically loaded for compatibility
         type GetDpiForMonitorFn = unsafe extern "system" fn(
-            h_monitor: isize, dpi_type: u32, dpi_x: *mut u32, dpi_y: *mut u32,
+            h_monitor: isize,
+            dpi_type: u32,
+            dpi_x: *mut u32,
+            dpi_y: *mut u32,
         ) -> i32;
 
         extern "system" {
@@ -205,16 +221,21 @@ fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {
                 // Get DPI scale factor via dynamic loading of Shcore.dll
                 let mut scale = 1.0_f64;
                 let shcore_name: [u16; 11] = [
-                    b'S' as u16, b'h' as u16, b'c' as u16, b'o' as u16,
-                    b'r' as u16, b'e' as u16, b'.' as u16, b'd' as u16,
-                    b'l' as u16, b'l' as u16, 0,
+                    b'S' as u16,
+                    b'h' as u16,
+                    b'c' as u16,
+                    b'o' as u16,
+                    b'r' as u16,
+                    b'e' as u16,
+                    b'.' as u16,
+                    b'd' as u16,
+                    b'l' as u16,
+                    b'l' as u16,
+                    0,
                 ];
                 let shcore = LoadLibraryW(shcore_name.as_ptr());
                 if shcore != 0 {
-                    let proc = GetProcAddress(
-                        shcore,
-                        b"GetDpiForMonitor\0".as_ptr(),
-                    );
+                    let proc = GetProcAddress(shcore, b"GetDpiForMonitor\0".as_ptr());
                     if !proc.is_null() {
                         let get_dpi: GetDpiForMonitorFn = std::mem::transmute(proc);
                         let mut dpi_x: u32 = 96;
@@ -250,7 +271,6 @@ fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {
 pub fn simulate_paste() {
     #[cfg(target_os = "windows")]
     {
-
         const INPUT_KEYBOARD: u32 = 1;
         const KEYEVENTF_KEYUP: u32 = 0x0002;
         const VK_CONTROL: u16 = 0x11;
@@ -280,25 +300,49 @@ pub fn simulate_paste() {
             // Ctrl down
             INPUT {
                 input_type: INPUT_KEYBOARD,
-                ki: KEYBDINPUT { w_vk: VK_CONTROL, w_scan: 0, dw_flags: 0, time: 0, dw_extra_info: 0 },
+                ki: KEYBDINPUT {
+                    w_vk: VK_CONTROL,
+                    w_scan: 0,
+                    dw_flags: 0,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
                 _padding: [0u8; 8],
             },
             // V down
             INPUT {
                 input_type: INPUT_KEYBOARD,
-                ki: KEYBDINPUT { w_vk: VK_V, w_scan: 0, dw_flags: 0, time: 0, dw_extra_info: 0 },
+                ki: KEYBDINPUT {
+                    w_vk: VK_V,
+                    w_scan: 0,
+                    dw_flags: 0,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
                 _padding: [0u8; 8],
             },
             // V up
             INPUT {
                 input_type: INPUT_KEYBOARD,
-                ki: KEYBDINPUT { w_vk: VK_V, w_scan: 0, dw_flags: KEYEVENTF_KEYUP, time: 0, dw_extra_info: 0 },
+                ki: KEYBDINPUT {
+                    w_vk: VK_V,
+                    w_scan: 0,
+                    dw_flags: KEYEVENTF_KEYUP,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
                 _padding: [0u8; 8],
             },
             // Ctrl up
             INPUT {
                 input_type: INPUT_KEYBOARD,
-                ki: KEYBDINPUT { w_vk: VK_CONTROL, w_scan: 0, dw_flags: KEYEVENTF_KEYUP, time: 0, dw_extra_info: 0 },
+                ki: KEYBDINPUT {
+                    w_vk: VK_CONTROL,
+                    w_scan: 0,
+                    dw_flags: KEYEVENTF_KEYUP,
+                    time: 0,
+                    dw_extra_info: 0,
+                },
                 _padding: [0u8; 8],
             },
         ];

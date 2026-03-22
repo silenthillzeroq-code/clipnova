@@ -43,7 +43,7 @@
 //   - MCP Bridge initialized successfully
 //   - Vite HMR connected
 
-use tauri_app_lib::database::{Database, Clip};
+use tauri_app_lib::database::{Clip, Database};
 
 fn temp_db() -> Database {
     let dir = tempfile::tempdir().unwrap();
@@ -88,8 +88,10 @@ fn smoke_insert_search_delete() {
     let db = temp_db();
 
     // Insert
-    db.insert_clip(&test_clip("smoke1", "Hello Clipnova")).unwrap();
-    db.insert_clip(&test_clip("smoke2", "Rust is great")).unwrap();
+    db.insert_clip(&test_clip("smoke1", "Hello Clipnova"))
+        .unwrap();
+    db.insert_clip(&test_clip("smoke2", "Rust is great"))
+        .unwrap();
 
     // Verify count
     let stats = db.get_stats().unwrap();
@@ -124,7 +126,8 @@ fn smoke_pin_favorite_privacy() {
 #[test]
 fn smoke_collections() {
     let db = temp_db();
-    db.insert_clip(&test_clip("cc1", "collection clip")).unwrap();
+    db.insert_clip(&test_clip("cc1", "collection clip"))
+        .unwrap();
 
     let coll_id = db.create_collection("Test Collection", "📁").unwrap();
     db.add_clip_to_collection(&coll_id, "cc1").unwrap();
@@ -153,7 +156,13 @@ fn smoke_ai_metadata() {
     let db = temp_db();
     db.insert_clip(&test_clip("ai1", "AI test clip")).unwrap();
 
-    db.update_ai_meta("ai1", Some("tech"), Some("A tech clip"), &["rust".to_string()]).unwrap();
+    db.update_ai_meta(
+        "ai1",
+        Some("tech"),
+        Some("A tech clip"),
+        &["rust".to_string()],
+    )
+    .unwrap();
 
     let clip = db.get_clip_by_id("ai1").unwrap();
     assert_eq!(clip.ai_category, Some("tech".to_string()));

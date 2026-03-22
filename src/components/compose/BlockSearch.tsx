@@ -15,8 +15,6 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
   const blocks = useComposeStore((s) => s.blocks);
   const selectBlock = useComposeStore((s) => s.selectBlock);
   const updateBlock = useComposeStore((s) => s.updateBlock);
-  const setPanOffset = useComposeStore((s) => s.setPanOffset);
-  const zoom = useComposeStore((s) => s.zoom);
 
   const [query, setQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
@@ -48,12 +46,12 @@ export function BlockSearch({ onClose, replaceMode: initialReplace }: BlockSearc
     const block = matches[idx];
     if (!block) return;
     selectBlock(block.id);
-    // Pan to center the block
-    setPanOffset({
-      x: -block.x * zoom + 400,
-      y: -block.y * zoom + 250,
+    document.getElementById(`compose-block-${block.id}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+      inline: 'nearest',
     });
-  }, [matchIndex, matches, selectBlock, setPanOffset, zoom]);
+  }, [matchIndex, matches, selectBlock]);
 
   // Count total occurrences across all matching blocks
   const totalOccurrences = query.trim()

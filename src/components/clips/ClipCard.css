@@ -60,6 +60,37 @@
     stroke: var(--accent-1-text) !important;
   }
 
+  .cn-clip-wrapper--focused .cn-clip-visual {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px 0px var(--border);
+    border-color: var(--accent-1);
+    background: color-mix(in srgb, var(--accent-1) 18%, var(--bg-panel));
+  }
+
+  .cn-clip-wrapper--focused .cn-clip-visual *:not(.cn-clip-actions *) {
+    color: var(--text-main) !important;
+  }
+
+  .cn-clip-wrapper--focused .cn-clip-visual svg:not(.cn-clip-actions svg) {
+    stroke: var(--text-main) !important;
+  }
+
+  .cn-clip-wrapper--active.cn-clip-wrapper--focused .cn-clip-visual {
+    transform: translate(-4px, -4px);
+    box-shadow: 8px 8px 0px 0px var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-clip-wrapper--active.cn-clip-wrapper--focused .cn-clip-visual *:not(.cn-clip-actions *) {
+    color: var(--accent-1-text) !important;
+  }
+
+  .cn-clip-wrapper--active.cn-clip-wrapper--focused .cn-clip-visual svg:not(.cn-clip-actions svg) {
+    stroke: var(--accent-1-text) !important;
+  }
+
   /* ── Selected state (Compose multi-select) ── */
 
   .cn-clip-wrapper--selected {
@@ -203,6 +234,16 @@
     max-width: 130px;
     padding: 0 3px;
     border-left: 1.5px solid color-mix(in srgb, var(--accent-2, var(--border)) 50%, transparent);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-clip-visual__file-chip:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text) !important;
   }
 
   /* ── Status Dot ─────────────────────────────── */

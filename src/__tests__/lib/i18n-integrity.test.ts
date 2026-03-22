@@ -119,6 +119,22 @@ describe('i18n locale integrity', () => {
         checkEmpty(data);
         expect(emptyKeys, `Empty values in ${file}`).toEqual([]);
       });
+
+      it(`has no suspicious placeholder question-mark runs`, () => {
+        const brokenKeys: string[] = [];
+        function checkBroken(obj: Record<string, unknown>, prefix = '') {
+          for (const [k, v] of Object.entries(obj)) {
+            const fullKey = prefix ? `${prefix}.${k}` : k;
+            if (typeof v === 'string' && /\?{3,}/.test(v)) {
+              brokenKeys.push(fullKey);
+            } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+              checkBroken(v as Record<string, unknown>, fullKey);
+            }
+          }
+        }
+        checkBroken(data);
+        expect(brokenKeys, `Suspicious placeholder values in ${file}`).toEqual([]);
+      });
     });
   }
 });

@@ -32,6 +32,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": [
+      "binaries/clipnova-ai-worker"
+    ],
     "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",

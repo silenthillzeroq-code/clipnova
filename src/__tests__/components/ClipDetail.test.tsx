@@ -12,6 +12,7 @@ const clipStoreState = vi.hoisted(() => ({
   updateClipInList: vi.fn(),
   setActiveClip: vi.fn(),
   loadClips: vi.fn().mockResolvedValue(undefined),
+  loadClipsBySourceFile: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../store/clipStore', () => ({
@@ -76,6 +77,7 @@ describe('ClipDetail', () => {
     vi.mocked(invoke).mockReset();
     clipStoreState.setActiveClip.mockReset();
     clipStoreState.loadClips.mockClear();
+    clipStoreState.loadClipsBySourceFile.mockClear();
     vi.mocked(invoke).mockImplementation(async (command: string) => {
       if (command === 'load_ai_config') {
         return {
@@ -86,6 +88,9 @@ describe('ClipDetail', () => {
           auto_categorize: false,
           auto_summary: false,
         };
+      }
+      if (command === 'get_local_ai_status') {
+        return null;
       }
       if (command === 'get_transforms') {
         return [
@@ -125,8 +130,60 @@ describe('ClipDetail', () => {
     });
 
     expect(screen.getByText('detail.ai_needs_setup')).toBeInTheDocument();
-    expect(screen.getByText('detail.ai_transforms')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('detail.ai_transforms')).toBeInTheDocument();
+    });
     const summarizeButtons = screen.getAllByRole('button', { name: /Summarize/i });
     expect(summarizeButtons.some((button) => button.hasAttribute('disabled'))).toBe(true);
+  });
+
+  it('shows only honest source file actions when the file is missing', async () => {
+    vi.mocked(invoke).mockImplementation(async (command: string) => {
+      if (command === 'load_ai_config') {
+        return {
+          provider: 'openai',
+          api_key: '',
+          model: null,
+          base_url: null,
+          auto_categorize: false,
+          auto_summary: false,
+        };
+      }
+      if (command === 'get_local_ai_status') {
+        return null;
+      }
+      if (command === 'get_transforms') {
+        return [];
+      }
+      if (command === 'probe_source_file_actions') {
+        return {
+          has_path: true,
+          exists: false,
+          can_copy_path: true,
+          can_reveal_in_explorer: false,
+          can_open_file: false,
+        };
+      }
+      throw new Error(`Unhandled invoke: ${command}`);
+    });
+
+    render(<ClipDetail clip={makeClip({
+      source_file_name: 'main.rs',
+      source_file_path: 'C:\\missing\\main.rs',
+      source_file_kind: 'local',
+      source_file_meta: JSON.stringify({ confidence: 'high', method: 'title_parse' }),
+    })}
+    />);
+
+    fireEvent.click(screen.getByTitle('tooltips.source_info'));
+
+    await waitFor(() => {
+      expect(screen.getByText('labels.not_found')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('button', { name: 'actions.show_all_from_file' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'actions.copy_path' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'actions.reveal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'actions.open' })).not.toBeInTheDocument();
   });
 });

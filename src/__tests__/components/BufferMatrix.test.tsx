@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { invoke } from '@tauri-apps/api/core';
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,20 +9,31 @@ import type { Clip } from '../../lib/types';
 const clipStoreState = vi.hoisted(() => ({
   togglePin: vi.fn(),
   deleteClip: vi.fn(),
+  setActiveClip: vi.fn(),
   getDisplayClips: vi.fn(() => []),
+  loadClipsBySourceFile: vi.fn().mockResolvedValue(undefined),
+  clearSourceFileContext: vi.fn().mockResolvedValue(undefined),
   searchSnippets: new Map<string, string>(),
   searchQuery: '',
+  sourceFileContext: null,
   sortKey: 'newest',
   filterKeys: new Set(['all']),
   dateFrom: null,
   dateTo: null,
   toggleFavorite: vi.fn(),
   togglePrivacy: vi.fn(),
+  updateTags: vi.fn(),
+}));
+
+const appDialogsState = vi.hoisted(() => ({
+  showAlert: vi.fn(),
+  showConfirm: vi.fn(),
+  showPrompt: vi.fn(),
 }));
 
 const composeStoreState = vi.hoisted(() => ({
   activeDocument: null,
-  addBlock: vi.fn(),
+  appendRowFromSpecs: vi.fn().mockResolvedValue([]),
 }));
 
 const dragClipStoreState = vi.hoisted(() => ({
@@ -53,7 +65,9 @@ vi.mock('../../store/noteStore', () => ({
 
 vi.mock('../../components/common/AppDialogs', () => ({
   useAppDialogs: () => ({
-    showAlert: vi.fn(),
+    showAlert: appDialogsState.showAlert,
+    showConfirm: appDialogsState.showConfirm,
+    showPrompt: appDialogsState.showPrompt,
   }),
 }));
 
@@ -66,7 +80,29 @@ vi.mock('../../components/clips/SelectionToolbar', () => ({
 }));
 
 vi.mock('../../components/common/ContextMenu', () => ({
-  ContextMenu: () => null,
+  ContextMenu: ({
+    items,
+    onSelect,
+  }: {
+    items: Array<{ id?: string; label?: string; text?: string; type?: string; disabled?: boolean }>;
+    onSelect: (id: string) => void;
+  }) => (
+    <div data-testid="ctx-menu">
+      {items.map((entry, index) => {
+        if (entry.type === 'separator') {
+          return <div key={`sep-${index}`} data-testid="ctx-separator" />;
+        }
+        if (entry.type === 'label') {
+          return <div key={`label-${index}`}>{entry.text}</div>;
+        }
+        return (
+          <button key={entry.id} onClick={() => entry.id && onSelect(entry.id)} disabled={entry.disabled}>
+            {entry.label}
+          </button>
+        );
+      })}
+    </div>
+  ),
 }));
 
 function makeClip(overrides: Partial<Clip> = {}): Clip {
@@ -107,6 +143,45 @@ describe('BufferMatrix', () => {
   beforeEach(() => {
     (clipStoreState.getDisplayClips as Mock).mockReset();
     (clipStoreState.getDisplayClips as Mock).mockReturnValue([]);
+    clipStoreState.loadClipsBySourceFile.mockClear();
+    clipStoreState.setActiveClip.mockClear();
+    clipStoreState.clearSourceFileContext.mockClear();
+    clipStoreState.updateTags.mockClear();
+    clipStoreState.sourceFileContext = null;
+    clipStoreState.sortKey = 'newest';
+    clipStoreState.filterKeys = new Set(['all']);
+    clipStoreState.dateFrom = null;
+    clipStoreState.dateTo = null;
+    appDialogsState.showAlert.mockReset();
+    appDialogsState.showConfirm.mockReset();
+    appDialogsState.showPrompt.mockReset();
+    appDialogsState.showPrompt.mockResolvedValue(null);
+    vi.mocked(invoke).mockReset();
+    vi.mocked(invoke).mockImplementation(async (command: string) => {
+      if (command === 'load_ai_config') {
+        return {
+          provider: 'openai',
+          api_key: '',
+          model: null,
+          base_url: null,
+          auto_categorize: false,
+          auto_summary: false,
+        };
+      }
+      if (command === 'get_local_ai_status') {
+        return null;
+      }
+      if (command === 'probe_source_file_actions') {
+        return {
+          has_path: true,
+          exists: false,
+          can_copy_path: true,
+          can_reveal_in_explorer: false,
+          can_open_file: false,
+        };
+      }
+      throw new Error(`Unhandled invoke: ${command}`);
+    });
   });
 
   it('shows the empty state and a zero header count when filters hide all clips', () => {
@@ -123,5 +198,166 @@ describe('BufferMatrix', () => {
 
     expect(screen.getByText('empty_state.no_clips')).toBeInTheDocument();
     expect(container.querySelector('.cn-buffer-header__count')?.textContent?.trim()).toBe('0');
+  });
+
+  it('shows only honest source-file context actions in the clip context menu', async () => {
+    const sourceClip = makeClip({
+      id: 'clip-source',
+      content: 'fn main() {}',
+      content_type: 'code',
+      source_file_name: 'main.rs',
+      source_file_path: 'C:\\missing\\main.rs',
+      source_file_kind: 'local',
+      source_file_meta: JSON.stringify({ confidence: 'high', method: 'title_parse' }),
+    });
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([sourceClip]);
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[sourceClip]}
+        activeClipId={null}
+        onClipClick={vi.fn()}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+      />,
+    );
+
+    const card = container.querySelector('.cn-clip-wrapper');
+    expect(card).not.toBeNull();
+    fireEvent.contextMenu(card!);
+
+    await waitFor(() => {
+      expect(screen.getByText('actions.show_all_from_file')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('actions.copy_path')).toBeInTheDocument();
+    expect(screen.queryByText('actions.reveal')).not.toBeInTheDocument();
+    expect(screen.queryByText('actions.open')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'actions.ai_process' })).toBeDisabled();
+
+    await waitFor(() => {
+      expect(screen.getByText(/not found|labels\.not_found/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows honest file actions in BY FILE group headers and can scope to that file', async () => {
+    const firstClip = makeClip({
+      id: 'clip-source-1',
+      content: 'fn main() {}',
+      content_type: 'code',
+      source_file_name: 'main.rs',
+      source_file_path: 'C:\\missing\\main.rs',
+      source_file_kind: 'local',
+      source_file_meta: JSON.stringify({ confidence: 'high', method: 'title_parse' }),
+    });
+    const secondClip = makeClip({
+      id: 'clip-source-2',
+      content: 'panic!(\"boom\")',
+      content_type: 'code',
+      source_file_name: 'main.rs',
+      source_file_path: 'C:\\missing\\main.rs',
+      source_file_kind: 'local',
+      source_file_meta: JSON.stringify({ confidence: 'high', method: 'title_parse' }),
+    });
+
+    clipStoreState.sortKey = 'source_file';
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([firstClip, secondClip]);
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[firstClip, secondClip]}
+        activeClipId={null}
+        onClipClick={vi.fn()}
+        viewMode="list"
+        onViewModeChange={vi.fn()}
+      />,
+    );
+
+    const trigger = container.querySelector('.cn-buffer__group-actions-trigger');
+    expect(trigger).not.toBeNull();
+    fireEvent.click(trigger!);
+
+    await waitFor(() => {
+      expect(screen.getByText('actions.show_all_from_file')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('actions.copy_path')).toBeInTheDocument();
+    expect(screen.queryByText('actions.reveal')).not.toBeInTheDocument();
+    expect(screen.queryByText('actions.open')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/not found|labels\.not_found/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('actions.show_all_from_file'));
+
+    await waitFor(() => {
+      expect(clipStoreState.loadClipsBySourceFile).toHaveBeenCalledWith({
+        key: 'path:C:\\missing\\main.rs',
+        fileName: 'main.rs',
+        filePath: 'C:\\missing\\main.rs',
+        kind: 'local',
+        meta: {
+          confidence: 'high',
+          method: 'title_parse',
+        },
+      });
+    });
+  });
+
+  it('supports global arrow navigation and opens the focused clip on Enter', async () => {
+    const firstClip = makeClip({ id: 'clip-1', content: 'First clip' });
+    const secondClip = makeClip({ id: 'clip-2', content: 'Second clip' });
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([firstClip, secondClip]);
+    const onClipClick = vi.fn();
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[firstClip, secondClip]}
+        activeClipId={null}
+        onClipClick={onClipClick}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+
+    await waitFor(() => {
+      expect(container.querySelector('.cn-clip-wrapper--focused')).not.toBeNull();
+    });
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(onClipClick).toHaveBeenCalledWith(firstClip);
+  });
+
+  it('edits clip tags from the context menu', async () => {
+    const taggedClip = makeClip({ id: 'clip-tags', tags: ['old'] });
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([taggedClip]);
+    appDialogsState.showPrompt.mockResolvedValue('alpha, beta');
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[taggedClip]}
+        activeClipId={null}
+        onClipClick={vi.fn()}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+      />,
+    );
+
+    const card = container.querySelector('.cn-clip-wrapper');
+    expect(card).not.toBeNull();
+    fireEvent.contextMenu(card!);
+
+    await waitFor(() => {
+      expect(screen.getByText('actions.tags')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('actions.tags'));
+
+    await waitFor(() => {
+      expect(clipStoreState.updateTags).toHaveBeenCalledWith('clip-tags', ['alpha', 'beta']);
+    });
   });
 });

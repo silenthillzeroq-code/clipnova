@@ -1,79 +1,130 @@
-/* StackIndicator.css — Floating paste stack indicator */
+/* StackIndicator.css — Floating paste stack controller */
 @layer components {
 
     .stack-indicator {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 6px 12px;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
         height: 100vh;
+        padding: 8px 12px;
         background: var(--bg-panel);
         border: var(--border-width) solid var(--border);
-        font-family: var(--font-ui);
         color: var(--text-main);
-        cursor: default;
+        font-family: var(--font-ui);
         user-select: none;
         -webkit-user-select: none;
     }
 
-    .stack-indicator__icon {
-        font-size: 16px;
-        line-height: 1;
+    .stack-indicator__summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
     }
 
-    .stack-indicator__progress {
+    .stack-indicator__icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: var(--border-width) solid var(--border);
+        color: var(--accent-1);
+        font-size: 16px;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+
+    .stack-indicator__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .stack-indicator__label {
+        font-size: var(--fs-micro);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    .stack-indicator__progress,
+    .stack-indicator__state {
         font-family: var(--font-data);
         font-size: var(--fs-body);
         font-weight: 700;
         letter-spacing: 0.04em;
+        white-space: nowrap;
     }
 
     .stack-indicator__current {
         color: var(--accent-1);
-        font-size: var(--fs-label);
     }
 
     .stack-indicator__sep {
-        opacity: 0.4;
+        color: var(--text-muted);
+        margin-inline: 2px;
     }
 
     .stack-indicator__total {
-        opacity: 0.7;
+        color: var(--text-main);
     }
 
-    .stack-indicator__done {
+    .stack-indicator__state--done {
         color: var(--accent-1);
+    }
+
+    .stack-indicator__state--paused {
+        color: var(--warning);
+    }
+
+    .stack-indicator__actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+
+    .stack-indicator__btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-width: 0;
+        height: 28px;
+        padding: 0 10px;
+        background: transparent;
+        border: var(--border-width) solid var(--border);
+        color: var(--text-main);
         font-family: var(--font-ui);
         font-size: var(--fs-micro);
         font-weight: 700;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-    }
-
-    .stack-indicator__cancel {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 20px;
-        height: 20px;
-        margin-left: auto;
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--text-muted);
-        background: transparent;
-        border: var(--border-width) solid var(--border);
         cursor: pointer;
         transition:
-            color var(--t-snap),
             background var(--t-snap),
-            border-color var(--t-snap);
+            color var(--t-snap),
+            border-color var(--t-snap),
+            box-shadow var(--t-snap);
     }
 
-    .stack-indicator__cancel:hover {
-        color: var(--danger);
-        border-color: var(--danger);
+    .stack-indicator__btn:hover {
+        background: var(--accent-1);
+        color: var(--accent-1-text);
+        border-color: var(--accent-1-text);
+        box-shadow: 4px 4px 0 var(--border);
+    }
+
+    .stack-indicator__btn--danger:hover {
         background: var(--danger);
         color: var(--text-invert);
+        border-color: var(--text-invert);
     }
 
 }

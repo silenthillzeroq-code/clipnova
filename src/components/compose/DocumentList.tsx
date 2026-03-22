@@ -1,15 +1,25 @@
-// DocumentList.tsx — Document grid with create/delete/open + Template picker
+// DocumentList.tsx - Document grid with create/delete/open and template picker
 import { useCallback, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import {
-  IconPlus, IconSearch, IconLayers, IconClock, IconChevronRight, IconDelete,
-  IconNotes, IconBookOpen, IconFileBarChart, IconUsers, IconPenLine, IconList, IconClose,
+  IconBookOpen,
+  IconChevronRight,
+  IconClock,
+  IconClose,
+  IconDelete,
+  IconFileBarChart,
+  IconLayers,
+  IconList,
+  IconNotes,
+  IconPenLine,
+  IconPlus,
+  IconSearch,
+  IconUsers,
 } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
 import './DocumentList.css';
 
-// ── Template definitions ─────────────────────
 interface DocTemplate {
   id: string;
   icon: typeof IconNotes;
@@ -54,7 +64,7 @@ const TEMPLATES: DocTemplate[] = [
     id: 'meeting',
     icon: IconUsers,
     blocks: [
-      { type: 'heading', content: `# Meeting Notes — ${new Date().toLocaleDateString()}` },
+      { type: 'heading', content: `# Meeting Notes - ${new Date().toLocaleDateString()}` },
       { type: 'text', content: '**Attendees:** ' },
       { type: 'heading', content: '## Agenda' },
       { type: 'text', content: '1. \n2. \n3. ' },
@@ -80,7 +90,7 @@ const TEMPLATES: DocTemplate[] = [
     id: 'changelog',
     icon: IconList,
     blocks: [
-      { type: 'heading', content: `# Changelog — ${new Date().toLocaleDateString()}` },
+      { type: 'heading', content: `# Changelog - ${new Date().toLocaleDateString()}` },
       { type: 'heading', content: '## Added' },
       { type: 'text', content: '- ' },
       { type: 'heading', content: '## Changed' },
@@ -99,71 +109,66 @@ export function DocumentList() {
   const documents = useComposeStore((s) => s.documents);
   const isLoading = useComposeStore((s) => s.isLoading);
   const createDocument = useComposeStore((s) => s.createDocument);
+  const createDocumentFromTemplate = useComposeStore((s) => s.createDocumentFromTemplate);
   const selectDocument = useComposeStore((s) => s.selectDocument);
   const deleteDocument = useComposeStore((s) => s.deleteDocument);
-  const addBlock = useComposeStore((s) => s.addBlock);
 
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showTemplates, setShowTemplates] = useState(false);
 
-  const getTemplateLabel = useCallback((templateId: string) => {
-    if (templateId === 'blank') {
-      return t('compose.templates.blank', 'BLANK');
-    }
-    return t(`compose.templates.${templateId}`, templateId.toUpperCase());
-  }, [t]);
+  const getTemplateLabel = useCallback(
+    (templateId: string) => {
+      if (templateId === 'blank') {
+        return t('compose.templates.blank', 'BLANK');
+      }
+      return t(`compose.templates.${templateId}`, templateId.toUpperCase());
+    },
+    [t],
+  );
 
   const filteredDocs = useMemo(() => {
-    let result = documents.filter((d) => d != null && d.id != null);
+    let result = documents.filter((doc) => doc != null && doc.id != null);
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter((d) => (d.title || '').toLowerCase().includes(q));
+      const query = searchQuery.toLowerCase();
+      result = result.filter((doc) => (doc.title || '').toLowerCase().includes(query));
     }
-    result.sort((a, b) => {
-      const da = a.updated_at ? new Date(a.updated_at).getTime() : 0;
-      const db = b.updated_at ? new Date(b.updated_at).getTime() : 0;
-      return db - da;
+    result.sort((left, right) => {
+      const leftTime = left.updated_at ? new Date(left.updated_at).getTime() : 0;
+      const rightTime = right.updated_at ? new Date(right.updated_at).getTime() : 0;
+      return rightTime - leftTime;
     });
     return result;
   }, [documents, searchQuery]);
 
-  // ── Create document from template ──────────
   const handleCreateFromTemplate = useCallback(
     async (template: DocTemplate) => {
-      const title = template.id === 'blank'
-        ? t('compose.untitled')
-        : getTemplateLabel(template.id);
+      const title = template.id === 'blank' ? t('compose.untitled') : getTemplateLabel(template.id);
+      const doc =
+        template.blocks.length === 0
+          ? await createDocument(title, template.id)
+          : await createDocumentFromTemplate(
+              title,
+              template.id,
+              template.blocks.map((blockDef) => ({
+                blockType: blockDef.type,
+                content: blockDef.content,
+              })),
+            );
 
-      await createDocument(title, template.id);
-
-      // Wait briefly for the document to be created and selected
-      // Then add template blocks
-      setTimeout(async () => {
-        const store = useComposeStore.getState();
-        const doc = store.activeDocument;
-        if (!doc) return;
-
-        let y = 60;
-        for (const blockDef of template.blocks) {
-          await addBlock(doc.id, blockDef.type, blockDef.content, 60, y);
-          y += 140;
-        }
-      }, 300);
+      if (!doc) {
+        return;
+      }
 
       setShowTemplates(false);
     },
-    [createDocument, addBlock, getTemplateLabel, t],
+    [createDocument, createDocumentFromTemplate, getTemplateLabel, t],
   );
 
-  const handleCreate = useCallback(() => {
-    setShowTemplates(true);
-  }, []);
-
   const handleDelete = useCallback(
-    (e: React.MouseEvent, id: string) => {
-      e.stopPropagation();
-      deleteDocument(id);
+    (event: React.MouseEvent, id: string) => {
+      event.stopPropagation();
+      void deleteDocument(id);
     },
     [deleteDocument],
   );
@@ -171,21 +176,20 @@ export function DocumentList() {
   const formatDate = (dateStr: string): string => {
     try {
       if (!dateStr) return '';
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return dateStr;
-      const dd = String(d.getDate()).padStart(2, '0');
-      const mo = String(d.getMonth() + 1).padStart(2, '0');
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      return `${dd}.${mo} ${hh}:${mm}`;
+      const date = new Date(dateStr);
+      if (Number.isNaN(date.getTime())) return dateStr;
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${day}.${month} ${hours}:${minutes}`;
     } catch {
       return dateStr || '';
     }
   };
 
-  const safeCount = documents.filter((d) => d != null && d.id != null).length;
+  const safeCount = documents.filter((doc) => doc != null && doc.id != null).length;
 
-  // ── Template picker portal ─────────────────
   const templatePickerEl = showTemplates
     ? createPortal(
         <>
@@ -198,16 +202,16 @@ export function DocumentList() {
               </button>
             </div>
             <div className="cn-template-picker__grid">
-              {TEMPLATES.map((tmpl) => {
-                const TmplIcon = tmpl.icon;
+              {TEMPLATES.map((template) => {
+                const TemplateIcon = template.icon;
                 return (
                   <button
-                    key={tmpl.id}
+                    key={template.id}
                     className="cn-template-picker__item"
-                    onClick={() => handleCreateFromTemplate(tmpl)}
+                    onClick={() => void handleCreateFromTemplate(template)}
                   >
-                    <TmplIcon size={20} />
-                    <span>{getTemplateLabel(tmpl.id)}</span>
+                    <TemplateIcon size={20} />
+                    <span>{getTemplateLabel(template.id)}</span>
                   </button>
                 );
               })}
@@ -222,7 +226,7 @@ export function DocumentList() {
     <div className="cn-doc-list">
       <div className="cn-doc-list__header">
         <span className="cn-doc-list__title">{t('compose.title')}</span>
-        <span className="cn-doc-list__count">■ {safeCount}</span>
+        <span className="cn-doc-list__count">{safeCount}</span>
         <div className="cn-doc-list__header-actions">
           <button
             className="cn-doc-list__icon-btn"
@@ -231,7 +235,11 @@ export function DocumentList() {
           >
             <IconSearch size={14} />
           </button>
-          <button className="cn-doc-list__new-btn" onClick={handleCreate} title={t('compose.new_document')}>
+          <button
+            className="cn-doc-list__new-btn"
+            onClick={() => setShowTemplates(true)}
+            title={t('compose.new_document')}
+          >
             <IconPlus size={14} />
             <span>{t('actions.new')}</span>
           </button>
@@ -245,8 +253,8 @@ export function DocumentList() {
             className="cn-doc-list__search-input"
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('actions.search') + '...'}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={`${t('actions.search')}...`}
             autoFocus
           />
         </div>
@@ -265,7 +273,7 @@ export function DocumentList() {
               {safeCount === 0 ? t('compose.create_first') : t('notes.try_different_search', 'TRY DIFFERENT SEARCH')}
             </span>
             {safeCount === 0 && (
-              <button className="cn-doc-list__create-big-btn" onClick={handleCreate}>
+              <button className="cn-doc-list__create-big-btn" onClick={() => setShowTemplates(true)}>
                 <IconPlus size={20} />
                 <span>{t('compose.new_document')}</span>
               </button>
@@ -273,16 +281,12 @@ export function DocumentList() {
           </div>
         ) : (
           filteredDocs.map((doc) => (
-            <div
-              key={doc.id}
-              className="cn-doc-list__card"
-              onClick={() => selectDocument(doc.id)}
-            >
+            <div key={doc.id} className="cn-doc-list__card" onClick={() => void selectDocument(doc.id)}>
               <div className="cn-doc-list__card-header">
                 <span className="cn-doc-list__card-title">{doc.title || t('compose.untitled')}</span>
                 <button
                   className="cn-doc-list__card-delete"
-                  onClick={(e) => handleDelete(e, doc.id)}
+                  onClick={(event) => handleDelete(event, doc.id)}
                   title={t('actions.delete')}
                 >
                   <IconDelete size={12} />

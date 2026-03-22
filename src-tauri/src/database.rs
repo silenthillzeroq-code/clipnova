@@ -1,4 +1,4 @@
-use rusqlite::{Connection, params};
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -229,26 +229,11 @@ impl Database {
 
             CREATE INDEX IF NOT EXISTS idx_compose_blocks_doc ON compose_blocks(document_id, sort_order);
 
-            CREATE TABLE IF NOT EXISTS compose_connections (
-                id TEXT PRIMARY KEY,
-                document_id TEXT NOT NULL,
-                from_block_id TEXT NOT NULL,
-                to_block_id TEXT NOT NULL,
-                conn_type TEXT NOT NULL DEFAULT 'flow',
-                label TEXT NOT NULL DEFAULT '',
-                FOREIGN KEY (document_id) REFERENCES compose_documents(id) ON DELETE CASCADE,
-                FOREIGN KEY (from_block_id) REFERENCES compose_blocks(id) ON DELETE CASCADE,
-                FOREIGN KEY (to_block_id) REFERENCES compose_blocks(id) ON DELETE CASCADE
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_compose_conn_doc ON compose_connections(document_id);
-
             CREATE TABLE IF NOT EXISTS compose_snapshots (
                 id TEXT PRIMARY KEY,
                 document_id TEXT NOT NULL,
                 name TEXT NOT NULL DEFAULT '',
                 blocks_json TEXT NOT NULL DEFAULT '[]',
-                connections_json TEXT NOT NULL DEFAULT '[]',
                 created_at INTEGER NOT NULL,
                 FOREIGN KEY (document_id) REFERENCES compose_documents(id) ON DELETE CASCADE
             );
@@ -281,24 +266,84 @@ impl Database {
         ").map_err(|e| e.to_string())?;
 
         // Migration: add icon column to collections for existing DBs
-        let _ = conn.execute("ALTER TABLE collections ADD COLUMN icon TEXT NOT NULL DEFAULT ''", []);
+        let _ = conn.execute(
+            "ALTER TABLE collections ADD COLUMN icon TEXT NOT NULL DEFAULT ''",
+            [],
+        );
 
         // Migration: add extension metadata columns to clips for existing DBs
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN favicon TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN og_image TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN og_description TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN page_language TEXT", []);
-        let _ = conn.execute("ALTER TABLE clips ADD COLUMN via_extension INTEGER DEFAULT 0", []);
+        let _ = conn.execute(
+            "ALTER TABLE clips ADD COLUMN via_extension INTEGER DEFAULT 0",
+            [],
+        );
 
         // Migration: add source file detection columns
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_name TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_path TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_kind TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_meta TEXT", []);
-        let _ = conn.execute("CREATE INDEX IF NOT EXISTS idx_clips_source_file_name ON clips(source_file_name)", []);
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_clips_source_file_name ON clips(source_file_name)",
+            [],
+        );
+        let _ = conn.execute("DROP TABLE IF EXISTS compose_connections", []);
+        let has_legacy_snapshot_connections = {
+            let mut stmt = conn
+                .prepare("PRAGMA table_info(compose_snapshots)")
+                .map_err(|e| e.to_string())?;
+            let columns = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| e.to_string())?;
+            let mut found = false;
+            for column in columns {
+                if matches!(column, Ok(name) if name == "connections_json") {
+                    found = true;
+                    break;
+                }
+            }
+            found
+        };
+        if has_legacy_snapshot_connections {
+            conn.execute_batch(
+                "
+                ALTER TABLE compose_snapshots RENAME TO compose_snapshots_legacy;
+                CREATE TABLE compose_snapshots (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    name TEXT NOT NULL DEFAULT '',
+                    blocks_json TEXT NOT NULL DEFAULT '[]',
+                    created_at INTEGER NOT NULL,
+                    FOREIGN KEY (document_id) REFERENCES compose_documents(id) ON DELETE CASCADE
+                );
+                INSERT INTO compose_snapshots (id, document_id, name, blocks_json, created_at)
+                SELECT id, document_id, name, blocks_json, created_at
+                FROM compose_snapshots_legacy;
+                DROP TABLE compose_snapshots_legacy;
+                CREATE INDEX IF NOT EXISTS idx_compose_snap_doc ON compose_snapshots(document_id, created_at DESC);
+                ",
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        let _ = conn.execute(
+            "ALTER TABLE vault_entries ADD COLUMN auto_type_profile TEXT NOT NULL DEFAULT 'username_tab_password'",
+            [],
+        );
+        let _ = conn.execute(
+            "ALTER TABLE vault_entries ADD COLUMN encryption_scheme TEXT NOT NULL DEFAULT 'dpapi'",
+            [],
+        );
+        let _ = conn.execute(
+            "ALTER TABLE vault_entries ADD COLUMN encryption_nonce BLOB NOT NULL DEFAULT X''",
+            [],
+        );
 
         // Extension auto-tag rules
-        conn.execute_batch("
+        conn.execute_batch(
+            "
             CREATE TABLE IF NOT EXISTS extension_auto_tag_rules (
                 id TEXT PRIMARY KEY,
                 domain_pattern TEXT NOT NULL,
@@ -312,10 +357,13 @@ impl Database {
                 title TEXT NOT NULL DEFAULT '',
                 username TEXT NOT NULL DEFAULT '',
                 encrypted_password BLOB NOT NULL DEFAULT X'',
+                encryption_scheme TEXT NOT NULL DEFAULT 'dpapi',
+                encryption_nonce BLOB NOT NULL DEFAULT X'',
                 url TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '',
                 category TEXT NOT NULL DEFAULT 'login',
                 is_favorite INTEGER DEFAULT 0,
+                auto_type_profile TEXT NOT NULL DEFAULT 'username_tab_password',
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             );
@@ -346,20 +394,25 @@ impl Database {
             );
             CREATE INDEX IF NOT EXISTS idx_form_domain ON form_sessions(domain);
             CREATE INDEX IF NOT EXISTS idx_form_url ON form_sessions(url);
-        ").map_err(|e| e.to_string())?;
+        ",
+        )
+        .map_err(|e| e.to_string())?;
 
         // Sync FTS index on startup (populate if empty)
-        let fts_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM clips_fts", [], |row| row.get(0)
-        ).unwrap_or(0);
-        let clips_count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM clips", [], |row| row.get(0)
-        ).unwrap_or(0);
+        let fts_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM clips_fts", [], |row| row.get(0))
+            .unwrap_or(0);
+        let clips_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM clips", [], |row| row.get(0))
+            .unwrap_or(0);
         if fts_count == 0 && clips_count > 0 {
-            conn.execute_batch("
+            conn.execute_batch(
+                "
                 INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
                 SELECT rowid, content, tags, source_app, source_title, ai_category FROM clips;
-            ").unwrap_or_default();
+            ",
+            )
+            .unwrap_or_default();
         }
 
         Ok(Database {
@@ -445,11 +498,13 @@ impl Database {
 
     pub fn has_hash(&self, hash: &str) -> Result<bool, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let count: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM clips WHERE content_hash = ?1 AND deleted = 0",
-            params![hash],
-            |row| row.get(0),
-        ).map_err(|e| e.to_string())?;
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM clips WHERE content_hash = ?1 AND deleted = 0",
+                params![hash],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
         Ok(count > 0)
     }
 
@@ -460,12 +515,14 @@ impl Database {
         let now = chrono::Utc::now().timestamp_millis();
 
         // Update timestamps of the most recent clip with this hash
-        let updated = conn.execute(
-            "UPDATE clips SET created_at = ?1, updated_at = ?1
+        let updated = conn
+            .execute(
+                "UPDATE clips SET created_at = ?1, updated_at = ?1
              WHERE id = (SELECT id FROM clips WHERE content_hash = ?2 AND deleted = 0
                          ORDER BY created_at DESC LIMIT 1)",
-            params![now, hash],
-        ).map_err(|e| e.to_string())?;
+                params![now, hash],
+            )
+            .map_err(|e| e.to_string())?;
 
         if updated == 0 {
             return Ok(None);
@@ -485,34 +542,116 @@ impl Database {
         }
     }
 
-    pub fn get_clips(&self, limit: i64, offset: i64, content_type: Option<String>) -> Result<Vec<Clip>, String> {
+    pub fn get_clips(
+        &self,
+        limit: i64,
+        offset: i64,
+        content_type: Option<String>,
+    ) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let sql_filtered = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                        pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                        source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
-                 FROM clips WHERE deleted = 0 AND content_type = ?1
-                 ORDER BY pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3";
-        let sql_all = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                        pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                        source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
-                 FROM clips WHERE deleted = 0
-                 ORDER BY pinned DESC, created_at DESC LIMIT ?1 OFFSET ?2";
 
         if let Some(ct) = content_type {
-            let mut stmt = conn.prepare(sql_filtered).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![ct, limit, offset], Self::row_to_clip)
+            let sql = format!(
+                "SELECT {} FROM clips WHERE deleted = 0 AND content_type = ?1
+                 ORDER BY pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3",
+                Self::CLIP_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![ct, limit, offset], Self::row_to_clip)
                 .map_err(|e| e.to_string())?;
             let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
             Ok(clips)
         } else {
-            let mut stmt = conn.prepare(sql_all).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![limit, offset], Self::row_to_clip)
+            let sql = format!(
+                "SELECT {} FROM clips WHERE deleted = 0
+                 ORDER BY pinned DESC, created_at DESC LIMIT ?1 OFFSET ?2",
+                Self::CLIP_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![limit, offset], Self::row_to_clip)
                 .map_err(|e| e.to_string())?;
             let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
             Ok(clips)
         }
+    }
+
+    pub fn get_clips_by_source_file(
+        &self,
+        file_name: Option<&str>,
+        file_path: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<Clip>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+
+        if let Some(path) = file_path.filter(|value| !value.trim().is_empty()) {
+            let sql = format!(
+                "SELECT {} FROM clips
+                 WHERE deleted = 0 AND source_file_path = ?1
+                 ORDER BY pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3",
+                Self::CLIP_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![path, limit, offset], Self::row_to_clip)
+                .map_err(|e| e.to_string())?;
+            return Ok(rows.filter_map(|r| r.ok()).collect());
+        }
+
+        if let Some(name) = file_name.filter(|value| !value.trim().is_empty()) {
+            let sql = format!(
+                "SELECT {} FROM clips
+                 WHERE deleted = 0 AND source_file_name = ?1
+                 ORDER BY pinned DESC, created_at DESC LIMIT ?2 OFFSET ?3",
+                Self::CLIP_COLUMNS
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![name, limit, offset], Self::row_to_clip)
+                .map_err(|e| e.to_string())?;
+            return Ok(rows.filter_map(|r| r.ok()).collect());
+        }
+
+        Ok(Vec::new())
+    }
+
+    pub fn search_clips_by_source_file(&self, term: &str, limit: i64) -> Result<Vec<Clip>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let trimmed = term.trim();
+        if trimmed.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let like_term = format!("%{}%", trimmed.replace('%', "\\%").replace('_', "\\_"));
+        let sql = format!(
+            "SELECT {} FROM clips
+             WHERE deleted = 0
+               AND (
+                 source_file_path = ?1
+                 OR source_file_name = ?1
+                 OR source_file_path LIKE ?2 ESCAPE '\\'
+                 OR source_file_name LIKE ?2 ESCAPE '\\'
+               )
+             ORDER BY
+               CASE
+                 WHEN source_file_path = ?1 THEN 0
+                 WHEN source_file_name = ?1 THEN 1
+                 WHEN source_file_path LIKE ?2 ESCAPE '\\' THEN 2
+                 WHEN source_file_name LIKE ?2 ESCAPE '\\' THEN 3
+                 ELSE 4
+               END,
+               pinned DESC,
+               created_at DESC
+             LIMIT ?3",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![trimmed, like_term, limit], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+        Ok(rows.filter_map(|r| r.ok()).collect())
     }
 
     pub fn search_clips(&self, query: &str, limit: i64) -> Result<Vec<Clip>, String> {
@@ -522,19 +661,22 @@ impl Database {
         if query.len() >= 2 {
             // Use FTS5 MATCH with rank ordering
             let fts_query = format!("\"{}\"*", query.replace('"', ""));
-            let mut stmt = conn.prepare(
-                "SELECT c.id, c.content, c.content_type, c.content_hash, c.created_at, c.updated_at,
-                        c.pinned, c.favorited, c.privacy_flag, c.deleted, c.source_app, c.source_url,
-                        c.source_title, c.ai_category, c.ai_summary, c.code_language, c.file_name,
-                        c.file_size, c.favicon, c.og_image, c.og_description, c.page_language,
-                        c.via_extension, c.tags
-                 FROM clips c
+            let qualified = Self::CLIP_COLUMNS
+                .split(", ")
+                .map(|c| format!("c.{}", c.trim()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT {} FROM clips c
                  INNER JOIN clips_fts fts ON c.rowid = fts.rowid
                  WHERE clips_fts MATCH ?1 AND c.deleted = 0
                  ORDER BY fts.rank
-                 LIMIT ?2"
-            ).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![fts_query, limit], Self::row_to_clip)
+                 LIMIT ?2",
+                qualified
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![fts_query, limit], Self::row_to_clip)
                 .map_err(|e| e.to_string())?;
             let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
 
@@ -546,48 +688,99 @@ impl Database {
 
         // Fallback: LIKE search
         let search = format!("%{}%", query);
-        let mut stmt = conn.prepare(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0
+        let sql = format!(
+            "SELECT {} FROM clips WHERE deleted = 0
              AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
-                  OR source_title LIKE ?1 OR ai_category LIKE ?1)
-             ORDER BY created_at DESC LIMIT ?2"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![search, limit], Self::row_to_clip)
+                   OR source_title LIKE ?1 OR ai_category LIKE ?1
+                   OR source_file_name LIKE ?1 OR source_file_path LIKE ?1)
+             ORDER BY created_at DESC LIMIT ?2",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![search, limit], Self::row_to_clip)
             .map_err(|e| e.to_string())?;
         let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
         Ok(clips)
     }
 
+    fn escape_highlight_snippet_html(value: &str) -> String {
+        value
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&#39;")
+    }
+
+    fn sanitize_highlighted_snippet(snippet: &str) -> String {
+        let mut output = String::new();
+        let mut remaining = snippet;
+
+        loop {
+            let Some(start) = remaining.find("<mark>") else {
+                output.push_str(&Self::escape_highlight_snippet_html(remaining));
+                break;
+            };
+
+            let before = &remaining[..start];
+            output.push_str(&Self::escape_highlight_snippet_html(before));
+            remaining = &remaining[start + "<mark>".len()..];
+
+            let Some(end) = remaining.find("</mark>") else {
+                output.push_str("&lt;mark&gt;");
+                output.push_str(&Self::escape_highlight_snippet_html(remaining));
+                break;
+            };
+
+            let highlighted = &remaining[..end];
+            output.push_str("<mark>");
+            output.push_str(&Self::escape_highlight_snippet_html(highlighted));
+            output.push_str("</mark>");
+            remaining = &remaining[end + "</mark>".len()..];
+        }
+
+        output
+    }
+
     /// Search with highlighted snippets via FTS5 snippet().
     /// Returns (Clip, highlighted_content_snippet) tuples.
-    pub fn search_clips_highlighted(&self, query: &str, limit: i64) -> Result<Vec<(Clip, Option<String>)>, String> {
+    pub fn search_clips_highlighted(
+        &self,
+        query: &str,
+        limit: i64,
+    ) -> Result<Vec<(Clip, Option<String>)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
 
         if query.len() >= 2 {
             let fts_query = format!("\"{}\"*", query.replace('"', ""));
-            let mut stmt = conn.prepare(
-                "SELECT c.id, c.content, c.content_type, c.content_hash, c.created_at, c.updated_at,
-                        c.pinned, c.favorited, c.privacy_flag, c.deleted, c.source_app, c.source_url,
-                        c.source_title, c.ai_category, c.ai_summary, c.code_language, c.file_name,
-                        c.file_size, c.favicon, c.og_image, c.og_description, c.page_language,
-                        c.via_extension, c.tags,
-                        snippet(clips_fts, 0, '<mark>', '</mark>', '…', 48) as snip
+            let qualified = Self::CLIP_COLUMNS
+                .split(", ")
+                .map(|c| format!("c.{}", c.trim()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let sql = format!(
+                "SELECT {}, snippet(clips_fts, 0, '<mark>', '</mark>', '…', 48) as snip
                  FROM clips c
                  INNER JOIN clips_fts fts ON c.rowid = fts.rowid
                  WHERE clips_fts MATCH ?1 AND c.deleted = 0
                  ORDER BY fts.rank
-                 LIMIT ?2"
-            ).map_err(|e| e.to_string())?;
+                 LIMIT ?2",
+                qualified
+            );
+            let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
 
-            let rows = stmt.query_map(params![fts_query, limit], |row| {
-                let clip = Self::row_to_clip(row)?;
-                let snippet: Option<String> = row.get(24).ok();
-                Ok((clip, snippet))
-            }).map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map(params![fts_query, limit], |row| {
+                    let clip = Self::row_to_clip(row)?;
+                    let snippet: Option<String> = row
+                        .get::<_, Option<String>>(28)
+                        .ok()
+                        .flatten()
+                        .map(|value| Self::sanitize_highlighted_snippet(&value));
+                    Ok((clip, snippet))
+                })
+                .map_err(|e| e.to_string())?;
 
             let results: Vec<(Clip, Option<String>)> = rows.filter_map(|r| r.ok()).collect();
             if !results.is_empty() {
@@ -595,45 +788,59 @@ impl Database {
             }
         }
 
-        // LIKE fallback — manually add <mark> tags around matches
+        // LIKE fallback — build a safe snippet and preserve only our own mark tags.
         let search = format!("%{}%", query);
-        let mut stmt = conn.prepare(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0
+        let sql = format!(
+            "SELECT {} FROM clips WHERE deleted = 0
              AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
-                  OR source_title LIKE ?1 OR ai_category LIKE ?1)
-             ORDER BY created_at DESC LIMIT ?2"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![search, limit], Self::row_to_clip)
+                   OR source_title LIKE ?1 OR ai_category LIKE ?1)
+             ORDER BY created_at DESC LIMIT ?2",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![search, limit], Self::row_to_clip)
             .map_err(|e| e.to_string())?;
         let clips: Vec<Clip> = rows.filter_map(|r| r.ok()).collect();
 
         // Generate simple highlight for LIKE results
         let query_lower = query.to_lowercase();
-        let results = clips.into_iter().map(|clip| {
-            let content_lower = clip.content.to_lowercase();
-            let snippet = if let Some(pos) = content_lower.find(&query_lower) {
-                let start = pos.saturating_sub(40);
-                let end = (pos + query.len() + 40).min(clip.content.len());
-                let raw = &clip.content[start..end];
-                // Wrap matched part with <mark> tags
-                let raw_lower = raw.to_lowercase();
-                if let Some(match_pos) = raw_lower.find(&query_lower) {
-                    let before = &raw[..match_pos];
-                    let matched = &raw[match_pos..match_pos + query.len()];
-                    let after = &raw[match_pos + query.len()..];
-                    Some(format!("{}…<mark>{}</mark>{}…", before, matched, after))
+        let results = clips
+            .into_iter()
+            .map(|clip| {
+                let content_lower = clip.content.to_lowercase();
+                let snippet = if let Some(pos) = content_lower.find(&query_lower) {
+                    let start = pos.saturating_sub(40);
+                    let end = (pos + query.len() + 40).min(clip.content.len());
+                    let raw = &clip.content[start..end];
+                    // Wrap matched part with <mark> tags
+                    let raw_lower = raw.to_lowercase();
+                    if let Some(match_pos) = raw_lower.find(&query_lower) {
+                        let before = &raw[..match_pos];
+                        let matched = &raw[match_pos..match_pos + query.len()];
+                        let after = &raw[match_pos + query.len()..];
+                        let prefix = if start > 0 { "…" } else { "" };
+                        let suffix = if end < clip.content.len() { "…" } else { "" };
+                        Some(format!(
+                            "{prefix}{}<mark>{}</mark>{}{suffix}",
+                            Self::escape_highlight_snippet_html(before),
+                            Self::escape_highlight_snippet_html(matched),
+                            Self::escape_highlight_snippet_html(after),
+                        ))
+                    } else {
+                        let prefix = if start > 0 { "…" } else { "" };
+                        let suffix = if end < clip.content.len() { "…" } else { "" };
+                        Some(format!(
+                            "{prefix}{}{suffix}",
+                            Self::escape_highlight_snippet_html(raw),
+                        ))
+                    }
                 } else {
-                    Some(format!("…{}…", raw))
-                }
-            } else {
-                None
-            };
-            (clip, snippet)
-        }).collect();
+                    None
+                };
+                (clip, snippet)
+            })
+            .collect();
         Ok(results)
     }
 
@@ -642,7 +849,8 @@ impl Database {
         conn.execute(
             "UPDATE clips SET deleted = 1, updated_at = ?2 WHERE id = ?1",
             params![id, chrono::Utc::now().timestamp_millis()],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -651,16 +859,12 @@ impl Database {
         conn.execute(
             "UPDATE clips SET pinned = 1 - pinned, updated_at = ?2 WHERE id = ?1",
             params![id, chrono::Utc::now().timestamp_millis()],
-        ).map_err(|e| e.to_string())?;
-        let clip = conn.query_row(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE id = ?1",
-            params![id],
-            Self::row_to_clip,
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
+        let sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
+        let clip = conn
+            .query_row(&sql, params![id], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
         Ok(clip)
     }
 
@@ -669,16 +873,12 @@ impl Database {
         conn.execute(
             "UPDATE clips SET favorited = 1 - favorited, updated_at = ?2 WHERE id = ?1",
             params![id, chrono::Utc::now().timestamp_millis()],
-        ).map_err(|e| e.to_string())?;
-        let clip = conn.query_row(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE id = ?1",
-            params![id],
-            Self::row_to_clip,
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
+        let sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
+        let clip = conn
+            .query_row(&sql, params![id], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
         Ok(clip)
     }
 
@@ -687,16 +887,12 @@ impl Database {
         conn.execute(
             "UPDATE clips SET privacy_flag = 1 - privacy_flag, updated_at = ?2 WHERE id = ?1",
             params![id, chrono::Utc::now().timestamp_millis()],
-        ).map_err(|e| e.to_string())?;
-        let clip = conn.query_row(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE id = ?1",
-            params![id],
-            Self::row_to_clip,
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
+        let sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
+        let clip = conn
+            .query_row(&sql, params![id], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
         Ok(clip)
     }
 
@@ -706,27 +902,36 @@ impl Database {
         conn.execute(
             "UPDATE clips SET tags = ?2, updated_at = ?3 WHERE id = ?1",
             params![id, tags_json, chrono::Utc::now().timestamp_millis()],
-        ).map_err(|e| e.to_string())?;
-        let clip = conn.query_row(
-            "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE id = ?1",
-            params![id],
-            Self::row_to_clip,
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
+        let sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
+        let clip = conn
+            .query_row(&sql, params![id], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
         Ok(clip)
     }
 
-    pub fn set_ai_fields(&self, id: &str, category: Option<&str>, summary: Option<&str>) -> Result<(), String> {
+    pub fn set_ai_fields(
+        &self,
+        id: &str,
+        category: Option<&str>,
+        summary: Option<&str>,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         if let Some(cat) = category {
-            conn.execute("UPDATE clips SET ai_category = ?2, updated_at = ?3 WHERE id = ?1", params![id, cat, now]).map_err(|e| e.to_string())?;
+            conn.execute(
+                "UPDATE clips SET ai_category = ?2, updated_at = ?3 WHERE id = ?1",
+                params![id, cat, now],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if let Some(sum) = summary {
-            conn.execute("UPDATE clips SET ai_summary = ?2, updated_at = ?3 WHERE id = ?1", params![id, sum, now]).map_err(|e| e.to_string())?;
+            conn.execute(
+                "UPDATE clips SET ai_summary = ?2, updated_at = ?3 WHERE id = ?1",
+                params![id, sum, now],
+            )
+            .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
@@ -743,22 +948,39 @@ impl Database {
             conn.execute(
                 "UPDATE clips SET deleted = 1, updated_at = ?1 WHERE deleted = 0",
                 params![now],
-            ).map_err(|e| e.to_string())?;
+            )
+            .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
 
     pub fn get_stats(&self) -> Result<ClipStats, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM clips WHERE deleted = 0", [], |r| r.get(0)).unwrap_or(0);
-        let today_start = chrono::Utc::now().date_naive().and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp_millis();
-        let today: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND created_at >= ?1", params![today_start], |r| r.get(0)
-        ).unwrap_or(0);
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM clips WHERE deleted = 0", [], |r| {
+                r.get(0)
+            })
+            .unwrap_or(0);
+        let today_start = chrono::Utc::now()
+            .date_naive()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp_millis();
+        let today: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND created_at >= ?1",
+                params![today_start],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
         let count_type = |t: &str| -> i64 {
             conn.query_row(
-                "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND content_type = ?1", params![t], |r| r.get(0)
-            ).unwrap_or(0)
+                "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND content_type = ?1",
+                params![t],
+                |r| r.get(0),
+            )
+            .unwrap_or(0)
         };
         Ok(ClipStats {
             total,
@@ -776,11 +998,13 @@ impl Database {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let cutoff = chrono::Utc::now().timestamp_millis() - (days * 24 * 60 * 60 * 1000);
         let now = chrono::Utc::now().timestamp_millis();
-        let affected = conn.execute(
-            "UPDATE clips SET deleted = 1, updated_at = ?3
+        let affected = conn
+            .execute(
+                "UPDATE clips SET deleted = 1, updated_at = ?3
              WHERE created_at < ?1 AND deleted = 0 AND pinned = 0 AND favorited = 0",
-            params![cutoff, now, now],
-        ).map_err(|e| e.to_string())? as i64;
+                params![cutoff, now, now],
+            )
+            .map_err(|e| e.to_string())? as i64;
         Ok(affected)
     }
 
@@ -804,24 +1028,33 @@ impl Database {
             qualified_columns
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-        let clips = stmt.query_map([], Self::row_to_clip).map_err(|e| e.to_string())?;
-        clips.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        let clips = stmt
+            .query_map([], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+        clips
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     /// Get AI Insights data — category counts, top sources, activity
     pub fn get_insights(&self) -> Result<Vec<(String, i64)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT COALESCE(ai_category, 'uncategorized') as cat, COUNT(*) as cnt
+        let mut stmt = conn
+            .prepare(
+                "SELECT COALESCE(ai_category, 'uncategorized') as cat, COUNT(*) as cnt
              FROM clips WHERE deleted = 0
-             GROUP BY cat ORDER BY cnt DESC LIMIT 10"
-        ).map_err(|e| e.to_string())?;
+             GROUP BY cat ORDER BY cnt DESC LIMIT 10",
+            )
+            .map_err(|e| e.to_string())?;
 
-        let rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        }).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     // ──── Collections ────
@@ -833,11 +1066,19 @@ impl Database {
              FROM collections c ORDER BY c.created_at DESC"
         ).map_err(|e| e.to_string())?;
 
-        let rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, i64>(3)?))
-        }).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     pub fn create_collection(&self, name: &str, icon: &str) -> Result<String, String> {
@@ -847,7 +1088,8 @@ impl Database {
         conn.execute(
             "INSERT INTO collections (id, name, icon, created_at) VALUES (?1, ?2, ?3, ?4)",
             rusqlite::params![id, name, icon, now],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(id)
     }
 
@@ -868,12 +1110,17 @@ impl Database {
         Ok(())
     }
 
-    pub fn remove_clip_from_collection(&self, collection_id: &str, clip_id: &str) -> Result<(), String> {
+    pub fn remove_clip_from_collection(
+        &self,
+        collection_id: &str,
+        clip_id: &str,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
             "DELETE FROM collection_clips WHERE collection_id = ?1 AND clip_id = ?2",
             rusqlite::params![collection_id, clip_id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -882,7 +1129,8 @@ impl Database {
         conn.execute(
             "UPDATE collections SET name = ?1 WHERE id = ?2",
             rusqlite::params![name, id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -891,35 +1139,36 @@ impl Database {
         conn.execute(
             "UPDATE collections SET icon = ?1 WHERE id = ?2",
             rusqlite::params![icon, id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     pub fn get_collection_clips(&self, collection_id: &str) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT cl.id, cl.content, cl.content_type, cl.content_hash,
-                    cl.created_at, cl.updated_at, cl.pinned, cl.favorited,
-                    cl.privacy_flag, cl.deleted, cl.source_app, cl.source_url,
-                    cl.source_title, cl.ai_category, cl.ai_summary,
-                    cl.code_language, cl.file_name, cl.file_size,
-                    cl.favicon, cl.og_image, cl.og_description, cl.page_language,
-                    cl.via_extension, cl.tags
-             FROM clips cl
+        let qualified = Self::CLIP_COLUMNS
+            .split(", ")
+            .map(|c| format!("cl.{}", c.trim()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT {} FROM clips cl
              INNER JOIN collection_clips cc ON cc.clip_id = cl.id
              WHERE cc.collection_id = ?1 AND cl.deleted = 0
-             ORDER BY cc.added_at DESC"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([collection_id], Self::row_to_clip).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+             ORDER BY cc.added_at DESC",
+            qualified
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([collection_id], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     pub fn get_clip_by_id(&self, clip_id: &str) -> Result<Clip, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let sql = format!(
-            "SELECT {} FROM clips WHERE id = ?1",
-            Self::CLIP_COLUMNS
-        );
+        let sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
         conn.query_row(&sql, [clip_id], Self::row_to_clip)
             .map_err(|e| format!("Clip not found: {}", e))
     }
@@ -942,13 +1191,26 @@ impl Database {
     }
 
     /// Update source URL and extension metadata for a clip (used by browser extension bridge)
-    pub fn update_source_url(&self, clip_id: &str, url: &str, title: Option<&str>, favicon: Option<&str>) -> Result<(), String> {
+    pub fn update_source_url(
+        &self,
+        clip_id: &str,
+        url: &str,
+        title: Option<&str>,
+        favicon: Option<&str>,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
             "UPDATE clips SET source_url = ?1, source_title = COALESCE(?2, source_title),
              favicon = COALESCE(?3, favicon), updated_at = ?4 WHERE id = ?5",
-            rusqlite::params![url, title, favicon, chrono::Utc::now().timestamp_millis(), clip_id],
-        ).map_err(|e| e.to_string())?;
+            rusqlite::params![
+                url,
+                title,
+                favicon,
+                chrono::Utc::now().timestamp_millis(),
+                clip_id
+            ],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -975,8 +1237,48 @@ impl Database {
              via_extension = 1,
              updated_at = ?7
              WHERE id = ?8",
-            rusqlite::params![url, title, favicon, og_image, og_description, page_language, chrono::Utc::now().timestamp_millis(), clip_id],
-        ).map_err(|e| e.to_string())?;
+            rusqlite::params![
+                url,
+                title,
+                favicon,
+                og_image,
+                og_description,
+                page_language,
+                chrono::Utc::now().timestamp_millis(),
+                clip_id
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn update_source_file_context(
+        &self,
+        clip_id: &str,
+        file_name: Option<&str>,
+        file_path: Option<&str>,
+        file_kind: Option<&str>,
+        file_meta: Option<&str>,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE clips SET
+             source_file_name = ?1,
+             source_file_path = ?2,
+             source_file_kind = ?3,
+             source_file_meta = ?4,
+             updated_at = ?5
+             WHERE id = ?6",
+            rusqlite::params![
+                file_name,
+                file_path,
+                file_kind,
+                file_meta,
+                chrono::Utc::now().timestamp_millis(),
+                clip_id
+            ],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -988,7 +1290,8 @@ impl Database {
             "SELECT COUNT(*) FROM clips WHERE deleted = 0 AND source_url LIKE ?1",
             [&pattern],
             |row| row.get(0),
-        ).map_err(|e| e.to_string())
+        )
+        .map_err(|e| e.to_string())
     }
 
     // ──── Extension Auto-Tag Rules ────
@@ -998,15 +1301,18 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT id, domain_pattern, tag, created_at FROM extension_auto_tag_rules ORDER BY created_at DESC"
         ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |row| {
-            Ok(serde_json::json!({
-                "id": row.get::<_, String>(0)?,
-                "domain_pattern": row.get::<_, String>(1)?,
-                "tag": row.get::<_, String>(2)?,
-                "created_at": row.get::<_, i64>(3)?,
-            }))
-        }).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, String>(0)?,
+                    "domain_pattern": row.get::<_, String>(1)?,
+                    "tag": row.get::<_, String>(2)?,
+                    "created_at": row.get::<_, i64>(3)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     pub fn create_auto_tag_rule(&self, domain_pattern: &str, tag: &str) -> Result<String, String> {
@@ -1039,7 +1345,8 @@ impl Database {
         conn.execute(
             "UPDATE clips SET content = ?1, content_hash = ?2, updated_at = ?3 WHERE id = ?4",
             rusqlite::params![new_content, new_hash, now, clip_id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         drop(conn);
 
         self.get_clip_by_id(clip_id)
@@ -1051,14 +1358,16 @@ impl Database {
         let now = chrono::Utc::now().timestamp_millis();
         let thirty_sec_ago = now - 30_000;
 
-        let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0 AND content_hash = ?1 AND created_at > ?2
-             ORDER BY created_at DESC LIMIT 1";
-        let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
-        match stmt.query_row(rusqlite::params![content_hash, thirty_sec_ago], Self::row_to_clip) {
+        let sql = format!(
+            "SELECT {} FROM clips WHERE deleted = 0 AND content_hash = ?1 AND created_at > ?2
+             ORDER BY created_at DESC LIMIT 1",
+            Self::CLIP_COLUMNS
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        match stmt.query_row(
+            rusqlite::params![content_hash, thirty_sec_ago],
+            Self::row_to_clip,
+        ) {
             Ok(clip) => Ok(Some(clip)),
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -1074,7 +1383,12 @@ impl Database {
 
         // Use LIKE prefix matching with first 50 chars (enough to be unique)
         let search_prefix = if prefix.len() > 50 {
-            &prefix[..prefix.char_indices().take_while(|(i, _)| *i < 50).last().map(|(i, _)| i).unwrap_or(50)]
+            &prefix[..prefix
+                .char_indices()
+                .take_while(|(i, _)| *i < 50)
+                .last()
+                .map(|(i, _)| i)
+                .unwrap_or(50)]
         } else {
             prefix
         };
@@ -1082,14 +1396,13 @@ impl Database {
         let escaped = search_prefix.replace('%', "\\%").replace('_', "\\_");
         let like_pattern = format!("{}%", escaped);
 
-        let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0 AND content_type != 'image' AND content LIKE ?1 ESCAPE '\\' AND created_at > ?2
-             ORDER BY created_at DESC LIMIT 1";
-        let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
-        match stmt.query_row(rusqlite::params![like_pattern, thirty_sec_ago], Self::row_to_clip) {
+        let sql = format!("SELECT {} FROM clips WHERE deleted = 0 AND content_type != 'image' AND content LIKE ?1 ESCAPE '\\' AND created_at > ?2
+             ORDER BY created_at DESC LIMIT 1", Self::CLIP_COLUMNS);
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        match stmt.query_row(
+            rusqlite::params![like_pattern, thirty_sec_ago],
+            Self::row_to_clip,
+        ) {
             Ok(clip) => Ok(Some(clip)),
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -1104,11 +1417,7 @@ impl Database {
         let window_ago = now - 30_000;
 
         // First try: browser-specific process names
-        let sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1 AND (
+        let sql = format!("SELECT {} FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1 AND (
                 LOWER(source_app) IN ('chrome.exe', 'firefox.exe', 'msedge.exe', 'opera.exe', 'brave.exe', 'vivaldi.exe', 'browser.exe', 'waterfox.exe', 'yandex.exe')
                 OR LOWER(source_app) LIKE '%chrome%'
                 OR LOWER(source_app) LIKE '%firefox%'
@@ -1118,22 +1427,23 @@ impl Database {
                 OR LOWER(source_app) LIKE '%vivaldi%'
                 OR LOWER(source_app) LIKE '%yandex%'
              )
-             ORDER BY created_at DESC LIMIT 1";
+             ORDER BY created_at DESC LIMIT 1", Self::CLIP_COLUMNS);
+        let sql = sql.as_str();
         let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
         let result = stmt.query_row(rusqlite::params![window_ago], Self::row_to_clip);
         match result {
             Ok(clip) => return Ok(Some(clip)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => {},
+            Err(rusqlite::Error::QueryReturnedNoRows) => {}
             Err(e) => return Err(e.to_string()),
         }
 
         // Fallback: any recent clip without a URL (handles unknown browser process names)
-        let fallback_sql = "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                    pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                    source_title, ai_category, ai_summary, code_language, file_name,
-                    file_size, favicon, og_image, og_description, page_language, via_extension, tags
-             FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1
-             ORDER BY created_at DESC LIMIT 1";
+        let fallback_sql = format!(
+            "SELECT {} FROM clips WHERE deleted = 0 AND source_url IS NULL AND created_at > ?1
+             ORDER BY created_at DESC LIMIT 1",
+            Self::CLIP_COLUMNS
+        );
+        let fallback_sql = fallback_sql.as_str();
         let mut stmt2 = conn.prepare(fallback_sql).map_err(|e| e.to_string())?;
         let result2 = stmt2.query_row(rusqlite::params![window_ago], Self::row_to_clip);
         match result2 {
@@ -1145,6 +1455,27 @@ impl Database {
 
     // ──── Snippet Templates ────
 
+    /// Find the best recent clip candidate for browser metadata attachment.
+    /// Prefers a direct text-prefix match when selection text is available,
+    /// otherwise falls back to the latest recent browser clip without a URL.
+    pub fn find_recent_clip_for_meta_attach(
+        &self,
+        selected_text: Option<&str>,
+    ) -> Result<Option<Clip>, String> {
+        if let Some(text) = selected_text
+            .map(str::trim)
+            .filter(|value| value.chars().count() >= 10)
+        {
+            if let Some(clip) = self.find_recent_clip_by_text_prefix(text)? {
+                if clip.source_url.is_none() {
+                    return Ok(Some(clip));
+                }
+            }
+        }
+
+        self.get_latest_clip_from_browser()
+    }
+
     pub fn list_snippets(&self) -> Result<Vec<serde_json::Value>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn.prepare(
@@ -1152,23 +1483,31 @@ impl Database {
              FROM snippets ORDER BY usage_count DESC, updated_at DESC"
         ).map_err(|e| e.to_string())?;
 
-        let rows = stmt.query_map([], |row| {
-            Ok(serde_json::json!({
-                "id": row.get::<_, String>(0)?,
-                "title": row.get::<_, String>(1)?,
-                "content": row.get::<_, String>(2)?,
-                "category": row.get::<_, String>(3)?,
-                "is_favorite": row.get::<_, bool>(4)?,
-                "usage_count": row.get::<_, i64>(5)?,
-                "created_at": row.get::<_, i64>(6)?,
-                "updated_at": row.get::<_, i64>(7)?,
-            }))
-        }).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, String>(0)?,
+                    "title": row.get::<_, String>(1)?,
+                    "content": row.get::<_, String>(2)?,
+                    "category": row.get::<_, String>(3)?,
+                    "is_favorite": row.get::<_, bool>(4)?,
+                    "usage_count": row.get::<_, i64>(5)?,
+                    "created_at": row.get::<_, i64>(6)?,
+                    "updated_at": row.get::<_, i64>(7)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
-    pub fn create_snippet(&self, title: &str, content: &str, category: &str) -> Result<String, String> {
+    pub fn create_snippet(
+        &self,
+        title: &str,
+        content: &str,
+        category: &str,
+    ) -> Result<String, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let id = uuid::Uuid::new_v4().to_string();
         let now = chrono::Utc::now().timestamp_millis();
@@ -1180,7 +1519,14 @@ impl Database {
         Ok(id)
     }
 
-    pub fn update_snippet(&self, id: &str, title: &str, content: &str, category: &str, is_favorite: bool) -> Result<(), String> {
+    pub fn update_snippet(
+        &self,
+        id: &str,
+        title: &str,
+        content: &str,
+        category: &str,
+        is_favorite: bool,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
@@ -1192,7 +1538,8 @@ impl Database {
 
     pub fn delete_snippet(&self, id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM snippets WHERE id = ?1", [id]).map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM snippets WHERE id = ?1", [id])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -1201,7 +1548,8 @@ impl Database {
         conn.execute(
             "UPDATE snippets SET usage_count = usage_count + 1, updated_at = ?1 WHERE id = ?2",
             rusqlite::params![chrono::Utc::now().timestamp_millis(), id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -1209,17 +1557,22 @@ impl Database {
     pub fn get_daily_counts(&self, days: i64) -> Result<Vec<(String, i64)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let cutoff = chrono::Utc::now().timestamp_millis() - (days * 86400 * 1000);
-        let mut stmt = conn.prepare(
-            "SELECT date(created_at / 1000, 'unixepoch') as day, COUNT(*) as cnt
+        let mut stmt = conn
+            .prepare(
+                "SELECT date(created_at / 1000, 'unixepoch') as day, COUNT(*) as cnt
              FROM clips WHERE deleted = 0 AND created_at >= ?1
-             GROUP BY day ORDER BY day ASC"
-        ).map_err(|e| e.to_string())?;
+             GROUP BY day ORDER BY day ASC",
+            )
+            .map_err(|e| e.to_string())?;
 
-        let rows = stmt.query_map([cutoff], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-        }).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([cutoff], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
 
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     /// Get all clips for a specific date (YYYY-MM-DD)
@@ -1233,14 +1586,22 @@ impl Database {
             Self::CLIP_COLUMNS
         );
         let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([date], Self::row_to_clip).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        let rows = stmt
+            .query_map([date], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     // ──── Semantic Search: Embedding Storage & Retrieval ────
 
     /// Store an embedding vector for a clip (f32 values serialized as raw bytes)
-    pub fn save_embedding(&self, clip_id: &str, embedding: &[f32], model: &str) -> Result<(), String> {
+    pub fn save_embedding(
+        &self,
+        clip_id: &str,
+        embedding: &[f32],
+        model: &str,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         // Serialize f32 vec as raw little-endian bytes (4 bytes per float)
         let bytes: Vec<u8> = embedding.iter().flat_map(|f| f.to_le_bytes()).collect();
@@ -1255,16 +1616,17 @@ impl Database {
     /// Retrieve an embedding vector for a clip
     pub fn get_embedding(&self, clip_id: &str) -> Result<Option<Vec<f32>>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT embedding FROM clip_embeddings WHERE clip_id = ?1"
-        ).map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT embedding FROM clip_embeddings WHERE clip_id = ?1")
+            .map_err(|e| e.to_string())?;
         let result = stmt.query_row(rusqlite::params![clip_id], |row| {
             let bytes: Vec<u8> = row.get(0)?;
             Ok(bytes)
         });
         match result {
             Ok(bytes) => {
-                let floats: Vec<f32> = bytes.chunks_exact(4)
+                let floats: Vec<f32> = bytes
+                    .chunks_exact(4)
                     .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
                     .collect();
                 Ok(Some(floats))
@@ -1275,46 +1637,71 @@ impl Database {
     }
 
     /// Get clip IDs that don't have embeddings yet (for background indexing)
-    pub fn get_clips_without_embeddings(&self, limit: i64) -> Result<Vec<(String, String, String)>, String> {
+    pub fn get_clips_without_embeddings(
+        &self,
+        limit: i64,
+    ) -> Result<Vec<(String, String, String, bool)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT c.id, c.content, c.content_type FROM clips c
+        let mut stmt = conn
+            .prepare(
+                "SELECT c.id, c.content, c.content_type, c.privacy_flag FROM clips c
              LEFT JOIN clip_embeddings ce ON c.id = ce.clip_id
-             WHERE ce.clip_id IS NULL AND c.deleted = 0 AND c.content_type != 'image'
-             ORDER BY c.created_at DESC
-             LIMIT ?1"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(rusqlite::params![limit], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
-        }).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+              WHERE ce.clip_id IS NULL AND c.deleted = 0 AND c.content_type != 'image'
+              ORDER BY c.created_at DESC
+              LIMIT ?1",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(rusqlite::params![limit], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i32>(3)? != 0,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     /// Semantic search: find clips most similar to a query embedding
-    pub fn semantic_search(&self, query_embedding: &[f32], limit: usize) -> Result<Vec<(Clip, f32)>, String> {
+    pub fn semantic_search(
+        &self,
+        query_embedding: &[f32],
+        limit: usize,
+    ) -> Result<Vec<(Clip, f32)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
 
         // Load all embeddings (for moderate-size clip histories this is fast enough)
-        let mut stmt = conn.prepare(
-            "SELECT ce.clip_id, ce.embedding FROM clip_embeddings ce
+        let mut stmt = conn
+            .prepare(
+                "SELECT ce.clip_id, ce.embedding FROM clip_embeddings ce
              INNER JOIN clips c ON ce.clip_id = c.id
-             WHERE c.deleted = 0"
-        ).map_err(|e| e.to_string())?;
+             WHERE c.deleted = 0",
+            )
+            .map_err(|e| e.to_string())?;
 
-        let pairs: Vec<(String, Vec<u8>)> = stmt.query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
-        }).map_err(|e| e.to_string())?
-        .filter_map(|r| r.ok())
-        .collect();
+        let pairs: Vec<(String, Vec<u8>)> = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+            })
+            .map_err(|e| e.to_string())?
+            .filter_map(|r| r.ok())
+            .collect();
 
         // Compute similarities
-        let mut scored: Vec<(String, f32)> = pairs.iter().map(|(id, bytes)| {
-            let emb: Vec<f32> = bytes.chunks_exact(4)
-                .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
-                .collect();
-            let sim = crate::ai::cosine_similarity(query_embedding, &emb);
-            (id.clone(), sim)
-        }).collect();
+        let mut scored: Vec<(String, f32)> = pairs
+            .iter()
+            .map(|(id, bytes)| {
+                let emb: Vec<f32> = bytes
+                    .chunks_exact(4)
+                    .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+                    .collect();
+                let sim = crate::ai::cosine_similarity(query_embedding, &emb);
+                (id.clone(), sim)
+            })
+            .collect();
 
         // Sort by similarity descending
         scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
@@ -1327,13 +1714,8 @@ impl Database {
         // Fetch full clips for top results
         let mut results = Vec::new();
         for (clip_id, sim) in scored {
-            let mut clip_stmt = conn.prepare(
-                "SELECT id, content, content_type, content_hash, created_at, updated_at,
-                        pinned, favorited, privacy_flag, deleted, source_app, source_url,
-                        source_title, ai_category, ai_summary, code_language, file_name,
-                        file_size, favicon, og_image, og_description, page_language, via_extension, tags
-                 FROM clips WHERE id = ?1"
-            ).map_err(|e| e.to_string())?;
+            let clip_sql = format!("SELECT {} FROM clips WHERE id = ?1", Self::CLIP_COLUMNS);
+            let mut clip_stmt = conn.prepare(&clip_sql).map_err(|e| e.to_string())?;
             let clip = clip_stmt.query_row(rusqlite::params![clip_id], Self::row_to_clip);
             if let Ok(c) = clip {
                 results.push((c, sim));
@@ -1363,7 +1745,8 @@ impl Database {
             "SELECT COUNT(*) FROM clips WHERE privacy_flag = 1 AND deleted = 0",
             [],
             |row| row.get(0),
-        ).map_err(|e| e.to_string())
+        )
+        .map_err(|e| e.to_string())
     }
 
     // ─── Clipnova Notes ───
@@ -1408,20 +1791,38 @@ impl Database {
                 "SELECT id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at
                  FROM notes WHERE folder = ?1 ORDER BY is_pinned DESC, updated_at DESC"
             ).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map(params![f], Self::row_to_note).map_err(|e| e.to_string())?;
-            for row in rows { if let Ok(n) = row { notes.push(n); } }
+            let rows = stmt
+                .query_map(params![f], Self::row_to_note)
+                .map_err(|e| e.to_string())?;
+            for row in rows {
+                if let Ok(n) = row {
+                    notes.push(n);
+                }
+            }
         } else {
             let mut stmt = conn.prepare(
                 "SELECT id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at
                  FROM notes ORDER BY is_pinned DESC, updated_at DESC"
             ).map_err(|e| e.to_string())?;
-            let rows = stmt.query_map([], Self::row_to_note).map_err(|e| e.to_string())?;
-            for row in rows { if let Ok(n) = row { notes.push(n); } }
+            let rows = stmt
+                .query_map([], Self::row_to_note)
+                .map_err(|e| e.to_string())?;
+            for row in rows {
+                if let Ok(n) = row {
+                    notes.push(n);
+                }
+            }
         }
         Ok(notes)
     }
 
-    pub fn update_note(&self, id: &str, title: &str, content: &str, tags: &[String]) -> Result<(), String> {
+    pub fn update_note(
+        &self,
+        id: &str,
+        title: &str,
+        content: &str,
+        tags: &[String],
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         let word_count = content.split_whitespace().count() as i64;
@@ -1444,36 +1845,59 @@ impl Database {
 
     pub fn toggle_note_favorite(&self, id: &str) -> Result<bool, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let current: i32 = conn.query_row(
-            "SELECT is_favorite FROM notes WHERE id = ?1", params![id], |r| r.get(0)
-        ).map_err(|e| e.to_string())?;
-        let new_val = if current != 0 { 0 } else { 1 };
-        conn.execute("UPDATE notes SET is_favorite = ?1 WHERE id = ?2", params![new_val, id])
+        let current: i32 = conn
+            .query_row(
+                "SELECT is_favorite FROM notes WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
             .map_err(|e| e.to_string())?;
+        let new_val = if current != 0 { 0 } else { 1 };
+        conn.execute(
+            "UPDATE notes SET is_favorite = ?1 WHERE id = ?2",
+            params![new_val, id],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(new_val != 0)
     }
 
     pub fn toggle_note_pinned(&self, id: &str) -> Result<bool, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let current: i32 = conn.query_row(
-            "SELECT is_pinned FROM notes WHERE id = ?1", params![id], |r| r.get(0)
-        ).map_err(|e| e.to_string())?;
-        let new_val = if current != 0 { 0 } else { 1 };
-        conn.execute("UPDATE notes SET is_pinned = ?1 WHERE id = ?2", params![new_val, id])
+        let current: i32 = conn
+            .query_row(
+                "SELECT is_pinned FROM notes WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )
             .map_err(|e| e.to_string())?;
+        let new_val = if current != 0 { 0 } else { 1 };
+        conn.execute(
+            "UPDATE notes SET is_pinned = ?1 WHERE id = ?2",
+            params![new_val, id],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(new_val != 0)
     }
 
     // ─── Note Versions (Rollback) ───
 
-    pub fn save_note_version(&self, version_id: &str, note_id: &str, title: &str, content: &str, is_auto: bool, max_versions: i64) -> Result<(), String> {
+    pub fn save_note_version(
+        &self,
+        version_id: &str,
+        note_id: &str,
+        title: &str,
+        content: &str,
+        is_auto: bool,
+        max_versions: i64,
+    ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "INSERT INTO note_versions (id, note_id, content, title, is_auto, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![version_id, note_id, content, title, is_auto as i32, now],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
 
         // Prune old versions beyond max
         conn.execute(
@@ -1481,28 +1905,37 @@ impl Database {
                 SELECT id FROM note_versions WHERE note_id = ?1 ORDER BY created_at DESC LIMIT ?2
             )",
             params![note_id, max_versions],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     pub fn list_note_versions(&self, note_id: &str) -> Result<Vec<NoteVersion>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT id, note_id, content, title, is_auto, created_at
-             FROM note_versions WHERE note_id = ?1 ORDER BY created_at DESC"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![note_id], |row| {
-            Ok(NoteVersion {
-                id: row.get(0)?,
-                note_id: row.get(1)?,
-                content: row.get(2)?,
-                title: row.get(3)?,
-                is_auto: row.get::<_, i32>(4)? != 0,
-                created_at: row.get(5)?,
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, note_id, content, title, is_auto, created_at
+             FROM note_versions WHERE note_id = ?1 ORDER BY created_at DESC",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![note_id], |row| {
+                Ok(NoteVersion {
+                    id: row.get(0)?,
+                    note_id: row.get(1)?,
+                    content: row.get(2)?,
+                    title: row.get(3)?,
+                    is_auto: row.get::<_, i32>(4)? != 0,
+                    created_at: row.get(5)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?;
         let mut versions = Vec::new();
-        for row in rows { if let Ok(v) = row { versions.push(v); } }
+        for row in rows {
+            if let Ok(v) = row {
+                versions.push(v);
+            }
+        }
         Ok(versions)
     }
 
@@ -1512,15 +1945,18 @@ impl Database {
             "SELECT id, note_id, content, title, is_auto, created_at
              FROM note_versions WHERE id = ?1",
             params![version_id],
-            |row| Ok(NoteVersion {
-                id: row.get(0)?,
-                note_id: row.get(1)?,
-                content: row.get(2)?,
-                title: row.get(3)?,
-                is_auto: row.get::<_, i32>(4)? != 0,
-                created_at: row.get(5)?,
-            }),
-        ).map_err(|e| format!("Version not found: {}", e))
+            |row| {
+                Ok(NoteVersion {
+                    id: row.get(0)?,
+                    note_id: row.get(1)?,
+                    content: row.get(2)?,
+                    title: row.get(3)?,
+                    is_auto: row.get::<_, i32>(4)? != 0,
+                    created_at: row.get(5)?,
+                })
+            },
+        )
+        .map_err(|e| format!("Version not found: {}", e))
     }
 
     fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
@@ -1542,14 +1978,101 @@ impl Database {
 
     // ──── Clipnova Compose ────
 
-    pub fn create_compose_document(&self, id: &str, title: &str, template: &str) -> Result<ComposeDocument, String> {
+    pub fn create_compose_document(
+        &self,
+        id: &str,
+        title: &str,
+        template: &str,
+    ) -> Result<ComposeDocument, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "INSERT INTO compose_documents (id, title, template, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
             params![id, title, template, now],
         ).map_err(|e| e.to_string())?;
-        Ok(ComposeDocument { id: id.to_string(), title: title.to_string(), template: template.to_string(), created_at: now, updated_at: now })
+        Ok(ComposeDocument {
+            id: id.to_string(),
+            title: title.to_string(),
+            template: template.to_string(),
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    pub fn create_seeded_compose_document(
+        &self,
+        id: &str,
+        title: &str,
+        template: &str,
+        blocks: &[ComposeBlock],
+    ) -> Result<(ComposeDocument, Vec<ComposeBlock>), String> {
+        let now = chrono::Utc::now().timestamp_millis();
+        let normalized = Self::normalize_compose_blocks(
+            blocks
+                .iter()
+                .cloned()
+                .map(|mut block| {
+                    block.document_id = id.to_string();
+                    block.created_at = now;
+                    block.updated_at = now;
+                    block
+                })
+                .collect(),
+        );
+
+        let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+        tx.execute(
+            "INSERT INTO compose_documents (id, title, template, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
+            params![id, title, template, now],
+        )
+        .map_err(|e| e.to_string())?;
+
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO compose_blocks (
+                        id, document_id, block_type, content, meta, x, y, width, height, sort_order,
+                        group_id, source_clip_id, pinned_clip_ids, created_at, updated_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                )
+                .map_err(|e| e.to_string())?;
+
+            for block in &normalized {
+                stmt.execute(params![
+                    block.id,
+                    block.document_id,
+                    block.block_type,
+                    block.content,
+                    block.meta,
+                    block.x,
+                    block.y,
+                    block.width,
+                    block.height,
+                    block.sort_order,
+                    block.group_id,
+                    block.source_clip_id,
+                    block.pinned_clip_ids,
+                    block.created_at,
+                    block.updated_at,
+                ])
+                .map_err(|e| e.to_string())?;
+            }
+        }
+
+        tx.commit().map_err(|e| e.to_string())?;
+
+        Ok((
+            ComposeDocument {
+                id: id.to_string(),
+                title: title.to_string(),
+                template: template.to_string(),
+                created_at: now,
+                updated_at: now,
+            },
+            normalized,
+        ))
     }
 
     pub fn list_compose_documents(&self) -> Result<Vec<ComposeDocument>, String> {
@@ -1557,14 +2080,23 @@ impl Database {
         let mut stmt = conn.prepare(
             "SELECT id, title, template, created_at, updated_at FROM compose_documents ORDER BY updated_at DESC"
         ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |row| {
-            Ok(ComposeDocument {
-                id: row.get(0)?, title: row.get(1)?, template: row.get(2)?,
-                created_at: row.get(3)?, updated_at: row.get(4)?,
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ComposeDocument {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    template: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?;
         let mut docs = Vec::new();
-        for r in rows { if let Ok(d) = r { docs.push(d); } }
+        for r in rows {
+            if let Ok(d) = r {
+                docs.push(d);
+            }
+        }
         Ok(docs)
     }
 
@@ -1586,19 +2118,112 @@ impl Database {
         conn.execute(
             "UPDATE compose_documents SET title = ?1, updated_at = ?2 WHERE id = ?3",
             params![title, now, id],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     pub fn delete_compose_document(&self, id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_connections WHERE document_id = ?1", params![id]).map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_blocks WHERE document_id = ?1", params![id]).map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_documents WHERE id = ?1", params![id]).map_err(|e| e.to_string())?;
+        conn.execute(
+            "DELETE FROM compose_blocks WHERE document_id = ?1",
+            params![id],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM compose_documents WHERE id = ?1", params![id])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     // ── Compose Blocks ──
+
+    fn compose_default_block_width(block_type: &str) -> f64 {
+        match block_type {
+            "heading" | "separator" => 860.0,
+            "table" => 540.0,
+            "code" => 460.0,
+            "image" | "chart" => 360.0,
+            "callout" => 340.0,
+            "link" => 300.0,
+            "equation" => 320.0,
+            _ => 320.0,
+        }
+    }
+
+    fn normalize_compose_blocks(mut blocks: Vec<ComposeBlock>) -> Vec<ComposeBlock> {
+        const ROW_STEP: f64 = 1000.0;
+        const COLUMN_STEP: f64 = 1000.0;
+        const GROUP_THRESHOLD: f64 = 80.0;
+
+        if blocks.is_empty() {
+            return blocks;
+        }
+
+        blocks.sort_by(|a, b| {
+            let row_a = (a.y / ROW_STEP).round() as i64;
+            let row_b = (b.y / ROW_STEP).round() as i64;
+
+            row_a
+                .cmp(&row_b)
+                .then_with(|| {
+                    if (a.y - b.y).abs() > GROUP_THRESHOLD {
+                        a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal)
+                    } else {
+                        std::cmp::Ordering::Equal
+                    }
+                })
+                .then_with(|| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+                .then_with(|| a.sort_order.cmp(&b.sort_order))
+                .then_with(|| a.created_at.cmp(&b.created_at))
+        });
+
+        let mut rows: Vec<Vec<ComposeBlock>> = Vec::new();
+        let mut current_row_y = blocks[0].y;
+        let mut current_row = vec![blocks[0].clone()];
+
+        for block in blocks.into_iter().skip(1) {
+            if (block.y - current_row_y).abs() <= GROUP_THRESHOLD {
+                current_row.push(block);
+                continue;
+            }
+
+            current_row.sort_by(|a, b| {
+                a.x.partial_cmp(&b.x)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.sort_order.cmp(&b.sort_order))
+                    .then_with(|| a.created_at.cmp(&b.created_at))
+            });
+            rows.push(current_row);
+            current_row_y = block.y;
+            current_row = vec![block];
+        }
+
+        current_row.sort_by(|a, b| {
+            a.x.partial_cmp(&b.x)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.sort_order.cmp(&b.sort_order))
+                .then_with(|| a.created_at.cmp(&b.created_at))
+        });
+        rows.push(current_row);
+
+        let mut sort_order = 0_i64;
+        let mut normalized = Vec::new();
+
+        for (row_index, row) in rows.into_iter().enumerate() {
+            for (column_index, mut block) in row.into_iter().enumerate() {
+                block.x = column_index as f64 * COLUMN_STEP;
+                block.y = row_index as f64 * ROW_STEP;
+                if block.width <= 0.0 {
+                    block.width = Self::compose_default_block_width(&block.block_type);
+                }
+                block.sort_order = sort_order;
+                sort_order += 1;
+                normalized.push(block);
+            }
+        }
+
+        normalized
+    }
 
     fn row_to_compose_block(row: &rusqlite::Row<'_>) -> rusqlite::Result<ComposeBlock> {
         Ok(ComposeBlock {
@@ -1634,7 +2259,10 @@ impl Database {
         ).map_err(|e| e.to_string())?;
         // Touch document updated_at
         let now = chrono::Utc::now().timestamp_millis();
-        let _ = conn.execute("UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2", params![now, block.document_id]);
+        let _ = conn.execute(
+            "UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2",
+            params![now, block.document_id],
+        );
         Ok(())
     }
 
@@ -1644,10 +2272,155 @@ impl Database {
             "SELECT id, document_id, block_type, content, meta, x, y, width, height, sort_order, group_id, source_clip_id, pinned_clip_ids, created_at, updated_at
              FROM compose_blocks WHERE document_id = ?1 ORDER BY sort_order ASC, created_at ASC"
         ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![document_id], Self::row_to_compose_block).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![document_id], Self::row_to_compose_block)
+            .map_err(|e| e.to_string())?;
         let mut blocks = Vec::new();
-        for r in rows { if let Ok(b) = r { blocks.push(b); } }
-        Ok(blocks)
+        for r in rows {
+            if let Ok(b) = r {
+                blocks.push(b);
+            }
+        }
+        Ok(Self::normalize_compose_blocks(blocks))
+    }
+
+    pub fn apply_compose_layout(
+        &self,
+        document_id: &str,
+        blocks: &[ComposeBlock],
+    ) -> Result<Vec<ComposeBlock>, String> {
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut normalized = Self::normalize_compose_blocks(
+            blocks
+                .iter()
+                .cloned()
+                .map(|mut block| {
+                    block.document_id = document_id.to_string();
+                    block.updated_at = now;
+                    block
+                })
+                .collect(),
+        );
+
+        let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+        {
+            let mut stmt = tx
+                .prepare(
+                    "UPDATE compose_blocks
+                     SET block_type=?1, content=?2, meta=?3, x=?4, y=?5, width=?6, height=?7,
+                         sort_order=?8, group_id=?9, source_clip_id=?10, pinned_clip_ids=?11,
+                         updated_at=?12
+                     WHERE id=?13 AND document_id=?14",
+                )
+                .map_err(|e| e.to_string())?;
+
+            for block in &normalized {
+                stmt.execute(params![
+                    block.block_type,
+                    block.content,
+                    block.meta,
+                    block.x,
+                    block.y,
+                    block.width,
+                    block.height,
+                    block.sort_order,
+                    block.group_id,
+                    block.source_clip_id,
+                    block.pinned_clip_ids,
+                    now,
+                    block.id,
+                    document_id,
+                ])
+                .map_err(|e| e.to_string())?;
+            }
+        }
+
+        tx.execute(
+            "UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2",
+            params![now, document_id],
+        )
+        .map_err(|e| e.to_string())?;
+
+        tx.commit().map_err(|e| e.to_string())?;
+
+        for block in &mut normalized {
+            block.updated_at = now;
+        }
+
+        Ok(normalized)
+    }
+
+    pub fn seed_compose_document_blocks(
+        &self,
+        document_id: &str,
+        blocks: &[ComposeBlock],
+    ) -> Result<Vec<ComposeBlock>, String> {
+        let now = chrono::Utc::now().timestamp_millis();
+        let normalized = Self::normalize_compose_blocks(
+            blocks
+                .iter()
+                .cloned()
+                .map(|mut block| {
+                    block.document_id = document_id.to_string();
+                    block.created_at = now;
+                    block.updated_at = now;
+                    block
+                })
+                .collect(),
+        );
+
+        let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+        tx.execute(
+            "DELETE FROM compose_blocks WHERE document_id = ?1",
+            params![document_id],
+        )
+        .map_err(|e| e.to_string())?;
+
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO compose_blocks (
+                        id, document_id, block_type, content, meta, x, y, width, height, sort_order,
+                        group_id, source_clip_id, pinned_clip_ids, created_at, updated_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                )
+                .map_err(|e| e.to_string())?;
+
+            for block in &normalized {
+                stmt.execute(params![
+                    block.id,
+                    block.document_id,
+                    block.block_type,
+                    block.content,
+                    block.meta,
+                    block.x,
+                    block.y,
+                    block.width,
+                    block.height,
+                    block.sort_order,
+                    block.group_id,
+                    block.source_clip_id,
+                    block.pinned_clip_ids,
+                    block.created_at,
+                    block.updated_at,
+                ])
+                .map_err(|e| e.to_string())?;
+            }
+        }
+
+        tx.execute(
+            "UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2",
+            params![now, document_id],
+        )
+        .map_err(|e| e.to_string())?;
+
+        tx.commit().map_err(|e| e.to_string())?;
+
+        Ok(normalized)
     }
 
     pub fn update_compose_block(&self, block: &ComposeBlock) -> Result<(), String> {
@@ -1662,93 +2435,82 @@ impl Database {
                 block.pinned_clip_ids, now, block.id,
             ],
         ).map_err(|e| e.to_string())?;
-        let _ = conn.execute("UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2", params![now, block.document_id]);
+        let _ = conn.execute(
+            "UPDATE compose_documents SET updated_at = ?1 WHERE id = ?2",
+            params![now, block.document_id],
+        );
         Ok(())
     }
 
     pub fn delete_compose_block(&self, block_id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        // Also clean up connections referencing this block
-        conn.execute("DELETE FROM compose_connections WHERE from_block_id = ?1 OR to_block_id = ?1", params![block_id]).map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_blocks WHERE id = ?1", params![block_id]).map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    // ── Compose Connections ──
-
-    pub fn add_compose_connection(&self, conn_data: &ComposeConnection) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
-            "INSERT INTO compose_connections (id, document_id, from_block_id, to_block_id, conn_type, label)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![conn_data.id, conn_data.document_id, conn_data.from_block_id, conn_data.to_block_id, conn_data.conn_type, conn_data.label],
-        ).map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    pub fn get_compose_connections(&self, document_id: &str) -> Result<Vec<ComposeConnection>, String> {
-        let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        let mut stmt = conn.prepare(
-            "SELECT id, document_id, from_block_id, to_block_id, conn_type, label FROM compose_connections WHERE document_id = ?1"
-        ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![document_id], |row| {
-            Ok(ComposeConnection {
-                id: row.get(0)?, document_id: row.get(1)?,
-                from_block_id: row.get(2)?, to_block_id: row.get(3)?,
-                conn_type: row.get(4)?, label: row.get(5)?,
-            })
-        }).map_err(|e| e.to_string())?;
-        let mut conns = Vec::new();
-        for r in rows { if let Ok(c) = r { conns.push(c); } }
-        Ok(conns)
-    }
-
-    pub fn update_compose_connection(&self, conn_data: &ComposeConnection) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute(
-            "UPDATE compose_connections SET conn_type=?1, label=?2 WHERE id=?3",
-            params![conn_data.conn_type, conn_data.label, conn_data.id],
-        ).map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    pub fn delete_compose_connection(&self, conn_id: &str) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_connections WHERE id = ?1", params![conn_id]).map_err(|e| e.to_string())?;
+            "DELETE FROM compose_blocks WHERE id = ?1",
+            params![block_id],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     // ── Compose Snapshots ──
 
-    pub fn create_compose_snapshot(&self, id: &str, document_id: &str, name: &str, blocks_json: &str, connections_json: &str) -> Result<ComposeSnapshot, String> {
+    pub fn create_compose_snapshot(
+        &self,
+        id: &str,
+        document_id: &str,
+        name: &str,
+        blocks_json: &str,
+    ) -> Result<ComposeSnapshot, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
-            "INSERT INTO compose_snapshots (id, document_id, name, blocks_json, connections_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![id, document_id, name, blocks_json, connections_json, now],
+            "INSERT INTO compose_snapshots (id, document_id, name, blocks_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![id, document_id, name, blocks_json, now],
         ).map_err(|e| e.to_string())?;
-        Ok(ComposeSnapshot { id: id.to_string(), document_id: document_id.to_string(), name: name.to_string(), blocks_json: blocks_json.to_string(), connections_json: connections_json.to_string(), created_at: now })
+        Ok(ComposeSnapshot {
+            id: id.to_string(),
+            document_id: document_id.to_string(),
+            name: name.to_string(),
+            blocks_json: blocks_json.to_string(),
+            created_at: now,
+        })
     }
 
-    pub fn list_compose_snapshots(&self, document_id: &str) -> Result<Vec<ComposeSnapshot>, String> {
+    pub fn list_compose_snapshots(
+        &self,
+        document_id: &str,
+    ) -> Result<Vec<ComposeSnapshot>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn.prepare(
-            "SELECT id, document_id, name, blocks_json, connections_json, created_at FROM compose_snapshots WHERE document_id = ?1 ORDER BY created_at DESC"
+            "SELECT id, document_id, name, blocks_json, created_at FROM compose_snapshots WHERE document_id = ?1 ORDER BY created_at DESC"
         ).map_err(|e| e.to_string())?;
-        let rows = stmt.query_map(params![document_id], |row| {
-            Ok(ComposeSnapshot {
-                id: row.get(0)?, document_id: row.get(1)?, name: row.get(2)?,
-                blocks_json: row.get(3)?, connections_json: row.get(4)?, created_at: row.get(5)?,
+        let rows = stmt
+            .query_map(params![document_id], |row| {
+                Ok(ComposeSnapshot {
+                    id: row.get(0)?,
+                    document_id: row.get(1)?,
+                    name: row.get(2)?,
+                    blocks_json: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?;
         let mut snaps = Vec::new();
-        for r in rows { if let Ok(s) = r { snaps.push(s); } }
+        for r in rows {
+            if let Ok(s) = r {
+                snaps.push(s);
+            }
+        }
         Ok(snaps)
     }
 
     pub fn delete_compose_snapshot(&self, snapshot_id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM compose_snapshots WHERE id = ?1", params![snapshot_id]).map_err(|e| e.to_string())?;
+        conn.execute(
+            "DELETE FROM compose_snapshots WHERE id = ?1",
+            params![snapshot_id],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 }
@@ -1792,9 +2554,9 @@ pub struct ComposeDocument {
 pub struct ComposeBlock {
     pub id: String,
     pub document_id: String,
-    pub block_type: String,       // text, code, link, image, table, callout, equation, separator
+    pub block_type: String, // text, code, link, image, table, callout, equation, separator
     pub content: String,
-    pub meta: String,             // JSON: { language, callout_type, label, ... }
+    pub meta: String, // JSON: { language, callout_type, label, ... }
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -1802,19 +2564,9 @@ pub struct ComposeBlock {
     pub sort_order: i64,
     pub group_id: Option<String>,
     pub source_clip_id: Option<String>,
-    pub pinned_clip_ids: String,  // JSON array of clip IDs pinned as footnotes
+    pub pinned_clip_ids: String, // JSON array of clip IDs pinned as footnotes
     pub created_at: i64,
     pub updated_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ComposeConnection {
-    pub id: String,
-    pub document_id: String,
-    pub from_block_id: String,
-    pub to_block_id: String,
-    pub conn_type: String,  // flow, related, contains, contradicts
-    pub label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1823,7 +2575,6 @@ pub struct ComposeSnapshot {
     pub document_id: String,
     pub name: String,
     pub blocks_json: String,
-    pub connections_json: String,
     pub created_at: i64,
 }
 
@@ -1832,9 +2583,9 @@ pub struct ClipboardWorkflow {
     pub id: String,
     pub name: String,
     pub enabled: bool,
-    pub trigger_type: String,   // content_type, content_contains, source_app, source_url_contains, content_length_gt, content_length_lt, regex
+    pub trigger_type: String, // content_type, content_contains, source_app, source_url_contains, content_length_gt, content_length_lt, regex
     pub trigger_value: String,
-    pub action_type: String,    // add_tag, set_favorite, set_pin, delete, auto_category, copy_to_collection
+    pub action_type: String, // add_tag, set_favorite, set_pin, delete, auto_category, copy_to_collection
     pub action_value: String,
     pub priority: i64,
     pub created_at: i64,
@@ -1844,34 +2595,57 @@ pub struct ClipboardWorkflow {
 impl Database {
     // ─── Clipboard Workflows CRUD ───
 
-    pub fn create_workflow(&self, id: &str, name: &str, trigger_type: &str, trigger_value: &str, action_type: &str, action_value: &str, priority: i64) -> Result<ClipboardWorkflow, String> {
+    pub fn create_workflow(
+        &self,
+        id: &str,
+        name: &str,
+        trigger_type: &str,
+        trigger_value: &str,
+        action_type: &str,
+        action_value: &str,
+        priority: i64,
+    ) -> Result<ClipboardWorkflow, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp();
         conn.execute(
             "INSERT INTO clipboard_workflows (id, name, enabled, trigger_type, trigger_value, action_type, action_value, priority, created_at, updated_at) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             rusqlite::params![id, name, trigger_type, trigger_value, action_type, action_value, priority, now, now],
         ).map_err(|e| e.to_string())?;
-        Ok(ClipboardWorkflow { id: id.to_string(), name: name.to_string(), enabled: true, trigger_type: trigger_type.to_string(), trigger_value: trigger_value.to_string(), action_type: action_type.to_string(), action_value: action_value.to_string(), priority, created_at: now, updated_at: now })
+        Ok(ClipboardWorkflow {
+            id: id.to_string(),
+            name: name.to_string(),
+            enabled: true,
+            trigger_type: trigger_type.to_string(),
+            trigger_value: trigger_value.to_string(),
+            action_type: action_type.to_string(),
+            action_value: action_value.to_string(),
+            priority,
+            created_at: now,
+            updated_at: now,
+        })
     }
 
     pub fn list_workflows(&self) -> Result<Vec<ClipboardWorkflow>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn.prepare("SELECT id, name, enabled, trigger_type, trigger_value, action_type, action_value, priority, created_at, updated_at FROM clipboard_workflows ORDER BY priority DESC, created_at DESC").map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |row| {
-            Ok(ClipboardWorkflow {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                enabled: row.get::<_, i64>(2)? != 0,
-                trigger_type: row.get(3)?,
-                trigger_value: row.get(4)?,
-                action_type: row.get(5)?,
-                action_value: row.get(6)?,
-                priority: row.get(7)?,
-                created_at: row.get(8)?,
-                updated_at: row.get(9)?,
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ClipboardWorkflow {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    enabled: row.get::<_, i64>(2)? != 0,
+                    trigger_type: row.get(3)?,
+                    trigger_value: row.get(4)?,
+                    action_type: row.get(5)?,
+                    action_value: row.get(6)?,
+                    priority: row.get(7)?,
+                    created_at: row.get(8)?,
+                    updated_at: row.get(9)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     pub fn update_workflow(&self, wf: &ClipboardWorkflow) -> Result<(), String> {
@@ -1886,28 +2660,32 @@ impl Database {
 
     pub fn delete_workflow(&self, id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM clipboard_workflows WHERE id=?1", [id]).map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM clipboard_workflows WHERE id=?1", [id])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
     pub fn get_enabled_workflows(&self) -> Result<Vec<ClipboardWorkflow>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn.prepare("SELECT id, name, enabled, trigger_type, trigger_value, action_type, action_value, priority, created_at, updated_at FROM clipboard_workflows WHERE enabled=1 ORDER BY priority DESC").map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |row| {
-            Ok(ClipboardWorkflow {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                enabled: true,
-                trigger_type: row.get(3)?,
-                trigger_value: row.get(4)?,
-                action_type: row.get(5)?,
-                action_value: row.get(6)?,
-                priority: row.get(7)?,
-                created_at: row.get(8)?,
-                updated_at: row.get(9)?,
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ClipboardWorkflow {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    enabled: true,
+                    trigger_type: row.get(3)?,
+                    trigger_value: row.get(4)?,
+                    action_type: row.get(5)?,
+                    action_value: row.get(6)?,
+                    priority: row.get(7)?,
+                    created_at: row.get(8)?,
+                    updated_at: row.get(9)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -1926,32 +2704,50 @@ pub struct TextExpander {
 impl Database {
     // ─── Text Expanders CRUD ───
 
-    pub fn create_expander(&self, id: &str, trigger: &str, expansion: &str, description: &str) -> Result<TextExpander, String> {
+    pub fn create_expander(
+        &self,
+        id: &str,
+        trigger: &str,
+        expansion: &str,
+        description: &str,
+    ) -> Result<TextExpander, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp();
         conn.execute(
             "INSERT INTO text_expanders (id, trigger, expansion, description, enabled, use_count, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 1, 0, ?5, ?6)",
             rusqlite::params![id, trigger, expansion, description, now, now],
         ).map_err(|e| e.to_string())?;
-        Ok(TextExpander { id: id.to_string(), trigger: trigger.to_string(), expansion: expansion.to_string(), description: description.to_string(), enabled: true, use_count: 0, created_at: now, updated_at: now })
+        Ok(TextExpander {
+            id: id.to_string(),
+            trigger: trigger.to_string(),
+            expansion: expansion.to_string(),
+            description: description.to_string(),
+            enabled: true,
+            use_count: 0,
+            created_at: now,
+            updated_at: now,
+        })
     }
 
     pub fn list_expanders(&self) -> Result<Vec<TextExpander>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn.prepare("SELECT id, trigger, expansion, description, enabled, use_count, created_at, updated_at FROM text_expanders ORDER BY use_count DESC, created_at DESC").map_err(|e| e.to_string())?;
-        let rows = stmt.query_map([], |row| {
-            Ok(TextExpander {
-                id: row.get(0)?,
-                trigger: row.get(1)?,
-                expansion: row.get(2)?,
-                description: row.get(3)?,
-                enabled: row.get::<_, i64>(4)? != 0,
-                use_count: row.get(5)?,
-                created_at: row.get(6)?,
-                updated_at: row.get(7)?,
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(TextExpander {
+                    id: row.get(0)?,
+                    trigger: row.get(1)?,
+                    expansion: row.get(2)?,
+                    description: row.get(3)?,
+                    enabled: row.get::<_, i64>(4)? != 0,
+                    use_count: row.get(5)?,
+                    created_at: row.get(6)?,
+                    updated_at: row.get(7)?,
+                })
             })
-        }).map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     pub fn update_expander(&self, exp: &TextExpander) -> Result<(), String> {
@@ -1966,7 +2762,8 @@ impl Database {
 
     pub fn delete_expander(&self, id: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM text_expanders WHERE id=?1", [id]).map_err(|e| e.to_string())?;
+        conn.execute("DELETE FROM text_expanders WHERE id=?1", [id])
+            .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -1983,9 +2780,12 @@ impl Database {
         );
         match result {
             Ok((id, expansion)) => {
-                let _ = conn.execute("UPDATE text_expanders SET use_count = use_count + 1 WHERE id=?1", [&id]);
+                let _ = conn.execute(
+                    "UPDATE text_expanders SET use_count = use_count + 1 WHERE id=?1",
+                    [&id],
+                );
                 Ok(Some(expansion))
-            },
+            }
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(e) => Err(e.to_string()),
         }
@@ -2039,6 +2839,36 @@ mod tests {
         }
     }
 
+    fn test_compose_block(
+        id: &str,
+        document_id: &str,
+        block_type: &str,
+        content: &str,
+        x: f64,
+        y: f64,
+        width: f64,
+        sort_order: i64,
+    ) -> ComposeBlock {
+        let now = chrono::Utc::now().timestamp_millis();
+        ComposeBlock {
+            id: id.to_string(),
+            document_id: document_id.to_string(),
+            block_type: block_type.to_string(),
+            content: content.to_string(),
+            meta: "{}".to_string(),
+            x,
+            y,
+            width,
+            height: 220.0,
+            sort_order,
+            group_id: None,
+            source_clip_id: None,
+            pinned_clip_ids: "[]".to_string(),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
     // ─── Basic CRUD ───
 
     #[test]
@@ -2057,10 +2887,13 @@ mod tests {
     fn insert_duplicate_hash_is_ignored() {
         let db = temp_db();
         let c1 = test_clip("c1", "content");
-        let c2 = Clip { id: "c2".to_string(), ..test_clip("c1", "different") };
+        let c2 = Clip {
+            id: "c2".to_string(),
+            ..test_clip("c1", "different")
+        };
         db.insert_clip(&c1).unwrap();
         db.insert_clip(&c2).unwrap(); // same hash, different id — but INSERT OR IGNORE on id
-        // c2 has different id but that's fine, it should insert
+                                      // c2 has different id but that's fine, it should insert
         let clips = db.get_clips(100, 0, None).unwrap();
         assert_eq!(clips.len(), 2);
     }
@@ -2087,9 +2920,12 @@ mod tests {
     #[test]
     fn search_clips_finds_by_content() {
         let db = temp_db();
-        db.insert_clip(&test_clip("s1", "Rust programming language")).unwrap();
-        db.insert_clip(&test_clip("s2", "Python scripting")).unwrap();
-        db.insert_clip(&test_clip("s3", "Rust is blazing fast")).unwrap();
+        db.insert_clip(&test_clip("s1", "Rust programming language"))
+            .unwrap();
+        db.insert_clip(&test_clip("s2", "Python scripting"))
+            .unwrap();
+        db.insert_clip(&test_clip("s3", "Rust is blazing fast"))
+            .unwrap();
 
         let results = db.search_clips("Rust", 100).unwrap();
         assert_eq!(results.len(), 2);
@@ -2139,7 +2975,9 @@ mod tests {
     fn update_tags() {
         let db = temp_db();
         db.insert_clip(&test_clip("t1", "tagged")).unwrap();
-        let clip = db.update_tags("t1", vec!["важное".to_string(), "код".to_string()]).unwrap();
+        let clip = db
+            .update_tags("t1", vec!["важное".to_string(), "код".to_string()])
+            .unwrap();
         assert_eq!(clip.tags, vec!["важное", "код"]);
 
         // Retrieve and verify
@@ -2160,7 +2998,8 @@ mod tests {
         assert_eq!(collections[0].1, "My Collection");
         assert_eq!(collections[0].2, "📁");
 
-        db.insert_clip(&test_clip("cc1", "collection clip")).unwrap();
+        db.insert_clip(&test_clip("cc1", "collection clip"))
+            .unwrap();
         db.add_clip_to_collection(&coll_id, "cc1").unwrap();
 
         let clips = db.get_collection_clips(&coll_id).unwrap();
@@ -2193,8 +3032,16 @@ mod tests {
     fn stats_count_correctly() {
         let db = temp_db();
         db.insert_clip(&test_clip("st1", "text clip")).unwrap();
-        db.insert_clip(&Clip { content_type: "image".to_string(), ..test_clip("st2", "img") }).unwrap();
-        db.insert_clip(&Clip { content_type: "link".to_string(), ..test_clip("st3", "https://example.com") }).unwrap();
+        db.insert_clip(&Clip {
+            content_type: "image".to_string(),
+            ..test_clip("st2", "img")
+        })
+        .unwrap();
+        db.insert_clip(&Clip {
+            content_type: "link".to_string(),
+            ..test_clip("st3", "https://example.com")
+        })
+        .unwrap();
 
         let stats = db.get_stats().unwrap();
         assert_eq!(stats.total, 3);
@@ -2209,7 +3056,8 @@ mod tests {
     fn clear_history_removes_all() {
         let db = temp_db();
         for i in 0..10 {
-            db.insert_clip(&test_clip(&format!("ch{i}"), &format!("clip {i}"))).unwrap();
+            db.insert_clip(&test_clip(&format!("ch{i}"), &format!("clip {i}")))
+                .unwrap();
         }
         db.clear_history(None).unwrap();
         let clips = db.get_clips(100, 0, None).unwrap();
@@ -2235,7 +3083,8 @@ mod tests {
     fn get_clips_with_limit_and_offset() {
         let db = temp_db();
         for i in 0..20 {
-            db.insert_clip(&test_clip(&format!("pg{i}"), &format!("page {i}"))).unwrap();
+            db.insert_clip(&test_clip(&format!("pg{i}"), &format!("page {i}")))
+                .unwrap();
         }
         let page1 = db.get_clips(5, 0, None).unwrap();
         assert_eq!(page1.len(), 5);
@@ -2251,8 +3100,16 @@ mod tests {
     fn filter_by_content_type() {
         let db = temp_db();
         db.insert_clip(&test_clip("ft1", "text clip")).unwrap();
-        db.insert_clip(&Clip { content_type: "image".to_string(), ..test_clip("ft2", "img") }).unwrap();
-        db.insert_clip(&Clip { content_type: "code".to_string(), ..test_clip("ft3", "code") }).unwrap();
+        db.insert_clip(&Clip {
+            content_type: "image".to_string(),
+            ..test_clip("ft2", "img")
+        })
+        .unwrap();
+        db.insert_clip(&Clip {
+            content_type: "code".to_string(),
+            ..test_clip("ft3", "code")
+        })
+        .unwrap();
 
         let text_only = db.get_clips(100, 0, Some("text".to_string())).unwrap();
         assert_eq!(text_only.len(), 1);
@@ -2262,18 +3119,425 @@ mod tests {
         assert_eq!(images.len(), 1);
     }
 
+    // ─── Compose ───
+
+    #[test]
+    fn get_compose_blocks_normalizes_legacy_spatial_rows() {
+        let db = temp_db();
+        let doc_id = "compose-doc-1";
+        db.create_compose_document(doc_id, "Legacy Compose", "")
+            .unwrap();
+
+        db.add_compose_block(&test_compose_block(
+            "block-left",
+            doc_id,
+            "text",
+            "left",
+            900.0,
+            120.0,
+            320.0,
+            2,
+        ))
+        .unwrap();
+        db.add_compose_block(&test_compose_block(
+            "block-right",
+            doc_id,
+            "text",
+            "right",
+            100.0,
+            120.0,
+            320.0,
+            1,
+        ))
+        .unwrap();
+        db.add_compose_block(&test_compose_block(
+            "block-next-row",
+            doc_id,
+            "code",
+            "next",
+            240.0,
+            2180.0,
+            460.0,
+            9,
+        ))
+        .unwrap();
+
+        let blocks = db.get_compose_blocks(doc_id).unwrap();
+
+        assert_eq!(blocks.len(), 3);
+        assert_eq!(blocks[0].id, "block-right");
+        assert_eq!(blocks[1].id, "block-left");
+        assert_eq!(blocks[2].id, "block-next-row");
+
+        assert_eq!(blocks[0].x, 0.0);
+        assert_eq!(blocks[0].y, 0.0);
+        assert_eq!(blocks[0].sort_order, 0);
+
+        assert_eq!(blocks[1].x, 1000.0);
+        assert_eq!(blocks[1].y, 0.0);
+        assert_eq!(blocks[1].sort_order, 1);
+
+        assert_eq!(blocks[2].x, 0.0);
+        assert_eq!(blocks[2].y, 1000.0);
+        assert_eq!(blocks[2].sort_order, 2);
+    }
+
+    #[test]
+    fn get_compose_blocks_applies_default_width_for_zero_width_blocks() {
+        let db = temp_db();
+        let doc_id = "compose-doc-2";
+        db.create_compose_document(doc_id, "Zero Width Compose", "")
+            .unwrap();
+
+        db.add_compose_block(&test_compose_block(
+            "block-divider",
+            doc_id,
+            "separator",
+            "",
+            0.0,
+            0.0,
+            0.0,
+            0,
+        ))
+        .unwrap();
+
+        let blocks = db.get_compose_blocks(doc_id).unwrap();
+
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].id, "block-divider");
+        assert_eq!(blocks[0].width, 860.0);
+        assert_eq!(blocks[0].x, 0.0);
+        assert_eq!(blocks[0].y, 0.0);
+        assert_eq!(blocks[0].sort_order, 0);
+    }
+
+    #[test]
+    fn apply_compose_layout_normalizes_and_returns_updated_blocks() {
+        let db = temp_db();
+        let doc_id = "compose-doc-3";
+        db.create_compose_document(doc_id, "Layout Compose", "")
+            .unwrap();
+
+        db.add_compose_block(&test_compose_block(
+            "block-a", doc_id, "text", "alpha", 4200.0, 9100.0, 0.0, 9,
+        ))
+        .unwrap();
+        db.add_compose_block(&test_compose_block(
+            "block-b", doc_id, "text", "beta", 120.0, 100.0, 0.0, 3,
+        ))
+        .unwrap();
+
+        let current_blocks = db.get_compose_blocks(doc_id).unwrap();
+        let updated = db
+            .apply_compose_layout(
+                doc_id,
+                &[
+                    ComposeBlock {
+                        x: 2400.0,
+                        y: 6000.0,
+                        width: 0.0,
+                        ..current_blocks[0].clone()
+                    },
+                    ComposeBlock {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 0.0,
+                        ..current_blocks[1].clone()
+                    },
+                ],
+            )
+            .unwrap();
+
+        assert_eq!(updated.len(), 2);
+        assert_eq!(updated[0].x, 0.0);
+        assert_eq!(updated[0].y, 0.0);
+        assert_eq!(updated[0].sort_order, 0);
+        assert_eq!(updated[0].width, 320.0);
+        assert_eq!(updated[1].x, 0.0);
+        assert_eq!(updated[1].y, 1000.0);
+        assert_eq!(updated[1].sort_order, 1);
+        assert_eq!(updated[1].width, 320.0);
+
+        let reloaded = db.get_compose_blocks(doc_id).unwrap();
+        assert_eq!(reloaded[0].x, 0.0);
+        assert_eq!(reloaded[0].y, 0.0);
+        assert_eq!(reloaded[0].sort_order, 0);
+        assert_eq!(reloaded[1].x, 0.0);
+        assert_eq!(reloaded[1].y, 1000.0);
+        assert_eq!(reloaded[1].sort_order, 1);
+    }
+
+    #[test]
+    fn seed_compose_document_blocks_replaces_existing_document_layout() {
+        let db = temp_db();
+        let doc_id = "compose-doc-4";
+        db.create_compose_document(doc_id, "Seed Compose", "readme")
+            .unwrap();
+
+        db.add_compose_block(&test_compose_block(
+            "legacy-block",
+            doc_id,
+            "text",
+            "Legacy",
+            4800.0,
+            2600.0,
+            320.0,
+            7,
+        ))
+        .unwrap();
+
+        let seeded = db
+            .seed_compose_document_blocks(
+                doc_id,
+                &[
+                    test_compose_block(
+                        "seed-heading",
+                        doc_id,
+                        "heading",
+                        "# Heading",
+                        0.0,
+                        0.0,
+                        860.0,
+                        0,
+                    ),
+                    test_compose_block(
+                        "seed-body",
+                        doc_id,
+                        "text",
+                        "Body",
+                        5100.0,
+                        9900.0,
+                        320.0,
+                        9,
+                    ),
+                ],
+            )
+            .unwrap();
+
+        assert_eq!(seeded.len(), 2);
+        assert_eq!(seeded[0].id, "seed-heading");
+        assert_eq!(seeded[0].sort_order, 0);
+        assert_eq!(seeded[1].id, "seed-body");
+        assert_eq!(seeded[1].y, 1000.0);
+        assert_eq!(seeded[1].sort_order, 1);
+
+        let reloaded = db.get_compose_blocks(doc_id).unwrap();
+        assert_eq!(reloaded.len(), 2);
+        assert!(!reloaded.iter().any(|block| block.id == "legacy-block"));
+        assert_eq!(reloaded[0].id, "seed-heading");
+        assert_eq!(reloaded[1].id, "seed-body");
+    }
+
+    #[test]
+    fn create_seeded_compose_document_creates_document_and_layout_together() {
+        let db = temp_db();
+        let doc_id = "compose-doc-5";
+
+        let (doc, blocks) = db
+            .create_seeded_compose_document(
+                doc_id,
+                "Template Compose",
+                "report",
+                &[
+                    test_compose_block(
+                        "seed-heading",
+                        doc_id,
+                        "heading",
+                        "# Heading",
+                        0.0,
+                        0.0,
+                        860.0,
+                        0,
+                    ),
+                    test_compose_block(
+                        "seed-body",
+                        doc_id,
+                        "text",
+                        "Body",
+                        4200.0,
+                        9200.0,
+                        320.0,
+                        7,
+                    ),
+                ],
+            )
+            .unwrap();
+
+        assert_eq!(doc.id, doc_id);
+        assert_eq!(doc.template, "report");
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0].sort_order, 0);
+        assert_eq!(blocks[1].y, 1000.0);
+
+        let reloaded_doc = db.get_compose_document(doc_id).unwrap();
+        assert_eq!(reloaded_doc.title, "Template Compose");
+
+        let reloaded_blocks = db.get_compose_blocks(doc_id).unwrap();
+        assert_eq!(reloaded_blocks.len(), 2);
+        assert_eq!(reloaded_blocks[0].id, "seed-heading");
+        assert_eq!(reloaded_blocks[1].id, "seed-body");
+    }
+
+    #[test]
+    fn source_file_filter_prefers_exact_path() {
+        let db = temp_db();
+        let clip_a = Clip {
+            source_file_name: Some("main.rs".to_string()),
+            source_file_path: Some(r"C:\project-a\src\main.rs".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"high","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf1", "alpha")
+        };
+        let clip_b = Clip {
+            source_file_name: Some("main.rs".to_string()),
+            source_file_path: Some(r"C:\project-b\src\main.rs".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"high","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf2", "beta")
+        };
+        let clip_c = Clip {
+            source_file_name: Some("utils.rs".to_string()),
+            source_file_path: Some(r"C:\project-a\src\utils.rs".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"medium","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf3", "gamma")
+        };
+
+        db.insert_clip(&clip_a).unwrap();
+        db.insert_clip(&clip_b).unwrap();
+        db.insert_clip(&clip_c).unwrap();
+
+        let results = db
+            .get_clips_by_source_file(Some("main.rs"), Some(r"C:\project-a\src\main.rs"), 50, 0)
+            .unwrap();
+
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "sf1");
+    }
+
+    #[test]
+    fn source_file_filter_falls_back_to_exact_name() {
+        let db = temp_db();
+        db.insert_clip(&Clip {
+            source_file_name: Some("settings.json".to_string()),
+            source_file_path: None,
+            source_file_kind: Some("unsaved".to_string()),
+            source_file_meta: Some(r#"{"confidence":"medium","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf4", "alpha")
+        })
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        db.insert_clip(&Clip {
+            source_file_name: Some("settings.json".to_string()),
+            source_file_path: None,
+            source_file_kind: Some("unsaved".to_string()),
+            source_file_meta: Some(r#"{"confidence":"medium","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf5", "beta")
+        })
+        .unwrap();
+
+        let results = db
+            .get_clips_by_source_file(Some("settings.json"), None, 50, 0)
+            .unwrap();
+
+        assert_eq!(results.len(), 2);
+        let ids = results
+            .iter()
+            .map(|clip| clip.id.as_str())
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"sf4"));
+        assert!(ids.contains(&"sf5"));
+    }
+
+    #[test]
+    fn search_source_file_prioritizes_exact_matches_before_partial_path_hits() {
+        let db = temp_db();
+        db.insert_clip(&Clip {
+            source_file_name: Some("main.rs".to_string()),
+            source_file_path: Some(r"C:\project-a\src\main.rs".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"high","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf6", "alpha exact path")
+        })
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        db.insert_clip(&Clip {
+            source_file_name: Some("main.rs".to_string()),
+            source_file_path: Some(r"C:\project-b\src\main.rs".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"high","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf7", "beta exact name")
+        })
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        db.insert_clip(&Clip {
+            source_file_name: Some("main_helper.rs".to_string()),
+            source_file_path: Some(r"C:\project-a\src\main.rs.bak".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"medium","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf8", "gamma partial")
+        })
+        .unwrap();
+
+        let results = db.search_clips_by_source_file("main.rs", 50).unwrap();
+
+        assert_eq!(results.len(), 3);
+        let leading_ids = results[..2]
+            .iter()
+            .map(|clip| clip.id.as_str())
+            .collect::<Vec<_>>();
+        assert!(leading_ids.contains(&"sf6"));
+        assert!(leading_ids.contains(&"sf7"));
+        assert_eq!(results[2].id, "sf8");
+    }
+
+    #[test]
+    fn search_source_file_matches_partial_name_and_path() {
+        let db = temp_db();
+        db.insert_clip(&Clip {
+            source_file_name: Some("settings.json".to_string()),
+            source_file_path: Some(r"C:\apps\settings.json".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"high","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf9", "settings one")
+        })
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        db.insert_clip(&Clip {
+            source_file_name: Some("app-settings.json".to_string()),
+            source_file_path: Some(r"D:\backup\app-settings.json".to_string()),
+            source_file_kind: Some("local".to_string()),
+            source_file_meta: Some(r#"{"confidence":"medium","method":"title_parse"}"#.to_string()),
+            ..test_clip("sf10", "settings two")
+        })
+        .unwrap();
+
+        let results = db.search_clips_by_source_file("settings", 50).unwrap();
+        let ids = results
+            .iter()
+            .map(|clip| clip.id.as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(results.len(), 2);
+        assert!(ids.contains(&"sf9"));
+        assert!(ids.contains(&"sf10"));
+    }
+
     // ─── Snippets ───
 
     #[test]
     fn snippet_crud() {
         let db = temp_db();
-        let id = db.create_snippet("My Snippet", "content here", "general").unwrap();
+        let id = db
+            .create_snippet("My Snippet", "content here", "general")
+            .unwrap();
         assert!(!id.is_empty());
 
         let snippets = db.list_snippets().unwrap();
         assert_eq!(snippets.len(), 1);
 
-        db.update_snippet(&id, "Updated Snippet", "new content", "code", true).unwrap();
+        db.update_snippet(&id, "Updated Snippet", "new content", "code", true)
+            .unwrap();
         let snippets = db.list_snippets().unwrap();
         assert_eq!(snippets[0]["title"], "Updated Snippet");
 
@@ -2299,7 +3563,9 @@ mod tests {
     fn emoji_tags() {
         let db = temp_db();
         db.insert_clip(&test_clip("et1", "tagged")).unwrap();
-        let clip = db.update_tags("et1", vec!["🔥".to_string(), "⚡".to_string()]).unwrap();
+        let clip = db
+            .update_tags("et1", vec!["🔥".to_string(), "⚡".to_string()])
+            .unwrap();
         assert_eq!(clip.tags, vec!["🔥", "⚡"]);
     }
 
@@ -2313,8 +3579,12 @@ mod tests {
         for i in 0..1000 {
             db.insert_clip(&test_clip(
                 &format!("s{i}"),
-                &format!("Stress test clip #{i} with some content to make it realistic {}", "x".repeat(100)),
-            )).unwrap();
+                &format!(
+                    "Stress test clip #{i} with some content to make it realistic {}",
+                    "x".repeat(100)
+                ),
+            ))
+            .unwrap();
         }
         let insert_ms = start.elapsed().as_millis();
 
@@ -2334,10 +3604,8 @@ mod tests {
         let start = std::time::Instant::now();
 
         for i in 0..5000 {
-            db.insert_clip(&test_clip(
-                &format!("b{i}"),
-                &format!("Bulk clip #{i}"),
-            )).unwrap();
+            db.insert_clip(&test_clip(&format!("b{i}"), &format!("Bulk clip #{i}")))
+                .unwrap();
         }
         let insert_ms = start.elapsed().as_millis();
 
@@ -2351,9 +3619,13 @@ mod tests {
     fn stress_search_in_5000_clips() {
         let db = temp_db();
         for i in 0..5000 {
-            let content = if i % 100 == 0 { format!("UNIQUE_MARKER clip #{i}") }
-                          else { format!("Regular clip #{i}") };
-            db.insert_clip(&test_clip(&format!("ss{i}"), &content)).unwrap();
+            let content = if i % 100 == 0 {
+                format!("UNIQUE_MARKER clip #{i}")
+            } else {
+                format!("Regular clip #{i}")
+            };
+            db.insert_clip(&test_clip(&format!("ss{i}"), &content))
+                .unwrap();
         }
 
         let start = std::time::Instant::now();
@@ -2361,7 +3633,11 @@ mod tests {
         let search_ms = start.elapsed().as_millis();
 
         assert_eq!(results.len(), 50); // 5000/100 = 50 markers
-        println!("  ⏱ Search in 5000 clips: {}ms, found {}", search_ms, results.len());
+        println!(
+            "  ⏱ Search in 5000 clips: {}ms, found {}",
+            search_ms,
+            results.len()
+        );
         assert!(search_ms < 5000, "Search too slow: {}ms", search_ms);
     }
 
@@ -2369,7 +3645,8 @@ mod tests {
     fn stress_delete_half_of_1000() {
         let db = temp_db();
         for i in 0..1000 {
-            db.insert_clip(&test_clip(&format!("d{i}"), &format!("clip {i}"))).unwrap();
+            db.insert_clip(&test_clip(&format!("d{i}"), &format!("clip {i}")))
+                .unwrap();
         }
 
         let start = std::time::Instant::now();
@@ -2426,7 +3703,8 @@ mod tests {
             Some("technology"),
             Some("A clip about AI"),
             &["ai".to_string(), "tech".to_string()],
-        ).unwrap();
+        )
+        .unwrap();
 
         let clip = db.get_clip_by_id("ai1").unwrap();
         assert_eq!(clip.ai_category, Some("technology".to_string()));
@@ -2440,10 +3718,114 @@ mod tests {
     fn update_source_url() {
         let db = temp_db();
         db.insert_clip(&test_clip("url1", "web clip")).unwrap();
-        db.update_source_url("url1", "https://example.com", Some("Example"), None).unwrap();
+        db.update_source_url("url1", "https://example.com", Some("Example"), None)
+            .unwrap();
 
         let clip = db.get_clip_by_id("url1").unwrap();
         assert_eq!(clip.source_url, Some("https://example.com".to_string()));
         assert_eq!(clip.source_title, Some("Example".to_string()));
+    }
+
+    #[test]
+    fn find_recent_clip_for_meta_attach_prefers_selected_text_match() {
+        let db = temp_db();
+        let mut text_clip = test_clip("meta1", "First line of copied text Second line");
+        let now = chrono::Utc::now().timestamp_millis();
+        text_clip.created_at = now;
+        text_clip.updated_at = now;
+        text_clip.source_app = Some("notepad.exe".to_string());
+        db.insert_clip(&text_clip).unwrap();
+
+        let mut browser_clip = test_clip("meta2", "Some other page");
+        browser_clip.created_at = now + 1;
+        browser_clip.updated_at = now + 1;
+        browser_clip.source_app = Some("chrome.exe".to_string());
+        db.insert_clip(&browser_clip).unwrap();
+
+        let matched = db
+            .find_recent_clip_for_meta_attach(Some("First line of copied text Second line"))
+            .unwrap()
+            .expect("expected a matching clip");
+
+        assert_eq!(matched.id, "meta1");
+    }
+
+    #[test]
+    fn find_recent_clip_for_meta_attach_falls_back_to_latest_browser_clip() {
+        let db = temp_db();
+        let mut browser_clip = test_clip("meta-browser", "Copied from page");
+        let now = chrono::Utc::now().timestamp_millis();
+        browser_clip.created_at = now;
+        browser_clip.updated_at = now;
+        browser_clip.source_app = Some("chrome.exe".to_string());
+        db.insert_clip(&browser_clip).unwrap();
+
+        let matched = db
+            .find_recent_clip_for_meta_attach(Some("unrelated text"))
+            .unwrap()
+            .expect("expected browser fallback");
+
+        assert_eq!(matched.id, "meta-browser");
+    }
+
+    #[test]
+    fn update_source_file_context() {
+        let db = temp_db();
+        db.insert_clip(&test_clip("src1", "source-aware clip"))
+            .unwrap();
+        db.update_source_file_context(
+            "src1",
+            Some("main.rs"),
+            Some(r"C:\project\src\main.rs"),
+            Some("local"),
+            Some(r#"{"confidence":"high","method":"uia"}"#),
+        )
+        .unwrap();
+
+        let clip = db.get_clip_by_id("src1").unwrap();
+        assert_eq!(clip.source_file_name, Some("main.rs".to_string()));
+        assert_eq!(
+            clip.source_file_path,
+            Some(r"C:\project\src\main.rs".to_string())
+        );
+        assert_eq!(clip.source_file_kind, Some("local".to_string()));
+        assert_eq!(
+            clip.source_file_meta,
+            Some(r#"{"confidence":"high","method":"uia"}"#.to_string())
+        );
+    }
+
+    #[test]
+    fn sanitize_highlighted_snippet_escapes_raw_html_but_preserves_mark_tags() {
+        let sanitized = Database::sanitize_highlighted_snippet(
+            r#"before <script>alert(1)</script><mark>match & more</mark> after"#,
+        );
+        assert_eq!(
+            sanitized,
+            "before &lt;script&gt;alert(1)&lt;/script&gt;<mark>match &amp; more</mark> after"
+        );
+    }
+
+    #[test]
+    fn search_clips_highlighted_like_fallback_escapes_clip_html() {
+        let db = temp_db();
+        db.insert_clip(&test_clip(
+            "hl1",
+            r#"prefix <img src=x onerror=alert(1)> match <b>suffix</b>"#,
+        ))
+        .unwrap();
+
+        let results = db.search_clips_highlighted("match", 20).unwrap();
+        let snippet = results
+            .iter()
+            .find(|(clip, _)| clip.id == "hl1")
+            .and_then(|(_, snippet)| snippet.clone())
+            .expect("expected highlighted snippet");
+
+        assert!(snippet.contains("<mark>match</mark>"));
+        assert!(snippet.contains("&lt;img src=x onerror=alert(1)&gt;"));
+        assert!(snippet.contains("&lt;b&gt;suffix&lt;/b&gt;"));
+        assert!(!snippet.contains("<img"));
+        assert!(!snippet.contains("<b>"));
     }
 }

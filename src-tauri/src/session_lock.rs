@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use crate::database::Database;
+use std::sync::Arc;
 
 /// Configuration for clear-on-lock behavior
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -28,7 +28,10 @@ pub fn load_config(app_data_dir: &std::path::Path) -> ClearOnLockConfig {
     }
 }
 
-pub fn save_config(config: &ClearOnLockConfig, app_data_dir: &std::path::Path) -> Result<(), String> {
+pub fn save_config(
+    config: &ClearOnLockConfig,
+    app_data_dir: &std::path::Path,
+) -> Result<(), String> {
     let path = app_data_dir.join("clear_on_lock.json");
     let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())
@@ -40,7 +43,10 @@ const NOTIFY_FOR_THIS_SESSION: u32 = 0;
 
 #[cfg(target_os = "windows")]
 extern "system" {
-    fn WTSRegisterSessionNotification(hwnd: windows_sys::Win32::Foundation::HWND, flags: u32) -> i32;
+    fn WTSRegisterSessionNotification(
+        hwnd: windows_sys::Win32::Foundation::HWND,
+        flags: u32,
+    ) -> i32;
 }
 
 /// Start a background thread that listens for Windows session lock events.
@@ -70,7 +76,10 @@ pub fn start_lock_listener(app: tauri::AppHandle, db: Arc<Database>) {
                 class_name.as_ptr(),
                 class_name.as_ptr(),
                 0,
-                0, 0, 0, 0,
+                0,
+                0,
+                0,
+                0,
                 HWND_MESSAGE,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -160,7 +169,10 @@ fn handle_session_lock() {
                 });
             }
 
-            eprintln!("[Clipnova] Session locked — clipboard cleared (clear_history={})", config.clear_history);
+            eprintln!(
+                "[Clipnova] Session locked — clipboard cleared (clear_history={})",
+                config.clear_history
+            );
         }
     });
 }

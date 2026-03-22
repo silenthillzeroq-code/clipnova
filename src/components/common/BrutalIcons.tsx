@@ -105,18 +105,19 @@ export function IconNotes({ size, className, style }: IconProps) {
 export function IconCompose({ size, className, style }: IconProps) {
   return (
     <Svg size={size} className={className} style={style}>
-      {/* Block A */}
-      <rect x="2" y="2" width="8" height="6" strokeWidth="2" />
-      {/* Block B */}
-      <rect x="14" y="8" width="8" height="6" strokeWidth="2" />
-      {/* Block C */}
-      <rect x="4" y="16" width="8" height="6" strokeWidth="2" />
-      {/* Connection A→B */}
-      <path d="M10 5 L14 11" strokeWidth="1.5" strokeDasharray="2 2" />
-      {/* Connection B→C */}
-      <path d="M14 14 L12 16" strokeWidth="1.5" strokeDasharray="2 2" />
-      {/* Accent dot on block A */}
-      <rect x="4" y="3.5" width="3" height="1.5" fill="var(--accent-1)" stroke="none" />
+      {/* Row 1 */}
+      <rect x="2" y="3" width="8" height="4" strokeWidth="2" />
+      <rect x="12" y="3" width="10" height="4" strokeWidth="2" />
+      {/* Divider */}
+      <line x1="2" y1="10" x2="22" y2="10" strokeWidth="1.5" strokeDasharray="2 2" />
+      {/* Row 2 */}
+      <rect x="2" y="13" width="6" height="4" strokeWidth="2" />
+      <rect x="10" y="13" width="6" height="4" strokeWidth="2" />
+      <rect x="18" y="13" width="4" height="4" strokeWidth="2" />
+      {/* Row 3 */}
+      <rect x="2" y="19" width="20" height="3" strokeWidth="2" />
+      {/* Accent tab */}
+      <rect x="4" y="4.5" width="4" height="1.5" fill="var(--accent-1)" stroke="none" />
     </Svg>
   );
 }

@@ -304,6 +304,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
     { key: 'oldest', label: t('topbar.sort.oldest', 'OLDEST FIRST') },
     { key: 'app', label: t('topbar.sort.app', 'BY APP') },
     { key: 'type', label: t('topbar.sort.type', 'BY TYPE') },
+    { key: 'source_file', label: t('topbar.sort.source_file', 'BY FILE') },
   ];
 
   const filterOptions: { key: FilterKey; label: string }[] = [
@@ -327,6 +328,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
   const navSections: { id: SectionId; glyph: string; label: string }[] = [
     { id: 'notes', glyph: '[T]', label: t('sections.notes') },
     { id: 'compose', glyph: '[>_]', label: t('sections.compose') },
+    { id: 'vault', glyph: '[KEY]', label: t('sections.vault', 'VAULT') },
     { id: 'collections', glyph: '[≡]', label: t('sections.collections') },
     { id: 'tools', glyph: '[⚙]', label: t('sections.tools') },
     { id: 'stats', glyph: '[%]', label: t('sections.stats') },
@@ -423,7 +425,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            placeholder={t('actions.search')}
+            placeholder={t('topbar.search_placeholder', 'SEARCH / file:main.rs')}
           />
         </div>
 
@@ -660,16 +662,11 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
       <div className="cn-topbar__center">
         <div ref={navRef} className="cn-topbar__dropdown-wrapper">
           <button
-            className={`cn-topbar__brand-btn${navOpen ? ' cn-topbar__brand-btn--open' : ''}${activeSection ? ' cn-topbar__brand-btn--has-section' : ''}`}
+            className={`cn-topbar__brand-btn${navOpen ? ' cn-topbar__brand-btn--open' : ''}`}
             onClick={() => { setNavOpen(!navOpen); setSortOpen(false); setFilterOpen(false); }}
           >
             <ClipNovaLogo size={24} />
             <span className="cn-topbar__brand-text">{t('brand')}</span>
-            {activeSection && (
-              <span className="cn-topbar__active-section">
-                {t(`sections.${activeSection}`)}
-              </span>
-            )}
             <IconMenu size={14} className="cn-topbar__menu-icon" />
           </button>
 
@@ -708,6 +705,17 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
             </div>
           )}
         </div>
+
+        {activeSection && (
+          <button
+            className="cn-topbar__section-btn"
+            onClick={onCollapseSection}
+            title={t('panels.buffer', 'BUFFER_MATRIX')}
+          >
+            <IconChevronLeft size={12} />
+            <span className="cn-topbar__section-btn-label">{t(`sections.${activeSection}`)}</span>
+          </button>
+        )}
       </div>
 
       {/* ── RIGHT ZONE — Window Controls ─────── */}

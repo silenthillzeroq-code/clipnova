@@ -9,48 +9,14 @@ import {
   IconListOrdered, IconListIcon, IconCheckSquare, IconQuote,
 } from '../common/BrutalIcons';
 import type { ComposeBlock } from '../../lib/types';
+import { buildComposeListRows } from '../../lib/composeListLayout';
 import { useComposeStore } from '../../store/composeStore';
 import { CodeHighlight } from './CodeHighlight';
 import './PreviewPanel.css';
 import './CodeHighlight.css';
 
 type PreviewMode = 'document' | 'outline' | 'presentation';
-
-// ── Row grouping: blocks at similar Y → side-by-side ──
-interface BlockRow {
-  blocks: ComposeBlock[];
-}
-
-function groupBlocksIntoRows(blocks: ComposeBlock[], threshold = 50): BlockRow[] {
-  if (blocks.length === 0) return [];
-
-  // Sort by Y then X
-  const sorted = [...blocks].sort((a, b) => {
-    const rowA = Math.round(a.y / threshold);
-    const rowB = Math.round(b.y / threshold);
-    if (rowA !== rowB) return rowA - rowB;
-    return a.x - b.x;
-  });
-
-  const rows: BlockRow[] = [];
-  let currentRow: ComposeBlock[] = [sorted[0]];
-  let currentRowY = sorted[0].y;
-
-  for (let i = 1; i < sorted.length; i++) {
-    const block = sorted[i];
-    // If block Y is within threshold of current row Y → same row
-    if (Math.abs(block.y - currentRowY) <= threshold) {
-      currentRow.push(block);
-    } else {
-      rows.push({ blocks: currentRow });
-      currentRow = [block];
-      currentRowY = block.y;
-    }
-  }
-  rows.push({ blocks: currentRow });
-
-  return rows;
-}
+type BlockRow = ReturnType<typeof buildComposeListRows>[number];
 
 function escapeHtmlAttr(value: string): string {
   return value
@@ -178,32 +144,31 @@ export function PreviewPanel() {
   const editorRef = useRef<HTMLTextAreaElement>(null);
 
   // ── Row-grouped blocks for document mode ────
-  const blockRows = useMemo(() => groupBlocksIntoRows(blocks), [blocks]);
+  const blockRows = useMemo(() => buildComposeListRows(blocks), [blocks]);
 
   // Sort blocks for non-row modes
   const sortedBlocks = useMemo(() => {
-    return [...blocks].sort((a, b) => {
-      const rowA = Math.round(a.y / 50);
-      const rowB = Math.round(b.y / 50);
-      if (rowA !== rowB) return rowA - rowB;
-      return a.x - b.x;
-    });
-  }, [blocks]);
+    return blockRows.flatMap((row) => row.blocks);
+  }, [blockRows]);
 
-  // ── Footnote map for tooltip mode ────────────
+  // ── Footnotes follow live builder order ──────
+  const footnotes = useMemo(() => {
+    return sortedBlocks.filter((block) => {
+      try {
+        return JSON.parse(block.meta || '{}').footnote;
+      } catch {
+        return false;
+      }
+    });
+  }, [sortedBlocks]);
+
   const footnoteMap = useMemo(() => {
     const map: Record<number, string> = {};
-    let idx = 1;
-    for (const b of sortedBlocks) {
-      try {
-        if (JSON.parse(b.meta || '{}').footnote) {
-          map[idx] = (b.content || '').slice(0, 200);
-          idx++;
-        }
-      } catch { /* skip */ }
-    }
+    footnotes.forEach((block, index) => {
+      map[index + 1] = (block.content || '').slice(0, 200);
+    });
     return map;
-  }, [sortedBlocks]);
+  }, [footnotes]);
 
   // ── Inline editing ──────────────────────────
   const handleBlockClick = useCallback(
@@ -745,24 +710,18 @@ export function PreviewPanel() {
           <div className="cn-preview-panel__document">
             {blockRows.map((row, idx) => renderRow(row, idx))}
             {/* Footnotes section */}
-            {(() => {
-              const footnotes = sortedBlocks.filter((b) => {
-                try { return JSON.parse(b.meta || '{}').footnote; } catch { return false; }
-              });
-              if (footnotes.length === 0) return null;
-              return (
+              {footnotes.length > 0 && (
                 <div className="cn-preview-panel__footnotes">
                   <hr className="cn-preview-panel__footnotes-sep" />
                   <span className="cn-preview-panel__footnotes-title">{t('compose.footnotes', 'FOOTNOTES')}</span>
-                  {footnotes.map((fn, i) => (
+                  {footnotes.map((fn, index) => (
                     <div key={fn.id} className="cn-preview-panel__footnote-item" onClick={() => selectBlock(fn.id)}>
-                      <span className="cn-preview-panel__footnote-num">[{i + 1}]</span>
+                      <span className="cn-preview-panel__footnote-num">[{index + 1}]</span>
                       <span>{(fn.content || '').slice(0, 120)}{(fn.content || '').length > 120 ? '…' : ''}</span>
                     </div>
                   ))}
                 </div>
-              );
-            })()}
+              )}
           </div>
         ) : mode === 'presentation' ? (
           <div className="cn-preview-panel__presentation">

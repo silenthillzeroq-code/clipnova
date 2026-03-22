@@ -1,9 +1,47 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import type { Clip, ClipStats, ViewMode } from '../lib/types';
+import type { SourceFileContext } from '../lib/sourceContext';
+import { getSourceSortValue, parseSourceSearchQuery } from '../lib/sourceSearch';
 
-export type SortKey = 'newest' | 'oldest' | 'app' | 'type';
+export type SortKey = 'newest' | 'oldest' | 'app' | 'type' | 'source_file';
 export type FilterKey = 'all' | 'text' | 'code' | 'link' | 'image' | 'file' | 'pinned' | 'favorite';
+
+function clipMatchesQuery(clip: Clip, queryLower: string): boolean {
+  if (!queryLower) {
+    return true;
+  }
+
+  const haystacks = [
+    clip.content,
+    clip.tags.join(' '),
+    clip.source_app ?? '',
+    clip.source_title ?? '',
+    clip.ai_category ?? '',
+    clip.source_file_name ?? '',
+    clip.source_file_path ?? '',
+  ];
+
+  return haystacks.some((value) => value.toLowerCase().includes(queryLower));
+}
+
+function buildLocalSearchResult(clips: Clip[], query: string): { clips: Clip[]; snippets: Map<string, string> } {
+  const queryLower = query.trim().toLowerCase();
+  if (!queryLower) {
+    return { clips, snippets: new Map<string, string>() };
+  }
+
+  const filtered = clips.filter((clip) => clipMatchesQuery(clip, queryLower));
+  const snippets = new Map<string, string>();
+
+  for (const clip of filtered) {
+    if (clip.content.toLowerCase().includes(queryLower)) {
+      snippets.set(clip.id, query);
+    }
+  }
+
+  return { clips: filtered, snippets };
+}
 
 interface ClipStore {
   clips: Clip[];
@@ -19,11 +57,14 @@ interface ClipStore {
   dateFrom: string | null;
   dateTo: string | null;
 
-  /** Map of clip ID → highlighted snippet HTML from FTS5 search */
+  /** Set-like map of clip IDs that have a search match snippet */
   searchSnippets: Map<string, string>;
   searchQuery: string;
+  sourceFileContext: SourceFileContext | null;
 
   loadClips: (options?: { limit?: number; offset?: number; content_type?: string }) => Promise<void>;
+  loadClipsBySourceFile: (context: SourceFileContext, options?: { limit?: number; offset?: number }) => Promise<void>;
+  clearSourceFileContext: () => Promise<void>;
   searchClips: (query: string) => Promise<void>;
   searchClipsHighlighted: (query: string) => Promise<void>;
   clearSearchSnippets: () => void;
@@ -54,6 +95,35 @@ interface ClipStore {
 /** Backend SearchResult = Clip + snippet field */
 type SearchResult = Clip & { snippet: string | null };
 
+async function runFileAwareSearch(
+  query: string,
+): Promise<{ clips: Clip[]; snippets: Map<string, string>; searchQuery: string } | null> {
+  const parsed = parseSourceSearchQuery(query);
+  if (!parsed.isSourceSearch || !parsed.sourceTerm) {
+    return null;
+  }
+
+  const sourceMatches = await invoke<Clip[]>('search_clips_by_source_file', {
+    term: parsed.sourceTerm,
+    limit: 1000,
+  });
+
+  if (!parsed.textTerm) {
+    return {
+      clips: sourceMatches,
+      snippets: new Map<string, string>(),
+      searchQuery: '',
+    };
+  }
+
+  const local = buildLocalSearchResult(sourceMatches, parsed.textTerm);
+  return {
+    clips: local.clips,
+    snippets: local.snippets,
+    searchQuery: parsed.textTerm,
+  };
+}
+
 export const useClipStore = create<ClipStore>((set, get) => ({
   clips: [],
   activeClip: null,
@@ -67,10 +137,24 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   dateTo: null,
   searchSnippets: new Map<string, string>(),
   searchQuery: '',
+  sourceFileContext: null,
 
   loadClips: async (options) => {
     set({ isLoading: true, searchSnippets: new Map(), searchQuery: '' });
     try {
+      const sourceFileContext = get().sourceFileContext;
+
+      if (sourceFileContext) {
+        const clips = await invoke<Clip[]>('get_clips_by_source_file', {
+          fileName: sourceFileContext.fileName,
+          filePath: sourceFileContext.filePath,
+          limit: options?.limit ?? 1000,
+          offset: options?.offset ?? 0,
+        });
+        set({ clips, clipCount: clips.length, isLoading: false });
+        return;
+      }
+
       // For content_type filters, pass to backend
       const filterKey = get().filterKey;
       const contentType = options?.content_type
@@ -88,19 +172,83 @@ export const useClipStore = create<ClipStore>((set, get) => ({
     }
   },
 
+  loadClipsBySourceFile: async (context, options) => {
+    set({
+      isLoading: true,
+      sourceFileContext: context,
+      searchSnippets: new Map(),
+      searchQuery: '',
+    });
+    try {
+      const clips = await invoke<Clip[]>('get_clips_by_source_file', {
+        fileName: context.fileName,
+        filePath: context.filePath,
+        limit: options?.limit ?? 1000,
+        offset: options?.offset ?? 0,
+      });
+      set({ clips, clipCount: clips.length, isLoading: false });
+    } catch (error) {
+      console.error('[clipStore] get_clips_by_source_file failed:', error);
+      set({ clips: [], clipCount: 0, isLoading: false });
+    }
+  },
+
+  clearSourceFileContext: async () => {
+    set({
+      sourceFileContext: null,
+      searchSnippets: new Map(),
+      searchQuery: '',
+    });
+    await get().loadClips();
+  },
+
   searchClips: async (query) => {
     set({ isLoading: true, searchQuery: query });
     try {
-      // Use highlighted search to populate snippets too
+      const fileSearchResult = await runFileAwareSearch(query);
+      if (fileSearchResult) {
+        set({
+          clips: fileSearchResult.clips,
+          clipCount: fileSearchResult.clips.length,
+          isLoading: false,
+          searchSnippets: fileSearchResult.snippets,
+          searchQuery: fileSearchResult.searchQuery,
+        });
+        return;
+      }
+
+      const sourceFileContext = get().sourceFileContext;
+      if (sourceFileContext) {
+        const scopedClips = await invoke<Clip[]>('get_clips_by_source_file', {
+          fileName: sourceFileContext.fileName,
+          filePath: sourceFileContext.filePath,
+          limit: 1000,
+          offset: 0,
+        });
+        const result = buildLocalSearchResult(scopedClips, query);
+        set({
+          clips: result.clips,
+          clipCount: result.clips.length,
+          isLoading: false,
+          searchSnippets: result.snippets,
+        });
+        return;
+      }
+
+      // Use highlighted search to learn which clips have a snippet match.
       const results = await invoke<SearchResult[]>('search_clips_highlighted', { query, limit: 200 });
       const clips: Clip[] = results.map(({ snippet: _s, ...clip }) => clip as Clip);
       const snippets = new Map<string, string>();
       for (const r of results) {
-        if (r.snippet) snippets.set(r.id, r.snippet);
+        if (r.snippet) snippets.set(r.id, query);
       }
       set({ clips, clipCount: clips.length, isLoading: false, searchSnippets: snippets });
     } catch (error) {
       console.error('[clipStore] search_clips failed:', error);
+      if (get().sourceFileContext) {
+        set({ isLoading: false });
+        return;
+      }
       // Fallback to non-highlighted search
       try {
         const clips = await invoke<Clip[]>('search_clips', { query, limit: 200 });
@@ -114,11 +262,41 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   searchClipsHighlighted: async (query) => {
     set({ isLoading: true, searchQuery: query });
     try {
+      const fileSearchResult = await runFileAwareSearch(query);
+      if (fileSearchResult) {
+        set({
+          clips: fileSearchResult.clips,
+          clipCount: fileSearchResult.clips.length,
+          isLoading: false,
+          searchSnippets: fileSearchResult.snippets,
+          searchQuery: fileSearchResult.searchQuery,
+        });
+        return;
+      }
+
+      const sourceFileContext = get().sourceFileContext;
+      if (sourceFileContext) {
+        const scopedClips = await invoke<Clip[]>('get_clips_by_source_file', {
+          fileName: sourceFileContext.fileName,
+          filePath: sourceFileContext.filePath,
+          limit: 1000,
+          offset: 0,
+        });
+        const result = buildLocalSearchResult(scopedClips, query);
+        set({
+          clips: result.clips,
+          clipCount: result.clips.length,
+          isLoading: false,
+          searchSnippets: result.snippets,
+        });
+        return;
+      }
+
       const results = await invoke<SearchResult[]>('search_clips_highlighted', { query, limit: 200 });
       const clips: Clip[] = results.map(({ snippet: _s, ...clip }) => clip as Clip);
       const snippets = new Map<string, string>();
       for (const r of results) {
-        if (r.snippet) snippets.set(r.id, r.snippet);
+        if (r.snippet) snippets.set(r.id, query);
       }
       set({ clips, clipCount: clips.length, isLoading: false, searchSnippets: snippets });
     } catch (error) {
@@ -210,10 +388,8 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   },
 
   deleteClip: async (id) => {
-    console.log('[clipStore] deleteClip called with id:', id);
     try {
       await invoke('delete_clip', { id });
-      console.log('[clipStore] delete_clip invoke succeeded for:', id);
       set((state) => ({
         clips: state.clips.filter((c) => c.id !== id),
         clipCount: state.clipCount - 1,
@@ -258,6 +434,7 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   updateClipInList: (clip) => {
     set((state) => ({
       clips: state.clips.map((c) => (c.id === clip.id ? clip : c)),
+      activeClip: state.activeClip?.id === clip.id ? clip : state.activeClip,
     }));
   },
 
@@ -318,6 +495,15 @@ export const useClipStore = create<ClipStore>((set, get) => ({
       case 'type':
         sorted.sort((a, b) => a.content_type.localeCompare(b.content_type));
         break;
+      case 'source_file':
+        sorted.sort((a, b) => {
+          const sourceCmp = getSourceSortValue(a).localeCompare(getSourceSortValue(b));
+          if (sourceCmp !== 0) {
+            return sourceCmp;
+          }
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+        break;
     }
 
     return sorted;
@@ -331,4 +517,3 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   }),
   clearSelection: () => set({ selectedClipIds: new Set<string>() }),
 }));
-

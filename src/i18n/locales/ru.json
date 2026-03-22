@@ -7,7 +7,8 @@
     "settings": "НАСТРОЙКИ",
     "stats": "СТАТИСТИКА",
     "search": "ПОИСК",
-    "collections": "КОЛЛЕКЦИИ"
+    "collections": "КОЛЛЕКЦИИ",
+    "vault": "ХРАНИЛИЩЕ"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -26,6 +27,7 @@
     "import": "ИМПОРТ",
     "export": "ЭКСПОРТ",
     "cancel": "ОТМЕНА",
+    "clear": "СБРОС",
     "save": "СОХРАНИТЬ",
     "new": "СОЗДАТЬ",
     "find": "Находить...",
@@ -45,7 +47,6 @@
     "format_json": "ФОРМАТИРОВАТЬ JSON",
     "minify_json": "МИНИФИЦИРОВАТЬ JSON",
     "pin_as_footnote": "ЗАКРЕПИТЬ КАК СНОСКУ",
-    "connect_action": "СОЕДИНЯТЬ",
     "replace_one": "ОДИН",
     "replace_all": "ВСЕ",
     "find_duplicates": "НАЙТИ ДУБЛИКАТЫ",
@@ -58,7 +59,7 @@
     "import_csv": "ИМПОРТ ИЗ CSV",
     "format": "ФОРМАТИРОВАТЬ",
     "run_workflows": "ЗАПУСТИТЬ ПРАВИЛА",
-    "add_to_canvas": "ДОБАВИТЬ НА ХОЛСТ ({{count}})",
+    "add_to_compose": "ДОБАВИТЬ В COMPOSE ({{count}})",
     "add_to_note": "ДОБАВИТЬ В ЗАМЕЧАНИЕ ({{count}})",
     "ai_process": "ПРОЦЕСС ИИ",
     "apply": "ПРИМЕНЯТЬ",
@@ -68,11 +69,18 @@
     "reset": "ПЕРЕЗАГРУЗИТЬ",
     "show": "ПОКАЗЫВАТЬ",
     "tags": "ТЕГИ",
-    "ok": "??",
-    "open": "???????",
+    "ok": "OK",
+    "open": "ОТКРЫТЬ",
     "ocr": "OCR",
     "delete_all": "УДАЛИТЬ ВСЕ",
-    "save_to_file": "????????? ? ????"
+    "save_to_file": "СОХРАНИТЬ В ФАЙЛ",
+    "close": "ЗАКРЫТЬ",
+    "copy_path": "КОПИРОВАТЬ ПУТЬ",
+    "open_file": "ОТКРЫТЬ ФАЙЛ",
+    "reveal": "ПОКАЗАТЬ",
+    "reveal_in_explorer": "ПОКАЗАТЬ В ПРОВОДНИКЕ",
+    "show_all_from_file": "ПОКАЗАТЬ ВСЁ ИЗ ФАЙЛА",
+    "refresh": "ОБНОВИТЬ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -86,7 +94,7 @@
     "sync_err": "СИНХР: ОШИБКА",
     "loading": "ЗАГРУЗКА...",
     "hint_buffer": "↑↓ НАВ · Enter КОПИР · Del УДАЛИТЬ · Ctrl+F ПОИСК",
-    "hint_compose": "Tab БЛОКИ · Ctrl+Z ОТМЕНА · Ctrl+S СОХР",
+    "hint_compose": "Tab РАЗДЕЛЫ · Alt+СТРЕЛКИ БЛОКИ · Alt+Shift+↑↓ РЯДЫ · Ctrl+Z ОТМЕНА",
     "hint_notes": "Ctrl+S СОХР · Ctrl+P ПРЕВЬЮ · Ctrl+Shift+F ФОКУС",
     "hint_tools": "↑↓ ВЫБОР · Enter ЗАПУСК · Tab ПЕРЕКЛ",
     "hint_settings": "Tab РАЗДЕЛЫ",
@@ -95,7 +103,8 @@
     "chars": "СИМВ",
     "words": "СЛОВ",
     "lines": "СТРОК",
-    "hint_search": "@ПРИЛ ФИЛЬТР · AI ПЕРЕКЛЮЧ · Ctrl+A ВСЕ"
+    "hint_search": "@ПРИЛ ФИЛЬТР · AI ПЕРЕКЛЮЧ · Ctrl+A ВСЕ",
+    "hint_vault": "ENTER ОТКРЫТЬ / ПЕЧАТАЙТЕ ДЛЯ ПОИСКА / ЗАБЛОКИРУЙТЕ ПОСЛЕ"
   },
   "settings": {
     "title": "НАСТРОЙКИ",
@@ -114,10 +123,32 @@
     "appearance": {
       "theme": "ТЕМА",
       "language": "ЯЗЫК",
-      "current": "ТЕКУЩАЯ"
+      "current": "ТЕКУЩАЯ",
+      "theme_categories": {
+        "dark": "ТЁМНЫЕ",
+        "light": "СВЕТЛЫЕ",
+        "special": "ОСОБЫЕ",
+        "low_fatigue": "НИЗКАЯ НАГРУЗКА"
+      },
+      "language_names": {
+        "en": "English",
+        "es": "Español",
+        "de": "Deutsch",
+        "fr": "Français",
+        "zh": "中文",
+        "pl": "Polski",
+        "ru": "Русский",
+        "uk": "Українська"
+      }
     },
     "ai": {
       "provider": "ПРОВАЙДЕР",
+      "providers": {
+        "openai": "OPENAI",
+        "gemini": "GEMINI",
+        "anthropic": "ANTHROPIC",
+        "ollama": "OLLAMA"
+      },
       "api_key": "API КЛЮЧ",
       "model": "МОДЕЛЬ",
       "base_url": "БАЗОВЫЙ URL",
@@ -127,51 +158,323 @@
       "save": "СОХРАНИТЬ",
       "valid": "ДЕЙСТВИТЕЛЕН",
       "invalid": "НЕДЕЙСТВИТЕЛЕН",
-      "status": "??????",
-      "local_provider": "?????????",
-      "cloud_provider": "????????",
-      "status_ready": "?????",
-      "status_needs_setup": "????? ?????????",
-      "summary_ready": "???????? AI ????????. ???????? ????? ?????, ????????? ??????, ????????????? ? AI ? Compose.",
-      "summary_local": "?????? ????????? AI. ????????? ??????, ?????????????, ????????????? ????? ? AI ? Compose ???????? ??? ????????? ?????.",
-      "summary_needs_key": "???????? API-????, ????? ???????? ????????? ??????, ????? ?????, AI-????????????? ? AI ? Compose.",
-      "summary_no_embeddings": "???? ????????? ????? ???????????? ????? ? ?????????????, ?? ????????????? ????? ? ?????????? ??????????.",
-      "capabilities": "???????????",
-      "capability_labels": {
-        "clip_processing": "????????? ??????",
-        "ai_transforms": "AI-?????????????",
-        "smart_search": "????? ?????",
-        "semantic_search": "????????????? ?????",
-        "embeddings": "??????????",
-        "ocr": "OCR",
-        "compose": "AI ? COMPOSE"
+      "status": "СТАТУС",
+      "local_provider": "ЛОКАЛЬНЫЙ",
+      "cloud_provider": "ОБЛАЧНЫЙ",
+      "status_ready": "ГОТОВО",
+      "status_disabled": "\u041e\u0422\u041a\u041b\u042e\u0427\u0415\u041d\u041e",
+      "status_needs_setup": "НУЖНА НАСТРОЙКА",
+      "summary_ready": "Облачный ИИ настроен. Доступны умный поиск, обработка клипов, преобразования и ИИ в Compose.",
+      "summary_local": "Выбран локальный ИИ. Обработка клипов, преобразования, семантический поиск и ИИ в Compose могут работать без облачного ключа.",
+      "summary_needs_key": "Добавьте API-ключ, чтобы включить обработку клипов, умный поиск, AI-преобразования и ИИ в Compose.",
+      "summary_no_embeddings": "Этот провайдер может обрабатывать клипы и преобразования, но семантический поиск и эмбеддинги недоступны.",
+      "route_labels": {
+        "disabled": "\u041c\u0410\u0420\u0428\u0420\u0423\u0422 \u041d\u0415\u0414\u041e\u0421\u0422\u0423\u041f\u0415\u041d",
+        "local": "\u041b\u041e\u041a\u0410\u041b\u042c\u041d\u041e",
+        "cloud": "\u041e\u0411\u041b\u0410\u041a\u041e",
+        "hybrid": "\u0413\u0418\u0411\u0420\u0418\u0414"
       },
-      "capability_ready": "??????",
-      "capability_requires_setup": "????? ?????????",
-      "capability_provider_limit": "??????????? ??????????",
-      "capability_available": "????????",
-      "embed_clips": "??????? ??????????",
-      "embeddings_running": "???????? ???????????...",
-      "embeddings_done": "?????????? ??????",
-      "embeddings_failed": "?????? ???????????",
-      "config_saved": "?????? ????????"
+      "capabilities": "ВОЗМОЖНОСТИ",
+      "capability_labels": {
+        "clip_processing": "ОБРАБОТКА КЛИПОВ",
+        "ai_transforms": "AI-ПРЕОБРАЗОВАНИЯ",
+        "smart_search": "УМНЫЙ ПОИСК",
+        "semantic_search": "СЕМАНТИЧЕСКИЙ ПОИСК",
+        "embeddings": "ЭМБЕДДИНГИ",
+        "ocr": "OCR",
+        "compose": "AI В COMPOSE"
+      },
+      "capability_ready": "ГОТОВО",
+      "capability_requires_setup": "НУЖНА НАСТРОЙКА",
+      "capability_provider_limit": "ОГРАНИЧЕНИЕ ПРОВАЙДЕРА",
+      "capability_available": "ДОСТУПНО",
+      "capability_blocked_mode": "\u0411\u041b\u041e\u041a\u0418\u0420\u0423\u0415\u0422 \u0420\u0415\u0416\u0418\u041c",
+      "capability_blocked_privacy": "\u0411\u041b\u041e\u041a\u0418\u0420\u0423\u0415\u0422 \u041f\u041e\u041b\u0418\u0422\u0418\u041a\u0410",
+      "embed_clips": "СОЗДАТЬ ЭМБЕДДИНГИ",
+      "embeddings_running": "СОЗДАНИЕ ЭМБЕДДИНГОВ...",
+      "embeddings_done": "ЭМБЕДДИНГИ ГОТОВЫ",
+      "embeddings_failed": "ОШИБКА ЭМБЕДДИНГОВ",
+      "config_saved": "КОНФИГ СОХРАНЁН",
+      "cloud_title": "ОБЛАЧНЫЙ / API ИИ",
+      "local": {
+        "title": "ОСНОВА ЛОКАЛЬНОГО ИИ",
+        "mode": "РЕЖИМ ИИ",
+        "mode_labels": {
+          "no_ai": "БЕЗ ИИ",
+          "local_only": "ТОЛЬКО ЛОКАЛЬНЫЙ",
+          "hybrid": "ГИБРИД",
+          "cloud_only": "ТОЛЬКО ОБЛАЧНЫЙ"
+        },
+        "mode_descriptions": {
+          "no_ai": "Скрыть AI-поверхности по всему приложению.",
+          "local_only": "Держать ИИ приватным и полностью офлайн.",
+          "hybrid": "Сначала использовать локальный ИИ, а облако только при необходимости.",
+          "cloud_only": "Оставить текущий облачный сценарий работы."
+        },
+        "sensitive_policy": "ПОЛИТИКА ЧУВСТВИТЕЛЬНЫХ ДАННЫХ",
+        "policy_labels": {
+          "never_send": "НИКОГДА НЕ ОТПРАВЛЯТЬ",
+          "ask_every_time": "СПРАШИВАТЬ ВСЕГДА",
+          "allow_cloud": "РАЗРЕШИТЬ ОБЛАКО"
+        },
+        "policy_descriptions": {
+          "never_send": "Чувствительные клипы обрабатываются только локально.",
+          "ask_every_time": "Запрашивать подтверждение перед отправкой чувствительных данных.",
+          "allow_cloud": "Разрешить доверенным облачным провайдерам обрабатывать такие данные."
+        },
+        "runtime": "RUNTIME И ЖЕЛЕЗО",
+        "engine_status": {
+          "bundled": "WORKER НАЙДЕН",
+          "missing": "WORKER НЕ НАЙДЕН",
+          "safe_mode": "БЕЗОПАСНЫЙ РЕЖИМ"
+        },
+        "system_ram": "СИСТЕМНАЯ RAM",
+        "recommended_profile": "РЕКОМЕНДОВАННЫЙ ПРОФИЛЬ",
+        "selected_profile": "ВЫБРАННЫЙ ПРОФИЛЬ",
+        "worker_path": "ПУТЬ К WORKER",
+        "no_gpu": "Совместимый GPU пока не обнаружен. CPU-first профиль остаётся безопасным вариантом по умолчанию.",
+        "profile": "ПРОФИЛИ МОДЕЛЕЙ",
+        "auto_profile": "АВТО-ПРОФИЛЬ",
+        "manual_profile": "РУЧНОЙ ПРОФИЛЬ",
+        "clear_benchmark": "ОЧИСТИТЬ BENCHMARK",
+        "save": "СОХРАНИТЬ LOCAL AI",
+        "saved": "LOCAL AI СОХРАНЁН",
+        "safe_mode_title": "ВКЛЮЧЕН БЕЗОПАСНЫЙ РЕЖИМ",
+        "safe_mode_desc": "Локальный ИИ был отключён после повторных сбоев worker за последние 24 часа. Исправьте проблему runtime и затем снова включите Local AI.",
+        "safe_mode_reset": "СНОВА ВКЛЮЧИТЬ LOCAL AI",
+        "safe_mode_reset_notice": "БЕЗОПАСНЫЙ РЕЖИМ LOCAL AI СБРОШЕН",
+        "safe_mode_crash_count": "{{count}} СБОЕВ / 24Ч",
+        "benchmark_cleared": "КЭШ BENCHMARK ОЧИЩЕН",
+        "recommended_badge": "РЕКОМЕНДОВАНО",
+        "generation_model": "GENERATION",
+        "embedding_model": "EMBEDDING",
+        "ocr_model": "OCR",
+        "keep_embedding_warm": "ДЕРЖАТЬ EMBEDDING LANE ТЁПЛЫМ",
+        "keep_generation_warm": "ДЕРЖАТЬ GENERATION LANE ТЁПЛЫМ",
+        "enable_vision_lane": "ВКЛЮЧИТЬ VISION LANE",
+        "run_benchmark": "ЗАПУСТИТЬ БЕНЧМАРК",
+        "cancel_benchmark": "ОТМЕНИТЬ БЕНЧМАРК",
+        "benchmark_started": "БЕНЧМАРК ЗАПУЩЕН",
+        "benchmark_cancel_requested": "ОТМЕНА БЕНЧМАРКА ЗАПРОШЕНА",
+        "profile_labels": {
+          "cpu_first": "CPU-FIRST / IGP",
+          "d_gpu_4gb": "4 GB DGPU",
+          "baseline_6gb": "6 GB BASELINE",
+          "performance_8gb": "8+ GB PERFORMANCE",
+          "workstation_16gb": "16+ GB WORKSTATION"
+        },
+        "benchmark_state": {
+          "not_run": "BENCHMARK НЕ ЗАПУЩЕН",
+          "ready": "BENCHMARK ГОТОВ",
+          "unavailable": "BENCHMARK НЕДОСТУПЕН"
+        },
+        "benchmark_run_state": {
+          "idle": "БЕНЧМАРК НЕ ЗАПУЩЕН",
+          "running": "БЕНЧМАРК ВЫПОЛНЯЕТСЯ",
+          "completed": "БЕНЧМАРК ЗАВЕРШЁН",
+          "cancelled": "БЕНЧМАРК ОТМЕНЁН",
+          "error": "ОШИБКА БЕНЧМАРКА"
+        },
+        "benchmark_phase": {
+          "idle": "ОЖИДАНИЕ",
+          "preparing": "ПОДГОТОВКА БЕНЧМАРКА",
+          "starting_backend": "ЗАПУСК BACKEND",
+          "loading_embedding": "ЗАГРУЗКА МОДЕЛИ EMBEDDING",
+          "benchmarking_embedding": "ТЕСТ EMBEDDING",
+          "loading_generation": "ЗАГРУЗКА МОДЕЛИ GENERATION",
+          "benchmarking_generation": "ТЕСТ GENERATION",
+          "restoring": "ВОССТАНОВЛЕНИЕ ПРЕДЫДУЩЕГО СОСТОЯНИЯ RUNTIME",
+          "finalizing": "СОХРАНЕНИЕ РЕЗУЛЬТАТОВ"
+        },
+        "benchmark_phase_label": "ЭТАП БЕНЧМАРКА",
+        "lane_labels": {
+          "generation": "ЛЕЙН ГЕНЕРАЦИИ",
+          "embedding": "ЛЕЙН ЭМБЕДДИНГОВ"
+        },
+        "runtime_state": {
+          "stopped": "ОСТАНОВЛЕН",
+          "starting": "ЗАПУСК",
+          "ready": "ГОТОВ",
+          "error": "ОШИБКА"
+        },
+        "start_lane": "ЗАПУСТИТЬ ЛЕЙН",
+        "ping_lane": "PING ЛЕЙНА",
+        "stop_lane": "ОСТАНОВИТЬ ЛЕЙН",
+        "cancel_job": "ОТМЕНИТЬ JOB",
+        "pid": "PID",
+        "protocol_version": "ПРОТОКОЛ",
+        "worker_version": "ВЕРСИЯ WORKER",
+        "capabilities": "ВОЗМОЖНОСТИ",
+        "backends": "БЭКЕНДЫ",
+        "last_error": "ПОСЛЕДНЯЯ ОШИБКА",
+        "model_loaded": "МОДЕЛЬ ЗАГРУЖЕНА",
+        "runtime_path": "LLAMA.CPP RUNTIME",
+        "runtime_missing": "Встроенный runtime llama-server пока не найден.",
+        "runtime_activate": "АКТИВИРОВАТЬ",
+        "runtime_active_badge": "АКТИВЕН",
+        "runtime_activated_notice": "{{name}} активирован.",
+        "runtime_deleted_notice": "{{name}} удалён из локального хранилища runtime.",
+        "model_path": "ФАЙЛ МОДЕЛИ",
+        "model_path_placeholder": "Выберите GGUF-файл модели...",
+        "browse_model": "ОБЗОР",
+        "load_model": "ЗАГРУЗИТЬ МОДЕЛЬ",
+        "unload_model": "ВЫГРУЗИТЬ МОДЕЛЬ",
+        "loaded_model_path": "ЗАГРУЖЕННАЯ МОДЕЛЬ",
+        "current_job": "ТЕКУЩАЯ ЗАДАЧА",
+        "memory_usage": "ИСПОЛЬЗОВАНИЕ ПАМЯТИ",
+        "model_path_required": "Сначала выберите GGUF-файл модели.",
+        "model_loaded_notice": "МОДЕЛЬ ЗАГРУЖЕНА",
+        "model_unloaded_notice": "МОДЕЛЬ ВЫГРУЖЕНА",
+        "job_cancelled_notice": "JOB ОТМЕНЁН",
+        "generation_smoke": "SMOKE-ТЕСТ ГЕНЕРАЦИИ",
+        "embedding_smoke": "SMOKE-ТЕСТ ЭМБЕДДИНГОВ",
+        "test_prompt": "Используйте короткий запрос, чтобы проверить lane генерации и текущие настройки runtime.",
+        "test_input": "Используйте короткий текст, чтобы проверить lane эмбеддингов и векторный вывод.",
+        "test_prompt_default": "Кратко резюмируй этот клип одним предложением.",
+        "test_input_default": "Локальный smoke-тест эмбеддингов ClipNova.",
+        "run_generation_test": "ЗАПУСТИТЬ ТЕСТ ГЕНЕРАЦИИ",
+        "run_embedding_test": "ЗАПУСТИТЬ ТЕСТ ЭМБЕДДИНГОВ",
+        "generation_result": "РЕЗУЛЬТАТ ГЕНЕРАЦИИ",
+        "embedding_result": "РЕЗУЛЬТАТ ЭМБЕДДИНГОВ",
+        "output_empty": "Результата пока нет.",
+        "generation_test_done": "ТЕСТ ГЕНЕРАЦИИ ЗАВЕРШЁН",
+        "embedding_test_done": "ТЕСТ ЭМБЕДДИНГОВ ЗАВЕРШЁН",
+        "embedding_result_value": "{{count}} вектор(ов) | {{dims}} измерений | {{preview}}",
+        "profile_descriptions": {
+          "cpu_first": "Профиль с упором на эмбеддинги для систем без стабильного дискретного GPU. Генерация и OCR остаются за benchmark-порогом.",
+          "d_gpu_4gb": "Компактная локальная генерация для более слабых GPU. Эмбеддинги остаются главным всегда-доступным выигрышем; OCR по умолчанию выключен.",
+          "baseline_6gb": "Рекомендованный базовый профиль для ClipNova. Сбалансированная локальная генерация плюс всегда-включённые эмбеддинги.",
+          "performance_8gb": "Более качественная локальная генерация с запасом для OCR и более длинных запросов.",
+          "workstation_16gb": "Профиль для мощных систем с тяжёлыми моделями генерации и продвинутыми кандидатами для vision."
+        },
+        "catalog_title": "КАТАЛОГ МОДЕЛЕЙ",
+        "catalog_desc": "Скачивайте проверенные GGUF-паки в хранилище Local AI, затем назначайте установленные модели нужному лейну перед загрузкой.",
+        "catalog_storage": "ХРАНИЛИЩЕ МОДЕЛЕЙ",
+        "catalog_lane": "ЛЕЙН",
+        "catalog_license": "ЛИЦЕНЗИЯ",
+        "catalog_size": "РАЗМЕР",
+        "catalog_min_ram": "МИН. RAM",
+        "catalog_min_vram": "МИН. VRAM",
+        "catalog_use_model": "ИСПОЛЬЗОВАТЬ ДЛЯ {{lane}}",
+        "catalog_download": "СКАЧАТЬ",
+        "catalog_delete": "УДАЛИТЬ",
+        "catalog_cancel": "ОТМЕНИТЬ ЗАГРУЗКУ",
+        "catalog_progress": "СТАТУС ЗАГРУЗКИ",
+        "catalog_no_models": "Пока нет зарегистрированных локальных моделей.",
+        "catalog_download_notice": "Загрузка {{name}} запущена.",
+        "catalog_model_selected": "{{lane}} теперь использует {{name}}.",
+        "catalog_model_deleted": "{{name}} удалена.",
+        "catalog_delete_confirm": "Удалить {{name}} из локального хранилища?",
+        "catalog_license_confirm": "Скачать {{name}} по лицензии {{license}}?",
+        "catalog_revoked": "ОТОЗВАНА",
+        "model_state": {
+          "not_downloaded": "НЕ СКАЧАНА",
+          "downloading": "СКАЧИВАЕТСЯ",
+          "downloaded": "УСТАНОВЛЕНА",
+          "revoked": "ОТОЗВАНА"
+        },
+        "download_state": {
+          "idle": "ОЖИДАНИЕ",
+          "downloading": "СКАЧИВАНИЕ",
+          "verifying": "ПРОВЕРКА",
+          "completed": "ГОТОВО",
+          "cancelled": "ОТМЕНЕНО",
+          "error": "ОШИБКА"
+        },
+        "queue_title": "ФОНОВАЯ ОЧЕРЕДЬ",
+        "queue_desc": "Фоновые AI-задачи для клипов ждут здесь, пока не освободится hot path. Ожидающие задачи можно просмотреть или отменить до запуска.",
+        "queue_pending": "В ОЧЕРЕДИ",
+        "queue_idle_ready": "IDLE ГОТОВ",
+        "queue_waiting_for_idle": "ЖДЁТ IDLE",
+        "queue_running_none": "НЕТ АКТИВНОЙ ЗАДАЧИ",
+        "queue_empty": "Сейчас нет ожидающих фоновых local AI задач.",
+        "queue_clear_pending": "ОЧИСТИТЬ ОЧЕРЕДЬ",
+        "queue_kind": {
+          "process_clip": "ОБРАБОТКА КЛИПА",
+          "embed_clip": "ЭМБЕДДИНГИ"
+        },
+        "queue_priority": {
+          "medium": "СРЕДНИЙ",
+          "low": "НИЗКИЙ"
+        },
+        "queue_attempt": "ПОПЫТКА {{current}} / {{total}}",
+        "queue_next_retry": "СЛЕДУЮЩИЙ ПОВТОР",
+        "queue_last_error": "ПОСЛЕДНЯЯ ОШИБКА",
+        "queue_error_type": {
+          "model_not_found": "МОДЕЛЬ НЕ НАЙДЕНА",
+          "out_of_memory": "НЕ ХВАТАЕТ ПАМЯТИ",
+          "timeout": "ТАЙМАУТ",
+          "engine_crashed": "СБОЙ ДВИЖКА",
+          "model_busy": "МОДЕЛЬ ЗАНЯТА",
+          "inference_error": "ОШИБКА ИНФЕРЕНСА"
+        },
+        "setup_title": "РЕКОМЕНДОВАННАЯ НАСТРОЙКА",
+        "setup_desc": "ClipNova может провести runtime и модели через базовые шаги для локального запуска, опираясь на уже обнаруженные профили.",
+        "setup_ready": "ГОТОВО",
+        "setup_not_ready": "ТРЕБУЕТ НАСТРОЙКИ",
+        "setup_missing": "НЕ УСТАНОВЛЕНО",
+        "setup_optional": "ОПЦИОНАЛЬНО",
+        "runtime_catalog_title": "КАТАЛОГ RUNTIME",
+        "runtime_catalog_desc": "Управляйте встроенными пакетами llama.cpp runtime и активным runtime для всех lane.",
+        "model_catalog_title": "КАТАЛОГ МОДЕЛЕЙ",
+        "model_catalog_desc": "Скачивайте встроенные GGUF-пакеты в Local AI storage. Установленные модели можно сразу назначать нужному лейну.",
+        "setup_next_step": "СЛЕДУЮЩИЙ ШАГ",
+        "setup_action_download_runtime": "СКАЧАТЬ RUNTIME",
+        "setup_action_activate_runtime": "АКТИВИРОВАТЬ RUNTIME",
+        "setup_action_download_embedding": "СКАЧАТЬ EMBEDDING-МОДЕЛЬ",
+        "setup_action_download_generation": "СКАЧАТЬ GENERATION-МОДЕЛЬ",
+        "setup_action_wait": "ДОЖДАТЬСЯ ЗАВЕРШЕНИЯ ЗАГРУЗКИ",
+        "setup_action_blocked": "SAFE MODE БЛОКИРУЕТ НАСТРОЙКУ",
+        "setup_action_manual": "НУЖЕН РУЧНОЙ ШАГ",
+        "setup_action_ready": "LOCAL AI ГОТОВ",
+        "setup_notice_runtime_download_started": "Запущена загрузка встроенного runtime.",
+        "setup_notice_runtime_activated": "Выбранный runtime активирован.",
+        "setup_notice_embedding_download_started": "Запущена загрузка рекомендуемой embedding-модели.",
+        "setup_notice_generation_download_started": "Запущена загрузка рекомендуемой generation-модели.",
+        "setup_notice_runtime_download_in_progress": "Загрузка runtime уже выполняется.",
+        "setup_notice_model_download_in_progress": "Загрузка модели уже выполняется.",
+        "setup_notice_blocked": "Сначала отключите safe mode, чтобы продолжить настройку Local AI.",
+        "setup_notice_manual": "Для продолжения потребуется выполнить ручной шаг.",
+        "setup_notice_ready": "Локальный AI уже готов к работе.",
+        "setup_notice_cancelled": "Пошаговая настройка Local AI отменена.",
+        "setup_orchestration_state": {
+          "idle": "ОЖИДАНИЕ",
+          "running": "В РАБОТЕ",
+          "waiting_for_download": "ОЖИДАНИЕ ЗАГРУЗКИ",
+          "waiting_for_user": "НУЖНО ВНИМАНИЕ",
+          "completed": "ЗАВЕРШЕНО",
+          "cancelled": "ОТМЕНЕНО",
+          "error": "ОШИБКА"
+        }
+      }
     },
     "security": {
       "pin": "PIN КОД",
+      "pin_placeholder": "PIN",
       "set_pin": "УСТАНОВИТЬ PIN",
       "remove_pin": "УДАЛИТЬ PIN",
       "change_pin": "ИЗМЕНИТЬ PIN",
       "pin_set": "PIN УСТАНОВЛЕН",
       "no_pin": "PIN НЕ УСТАНОВЛЕН",
       "clear_on_lock": "ОЧИЩАТЬ ПРИ БЛОКИРОВКЕ",
-      "clear_clipboard": "??????? ?????",
-      "clear_history": "??????? ???????",
+      "clear_clipboard": "ОЧИЩАТЬ БУФЕР",
+      "clear_history": "ОЧИЩАТЬ ИСТОРИЮ",
       "auto_expire": "АВТО-УДАЛЕНИЕ (ЧАСЫ)",
       "expire_enabled": "Включить авто-удаление",
       "expire_hours": "Максимальный возраст (часы)",
       "expire_now": "Удалить сейчас",
       "expire_sensitive": "Авто-удаление чувствительных клипов",
-      "expire_sensitive_desc": "Автоматически удалять клипы с паролями, токенами и ключами после заданного периода."
+      "expire_sensitive_desc": "Автоматически удалять клипы с паролями, токенами и ключами после заданного периода.",
+      "block": "БЛОКИРОВАТЬ",
+      "block_domain": "ЗАБЛОКИРОВАТЬ ДОМЕН",
+      "block_domain_placeholder": "example.com",
+      "blocked_domains": "ЗАБЛОКИРОВАННЫЕ ДОМЕНЫ",
+      "clear_domain": "ОЧИСТИТЬ",
+      "form_memory_enabled": "Включить память форм",
+      "saved_forms": "СОХРАНЁННЫЕ ФОРМЫ",
+      "saved_forms_desc": "Form Memory сохраняет данные форм при отправке форм в браузерном расширении. Здесь можно управлять сохранёнными данными и правилами по доменам.",
+      "total_sessions": "Всего сохранено",
+      "unblock": "РАЗБЛОКИРОВАТЬ"
     },
     "hotkeys": {
       "global_hotkey": "ГЛОБАЛЬНАЯ КЛАВИША",
@@ -179,7 +482,159 @@
       "key": "КЛАВИША",
       "modifiers_placeholder": "Ctrl+Shift",
       "key_placeholder": "V",
-      "apply": "ПРИМЕНИТЬ"
+      "apply": "ПРИМЕНИТЬ",
+      "title": "ГОРЯЧИЕ КЛАВИШИ",
+      "summary": "Настройте глобальные сочетания для окна, рабочих разделов, вкладок настроек, QuickPaste и системных действий. Запишите сочетание, устраните конфликты и примените изменения.",
+      "recording_hint": "ЗАПИСЬ: нажмите сочетание • Esc отменяет • Backspace очищает",
+      "finish_recording": "Сначала завершите запись или отмените её.",
+      "conflicts_detected": "Исправьте конфликтующие сочетания перед сохранением.",
+      "conflict": "КОНФЛИКТ",
+      "press_shortcut": "НАЖМИТЕ СОЧЕТАНИЕ",
+      "not_set": "НЕ ЗАДАНО",
+      "enabled": "ВКЛЮЧЕНО",
+      "disabled": "ВЫКЛЮЧЕНО",
+      "saved": "ГОРЯЧИЕ КЛАВИШИ СОХРАНЕНЫ",
+      "groups": {
+        "window": "ОКНО",
+        "quickpaste": "QUICKPASTE",
+        "sections": "РАЗДЕЛЫ",
+        "system": "СИСТЕМА",
+        "settings": "ВКЛАДКИ НАСТРОЕК"
+      },
+      "buttons": {
+        "record": "ЗАПИСАТЬ",
+        "enable": "ВКЛЮЧИТЬ",
+        "disable": "ВЫКЛЮЧИТЬ",
+        "reset_action": "ПО УМОЛЧАНИЮ",
+        "clear": "ОЧИСТИТЬ",
+        "reset_all": "СБРОСИТЬ ВСЕ",
+        "revert": "ОТМЕНИТЬ",
+        "apply": "ПРИМЕНИТЬ"
+      },
+      "actions": {
+        "toggle_main_window": {
+          "label": "ПЕРЕКЛЮЧИТЬ ГЛАВНОЕ ОКНО",
+          "description": "Показать или скрыть главное окно ClipNova."
+        },
+        "open_home": {
+          "label": "ОТКРЫТЬ БУФЕР",
+          "description": "Показать главное окно и перейти к буферу."
+        },
+        "open_search": {
+          "label": "ОТКРЫТЬ SPOTLIGHT",
+          "description": "Показать главное окно и открыть поиск."
+        },
+        "show_quickpaste": {
+          "label": "ОТКРЫТЬ QUICKPASTE",
+          "description": "Открыть или сфокусировать окно QuickPaste."
+        },
+        "paste_plain_text": {
+          "label": "ВСТАВИТЬ КАК ТЕКСТ",
+          "description": "Вставить содержимое буфера без форматирования."
+        },
+        "paste_stack_previous": {
+          "label": "ПРЕДЫДУЩИЙ В СТЕКЕ",
+          "description": "Вернуться к предыдущему элементу активного Paste Stack."
+        },
+        "open_notes": {
+          "label": "ОТКРЫТЬ ЗАМЕТКИ",
+          "description": "Открыть раздел заметок."
+        },
+        "open_compose": {
+          "label": "ОТКРЫТЬ COMPOSE",
+          "description": "Открыть рабочую область Compose."
+        },
+        "open_tools": {
+          "label": "ОТКРЫТЬ ИНСТРУМЕНТЫ",
+          "description": "Открыть Быстрые инструменты."
+        },
+        "open_settings": {
+          "label": "ОТКРЫТЬ НАСТРОЙКИ",
+          "description": "Открыть настройки приложения."
+        },
+        "open_stats": {
+          "label": "ОТКРЫТЬ СТАТИСТИКУ",
+          "description": "Открыть статистику."
+        },
+        "open_collections": {
+          "label": "ОТКРЫТЬ КОЛЛЕКЦИИ",
+          "description": "Открыть коллекции."
+        },
+        "open_vault": {
+          "label": "ОТКРЫТЬ VAULT",
+          "description": "Открыть Vault."
+        },
+        "toggle_monitoring": {
+          "label": "ПЕРЕКЛЮЧИТЬ МОНИТОРИНГ",
+          "description": "Включить или выключить мониторинг буфера обмена."
+        },
+        "paste_stack_next": {
+          "label": "СЛЕДУЮЩИЙ В СТЕКЕ",
+          "description": "Перейти к следующему элементу активного Paste Stack."
+        },
+        "paste_stack_cancel": {
+          "label": "ПАУЗА СТЕКА",
+          "description": "Поставить активный Paste Stack на паузу и сохранить прогресс."
+        },
+        "open_settings_appearance": {
+          "label": "НАСТРОЙКИ · ВНЕШНИЙ ВИД",
+          "description": "Открыть Настройки на вкладке внешнего вида."
+        },
+        "open_settings_language": {
+          "label": "НАСТРОЙКИ · ЯЗЫК",
+          "description": "Открыть Настройки на вкладке языка."
+        },
+        "open_settings_ai": {
+          "label": "НАСТРОЙКИ · ИИ",
+          "description": "Открыть Настройки на вкладке ИИ."
+        },
+        "open_settings_security": {
+          "label": "НАСТРОЙКИ · БЕЗОПАСНОСТЬ",
+          "description": "Открыть Настройки на вкладке безопасности."
+        },
+        "open_settings_hotkeys": {
+          "label": "НАСТРОЙКИ · ГОРЯЧИЕ КЛАВИШИ",
+          "description": "Открыть Настройки на вкладке горячих клавиш."
+        },
+        "open_settings_storage": {
+          "label": "НАСТРОЙКИ · ХРАНИЛИЩЕ",
+          "description": "Открыть Настройки на вкладке хранилища."
+        },
+        "open_settings_sync": {
+          "label": "НАСТРОЙКИ · СИНХРОНИЗАЦИЯ",
+          "description": "Открыть Настройки на вкладке синхронизации."
+        },
+        "open_settings_excluded_apps": {
+          "label": "НАСТРОЙКИ · ИСКЛ. ПРИЛОЖЕНИЯ",
+          "description": "Открыть Настройки на вкладке исключённых приложений."
+        },
+        "open_settings_collections": {
+          "label": "НАСТРОЙКИ · КОЛЛЕКЦИИ",
+          "description": "Открыть Настройки на вкладке коллекций."
+        },
+        "open_settings_extension": {
+          "label": "НАСТРОЙКИ · РАСШИРЕНИЕ",
+          "description": "Открыть Настройки на вкладке расширения."
+        },
+        "paste_stack_resume": {
+          "label": "ПРОДОЛЖИТЬ СТЕК",
+          "description": "Продолжить приостановленный Paste Stack с текущего элемента."
+        },
+        "paste_stack_restart": {
+          "label": "ПЕРЕЗАПУСТИТЬ СТЕК",
+          "description": "Перезапустить текущий Paste Stack с первого элемента."
+        },
+        "paste_stack_dismiss": {
+          "label": "ЗАКРЫТЬ СТЕК",
+          "description": "Завершить текущий Paste Stack и очистить его."
+        }
+      },
+      "search_placeholder": "Поиск по сочетаниям и действиям",
+      "total_count": "ДЕЙСТВИЙ",
+      "assigned_count": "НАЗНАЧЕНО",
+      "enabled_count": "ВКЛЮЧЕНО",
+      "conflict_count": "КОНФЛИКТОВ",
+      "no_results": "По этому запросу сочетания не найдены."
     },
     "storage": {
       "cleanup": "ОЧИСТКА СТАРЫХ КЛИПОВ",
@@ -209,6 +664,7 @@
     "extension": {
       "connection": "СОЕДИНЕНИЕ",
       "status": "СТАТУС",
+      "websocket_url": "АДРЕС WEBSOCKET",
       "connected": "ПОДКЛЮЧЕНО",
       "disconnected": "ОТКЛЮЧЕНО",
       "refresh": "ОБНОВИТЬ",
@@ -218,9 +674,10 @@
       "tag_placeholder": "тег",
       "add_rule": "ДОБАВИТЬ",
       "no_rules": "НЕТ ПРАВИЛ",
-      "token_title": "🔑 ТОКЕН АВТОРИЗАЦИИ",
+      "token_title": "ТОКЕН АВТОРИЗАЦИИ",
       "token_desc": "Скопируйте этот токен и вставьте его в расширение браузера для авторизации подключения.",
-      "regenerate": "ПЕРЕГЕНЕРИРОВАТЬ"
+      "regenerate": "ПЕРЕГЕНЕРИРОВАТЬ",
+      "auth_failures": "ОШИБКИ АВТОРИЗАЦИИ"
     },
     "collections": {
       "title": "УМНЫЕ КОЛЛЕКЦИИ",
@@ -228,6 +685,26 @@
       "new": "НОВАЯ КОЛЛЕКЦИЯ",
       "name_placeholder": "Имя коллекции",
       "match_mode": "Режим совпадения",
+      "match_all": "И (все правила должны совпасть)",
+      "match_any": "ИЛИ (достаточно любого правила)",
+      "match_all_short": "И",
+      "match_any_short": "ИЛИ",
+      "value_placeholder": "значение",
+      "fields": {
+        "content_type": "Тип контента",
+        "source_app": "Приложение-источник",
+        "source_url": "URL-источник",
+        "content": "Содержимое",
+        "ai_category": "AI-категория",
+        "tag": "Тег"
+      },
+      "operators": {
+        "equals": "равно",
+        "contains": "содержит",
+        "starts_with": "начинается с",
+        "not_contains": "не содержит",
+        "regex": "регулярное выражение"
+      },
       "add_rule": "ДОБАВИТЬ ПРАВИЛО",
       "create": "СОЗДАТЬ",
       "existing": "СУЩЕСТВУЮЩИЕ КОЛЛЕКЦИИ"
@@ -323,29 +800,29 @@
     "share_email": "ЭЛЕКТРОННАЯ ПОЧТА",
     "try_different_search": "ПОПРОБУЙТЕ РАЗНЫЕ ПОИСКИ",
     "unknown_error": "Неизвестная ошибка",
-    "word_count": "{{count}} ????",
-    "word_count_compact": "{{count}}?",
+    "word_count": "{{count}} слов",
+    "word_count_compact": "{{count}}с",
     "ai": {
-      "uses_selection": "AI ??????????? ??????? ?????????.",
-      "uses_document": "AI ??????????? ??? ???????.",
-      "needs_setup": "????????? AI ? Settings, ????? ???????? ????????????? ???????.",
-      "empty": "???? ??? ?????? ??? ??????????????."
+      "uses_selection": "AI преобразует текущее выделение.",
+      "uses_document": "AI преобразует всю заметку.",
+      "needs_setup": "Настройте AI в Settings, чтобы включить преобразования заметок.",
+      "empty": "Пока нет текста для преобразования."
     },
-    "from_clips_summary_title": "AI-?????? ?? {{count}} ??????",
-    "from_clips_structure_title": "????????????????? ??????? ?? {{count}} ??????",
-    "from_clips_report_title": "????? ?? {{count}} ??????",
-    "manual_version": "??????",
-    "restore_version_confirm": "???????????? ??? ??????????? ??????? ??????? ?????????? ????? ????????.",
-    "no_versions_yet": "??????????? ?????? ???? ???",
-    "clean_text": "???????? ?????",
-    "uppercase": "? ??????? ???????",
-    "lowercase": "? ?????? ???????",
-    "format_text": "??????",
-    "spell_check": "????",
-    "fix_all": "????????? ???",
-    "selection_scope": "?????????",
-    "note_scope": "???????",
-    "spell_no_errors": "??????????????? ?????? ???"
+    "from_clips_summary_title": "AI-резюме из {{count}} клипов",
+    "from_clips_structure_title": "Структурированная заметка из {{count}} клипов",
+    "from_clips_report_title": "Отчёт из {{count}} клипов",
+    "manual_version": "ВРУЧНУЮ",
+    "restore_version_confirm": "Восстановить эту сохранённую версию? Текущее содержимое будет заменено.",
+    "no_versions_yet": "СОХРАНЁННЫХ ВЕРСИЙ ПОКА НЕТ",
+    "clean_text": "ОЧИСТИТЬ ТЕКСТ",
+    "uppercase": "В ВЕРХНИЙ РЕГИСТР",
+    "lowercase": "В НИЖНИЙ РЕГИСТР",
+    "format_text": "ФОРМАТ",
+    "spell_check": "ПРОВЕРКА",
+    "fix_all": "ИСПРАВИТЬ ВСЁ",
+    "selection_scope": "ВЫДЕЛЕНИЕ",
+    "note_scope": "ЗАМЕТКА",
+    "spell_no_errors": "ОШИБОК НЕ НАЙДЕНО"
   },
   "compose": {
     "title": "РЕДАКТОР",
@@ -357,25 +834,15 @@
     "restore_snapshot": "ВОССТАНОВИТЬ",
     "delete_snapshot": "УДАЛИТЬ",
     "blocks": "БЛОКИ",
-    "connections": "СВЯЗИ",
     "no_documents": "ПОКА НЕТ ДОКУМЕНТОВ",
     "no_blocks": "ПЕРЕТАЩИТЕ КЛИПЫ ИЛИ ДОБАВЬТЕ БЛОКИ",
     "select_document": "ВЫБЕРИТЕ ИЛИ СОЗДАЙТЕ ДОКУМЕНТ",
     "create_first": "СОЗДАЙТЕ ПЕРВЫЙ ДОКУМЕНТ",
     "last_opened": "ПОСЛЕДНИЕ",
     "open": "ОТКРЫТЬ",
-    "connect_mode": "СВЯЗАТЬ",
-    "connect_hint": "ВЫБЕРИТЕ ДВА БЛОКА ДЛЯ СВЯЗИ",
     "delete_block": "УДАЛИТЬ БЛОК",
-    "delete_connection": "УДАЛИТЬ",
     "back_to_list": "НАЗАД",
     "add_block": "ДОБАВИТЬ БЛОК",
-    "zoom_in": "ПРИБЛИЗИТЬ",
-    "zoom_out": "ОТДАЛИТЬ",
-    "zoom_fit": "ПО РАЗМЕРУ",
-    "snap_grid": "СЕТКА",
-    "view_canvas": "ХОЛСТ",
-    "view_list": "СПИСОК",
     "document_count": "ДОКУМЕНТЫ",
     "block_types": {
       "text": "ТЕКСТ",
@@ -399,32 +866,25 @@
     "document_selector": "ДОКУМЕНТЫ",
     "edit_title": "ИЗМЕНИТЬ НАЗВАНИЕ",
     "type_here": "ВВОДИТЕ ЗДЕСЬ...",
-    "connection_type": "ТИП",
     "ai_actions": {
       "summarize": "ПОДВЕДИТЕ РЕЗЮМЕ",
       "expand": "РАСШИРЯТЬ",
       "translate": "ПЕРЕВОДИТЬ",
       "fix_grammar": "ИСПРАВИТЬ ГРАММАТИКУ",
-      "structure": "?????????",
-      "summary": "??????",
-      "to_table": "? ???????",
+      "structure": "СТРУКТУРА",
+      "summary": "КРАТКО",
+      "to_table": "В ТАБЛИЦУ",
       "readme": "README",
-      "report": "?????",
-      "explain": "?????????",
-      "translate_en": "?? ??????????",
-      "translate_ru": "?? ???????",
-      "tone_formal": "?????????? ???",
-      "tone_casual": "???????????? ???",
-      "tone_technical": "??????????? ???"
+      "report": "ОТЧЁТ",
+      "explain": "ОБЪЯСНИТЬ",
+      "translate_en": "НА АНГЛИЙСКИЙ",
+      "translate_ru": "НА РУССКИЙ",
+      "tone_formal": "ФОРМАЛЬНЫЙ ТОН",
+      "tone_casual": "НЕФОРМАЛЬНЫЙ ТОН",
+      "tone_technical": "ТЕХНИЧЕСКИЙ ТОН"
     },
     "auto_save_name": "Автосохранение {{time}}",
-    "block_count": "{{count}} ??????",
-    "connection_types": {
-      "flow": "Поток",
-      "related": "Связанный",
-      "contains": "Содержит",
-      "contradicts": "Противоречит"
-    },
+    "block_count": "{{count}} блоков",
     "convert_to_csv_text": "→ CSV-ТЕКСТ",
     "convert_to_table": "→ ТАБЛИЦА",
     "current_state": "Текущее состояние",
@@ -433,11 +893,11 @@
     "footnotes": "СНОСКИ",
     "from_clips_title": "Составить из {{count}} клипов",
     "manual_save_name": "Сохранение вручную {{time}}",
-    "minutes_short": "?",
+    "minutes_short": "м",
     "no_snapshots": "СНИМКОВ ПОКА НЕТ",
     "preview": "ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР",
     "read_time": "ВРЕМЯ ЧИТАНИЯ:",
-    "reading_time_summary": "????? ??????: ~{{count}}?",
+    "reading_time_summary": "ВРЕМЯ ЧТЕНИЯ: ~{{count}}м",
     "restore": "ВОССТАНОВИТЬ",
     "save_now": "СОХРАНИТЬ СЕЙЧАС",
     "settings_font": "ШРИФТ",
@@ -456,6 +916,19 @@
       "blog": "ПОСТ В БЛОГЕ",
       "changelog": "ИЗМЕНЕНИЯ"
     },
+    "row_templates": {
+      "comparison": "СРАВНЕНИЕ",
+      "checklist": "ЧЕКЛИСТ",
+      "notes_grid": "СЕТКА ЗАМЕТОК"
+    },
+    "row_template_content": {
+      "pros": "ПЛЮСЫ",
+      "cons": "МИНУСЫ",
+      "checklist": "ЧЕКЛИСТ",
+      "notes": "ЗАМЕТКИ",
+      "actions": "ДЕЙСТВИЯ",
+      "follow_up": "ДАЛЬШЕ"
+    },
     "text_encode_tools": "ТЕКСТ / КОДИРОВАНИЕ",
     "text_tools": {
       "uppercase": "ПРОПИСНЫЕ РЕГИСТРЫ",
@@ -464,7 +937,7 @@
       "trim": "Подрезать",
       "sort_lines": "Сортировка строк",
       "dedup_lines": "Линии дедупликации",
-      "base64_encode": "????????? BASE64",
+      "base64_encode": "BASE64 КОД",
       "base64_decode": "Base64 декабрь",
       "url_encode": "URL-кодирование",
       "url_decode": "URL-декодирование"
@@ -480,15 +953,37 @@
       "sepia_full": "Сепия"
     },
     "unsaved_changes_warning": "Несохраненные изменения будут потеряны, если вы восстановите предыдущую версию.",
-    "word_count_summary": "????: {{count}}?",
+    "word_count_summary": "СЛОВ: {{count}}",
     "words": "СЛОВА:",
     "zen_mode_indicator": "ДЗЕН · Ctrl+Shift+Z для выхода",
-    "ai_suggestions_title": "AI-??????????? ??????",
-    "ai_suggestions_empty": "????? ?????? ?? ??????????.",
-    "ai_apply_all": "????????? ???",
-    "from_clips_summary_title": "AI-?????? ?? {{count}} ??????",
-    "from_clips_structure_title": "????????????????? Compose ?? {{count}} ??????",
-    "from_clips_report_title": "????? ?? {{count}} ??????"
+    "ai_apply_all": "ПРИМЕНИТЬ ВСЁ",
+    "from_clips_summary_title": "AI-резюме из {{count}} клипов",
+    "from_clips_structure_title": "Структурированный Compose из {{count}} клипов",
+    "from_clips_report_title": "Отчёт из {{count}} клипов",
+    "copy_all_rich": "КОПИРОВАТЬ ВСЁ RICH",
+    "export_html": "ЭКСПОРТ HTML",
+    "export_markdown": "ЭКСПОРТ MARKDOWN",
+    "export_plain_text": "ЭКСПОРТ ТЕКСТА",
+    "export_powerpoint": "ЭКСПОРТ POWERPOINT",
+    "quick_two_columns": "2 КОЛОНКИ",
+    "quick_three_columns": "3 КОЛОНКИ",
+    "row_label": "СТРОКА {{count}}",
+    "row_actions": {
+      "add_text": "ДОБАВИТЬ ТЕКСТ",
+      "add_code": "ДОБАВИТЬ КОД",
+      "add_table": "ДОБАВИТЬ ТАБЛИЦУ",
+      "equalize": "ВЫРОВНЯТЬ ШИРИНУ",
+      "duplicate_row": "ДУБЛИРОВАТЬ СТРОКУ",
+      "insert_divider": "РАЗДЕЛИТЕЛЬ НИЖЕ",
+      "add_heading": "ДОБАВИТЬ ЗАГОЛОВОК",
+      "add_callout": "ДОБАВИТЬ ВЫНОСКУ",
+      "insert_above": "РЯД ВЫШЕ",
+      "insert_below": "РЯД НИЖЕ",
+      "move_row_up": "РЯД ВВЕРХ",
+      "move_row_down": "РЯД ВНИЗ"
+    },
+    "quick_four_columns": "4 КОЛОНКИ",
+    "workspace_summary": "{{blocks}} блоков · {{rows}} строк"
   },
   "tools_ui": {
     "title": "ИНСТРУМЕНТИ",
@@ -554,6 +1049,7 @@
     "emoji": "Эмодзи",
     "cyrillic": "Поддерживает кириллицу (RU/UA)",
     "delete_version": "Удалить эту версию",
+    "clear_source_scope": "Сбросить фильтр файла",
     "search_blocks": "Поиск блоков...",
     "search_notes": "Поиск заметок...",
     "replace_with": "Заменить на...",
@@ -592,14 +1088,11 @@
     "pin": "Приколоть",
     "delete": "Удалить",
     "expand": "Расширять",
-    "connect_blocks": "Соедините блоки",
     "version_history": "История версий",
     "generate_toc": "Создать автоматический оглавление",
-    "auto_layout": "Авто-раскладка",
     "export_md": "Экспорт .md",
     "rich_text_copy": "Расширенное текстовое копирование",
     "export_pptx": "Экспорт .pptx",
-    "ai_suggest_connections": "ИИ предлагает соединения",
     "preview": "Предварительный просмотр",
     "case_sensitive": "С учетом регистра",
     "find_replace": "Найти и заменить (Ctrl+H)",
@@ -636,8 +1129,8 @@
     "help": "Помощь",
     "new_note": "Новая заметка",
     "search": "Поиск",
-    "save_to_file": "????????? ??????? ?????????? ????????? ? ????",
-    "toggle_wrap": "??????????? ??????? ?????"
+    "save_to_file": "Сохранить текущее содержимое редактора в файл",
+    "toggle_wrap": "Переключить перенос строк"
   },
   "labels": {
     "history": "ИСТОРИЯ",
@@ -665,13 +1158,18 @@
     "ext": "РАСШИРЕНИЕ",
     "related": "ПОХОЖИЕ",
     "no_related": "НЕТ ПОХОЖИХ КЛИПОВ",
-    "app": "????.:",
-    "category": "?????????:",
-    "desc": "????.:",
-    "lang": "????:",
-    "summary": "??????:",
-    "time": "?????:",
-    "url": "??????:"
+    "app": "ПРИЛ.:",
+    "category": "КАТЕГОРИЯ:",
+    "desc": "ОПИС.:",
+    "lang": "ЯЗЫК:",
+    "summary": "РЕЗЮМЕ:",
+    "time": "ВРЕМЯ:",
+    "url": "URL:",
+    "file": "ФАЙЛ:",
+    "path": "ПУТЬ:",
+    "file_scope": "ФАЙЛОВЫЙ ФОКУС",
+    "no_source_file": "БЕЗ ФАЙЛА-ИСТОЧНИКА",
+    "not_found": "НЕ НАЙДЕН"
   },
   "welcome": {
     "skip": "Пропустить",
@@ -686,8 +1184,8 @@
     "slide3_title": "Коллекции и заметки",
     "slide3_desc": "Организуйте клипы в коллекции. Создавайте заметки. Перетаскивайте клипы.",
     "slide3_tip": "Выбирайте несколько клипов через Ctrl+Click!",
-    "slide4_title": "Холст Compose",
-    "slide4_desc": "Размещайте клипы на свободном холсте. Соединяйте блоки, привязка к сетке, экспорт в MD/HTML.",
+    "slide4_title": "Конструктор Compose",
+    "slide4_desc": "Собирайте документы в гибких рядах, свободно переставляйте блоки и экспортируйте чистый результат.",
     "slide4_tip": "Визуальный конструктор документов из ваших клипов.",
     "slide5_title": "Быстрые инструменты",
     "slide5_desc": "Генератор UUID, паролей, калькулятор, выбор цвета, форматирование JSON — 16 инструментов.",
@@ -735,7 +1233,7 @@
       "quick_tools": "ИНСТРУМЕНТЫ",
       "create_snippet": "СОХРАНИТЬ КАК СНИППЕТ",
       "add_collection": "В КОЛЛЕКЦИЮ",
-      "ai_transform": "AI ?????????."
+      "ai_transform": "AI ПРЕОБРАЗОВАНИЕ"
     },
     "filter": {
       "all": "ВСЕ",
@@ -758,11 +1256,11 @@
       "title": "ПРЕОБРАЗОВАНИЕ",
       "apply": "ПРИМЕНИТЬ",
       "applying": "ПРИМЕНЯЕТСЯ...",
-      "ai_mode": "AI-?????",
-      "all_mode": "??? ?????????????",
-      "ai_group": "AI-?????????????",
-      "standard_group": "???????????",
-      "no_ai_transforms": "??? ????? ????? ??? AI-?????????????."
+      "ai_mode": "AI ПЕРЕД ВСТАВКОЙ",
+      "all_mode": "ВСЕ ПРЕОБРАЗОВАНИЯ",
+      "ai_group": "AI-ПРЕОБРАЗОВАНИЯ",
+      "standard_group": "СТАНДАРТНЫЕ",
+      "no_ai_transforms": "Для этого клипа пока нет AI-преобразований."
     },
     "tool_input": "Ввод...",
     "tool_run": "ЗАПУСК",
@@ -821,7 +1319,7 @@
       "icon_transform": "Трансформация",
       "icon_help": "Это руководство"
     },
-    "ai_setup_required": "????????? AI ? Settings, ????? ???????????? AI-?????????????."
+    "ai_setup_required": "Настройте AI в Settings, чтобы использовать AI-преобразования перед вставкой."
   },
   "help_panel": {
     "buffer": {
@@ -890,26 +1388,27 @@
       "title": "РЕДАКТОР COMPOSE",
       "items": [
         {
-          "label": "Перетаскивание блоков на свободном холсте"
+          "label": "Перетаскивайте клипы или добавляйте блоки в рабочую область"
         },
         {
-          "label": "Соединение блоков линиями",
-          "shortcut": "Link mode"
+          "label": "Перетаскивайте блоки между строками и колонками",
+          "shortcut": "DRAG"
         },
         {
-          "label": "Сохранение снимков для контроля версий"
+          "label": "Используйте инструменты строки для текста, кода и таблиц"
         },
         {
-          "label": "Привязка к сетке для выравнивания"
+          "label": "Вставляйте разделители и быстрые многоколоночные ряды"
         },
         {
-          "label": "Экспорт в MD, TXT, HTML, PPTX"
+          "label": "Нажмите Enter, чтобы развернуть выбранный блок",
+          "shortcut": "ENTER"
         },
         {
-          "label": "ИИ: предложения связей между блоками"
+          "label": "Сохраняйте снимки как историю версий"
         },
         {
-          "label": "Авто-расположение и генерация оглавления"
+          "label": "Экспортируйте в MD, TXT, HTML, PPTX"
         }
       ]
     },
@@ -995,6 +1494,35 @@
           "label": "Популярные приложения и история"
         }
       ]
+    },
+    "vault": {
+      "title": "Хранилище",
+      "items": [
+        {
+          "label": "Выберите запись, чтобы открыть её детали",
+          "shortcut": "ENTER"
+        },
+        {
+          "label": "Ищите по названию, логину или URL",
+          "shortcut": "ПЕЧАТЬ"
+        },
+        {
+          "label": "Создайте новую запись с учётными данными",
+          "shortcut": "ADD"
+        },
+        {
+          "label": "Импортируйте Chrome CSV или Bitwarden JSON",
+          "shortcut": "IMPORT"
+        },
+        {
+          "label": "Безопасно копируйте логин или пароль",
+          "shortcut": "COPY"
+        },
+        {
+          "label": "Блокируйте хранилище после работы",
+          "shortcut": "LOCK"
+        }
+      ]
     }
   },
   "tips": {
@@ -1021,12 +1549,12 @@
     "select_all": "ВЫБРАТЬ ВСЕ",
     "clear": "СБРОСИТЬ",
     "ai_search": "AI ПОИСК",
-    "mode_fts": "?????? ?????",
+    "mode_fts": "ПОЛНЫЙ ТЕКСТ",
     "mode_fts_short": "FTS",
-    "mode_semantic": "?????????",
+    "mode_semantic": "СЕМАНТИЧЕСКИЙ",
     "mode_semantic_short": "SEM",
-    "semantic_unavailable": "? ???????? AI-?????????? ??? ?????????????? ??????.",
-    "ai_setup_required": "????????? AI ? Settings, ????? ???????????? ????? ? ????????????? ?????."
+    "semantic_unavailable": "Этот AI-провайдер не поддерживает эмбеддинги, поэтому семантический поиск недоступен.",
+    "ai_setup_required": "Настройте AI в Settings перед использованием семантического или умного AI-поиска."
   },
   "selection": {
     "selected": "выбрано",
@@ -1044,31 +1572,31 @@
     "generate_snippet": "Создать сниппет",
     "snippet": "СНИППЕТ",
     "workflow": {
-      "note_title": "??????? ??????? ?? ?????????",
-      "compose_title": "??????? COMPOSE ?? ?????????",
-      "note_subtitle": "??????, ??? ?????????? ?????????? ????? ? ???????.",
-      "compose_subtitle": "??????, ??? ?????????? ?????????? ????? ? ???????? Compose.",
-      "selection_count": "{{count}} ????????? ??????",
-      "ai_requires_setup": "??????? AI ? Settings, ????? ??????? AI-????????.",
+      "note_title": "СОЗДАТЬ ЗАМЕТКУ ИЗ ВЫДЕЛЕНИЯ",
+      "compose_title": "СОЗДАТЬ COMPOSE ИЗ ВЫДЕЛЕНИЯ",
+      "note_subtitle": "Выберите, как выделенные клипы должны превратиться в заметку.",
+      "compose_subtitle": "Выберите, как выделенные клипы должны превратиться в Compose-документ.",
+      "selection_count": "{{count}} выбранных клипов",
+      "ai_requires_setup": "Настройте AI в Settings, чтобы открыть AI-сценарии.",
       "ai_badge": "AI",
-      "processing": "?????????...",
-      "ai_empty_result": "AI ?? ?????? ?????????? ??? ????? ?????????.",
-      "note_plain_title": "??????? ???????",
-      "note_plain_description": "????????? ??????? ?????? ? ???????? ?????????????? ? ????? ???????.",
-      "note_summary_title": "AI-??????",
-      "note_summary_description": "?????????? ?????????? ????? ? ??????? ???????-?????? ? ??????? AI.",
-      "note_structure_title": "AI-????????????????? ???????",
-      "note_structure_description": "??????? ?? ????????? ????? ?????? ??????? ? ????????? ? ???????????.",
-      "note_report_title": "AI-?????",
-      "note_report_description": "????????????? ?????????? ??????? ? ??????? ?????? ?? ?????????? ??????.",
-      "compose_plain_title": "????? ?? ??????",
-      "compose_plain_description": "??????? ?? ?????? ????? Compose ??? ??????? ?????????? ?????.",
-      "compose_summary_title": "AI-?????? ?????????",
-      "compose_summary_description": "????????????? ??????? ???????? Compose ?? ?????????.",
-      "compose_structure_title": "AI-????????????????? ????????",
-      "compose_structure_description": "????????????? ?????????? ????? ? ????????????????? outline ??? Compose.",
-      "compose_report_title": "AI-????? ?????????",
-      "compose_report_description": "????????????? ???????? Compose ? ??????? ?????? ?? ?????????? ??????."
+      "processing": "ОБРАБОТКА...",
+      "ai_empty_result": "AI не вернул содержимое для этого выделения.",
+      "note_plain_title": "ПРОСТАЯ ЗАМЕТКА",
+      "note_plain_description": "Сохранить границы клипов и исходное форматирование в новой заметке.",
+      "note_summary_title": "AI-РЕЗЮМЕ",
+      "note_summary_description": "Превратить выбранные клипы в короткую заметку-резюме с помощью AI.",
+      "note_structure_title": "AI-СТРУКТУРНАЯ ЗАМЕТКА",
+      "note_structure_description": "Создать более чистую заметку с секциями и заголовками из выделения.",
+      "note_report_title": "AI-ОТЧЁТ",
+      "note_report_description": "Сгенерировать аккуратную заметку в стиле отчёта из выбранных клипов.",
+      "compose_plain_title": "КЛИПЫ ПО БЛОКАМ",
+      "compose_plain_description": "Создать по одному блоку Compose для каждого выбранного клипа.",
+      "compose_summary_title": "AI-РЕЗЮМЕ ДОКУМЕНТА",
+      "compose_summary_description": "Сгенерировать краткий Compose-документ из выделения.",
+      "compose_structure_title": "AI-СТРУКТУРНЫЙ ДОКУМЕНТ",
+      "compose_structure_description": "Превратить выбранные клипы в структурированный outline для Compose.",
+      "compose_report_title": "AI-ОТЧЁТ ДОКУМЕНТА",
+      "compose_report_description": "Сгенерировать Compose-документ в стиле отчёта из выбранных клипов."
     }
   },
   "calendar": {
@@ -1076,7 +1604,7 @@
     "today": "СЕГОДНЯ",
     "select_date": "ВЫБЕРИТЕ ДАТУ",
     "no_clips": "НЕТ КЛИПОВ НА ЭТУ ДАТУ",
-    "clips_count": "{{count}} ??????",
+    "clips_count": "{{count}} клипов",
     "week_activity": "АКТИВНОСТЬ ЗА 7 ДНЕЙ"
   },
   "collections": {
@@ -1118,11 +1646,12 @@
     "delete_clips_older_than": "Удалить клипы старше (дней):",
     "image_url": "URL-адрес изображения:",
     "link_url": "URL",
-    "open_in_browser": "??????? ? ?????????\n\n{{url}}",
+    "open_in_browser": "Открыть в браузере?\n\n{{url}}",
     "youtube_url": "URL-адрес YouTube:",
     "confirm_delete_clip": "Удалить этот клип?",
     "confirm_delete_all": "Удалить ВСЕ клипы? Это действие нельзя отменить.",
-    "confirm_delete_selected": "Удалить {{count}} выбранных клипов?"
+    "confirm_delete_selected": "Удалить {{count}} выбранных клипов?",
+    "edit_tags": "Измените теги этого клипа через запятую."
   },
   "editor": {
     "cyrillic_badge": "CYR",
@@ -1194,15 +1723,22 @@
     "found_duplicates": "Найдено дубликатов: {{count}}",
     "imported_clips": "Импортировано {{count}} клипов.",
     "workflows_applied": "Применено рабочих процессов ({{count}})",
-    "could_not_open_url": "?? ??????? ???????:\n\n{{url}}",
-    "ai_action_failed": "?? ??????? ????????? AI-????????. ????????? ????????? ?????????? ? ?????????? ?????.",
+    "could_not_open_url": "Не удалось открыть:\n\n{{url}}",
+    "ai_action_failed": "Не удалось выполнить AI-действие. Проверьте настройки провайдера и попробуйте ещё раз.",
     "ocr_copied": "Извлечено {{chars}} символов и скопировано в буфер обмена.",
     "all_clips_deleted": "Все клипы удалены.",
-    "save_clip_saved": "???? {{fileName}} ????????.",
-    "save_clip_download_started": "?????????? {{fileName}} ??????.",
-    "save_clip_failed": "?? ??????? ????????? ???? ???? ? ????.",
-    "spell_check_failed": "?? ??????? ????????? ???????? ??????????. ?????????, ??? ????????? ??????? ????????, ? ?????????? ?????.",
-    "spell_fix_failed": "?? ??????? ????????? ?????????? ? ???? ???????."
+    "save_clip_saved": "Файл {{fileName}} сохранён.",
+    "save_clip_download_started": "Начато сохранение {{fileName}}.",
+    "save_clip_failed": "Не удалось сохранить этот клип в файл.",
+    "spell_check_failed": "Не удалось выполнить проверку орфографии. Убедитесь, что локальные словари доступны, и попробуйте снова.",
+    "spell_fix_failed": "Не удалось исправить орфографию в этой заметке.",
+    "source_file_scope_failed": "Не удалось загрузить клипы из этого файла-источника.",
+    "source_file_copy_failed": "Не удалось скопировать путь к исходному файлу.",
+    "source_file_reveal_failed": "Не удалось показать этот файл в Проводнике.",
+    "source_file_open_failed": "Не удалось открыть этот исходный файл.",
+    "workflows_none_applied": "Ни один workflow не подошёл для этого клипа.",
+    "ai_action_done": "AI-обработка этого клипа завершена.",
+    "tags_update_failed": "Не удалось обновить теги клипа."
   },
   "tool_categories": {
     "generate": "Генерировать",
@@ -1211,6 +1747,7 @@
     "text": "Текст"
   },
   "topbar": {
+    "search_placeholder": "ПОИСК / file:main.rs",
     "date_range": "ДИАПАЗОН ДАТ",
     "from": "ОТ",
     "to": "ДО",
@@ -1223,7 +1760,8 @@
       "newest": "САМОЕ НОВОЕ ПЕРВЫМ",
       "oldest": "СТАРШИЙ ПЕРВЫЙ",
       "app": "ПО ПРИЛОЖЕНИЮ",
-      "type": "ПО ТИПУ"
+      "type": "ПО ТИПУ",
+      "source_file": "ПО ФАЙЛУ"
     },
     "filter": {
       "pinned": "[⫽] ЗАКРЕПЛЕНО",
@@ -1231,17 +1769,17 @@
     }
   },
   "detail": {
-    "ai_ready": "AI-???????? ?????? ??? ????? ?????.",
-    "ai_needs_setup": "????????? AI ? Settings, ????? ???????? ?????????, ????? ????? ? AI-?????????????.",
-    "ai_transforms": "AI-?????????????",
-    "save_clip_title": "????????? ???? ? ????",
-    "save_clip_text_description": "????????? ??????? ????????? ???? ??? UTF-8 ????????? ????.",
-    "save_clip_code_description": "????????? ??????? ??????? ???? ? ???????????? ??????????? ?????.",
-    "save_clip_name": "??? ?????",
-    "save_clip_format": "??????",
-    "save_clip_detected_language": "???????????? ????",
-    "save_clip_preview": "???????? ???",
-    "save_clip_hint": "?????? ClipNova ???????? ??????? ????? ??????????. ?????????????? ??????? ?????????? ?????????."
+    "ai_ready": "AI-действия готовы для этого клипа.",
+    "ai_needs_setup": "Настройте AI в Settings, чтобы включить обработку, умный поиск и AI-преобразования.",
+    "ai_transforms": "AI-ПРЕОБРАЗОВАНИЯ",
+    "save_clip_title": "СОХРАНИТЬ КЛИП В ФАЙЛ",
+    "save_clip_text_description": "Сохранить текущий текстовый клип как UTF-8 текстовый файл.",
+    "save_clip_code_description": "Сохранить текущий кодовый клип с подходящим расширением файла.",
+    "save_clip_name": "ИМЯ ФАЙЛА",
+    "save_clip_format": "ФОРМАТ",
+    "save_clip_detected_language": "ОПРЕДЕЛЁННЫЙ ЯЗЫК",
+    "save_clip_preview": "ИТОГОВОЕ ИМЯ",
+    "save_clip_hint": "ClipNova дальше попросит выбрать место назначения. Экспортируется текущее содержимое редактора."
   },
   "stack": {
     "title": "Стек вставки",
@@ -1249,13 +1787,17 @@
     "select": "Выберите клипы для стека",
     "active": "{{current}}/{{total}}",
     "done": "Стек завершён",
-    "cancel": "Отменить стек"
+    "cancel": "Отменить стек",
+    "resume": "Продолжить",
+    "restart": "Сначала",
+    "close": "Закрыть",
+    "paused": "Пауза"
   },
   "vault": {
-    "search": "🔍 Поиск в сейфе...",
+    "search": "Поиск в хранилище...",
     "add": "Добавить",
     "import": "Импорт",
-    "empty": "Пока нет учётных данных",
+    "empty": "Учётных данных пока нет",
     "field_title": "Название",
     "field_username": "Логин / Email",
     "field_password": "Пароль",
@@ -1264,16 +1806,103 @@
     "generate": "Сгенерировать пароль",
     "cat_login": "Логин",
     "cat_card": "Карта",
-    "cat_note": "Защищённая заметка",
+    "cat_note": "Секретная заметка",
     "cat_identity": "Личность",
-    "copy_user": "Логин",
-    "copy_pw": "Пароль",
+    "copy_user": "Копировать логин",
+    "copy_pw": "Копировать пароль",
     "username_copied": "Логин скопирован",
     "password_copied": "Пароль скопирован",
     "imported": "Импортировано",
-    "suggest_for": "Предложено для",
+    "suggest_for": "Рекомендовано для",
     "auto_type": "Автозаполнение",
-    "auto_typed": "⚡ Данные введены"
+    "auto_typed": "Учётные данные заполнены",
+    "lock": "Заблокировать хранилище",
+    "management_empty": "Выберите запись, чтобы просмотреть, изменить или безопасно скопировать данные.",
+    "field_category": "Категория",
+    "toggle_password": "Показать или скрыть пароль",
+    "password_copied_secure": "Пароль скопирован / буфер очистится через {{seconds}}с",
+    "import_summary_title": "Сводка импорта",
+    "import_title": "Импорт данных хранилища",
+    "import_format": "Формат",
+    "import_conflicts": "Обработка конфликтов",
+    "import_hint": "Выберите формат, стратегию конфликтов, затем укажите экспорт Chrome CSV или Bitwarden JSON.",
+    "pick_import_file": "Выбрать файл",
+    "import_format_auto": "Определить автоматически",
+    "import_format_csv": "Chrome CSV",
+    "import_format_bitwarden": "Bitwarden JSON",
+    "import_strategy_skip": "Пропускать конфликты",
+    "import_strategy_update": "Обновлять существующие",
+    "import_strategy_keep_both": "Сохранять обе записи",
+    "import_processed": "Обработано",
+    "import_created": "Создано",
+    "import_updated": "Обновлено",
+    "import_kept_both": "Сохранено обеих",
+    "import_duplicates": "Точные дубликаты",
+    "import_conflicts_skipped": "Пропущенные конфликты",
+    "import_duplicate_examples": "Примеры дубликатов",
+    "import_conflict_examples": "Примеры конфликтов",
+    "edit_title": "Изменить запись",
+    "add_title": "Новая запись",
+    "detail_failed": "Не удалось загрузить выбранную запись.",
+    "mp_too_short": "Пароль должен быть не короче 4 символов",
+    "mp_mismatch": "Пароли не совпадают",
+    "mp_wrong": "Неверный пароль",
+    "entry_updated": "Запись обновлена",
+    "entry_created": "Запись создана",
+    "save_failed": "Не удалось сохранить запись хранилища.",
+    "confirm_delete": "Удалить эту запись?",
+    "entry_deleted": "Запись удалена",
+    "copy_failed": "Не удалось скопировать пароль.",
+    "auto_type_failed": "Автозаполнение для этой записи не удалось.",
+    "import_unknown_format": "Не удалось определить формат импорта. Явно выберите Chrome CSV или Bitwarden JSON.",
+    "import_failed": "Не удалось импортировать выбранный файл.",
+    "setup_title": "Настройка мастер-пароля",
+    "setup_desc": "Защитите доступ к хранилищу мастер-паролем перед использованием сохранённых данных.",
+    "mp_placeholder": "Мастер-пароль",
+    "mp_confirm": "Подтверждение пароля",
+    "setup_btn": "Установить мастер-пароль",
+    "unlock_title": "Хранилище заблокировано",
+    "unlock_desc": "Введите мастер-пароль, чтобы получить доступ к сохранённым данным.",
+    "unlock_btn": "Разблокировать",
+    "setup_hardening_hint": "Установка мастер-пароля переведёт сохранённые пароли на защиту через wrapped key без изменения их содержимого.",
+    "hardening_title": "Защита на диске",
+    "hardening_mode_wrapped": "DPAPI + WRAPPED KEY",
+    "hardening_mode_session": "ТОЛЬКО БЛОКИРОВКА СЕССИИ",
+    "hardening_mode_dpapi": "ТОЛЬКО DPAPI",
+    "hardening_desc_wrapped": "Сохранённые пароли защищены DPAPI и дополнительным vault key, обёрнутым мастер-паролем.",
+    "hardening_desc_session": "Доступ к Vault уже закрыт мастер-паролем, но старые данные ещё требуют апгрейда на wrapped-key защиту.",
+    "hardening_desc_dpapi": "Пока мастер-пароль не настроен, сохранённые пароли защищены только через DPAPI.",
+    "hardening_protected": "Защищено: {{count}}",
+    "hardening_legacy": "Legacy: {{count}}",
+    "clipboard_clearing": "Буфер очистится через {{seconds}}с",
+    "no_username": "Без логина",
+    "remove_favorite": "Убрать из избранного",
+    "mark_favorite": "В избранное",
+    "created_at": "Создано",
+    "updated_at": "Обновлено",
+    "favorites_count": "{{count}} в избранном",
+    "favorites_only": "Только избранное",
+    "field_auto_type_profile": "Шаблон автозаполнения",
+    "profile_username_tab_password": "Логин -> Tab -> Пароль",
+    "profile_email_tab_password": "Email -> Tab -> Пароль",
+    "profile_username_tab_tab_password": "Логин -> Tab -> Tab -> Пароль",
+    "profile_username_enter_password": "Логин -> Enter -> Пароль",
+    "profile_password_only": "Только пароль",
+    "profile_username_only": "Только логин",
+    "profile_password_enter": "Пароль -> Enter",
+    "detected_password_unknown_source": "Clipboard watcher",
+    "detected_password_notes": "Получено из {{source}} {{date}}",
+    "suggestion_reason_favorite": "избранное",
+    "suggestion_reason_recent": "недавно использовалось",
+    "suggestion_reason_title": "заголовок: {{keyword}}",
+    "suggestion_reason_url": "url: {{keyword}}",
+    "suggestion_reason_username": "логин: {{keyword}}",
+    "suggestion_reason_notes": "заметки: {{keyword}}",
+    "detected_password_prompt": "Обнаружено содержимое из буфера, похожее на пароль, из {{source}}. Сохранить его в Vault?",
+    "detected_password_confirm": "СОХРАНИТЬ В VAULT",
+    "detected_password_title": "ОБНАРУЖЕН ПАРОЛЬ",
+    "detected_password_banner": "Наблюдатель буфера нашёл содержимое, похожее на пароль, из {{source}}. Проверьте запись и сохраните её в Vault, если это ожидаемо.",
+    "suggestion_score": "Оценка {{score}}"
   },
   "form_memory": {
     "form_memory": "Память форм",

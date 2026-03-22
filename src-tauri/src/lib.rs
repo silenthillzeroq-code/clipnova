@@ -1,17 +1,25 @@
-pub mod database;
+mod ai;
 mod clipboard;
 mod commands;
-mod ai;
 mod crypto;
-mod http_bridge;
-mod quick_paste_window;
-mod tray_hub_window;
-mod session_lock;
-mod paste_stack;
-mod vault;
+pub mod database;
 mod form_memory;
-pub mod ws_bridge;
+mod hotkeys;
+mod http_bridge;
+mod local_ai;
+mod local_ai_benchmark;
+mod local_ai_models;
+mod local_ai_queue;
+mod local_ai_router;
+mod local_ai_runtime;
+mod local_ai_runtime_packages;
+mod paste_stack;
+mod quick_paste_window;
+mod session_lock;
 pub mod source_file;
+mod tray_hub_window;
+mod vault;
+pub mod ws_bridge;
 
 use database::Database;
 use std::sync::Arc;
@@ -28,15 +36,35 @@ pub fn run() {
                 .app_data_dir()
                 .expect("Failed to get app data directory");
             let db = Arc::new(Database::new(app_data).expect("Failed to initialize database"));
-
             let ws_state = ws_bridge::start_ws_bridge(db.clone(), app.handle().clone());
+
+            app.manage(ws_state.clone());
+            app.manage(db.clone());
+            app.manage(std::sync::Mutex::new(vault::VaultSession::new()));
+            app.manage(hotkeys::HotkeyRegistry::default());
+            app.manage(std::sync::Mutex::new(
+                local_ai_models::LocalAiModelManager::default(),
+            ));
+            app.manage(local_ai_queue::LocalAiQueueManager::new(
+                app.handle().clone(),
+            ));
+            app.manage(std::sync::Mutex::new(
+                local_ai_runtime::LocalAiRuntimeManager::default(),
+            ));
+            app.manage(std::sync::Mutex::new(
+                local_ai_runtime_packages::LocalAiRuntimePackageManager::default(),
+            ));
+            app.manage(std::sync::Mutex::new(
+                local_ai_benchmark::LocalAiBenchmarkManager::default(),
+            ));
+            app.manage(std::sync::Mutex::new(
+                local_ai::LocalAiSetupOrchestrator::default(),
+            ));
+            local_ai_runtime::start_watchdog(app.handle().clone());
+
             clipboard::start_monitor(app.handle().clone(), db.clone(), ws_state.clone());
             session_lock::start_lock_listener(app.handle().clone(), db.clone());
             http_bridge::start_bridge(db.clone(), app.handle().clone());
-
-            app.manage(ws_state);
-            app.manage(db);
-            app.manage(std::sync::Mutex::new(vault::VaultSession::new()));
 
             #[cfg(desktop)]
             {
@@ -62,14 +90,20 @@ pub fn run() {
                             match button {
                                 tauri::tray::MouseButton::Left => {
                                     tray_hub_window::close_popup(&tray.app_handle());
-                                    if let Some(window) = tray.app_handle().get_webview_window("main") {
+                                    if let Some(window) =
+                                        tray.app_handle().get_webview_window("main")
+                                    {
                                         let _ = window.show();
                                         let _ = window.set_focus();
                                         let _ = window.emit("app:shown", ());
                                     }
                                 }
                                 tauri::tray::MouseButton::Right => {
-                                    tray_hub_window::toggle_popup(&tray.app_handle(), position, rect);
+                                    tray_hub_window::toggle_popup(
+                                        &tray.app_handle(),
+                                        position,
+                                        rect,
+                                    );
                                 }
                                 _ => {}
                             }
@@ -80,99 +114,23 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
-                use tauri_plugin_global_shortcut::{
-                    Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
-                };
-
-                let hotkey_config = {
-                    let dir = app.path().app_data_dir().expect("app data dir");
-                    let path = dir.join("hotkey_config.json");
-                    if path.exists() {
-                        let data = std::fs::read_to_string(&path).unwrap_or_default();
-                        serde_json::from_str::<serde_json::Value>(&data).unwrap_or_default()
-                    } else {
-                        serde_json::json!({ "modifiers": ["Ctrl", "Shift"], "key": "A" })
-                    }
-                };
-
-                let key_str = hotkey_config["key"].as_str().unwrap_or("A");
-                let mods_arr = hotkey_config["modifiers"].as_array();
-
-                let mut modifiers = Modifiers::empty();
-                if let Some(mods) = mods_arr {
-                    for m in mods {
-                        match m.as_str().unwrap_or("") {
-                            "Ctrl" | "Control" => modifiers |= Modifiers::CONTROL,
-                            "Shift" => modifiers |= Modifiers::SHIFT,
-                            "Alt" => modifiers |= Modifiers::ALT,
-                            "Meta" | "Super" | "Win" => modifiers |= Modifiers::META,
-                            _ => {}
-                        }
-                    }
-                } else {
-                    modifiers = Modifiers::CONTROL | Modifiers::SHIFT;
-                }
-
-                let code = commands::str_to_code(key_str);
-                let toggle_shortcut = Shortcut::new(Some(modifiers), code);
-                let winv_shortcut = Shortcut::new(Some(Modifiers::ALT), Code::KeyV);
-                let plain_paste_shortcut =
-                    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyV);
-                let stack_prev_shortcut =
-                    Shortcut::new(Some(Modifiers::ALT | Modifiers::SHIFT), Code::KeyZ);
-
+                use tauri_plugin_global_shortcut::ShortcutState;
                 app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
                         .with_handler(move |app_handle, shortcut, event| {
                             if event.state() != ShortcutState::Pressed {
                                 return;
                             }
-
-                            if shortcut == &toggle_shortcut {
-                                if let Some(window) = app_handle.get_webview_window("main") {
-                                    if window.is_visible().unwrap_or(false) {
-                                        let _ = window.emit("app:hidden", ());
-                                        let _ = window.hide();
-                                    } else {
-                                        let _ = window.show();
-                                        let _ = window.set_focus();
-                                        let _ = window.emit("app:shown", ());
-                                    }
-                                }
-                            }
-
-                            if shortcut == &winv_shortcut {
-                                if paste_stack::is_active() {
-                                    paste_stack::do_stack_next(app_handle);
-                                } else {
-                                    quick_paste_window::toggle_popup(app_handle);
-                                }
-                            }
-
-                            if shortcut == &plain_paste_shortcut {
-                                std::thread::spawn(|| {
-                                    let _ = commands::paste_as_plain_text();
-                                });
-                            }
-
-                            if shortcut == &stack_prev_shortcut && paste_stack::is_active() {
-                                paste_stack::do_stack_prev(app_handle);
-                            }
+                            hotkeys::handle_shortcut_event(app_handle, shortcut);
                         })
                         .build(),
                 )?;
 
-                if let Err(e) = app.global_shortcut().register(toggle_shortcut) {
-                    eprintln!("Warning: Failed to register toggle shortcut: {}", e);
-                }
-                if let Err(e) = app.global_shortcut().register(winv_shortcut) {
-                    eprintln!("Warning: Failed to register Win+V shortcut: {}", e);
-                }
-                if let Err(e) = app.global_shortcut().register(plain_paste_shortcut) {
-                    eprintln!("Warning: Failed to register Alt+Shift+V shortcut: {}", e);
-                }
-                if let Err(e) = app.global_shortcut().register(stack_prev_shortcut) {
-                    eprintln!("Warning: Failed to register Shift+Alt+Z shortcut: {}", e);
+                if let Ok(config) = hotkeys::load_hotkey_config_from_disk(&app.handle().clone()) {
+                    if let Err(error) = hotkeys::apply_hotkey_config(&app.handle().clone(), &config)
+                    {
+                        eprintln!("Warning: Failed to register hotkeys: {}", error);
+                    }
                 }
             }
 
@@ -190,6 +148,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_clips,
             commands::get_clips_predictive,
+            commands::get_clips_by_source_file,
+            commands::search_clips_by_source_file,
             commands::search_clips,
             commands::search_clips_highlighted,
             commands::delete_clip,
@@ -214,6 +174,44 @@ pub fn run() {
             commands::update_collection_icon,
             commands::save_ai_config,
             commands::load_ai_config,
+            commands::save_local_ai_config,
+            commands::load_local_ai_config,
+            commands::get_local_ai_status,
+            commands::get_local_ai_setup_plan,
+            commands::advance_local_ai_setup,
+            commands::cancel_local_ai_setup,
+            commands::probe_local_ai_hardware,
+            commands::list_local_ai_profiles,
+            commands::clear_local_ai_benchmark_cache,
+            commands::get_local_ai_benchmark_status,
+            commands::run_local_ai_benchmark,
+            commands::cancel_local_ai_benchmark,
+            commands::reset_local_ai_safe_mode,
+            commands::get_local_ai_runtime_status,
+            commands::get_local_ai_queue_status,
+            commands::cancel_local_ai_queue_job,
+            commands::clear_local_ai_queue,
+            commands::get_local_ai_runtime_catalog,
+            commands::get_local_ai_runtime_download_status,
+            commands::download_local_ai_runtime,
+            commands::cancel_local_ai_runtime_download,
+            commands::activate_local_ai_runtime,
+            commands::delete_local_ai_runtime,
+            commands::get_local_ai_model_catalog,
+            commands::get_local_ai_model_download_status,
+            commands::download_local_ai_model,
+            commands::cancel_local_ai_model_download,
+            commands::delete_local_ai_model,
+            commands::local_ai_start_lane,
+            commands::local_ai_ping_lane,
+            commands::local_ai_request_lane_status,
+            commands::local_ai_load_model,
+            commands::local_ai_unload_model,
+            commands::local_ai_generate_text,
+            commands::local_ai_embed_texts,
+            commands::local_ai_stop_lane,
+            commands::local_ai_cancel_lane_job,
+            commands::pick_local_ai_model_file,
             commands::ai_process_clip,
             commands::get_daily_counts,
             commands::get_clips_for_date,
@@ -292,16 +290,14 @@ pub fn run() {
             commands::get_compose_document,
             commands::update_compose_document,
             commands::delete_compose_document,
+            commands::create_seeded_compose_document,
             commands::add_compose_block,
             commands::get_compose_blocks,
             commands::update_compose_block,
+            commands::apply_compose_layout,
+            commands::seed_compose_document_blocks,
             commands::delete_compose_block,
-            commands::add_compose_connection,
-            commands::get_compose_connections,
-            commands::update_compose_connection,
-            commands::delete_compose_connection,
             commands::compose_ai_transform,
-            commands::compose_ai_suggest_connections,
             commands::create_compose_snapshot,
             commands::list_compose_snapshots,
             commands::delete_compose_snapshot,
@@ -324,6 +320,9 @@ pub fn run() {
             paste_stack::stack_next,
             paste_stack::stack_prev,
             paste_stack::stack_cancel,
+            paste_stack::stack_resume,
+            paste_stack::stack_restart,
+            paste_stack::stack_dismiss,
             paste_stack::stack_status,
             ws_bridge::get_ws_token,
             ws_bridge::regenerate_ws_token,
@@ -346,6 +345,7 @@ pub fn run() {
             vault::vault_unlock,
             vault::vault_lock,
             vault::vault_is_unlocked,
+            vault::vault_hardening_status,
             vault::vault_copy_password,
             form_memory::form_memory_list,
             form_memory::form_memory_get,
@@ -357,6 +357,7 @@ pub fn run() {
             form_memory::form_memory_block_domain,
             form_memory::form_memory_unblock_domain,
             form_memory::form_memory_stats,
+            commands::probe_source_file_actions,
             commands::reveal_in_explorer,
             commands::open_source_file,
             commands::copy_source_file_path,

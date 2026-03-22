@@ -1,10 +1,10 @@
-use crate::database::{Clip, Database};
 use crate::ai;
+use crate::database::{Clip, Database};
 use crate::source_file;
 use arboard::Clipboard;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -73,14 +73,40 @@ pub fn get_foreground_hwnd() -> isize {
     0
 }
 
+/// Get the foreground window process ID (Windows only)
+#[cfg(target_os = "windows")]
+fn get_foreground_process_id() -> u32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
+
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.is_null() {
+            return 0;
+        }
+
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        pid
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn get_foreground_process_id() -> u32 {
+    0
+}
+
 /// Get the foreground window process name (Windows only)
 #[cfg(target_os = "windows")]
 fn get_foreground_process_name() -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::ProcessStatus::GetModuleFileNameExW;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
-    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ};
-    use windows_sys::Win32::System::ProcessStatus::GetModuleFileNameExW;
-    use windows_sys::Win32::Foundation::CloseHandle;
 
     unsafe {
         let hwnd = GetForegroundWindow();
@@ -100,7 +126,12 @@ fn get_foreground_process_name() -> Option<String> {
         }
 
         let mut buf = [0u16; 512];
-        let len = GetModuleFileNameExW(process, std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32);
+        let len = GetModuleFileNameExW(
+            process,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+        );
         CloseHandle(process);
 
         if len == 0 {
@@ -125,7 +156,10 @@ fn get_browser_url_via_uia() -> Option<String> {
 }
 
 /// Extract URL and title from browser window
-fn extract_browser_info(window_title: &str, process_name: &str) -> (Option<String>, Option<String>) {
+fn extract_browser_info(
+    window_title: &str,
+    process_name: &str,
+) -> (Option<String>, Option<String>) {
     let proc_lower = process_name.to_lowercase();
     let is_browser = proc_lower.contains("chrome")
         || proc_lower.contains("firefox")
@@ -139,11 +173,21 @@ fn extract_browser_info(window_title: &str, process_name: &str) -> (Option<Strin
     }
 
     // Browser title format: "Page Title - Browser Name" or "Page Title — Browser Name"
-    let separators = [" - Google Chrome", " — Mozilla Firefox", " - Mozilla Firefox",
-                      " - Microsoft Edge", " - Opera", " - Brave", " - Vivaldi",
-                      " — Google Chrome", " — Microsoft Edge", " — Opera",
-                      " — Brave", " — Vivaldi"];
-    
+    let separators = [
+        " - Google Chrome",
+        " — Mozilla Firefox",
+        " - Mozilla Firefox",
+        " - Microsoft Edge",
+        " - Opera",
+        " - Brave",
+        " - Vivaldi",
+        " — Google Chrome",
+        " — Microsoft Edge",
+        " — Opera",
+        " — Brave",
+        " — Vivaldi",
+    ];
+
     let mut page_title = window_title.to_string();
     for sep in &separators {
         if let Some(idx) = window_title.find(sep) {
@@ -156,11 +200,17 @@ fn extract_browser_info(window_title: &str, process_name: &str) -> (Option<Strin
     let source_url = get_browser_url_via_uia().or_else(|| {
         // Fallback: try to find URL in window title via regex
         let url_re = regex::Regex::new(r"https?://[^\s]+").unwrap();
-        url_re.find(&page_title).or_else(|| url_re.find(window_title))
+        url_re
+            .find(&page_title)
+            .or_else(|| url_re.find(window_title))
             .map(|m| m.as_str().to_string())
     });
 
-    let source_title = if page_title.is_empty() { None } else { Some(page_title) };
+    let source_title = if page_title.is_empty() {
+        None
+    } else {
+        Some(page_title)
+    };
 
     (source_url, source_title)
 }
@@ -179,12 +229,24 @@ impl Default for ExcludedAppsConfig {
     fn default() -> Self {
         Self {
             excluded_apps: vec![
-                "keepass".into(), "1password".into(), "bitwarden".into(), "lastpass".into(),
-                "dashlane".into(), "roboform".into(), "enpass".into(), "nordpass".into(),
+                "keepass".into(),
+                "1password".into(),
+                "bitwarden".into(),
+                "lastpass".into(),
+                "dashlane".into(),
+                "roboform".into(),
+                "enpass".into(),
+                "nordpass".into(),
             ],
             excluded_titles: vec![
-                "password".into(), "пароль".into(), "пароли".into(), "master password".into(),
-                "unlock vault".into(), "credentials".into(), "sign in".into(), "log in".into(),
+                "password".into(),
+                "пароль".into(),
+                "пароли".into(),
+                "master password".into(),
+                "unlock vault".into(),
+                "credentials".into(),
+                "sign in".into(),
+                "log in".into(),
             ],
             excluded_urls: vec![],
             auto_clear_seconds: 30,
@@ -219,22 +281,37 @@ pub fn load_excluded_apps_config(app_data_dir: &std::path::Path) -> ExcludedApps
     }
 }
 
-pub fn save_excluded_apps_config(config: &ExcludedAppsConfig, app_data_dir: &std::path::Path) -> Result<(), String> {
+pub fn save_excluded_apps_config(
+    config: &ExcludedAppsConfig,
+    app_data_dir: &std::path::Path,
+) -> Result<(), String> {
     let path = app_data_dir.join("excluded_apps.json");
     let json = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
 /// Check if the foreground app is a password manager or password input
-fn is_password_context(process_name: &str, window_title: &str, config: &ExcludedAppsConfig) -> bool {
+fn is_password_context(
+    process_name: &str,
+    window_title: &str,
+    config: &ExcludedAppsConfig,
+) -> bool {
     let proc_lower = process_name.to_lowercase();
     let title_lower = window_title.to_lowercase();
 
-    if config.excluded_apps.iter().any(|app| proc_lower.contains(&app.to_lowercase())) {
+    if config
+        .excluded_apps
+        .iter()
+        .any(|app| proc_lower.contains(&app.to_lowercase()))
+    {
         return true;
     }
 
-    if config.excluded_titles.iter().any(|t| title_lower.contains(&t.to_lowercase())) {
+    if config
+        .excluded_titles
+        .iter()
+        .any(|t| title_lower.contains(&t.to_lowercase()))
+    {
         return true;
     }
 
@@ -246,12 +323,17 @@ fn detect_content_type(text: &str) -> String {
     let trimmed = text.trim();
 
     // URL detection
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") || trimmed.starts_with("ftp://") {
+    if trimmed.starts_with("http://")
+        || trimmed.starts_with("https://")
+        || trimmed.starts_with("ftp://")
+    {
         return "link".to_string();
     }
 
     // File path detection (Windows / Unix)
-    if (trimmed.len() > 3 && trimmed.chars().nth(1) == Some(':') && trimmed.chars().nth(2) == Some('\\'))
+    if (trimmed.len() > 3
+        && trimmed.chars().nth(1) == Some(':')
+        && trimmed.chars().nth(2) == Some('\\'))
         || trimmed.starts_with("/home/")
         || trimmed.starts_with("/usr/")
         || trimmed.starts_with("/tmp/")
@@ -277,22 +359,59 @@ fn detect_content_type(text: &str) -> String {
 
     // Code heuristics
     let code_indicators = [
-        "fn ", "pub fn", "let ", "const ", "def ", "class ", "import ",
-        "function ", "=>", "->", "pub struct", "#include", "package ",
-        "SELECT ", "INSERT ", "UPDATE ", "DELETE ", "CREATE TABLE",
-        "console.log", "println!", "System.out", "print(",
-        "<div", "<span", "<head", "<body", "<meta", "<link", "<script", "<style",
-        "#!/bin", "#!/usr", "@import", "@media", "@keyframes",
-        "export default", "module.exports", "require(",
+        "fn ",
+        "pub fn",
+        "let ",
+        "const ",
+        "def ",
+        "class ",
+        "import ",
+        "function ",
+        "=>",
+        "->",
+        "pub struct",
+        "#include",
+        "package ",
+        "SELECT ",
+        "INSERT ",
+        "UPDATE ",
+        "DELETE ",
+        "CREATE TABLE",
+        "console.log",
+        "println!",
+        "System.out",
+        "print(",
+        "<div",
+        "<span",
+        "<head",
+        "<body",
+        "<meta",
+        "<link",
+        "<script",
+        "<style",
+        "#!/bin",
+        "#!/usr",
+        "@import",
+        "@media",
+        "@keyframes",
+        "export default",
+        "module.exports",
+        "require(",
     ];
     let lines: Vec<&str> = trimmed.lines().collect();
     if lines.len() > 1 {
-        let indicator_count = code_indicators.iter().filter(|i| trimmed.contains(**i)).count();
+        let indicator_count = code_indicators
+            .iter()
+            .filter(|i| trimmed.contains(**i))
+            .count();
         if indicator_count >= 2 {
             return "code".to_string();
         }
         // Check for consistent indentation (code-like)
-        let indented_lines = lines.iter().filter(|l| l.starts_with("  ") || l.starts_with("\t")).count();
+        let indented_lines = lines
+            .iter()
+            .filter(|l| l.starts_with("  ") || l.starts_with("\t"))
+            .count();
         if indented_lines as f64 / lines.len() as f64 > 0.4 && indicator_count >= 1 {
             return "code".to_string();
         }
@@ -319,20 +438,30 @@ fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
 
     // ── Prefix-based API key detection ──
     let api_prefixes = [
-        "sk-", "sk_live_", "sk_test_",             // OpenAI / Stripe
-        "pk_live_", "pk_test_",                     // Stripe public keys
-        "AKIA", "ASIA",                             // AWS keys
-        "ghp_", "gho_", "ghu_", "ghs_", "ghr_",   // GitHub tokens
-        "glpat-",                                    // GitLab tokens
-        "xoxb-", "xoxp-", "xoxo-",                 // Slack tokens
-        "AIza",                                      // Google API keys
-        "ya29.",                                     // Google OAuth tokens
-        "anthropic-",                                // Anthropic keys
-        "hf_",                                       // HuggingFace tokens
-        "npm_",                                      // npm tokens
-        "pypi-",                                     // PyPI tokens
-        "sbp_",                                      // Supabase tokens
-        "eyJ",                                       // JWT tokens (base64 encoded JSON)
+        "sk-",
+        "sk_live_",
+        "sk_test_", // OpenAI / Stripe
+        "pk_live_",
+        "pk_test_", // Stripe public keys
+        "AKIA",
+        "ASIA", // AWS keys
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",   // GitHub tokens
+        "glpat-", // GitLab tokens
+        "xoxb-",
+        "xoxp-",
+        "xoxo-",      // Slack tokens
+        "AIza",       // Google API keys
+        "ya29.",      // Google OAuth tokens
+        "anthropic-", // Anthropic keys
+        "hf_",        // HuggingFace tokens
+        "npm_",       // npm tokens
+        "pypi-",      // PyPI tokens
+        "sbp_",       // Supabase tokens
+        "eyJ",        // JWT tokens (base64 encoded JSON)
     ];
     if api_prefixes.iter().any(|p| text.contains(p)) {
         return Some("api_key");
@@ -340,9 +469,19 @@ fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
 
     // ── Keyword-based detection ──
     let sensitive_keywords = [
-        "password", "passwd", "secret", "private_key", "api_key", "apikey",
-        "access_token", "auth_token", "bearer ", "authorization:",
-        "client_secret", "database_url", "connection_string",
+        "password",
+        "passwd",
+        "secret",
+        "private_key",
+        "api_key",
+        "apikey",
+        "access_token",
+        "auth_token",
+        "bearer ",
+        "authorization:",
+        "client_secret",
+        "database_url",
+        "connection_string",
     ];
     if sensitive_keywords.iter().any(|k| lower.contains(k)) {
         return Some("credential");
@@ -351,7 +490,9 @@ fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
     // ── Regex-based pattern detection ──
 
     // Credit card numbers (Visa, Mastercard, Amex, Discover — with optional separators)
-    if let Ok(re) = regex::Regex::new(r"\b(?:4[0-9]{3}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|5[1-5][0-9]{2}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|3[47][0-9]{2}[\s-]?[0-9]{6}[\s-]?[0-9]{5}|6(?:011|5[0-9]{2})[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4})\b") {
+    if let Ok(re) = regex::Regex::new(
+        r"\b(?:4[0-9]{3}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|5[1-5][0-9]{2}[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4}|3[47][0-9]{2}[\s-]?[0-9]{6}[\s-]?[0-9]{5}|6(?:011|5[0-9]{2})[\s-]?[0-9]{4}[\s-]?[0-9]{4}[\s-]?[0-9]{4})\b",
+    ) {
         if re.is_match(text) {
             return Some("credit_card");
         }
@@ -365,7 +506,9 @@ fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
     }
 
     // Private key blocks (PEM format)
-    if lower.contains("-----begin") && (lower.contains("private key") || lower.contains("rsa") || lower.contains("pgp")) {
+    if lower.contains("-----begin")
+        && (lower.contains("private key") || lower.contains("rsa") || lower.contains("pgp"))
+    {
         return Some("private_key");
     }
 
@@ -386,6 +529,82 @@ fn hash_content(content: &[u8]) -> String {
     hex::encode(hasher.finalize())
 }
 
+fn serialize_source_file_info(
+    info: &source_file::SourceFileInfo,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let kind = serde_json::to_string(&info.kind)
+        .ok()
+        .map(|value| value.trim_matches('"').to_string());
+    let meta = serde_json::to_string(&info.meta).ok();
+    (info.file_name.clone(), info.file_path.clone(), kind, meta)
+}
+
+fn spawn_pending_meta_attach(
+    app: &AppHandle,
+    db: &Arc<Database>,
+    ws_state: &crate::ws_bridge::WsState,
+    clip: &Clip,
+) {
+    let clip_id = clip.id.clone();
+    let clip_for_meta = clip.clone();
+    let db_c = db.clone();
+    let ws_c = ws_state.clone();
+    let app_c = app.clone();
+
+    std::thread::spawn(move || {
+        let rt = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(_) => return,
+        };
+
+        rt.block_on(async move {
+            let maybe_meta = {
+                let mut s = ws_c.lock().await;
+                s.find_match(&clip_for_meta)
+            };
+
+            let Some(meta) = maybe_meta else {
+                return;
+            };
+
+            if let (Some(existing_url), Some(meta_url)) =
+                (clip_for_meta.source_url.as_deref(), meta.url.as_deref())
+            {
+                if existing_url != meta_url {
+                    eprintln!(
+                        "[Clipnova] Skipping pending meta attach for clip {} due to conflicting URL",
+                        &clip_id[..clip_id.len().min(8)]
+                    );
+                    return;
+                }
+            }
+
+            eprintln!("[Clipnova] WS meta matched for clip {}", &clip_id[..8]);
+            let _ = db_c.update_source_metadata(
+                &clip_id,
+                meta.url.as_deref(),
+                meta.title.as_deref(),
+                meta.favicon.as_deref(),
+                meta.og_image.as_deref(),
+                meta.og_description.as_deref(),
+                meta.page_language.as_deref(),
+            );
+
+            if let Ok(updated_clip) = db_c.get_clip_by_id(&clip_id) {
+                let _ = app_c.emit("clip:updated", &updated_clip);
+            }
+        });
+    });
+}
+
 /// Save image data as files: original (full-res) + thumbnail (400px max)
 /// Returns "file://{clip_id}" as the content string for the DB
 fn save_image_to_files(
@@ -393,7 +612,7 @@ fn save_image_to_files(
     clip_id: &str,
     image_data: &arboard::ImageData,
 ) -> Option<String> {
-    use image::{RgbaImage, ImageBuffer, DynamicImage};
+    use image::{DynamicImage, ImageBuffer, RgbaImage};
     use std::io::Cursor;
 
     let width = image_data.width as u32;
@@ -450,27 +669,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
         let app_data_dir = app.path().app_data_dir().unwrap_or_default();
         let excluded_config = load_excluded_apps_config(&app_data_dir);
 
-        // Load AI config for real AI processing
         let images_dir = app_data_dir.join("images");
-        let ai_config = ai::load_config(&app_data_dir);
-        let ai_enabled = (ai_config.auto_categorize || ai_config.auto_summary)
-            && (!ai_config.api_key.is_empty() || ai_config.provider == ai::AiProvider::Ollama);
 
         // Load source file detection rules
         let source_rules = source_file::load_rules(&app_data_dir);
-
-        // Pre-create a tokio runtime for async AI calls
-        let rt = if ai_enabled {
-            match tokio::runtime::Runtime::new() {
-                Ok(rt) => Some(rt),
-                Err(e) => {
-                    eprintln!("[Clipnova] Failed to create AI runtime: {}", e);
-                    None
-                }
-            }
-        } else {
-            None
-        };
 
         loop {
             std::thread::sleep(Duration::from_millis(800));
@@ -493,7 +695,7 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                             if let Ok(Some(bumped)) = db.bump_clip_to_top(&hash) {
                                 let _ = app.emit("clip:updated", &bumped);
                             }
-                        },
+                        }
                         Err(e) => {
                             eprintln!("[Clipnova] DB hash check error: {}", e);
                         }
@@ -503,8 +705,11 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                             let now = chrono::Utc::now().timestamp_millis();
                             let clip_id = uuid::Uuid::new_v4().to_string();
                             let content = save_image_to_files(&images_dir, &clip_id, &image_data)
-                                .unwrap_or_else(|| format!("[Image {}×{}]", image_data.width, image_data.height));
-                            let file_size = Some(format!("{}×{} px", image_data.width, image_data.height));
+                                .unwrap_or_else(|| {
+                                    format!("[Image {}×{}]", image_data.width, image_data.height)
+                                });
+                            let file_size =
+                                Some(format!("{}×{} px", image_data.width, image_data.height));
 
                             let clip = Clip {
                                 id: clip_id,
@@ -517,11 +722,18 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 favorited: false,
                                 privacy_flag: false,
                                 deleted: false,
-                                source_app: if process_name.is_empty() { None } else { Some(process_name.clone()) },
+                                source_app: if process_name.is_empty() {
+                                    None
+                                } else {
+                                    Some(process_name.clone())
+                                },
                                 source_url: None,
                                 source_title: None,
                                 ai_category: Some("media".to_string()),
-                                ai_summary: Some(format!("Image {}×{}", image_data.width, image_data.height)),
+                                ai_summary: Some(format!(
+                                    "Image {}×{}",
+                                    image_data.width, image_data.height
+                                )),
                                 code_language: None,
                                 file_name: None,
                                 file_size,
@@ -564,11 +776,15 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 last_hash = hash.clone();
 
                 // Only now get process/window info (expensive syscalls)
+                let foreground_hwnd = get_foreground_hwnd();
+                let foreground_pid = get_foreground_process_id();
                 let process_name = get_foreground_process_name().unwrap_or_default();
                 let window_title = get_foreground_window_title().unwrap_or_default();
 
                 // Skip password manager contexts
-                if !process_name.is_empty() && is_password_context(&process_name, &window_title, &excluded_config) {
+                if !process_name.is_empty()
+                    && is_password_context(&process_name, &window_title, &excluded_config)
+                {
                     // Auto-clear clipboard after configured seconds for security
                     let clear_secs = excluded_config.auto_clear_seconds;
                     std::thread::spawn(move || {
@@ -587,6 +803,7 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                         // Duplicate content — bump existing clip to the top
                         if let Ok(Some(bumped)) = db.bump_clip_to_top(&hash) {
                             let _ = app.emit("clip:updated", &bumped);
+                            spawn_pending_meta_attach(&app, &db, &ws_state, &bumped);
                         }
                         continue;
                     }
@@ -603,7 +820,11 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
 
                 // Extract browser info (URL + page title) from window title
                 let (source_url, source_title) = extract_browser_info(&window_title, &process_name);
-                let source_app = if process_name.is_empty() { None } else { Some(process_name.clone()) };
+                let source_app = if process_name.is_empty() {
+                    None
+                } else {
+                    Some(process_name.clone())
+                };
 
                 // ── Blacklist URL check ──
                 if is_blacklisted_url(source_url.as_deref(), &excluded_config) {
@@ -611,21 +832,20 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 }
 
                 // Run AI categorization — real API if configured, otherwise offline
-                let ai_meta = if let Some(ref rt) = rt {
-                    rt.block_on(ai::process_clip_with_ai(trimmed, &content_type, &ai_config))
-                } else {
-                    ai::categorize_offline(trimmed, &content_type)
-                };
+                if let Some(queue) = app.try_state::<crate::local_ai_queue::LocalAiQueueManager>() {
+                    queue.mark_hot_path_activity();
+                }
+                let ai_meta = ai::categorize_offline(trimmed, &content_type);
 
                 // ── Source File Detection (sync, < 1ms) ──
-                let sf = source_file::detect_source_file(&window_title, &process_name, &source_rules);
-                let (sf_name, sf_path, sf_kind, sf_meta) = match sf {
-                    Some(info) => (
-                        info.file_name,
-                        info.file_path,
-                        Some(serde_json::to_string(&info.kind).unwrap_or_default().trim_matches('"').to_string()),
-                        Some(serde_json::to_string(&info.meta).unwrap_or_default()),
-                    ),
+                let sf =
+                    source_file::detect_source_file(&window_title, &process_name, &source_rules);
+                let should_schedule_uia =
+                    source_file::should_schedule_uia_fallback(&process_name, sf.as_ref())
+                        && foreground_hwnd != 0
+                        && foreground_pid != 0;
+                let (sf_name, sf_path, sf_kind, sf_meta) = match sf.as_ref() {
+                    Some(info) => serialize_source_file_info(info),
                     None => (None, None, None, None),
                 };
 
@@ -671,87 +891,89 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     eprintln!("[Clipnova] Emit error: {}", e);
                 }
 
-                // Check WS pending_meta queue for extension metadata correlation
-                {
+                if should_schedule_uia {
                     let clip_id = clip.id.clone();
-                    let db_c = db.clone();
-                    let ws_c = ws_state.clone();
                     let app_c = app.clone();
+                    let db_c = db.clone();
+                    let process_name_c = process_name.clone();
+                    let rules_c = source_rules.clone();
+                    let current_source = sf.clone();
                     std::thread::spawn(move || {
-                        let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                            Ok(rt) => rt,
-                            Err(_) => return,
+                        std::thread::sleep(Duration::from_millis(120));
+
+                        let Some(candidate) = source_file::detect_source_file_via_uia(
+                            foreground_hwnd,
+                            foreground_pid,
+                            &process_name_c,
+                            &rules_c,
+                        ) else {
+                            return;
                         };
-                        rt.block_on(async {
-                            let mut s = ws_c.lock().await;
-                            if let Some(meta) = s.find_match(clip.created_at as u64) {
-                                eprintln!("[Clipnova] WS meta matched for clip {}", &clip_id[..8]);
-                                let _ = db_c.update_source_metadata(
-                                    &clip_id,
-                                    meta.url.as_deref(),
-                                    meta.title.as_deref(),
-                                    meta.favicon.as_deref(),
-                                    meta.og_image.as_deref(),
-                                    meta.og_description.as_deref(),
-                                    meta.page_language.as_deref(),
-                                );
-                                // Reload and emit updated clip
-                                if let Ok(updated_clip) = db_c.get_clip_by_id(&clip_id) {
-                                    use tauri::Emitter;
-                                    let _ = app_c.emit("clip:updated", &updated_clip);
-                                }
-                            }
-                        });
+
+                        if !source_file::is_better_source_candidate(
+                            &candidate,
+                            current_source.as_ref(),
+                        ) {
+                            return;
+                        }
+
+                        let (name, path, kind, meta) = serialize_source_file_info(&candidate);
+                        if let Err(error) = db_c.update_source_file_context(
+                            &clip_id,
+                            name.as_deref(),
+                            path.as_deref(),
+                            kind.as_deref(),
+                            meta.as_deref(),
+                        ) {
+                            eprintln!("[Clipnova] UIA source context update failed: {}", error);
+                            return;
+                        }
+
+                        if let Ok(updated_clip) = db_c.get_clip_by_id(&clip_id) {
+                            let _ = app_c.emit("clip:updated", &updated_clip);
+                        }
                     });
+                }
+
+                if crate::vault::is_password_like(trimmed) {
+                    let payload = crate::vault::build_detected_password_payload(
+                        trimmed,
+                        clip.created_at,
+                        clip.source_app.as_deref(),
+                        clip.source_title.as_deref(),
+                        clip.source_url.as_deref(),
+                        Some(&clip.id),
+                    );
+                    if let Err(error) = app.emit("vault:password-detected", &payload) {
+                        eprintln!("[Clipnova] Emit vault password detection error: {}", error);
+                    }
+                }
+
+                spawn_pending_meta_attach(&app, &db, &ws_state, &clip);
+
+                if let Some(queue) = app.try_state::<crate::local_ai_queue::LocalAiQueueManager>() {
+                    queue.enqueue_clip_processing(
+                        clip.id.clone(),
+                        clip.content.clone(),
+                        clip.content_type.clone(),
+                        clip.privacy_flag,
+                    );
                 }
 
                 // Auto-embed in background for semantic search (fire-and-forget)
                 if clip.content_type != "image" && clip.content.len() >= 10 {
-                    let embed_app = app.clone();
-                    let embed_id = clip.id.clone();
-                    let embed_content = clip.content.clone();
-                    let embed_db = db.clone();
-                    // Clipboard monitor runs on a raw std::thread (no Tokio runtime),
-                    // so we spawn a new thread with its own temporary runtime.
-                    std::thread::spawn(move || {
-                        let rt = match tokio::runtime::Runtime::new() {
-                            Ok(rt) => rt,
-                            Err(_) => return,
+                    if let Some(queue) =
+                        app.try_state::<crate::local_ai_queue::LocalAiQueueManager>()
+                    {
+                        let text = if clip.content.len() > 2000 {
+                            clip.content[..2000].to_string()
+                        } else {
+                            clip.content.clone()
                         };
-                        rt.block_on(async move {
-                            let dir = match embed_app.path().app_data_dir() {
-                                Ok(d) => d,
-                                Err(_) => return,
-                            };
-                            let config = crate::ai::load_config(&dir);
-                            let ai_ok = !config.api_key.is_empty()
-                                || config.provider == crate::ai::AiProvider::Ollama;
-                            if !ai_ok { return; }
-
-                            let text = if embed_content.len() > 2000 {
-                                &embed_content[..2000]
-                            } else {
-                                &embed_content
-                            };
-                            match crate::ai::generate_embedding(text, &config).await {
-                                Ok(emb) => {
-                                    let model = match config.provider {
-                                        crate::ai::AiProvider::OpenAI => "text-embedding-3-small",
-                                        crate::ai::AiProvider::Gemini => "gemini-embedding-001",
-                                        crate::ai::AiProvider::Ollama => "nomic-embed-text",
-                                        _ => "unknown",
-                                    };
-                                    let _ = embed_db.save_embedding(&embed_id, &emb, model);
-                                }
-                                Err(e) => {
-                                    eprintln!("[Clipnova Embed] Failed to embed clip {}: {}", embed_id, e);
-                                }
-                            }
-                        });
-                    });
+                        queue.enqueue_clip_embedding(clip.id.clone(), text);
+                    }
                 }
             }
         }
     });
 }
-

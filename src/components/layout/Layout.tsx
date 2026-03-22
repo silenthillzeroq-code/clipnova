@@ -9,7 +9,9 @@ import { StatusBar } from './StatusBar';
 import { BufferMatrix } from '../clips/BufferMatrix';
 import { ClipDetail } from '../clips/ClipDetail';
 import { useAppDialogs } from '../common/AppDialogs';
-import { getAiReadiness } from '../../lib/aiCapabilities';
+import { canUseAiTask, getAiTaskStatus } from '../../lib/aiCapabilities';
+import { loadAiReadinessSnapshot } from '../../lib/aiReadiness';
+import { localAiModeDescriptionKey, localAiPolicyDescriptionKey } from '../../lib/localAi';
 import {
   buildPlainSelectionNoteHtml,
   buildSelectionSourceText,
@@ -21,7 +23,14 @@ import { useNoteStore } from '../../store/noteStore';
 import { useComposeStore } from '../../store/composeStore';
 import { useCollectionStore } from '../../store/collectionStore';
 import { useClipEvents } from '../../lib/useClipEvents';
-import type { AiConfig, Clip, SectionId, ComposeDocument, CollectionInfo, SelectionWorkflowMode } from '../../lib/types';
+import type {
+  Clip,
+  SectionId,
+  SettingsTabId,
+  CollectionInfo,
+  SelectionWorkflowMode,
+  VaultDetectedPasswordPayload,
+} from '../../lib/types';
 import './Layout.css';
 
 const LazyNotesView = lazy(() =>
@@ -42,13 +51,28 @@ const LazySettingsView = lazy(() =>
 const LazyCollectionsView = lazy(() =>
   import('../collections/CollectionsView').then((module) => ({ default: module.CollectionsView })),
 );
+const LazyVaultView = lazy(() =>
+  import('../vault/VaultView').then((module) => ({ default: module.VaultView })),
+);
 const LazySpotlightSearch = lazy(() =>
   import('../clips/SpotlightSearch').then((module) => ({ default: module.SpotlightSearch })),
 );
+const SETTINGS_TAB_TARGETS: SettingsTabId[] = [
+  'appearance',
+  'language',
+  'ai',
+  'security',
+  'hotkeys',
+  'storage',
+  'sync',
+  'excluded_apps',
+  'extension',
+  'collections',
+];
 
 export function Layout() {
   const { t } = useTranslation();
-  const { showAlert } = useAppDialogs();
+  const { showAlert, showConfirm } = useAppDialogs();
 
   const [activeSection, setActiveSection] = useState<SectionId | null>(null);
   const [panelLeftVisible, setPanelLeftVisible] = useState(true);
@@ -57,6 +81,9 @@ export function Layout() {
   const [isCollectionPickerOpen, setIsCollectionPickerOpen] = useState(false);
   const [pendingCollectionClipIds, setPendingCollectionClipIds] = useState<string[]>([]);
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [pendingVaultPrompt, setPendingVaultPrompt] = useState<VaultDetectedPasswordPayload | null>(null);
+  const [pendingVaultCapture, setPendingVaultCapture] = useState<VaultDetectedPasswordPayload | null>(null);
+  const [settingsTabTarget, setSettingsTabTarget] = useState<SettingsTabId | null>(null);
 
   const clips = useClipStore((s) => s.clips);
   const activeClip = useClipStore((s) => s.activeClip);
@@ -85,20 +112,33 @@ export function Layout() {
             const target = `${event.payload ?? ''}`.trim();
             if (!target) return;
 
+            if (target.startsWith('settings:')) {
+              const requestedTab = target.slice('settings:'.length) as SettingsTabId;
+              if (SETTINGS_TAB_TARGETS.includes(requestedTab)) {
+                setIsSpotlightOpen(false);
+                setSettingsTabTarget(requestedTab);
+                setActiveSection('settings');
+                return;
+              }
+            }
+
             if (target === 'spotlight') {
               setActiveSection(null);
               setIsSpotlightOpen(true);
+              setSettingsTabTarget(null);
               return;
             }
 
             if (target === 'buffer' || target === 'home') {
               setActiveSection(null);
               setIsSpotlightOpen(false);
+              setSettingsTabTarget(null);
               return;
             }
 
-            if (target === 'settings' || target === 'notes' || target === 'compose' || target === 'tools' || target === 'stats' || target === 'collections') {
+            if (target === 'settings' || target === 'notes' || target === 'compose' || target === 'tools' || target === 'stats' || target === 'collections' || target === 'vault') {
               setIsSpotlightOpen(false);
+              setSettingsTabTarget(null);
               setActiveSection(target);
             }
           }),
@@ -108,6 +148,12 @@ export function Layout() {
           await listen('clips-cleared', () => {
             setActiveClip(null);
             void loadClips();
+          }),
+        );
+
+        cleanups.push(
+          await listen<VaultDetectedPasswordPayload>('vault:password-detected', (event) => {
+            setPendingVaultPrompt(event.payload);
           }),
         );
       } catch (error) {
@@ -120,9 +166,49 @@ export function Layout() {
     };
   }, [loadClips, setActiveClip]);
 
-  const showRightPanel = activeSection === 'settings';
+  useEffect(() => {
+    if (!pendingVaultPrompt) {
+      return;
+    }
+
+    let cancelled = false;
+    const sourceLabel = pendingVaultPrompt.source_title
+      || pendingVaultPrompt.source_url
+      || pendingVaultPrompt.source_app
+      || t('vault.detected_password_unknown_source', 'the current app');
+
+    (async () => {
+      const shouldSave = await showConfirm({
+        title: t('sections.vault', 'VAULT'),
+        message: t(
+          'vault.detected_password_prompt',
+          'Detected password-like clipboard content from {{source}}. Save it to Vault?',
+          { source: sourceLabel },
+        ),
+        confirmLabel: t('vault.detected_password_confirm', 'SAVE TO VAULT'),
+        cancelLabel: t('actions.cancel', 'CANCEL'),
+      });
+
+      if (cancelled) {
+        return;
+      }
+
+      if (shouldSave) {
+        setPendingVaultCapture(pendingVaultPrompt);
+        setIsSpotlightOpen(false);
+        setActiveSection('vault');
+      }
+
+      setPendingVaultPrompt(null);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingVaultPrompt, showConfirm, t]);
 
   const handleActivateSection = useCallback((id: SectionId) => {
+    setSettingsTabTarget(null);
     setActiveSection((prev) => (prev === id ? null : id));
   }, []);
 
@@ -146,6 +232,8 @@ export function Layout() {
   const createNote = useNoteStore((s) => s.createNote);
   const selectNote = useNoteStore((s) => s.selectNote);
   const allClips = useClipStore((s) => s.clips);
+  const createComposeDocument = useComposeStore((s) => s.createDocument);
+  const appendComposeRowFromSpecs = useComposeStore((s) => s.appendRowFromSpecs);
   const loadDocuments = useComposeStore((s) => s.loadDocuments);
 
   const getSelectedClips = useCallback((clipIds: string[]) => (
@@ -154,20 +242,26 @@ export function Layout() {
       .filter(Boolean) as Clip[]
   ), [allClips]);
 
-  const ensureSelectionAiReady = useCallback(async () => {
+  const ensureSelectionAiReady = useCallback(async (selected: Clip[]) => {
     try {
-      const config = await invoke<AiConfig>('load_ai_config', {});
-      const readiness = getAiReadiness(config);
-      if (!readiness.canUseComposeAi) {
+      const snapshot = await loadAiReadinessSnapshot();
+      const sensitive = selected.some((clip) => clip.privacy_flag);
+      const status = getAiTaskStatus(snapshot.readiness, 'compose', { sensitive });
+      if (!canUseAiTask(snapshot.readiness, 'compose', { sensitive })) {
+        const message = status === 'blocked_mode'
+          ? t(localAiModeDescriptionKey(snapshot.readiness.mode))
+          : status === 'blocked_privacy'
+            ? t(localAiPolicyDescriptionKey(snapshot.readiness.sensitivePolicy))
+            : t('selection.workflow.ai_requires_setup', 'Configure AI in Settings to unlock the AI workflows.');
         await showAlert({
           title: t('settings.tabs.ai', 'AI'),
-          message: t('selection.workflow.ai_requires_setup', 'Configure AI in Settings to unlock the AI workflows.'),
+          message,
         });
         return null;
       }
-      return readiness;
+      return snapshot.readiness;
     } catch (error) {
-      console.error('[Layout] load_ai_config failed:', error);
+      console.error('[Layout] loadAiReadinessSnapshot failed:', error);
       await showAlert({
         title: t('settings.tabs.ai', 'AI'),
         message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
@@ -198,48 +292,25 @@ export function Layout() {
     title: string,
     drafts: Array<{ blockType: string; content: string; sourceClipId?: string | null }>,
   ) => {
-    const doc = await invoke<ComposeDocument>('create_compose_document', {
-      title,
-      template: null,
-    });
-
-    let offsetY = 60;
-    let sortOrder = 0;
+    const doc = await createComposeDocument(title);
+    if (!doc) {
+      return false;
+    }
 
     for (const draft of drafts) {
-      const blockType = draft.blockType;
-      const height = blockType === 'heading'
-        ? 88
-        : blockType === 'code'
-          ? 180
-          : blockType === 'table'
-            ? 160
-            : blockType === 'separator'
-              ? 42
-              : 120;
-      const width = blockType === 'table' ? 520 : 420;
-
-      await invoke('add_compose_block', {
-        documentId: doc.id,
-        blockType,
-        content: draft.content,
-        x: 60,
-        y: offsetY,
-        width,
-        height,
-        sortOrder,
-        sourceClipId: draft.sourceClipId ?? null,
-      });
-
-      offsetY += height + 24;
-      sortOrder += 1;
+      await appendComposeRowFromSpecs([
+        {
+          blockType: draft.blockType,
+          content: draft.content,
+          sourceClipId: draft.sourceClipId ?? null,
+        },
+      ]);
     }
 
     await loadDocuments();
-    await useComposeStore.getState().selectDocument(doc.id);
     setActiveSection('compose');
     return true;
-  }, [loadDocuments]);
+  }, [appendComposeRowFromSpecs, createComposeDocument, loadDocuments]);
 
   const handleCreateNoteFromClips = useCallback(async (
     clipIds: string[],
@@ -276,7 +347,7 @@ export function Layout() {
         return await createSelectionNote(title, content);
       }
 
-      const readiness = await ensureSelectionAiReady();
+      const readiness = await ensureSelectionAiReady(selected);
       if (!readiness) {
         return false;
       }
@@ -284,6 +355,7 @@ export function Layout() {
       const transformed = await invoke<string>('compose_ai_transform', {
         action: mode,
         content: buildSelectionSourceText(selected),
+        privacySensitive: selected.some((clip) => clip.privacy_flag),
       });
       if (!transformed.trim()) {
         await showAlert({
@@ -341,7 +413,7 @@ export function Layout() {
         return await createSelectionComposeDocument(title, drafts);
       }
 
-      const readiness = await ensureSelectionAiReady();
+      const readiness = await ensureSelectionAiReady(selected);
       if (!readiness) {
         return false;
       }
@@ -349,6 +421,7 @@ export function Layout() {
       const transformed = await invoke<string>('compose_ai_transform', {
         action: mode,
         content: buildSelectionSourceText(selected),
+        privacySensitive: selected.some((clip) => clip.privacy_flag),
       });
       if (!transformed.trim()) {
         await showAlert({
@@ -428,6 +501,9 @@ export function Layout() {
     if (activeSection === 'compose') {
       return <LazyComposeView />;
     }
+    if (activeSection === 'settings') {
+      return <LazySettingsView requestedTab={settingsTabTarget} />;
+    }
     if (activeSection === 'tools') {
       return <LazyToolsView />;
     }
@@ -436,6 +512,14 @@ export function Layout() {
     }
     if (activeSection === 'collections') {
       return <LazyCollectionsView />;
+    }
+    if (activeSection === 'vault') {
+      return (
+        <LazyVaultView
+          pendingCapture={pendingVaultCapture}
+          onPendingCaptureHandled={() => setPendingVaultCapture(null)}
+        />
+      );
     }
     return <ClipDetail clip={activeClip} />;
   };
@@ -485,7 +569,7 @@ export function Layout() {
           {/* ── PANEL CENTER — Focus Area ──────── */}
           <Panel
             id="panel-center"
-            defaultSize={showRightPanel ? '40%' : '60%'}
+            defaultSize="60%"
             minSize="15%"
           >
             <div
@@ -498,28 +582,6 @@ export function Layout() {
               </Suspense>
             </div>
           </Panel>
-
-          {/* ── PANEL RIGHT — Settings / Context ── */}
-          {showRightPanel && (
-            <>
-              <Separator className="cn-resizer" />
-              <Panel
-                id="panel-right"
-                defaultSize="20%"
-                minSize="15%"
-              >
-                <div
-                  className={`cn-panel cn-panel-right${focusedPanel === 'right' ? ' cn-panel--focused' : ''}`}
-                  onClick={() => handlePanelClick('right')}
-                  style={{ height: '100%' }}
-                >
-                  <Suspense fallback={<div className="cn-panel__loading">{loadingLabel}</div>}>
-                    <LazySettingsView />
-                  </Suspense>
-                </div>
-              </Panel>
-            </>
-          )}
         </Group>
       </div>
 

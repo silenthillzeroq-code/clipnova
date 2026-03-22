@@ -1,70 +1,65 @@
-// composeExport.ts — Export utilities for Compose documents
+// composeExport.ts - Export utilities for Compose documents
 import type { ComposeBlock } from './types';
+import { buildComposeListRows } from './composeListLayout';
 
-/** Sort blocks spatially: by Y rows then X columns */
 function sortBlocks(blocks: ComposeBlock[]): ComposeBlock[] {
-  return [...blocks].sort((a, b) => {
-    const rowA = Math.round(a.y / 50);
-    const rowB = Math.round(b.y / 50);
-    if (rowA !== rowB) return rowA - rowB;
-    return a.x - b.x;
-  });
+  return buildComposeListRows(blocks).flatMap((row) => row.blocks);
 }
 
-/** Convert blocks to Markdown */
 export function blocksToMarkdown(blocks: ComposeBlock[], title?: string): string {
   const sorted = sortBlocks(blocks);
   const lines: string[] = [];
   if (title) lines.push(`# ${title}`, '', '');
 
-  for (const b of sorted) {
-    switch (b.block_type) {
+  for (const block of sorted) {
+    switch (block.block_type) {
       case 'heading':
-        lines.push(`## ${b.content || ''}`, '');
+        lines.push(`## ${block.content || ''}`, '');
         break;
       case 'code':
-        lines.push('```', b.content || '', '```', '');
+        lines.push('```', block.content || '', '```', '');
         break;
       case 'separator':
         lines.push('---', '');
         break;
       case 'link':
-        lines.push(`[${b.content}](${b.content})`, '');
+        lines.push(`[${block.content}](${block.content})`, '');
         break;
       case 'image':
-        lines.push(`![image](${b.content || ''})`, '');
+        lines.push(`![image](${block.content || ''})`, '');
         break;
       case 'callout':
-        lines.push(`> **Note:** ${b.content || ''}`, '');
+        lines.push(`> **Note:** ${block.content || ''}`, '');
         break;
       case 'table':
-        lines.push(b.content || '', '');
+        lines.push(block.content || '', '');
         break;
       default:
-        lines.push(b.content || '', '');
+        lines.push(block.content || '', '');
         break;
     }
   }
+
   return lines.join('\n');
 }
 
-/** Convert blocks to plain text */
 export function blocksToPlainText(blocks: ComposeBlock[], title?: string): string {
   const sorted = sortBlocks(blocks);
   const lines: string[] = [];
   if (title) lines.push(title.toUpperCase(), '='.repeat(title.length), '');
 
-  for (const b of sorted) {
-    if (b.block_type === 'separator') {
-      lines.push('────────────────', '');
-    } else {
-      lines.push(b.content || '', '');
+  for (const block of sorted) {
+    if (block.block_type === 'separator') {
+      lines.push('----------------', '');
+      continue;
     }
+
+    lines.push(block.content || '', '');
   }
+
   return lines.join('\n');
 }
 
-/** Convert blocks to HTML */
 export function blocksToHtml(blocks: ComposeBlock[], title?: string): string {
   const sorted = sortBlocks(blocks);
   const parts: string[] = [
@@ -80,29 +75,33 @@ export function blocksToHtml(blocks: ComposeBlock[], title?: string): string {
 
   if (title) parts.push(`<h1>${escapeHtml(title)}</h1>`);
 
-  for (const b of sorted) {
-    const c = escapeHtml(b.content || '');
-    switch (b.block_type) {
+  for (const block of sorted) {
+    const content = escapeHtml(block.content || '');
+    switch (block.block_type) {
       case 'heading':
-        parts.push(`<h2>${c}</h2>`);
+        parts.push(`<h2>${content}</h2>`);
         break;
       case 'code':
-        parts.push(`<pre><code>${c}</code></pre>`);
+        parts.push(`<pre><code>${content}</code></pre>`);
         break;
       case 'separator':
         parts.push('<hr>');
         break;
       case 'link':
-        parts.push(`<p><a href="${escapeHtmlAttr(sanitizeHref(b.content || ''))}">${c}</a></p>`);
+        parts.push(
+          `<p><a href="${escapeHtmlAttr(sanitizeHref(block.content || ''))}">${content}</a></p>`,
+        );
         break;
       case 'image':
-        parts.push(`<figure><img src="${escapeHtmlAttr(sanitizeImageSrc(b.content || ''))}" alt="image" style="max-width:100%"></figure>`);
+        parts.push(
+          `<figure><img src="${escapeHtmlAttr(sanitizeImageSrc(block.content || ''))}" alt="image" style="max-width:100%"></figure>`,
+        );
         break;
       case 'callout':
-        parts.push(`<blockquote><strong>Note:</strong> ${c}</blockquote>`);
+        parts.push(`<blockquote><strong>Note:</strong> ${content}</blockquote>`);
         break;
       default:
-        parts.push(`<p>${c.replace(/\n/g, '<br>')}</p>`);
+        parts.push(`<p>${content.replace(/\n/g, '<br>')}</p>`);
         break;
     }
   }
@@ -111,36 +110,44 @@ export function blocksToHtml(blocks: ComposeBlock[], title?: string): string {
   return parts.join('\n');
 }
 
-/** Download a string as a file */
 export function downloadString(content: string, filename: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
   URL.revokeObjectURL(url);
 }
 
-/** Copy rich HTML + plain text to clipboard */
 export async function copyRichText(blocks: ComposeBlock[], _title?: string): Promise<void> {
   const sorted = sortBlocks(blocks);
-  const html = sorted.map((b) => {
-    const c = escapeHtml(b.content || '');
-    switch (b.block_type) {
-      case 'heading': return `<h2>${c}</h2>`;
-      case 'code': return `<pre><code>${c}</code></pre>`;
-      case 'callout': return `<blockquote><strong>[NOTE]</strong> ${c}</blockquote>`;
-      case 'link': return `<p><a href="${escapeHtmlAttr(sanitizeHref(b.content || ''))}">${c}</a></p>`;
-      case 'separator': return '<hr/>';
-      default: return `<p>${c.replace(/\n/g, '<br/>')}</p>`;
-    }
-  }).join('\n');
+  const html = sorted
+    .map((block) => {
+      const content = escapeHtml(block.content || '');
+      switch (block.block_type) {
+        case 'heading':
+          return `<h2>${content}</h2>`;
+        case 'code':
+          return `<pre><code>${content}</code></pre>`;
+        case 'callout':
+          return `<blockquote><strong>[NOTE]</strong> ${content}</blockquote>`;
+        case 'link':
+          return `<p><a href="${escapeHtmlAttr(sanitizeHref(block.content || ''))}">${content}</a></p>`;
+        case 'separator':
+          return '<hr/>';
+        default:
+          return `<p>${content.replace(/\n/g, '<br/>')}</p>`;
+      }
+    })
+    .join('\n');
 
-  const plainText = sorted.map((b) => b.content || '').join('\n\n');
+  const plainText = sorted.map((block) => block.content || '').join('\n\n');
   const htmlBlob = new Blob([html], { type: 'text/html' });
   const textBlob = new Blob([plainText], { type: 'text/plain' });
-  await navigator.clipboard.write([new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob })]);
+  await navigator.clipboard.write([
+    new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob }),
+  ]);
 }
 
 function escapeHtml(str: string): string {
@@ -148,9 +155,7 @@ function escapeHtml(str: string): string {
 }
 
 function escapeHtmlAttr(str: string): string {
-  return escapeHtml(str)
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return escapeHtml(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function sanitizeHref(value: string): string {

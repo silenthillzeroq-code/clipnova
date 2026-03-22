@@ -31,6 +31,14 @@ export interface Clip {
   image_height?: number;
 }
 
+export interface SourceFileActionProbe {
+  has_path: boolean;
+  exists: boolean;
+  can_copy_path: boolean;
+  can_reveal_in_explorer: boolean;
+  can_open_file: boolean;
+}
+
 export interface Note {
   id: string;
   title: string;
@@ -72,20 +80,15 @@ export interface ComposeBlock {
   width: number;
   height: number;
   sort_order: number;
-  group_id: string | null;
   source_clip_id: string | null;
   pinned_clip_ids: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface ComposeConnection {
-  id: string;
-  document_id: string;
-  from_block_id: string;
-  to_block_id: string;
-  conn_type: string;
-  label: string | null;
+export interface ComposeSeededDocumentResult {
+  document: ComposeDocument;
+  blocks: ComposeBlock[];
 }
 
 export interface ComposeSnapshot {
@@ -93,8 +96,17 @@ export interface ComposeSnapshot {
   document_id: string;
   name: string;
   blocks_json: string;
-  connections_json: string;
   created_at: string;
+}
+
+export interface ComposeDraftBlockSpec {
+  blockType: string;
+  content: string | null;
+  meta?: string | null;
+  sourceClipId?: string | null;
+  width?: number;
+  height?: number;
+  pinnedClipIds?: string | null;
 }
 
 export interface ClipStats {
@@ -133,6 +145,77 @@ export interface Snippet {
   updated_at: string;
 }
 
+export interface VaultEntry {
+  id: string;
+  title: string;
+  username: string;
+  url: string;
+  notes: string;
+  category: string;
+  is_favorite: boolean;
+  auto_type_profile: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface VaultEntryFull {
+  entry: VaultEntry;
+  password: string;
+}
+
+export type VaultImportStrategy = 'skip_conflicts' | 'update_existing' | 'keep_both';
+
+export interface VaultImportSummary {
+  source: string;
+  strategy: VaultImportStrategy;
+  processed: number;
+  created: number;
+  updated: number;
+  kept_both: number;
+  skipped_duplicates: number;
+  skipped_conflicts: number;
+  duplicate_samples: string[];
+  conflict_samples: string[];
+}
+
+export interface VaultSuggestionReason {
+  field: string;
+  keyword: string;
+  weight: number;
+}
+
+export interface VaultSuggestedEntry {
+  entry: VaultEntry;
+  score: number;
+  matched_keywords: string[];
+  reasons: VaultSuggestionReason[];
+}
+
+export interface VaultSuggestionResult {
+  window_title: string;
+  keywords: string[];
+  entries: VaultSuggestedEntry[];
+}
+
+export interface VaultDetectedPasswordPayload {
+  clip_id: string | null;
+  password: string;
+  source_app: string | null;
+  source_title: string | null;
+  source_url: string | null;
+  suggested_title: string;
+  detected_at: number;
+}
+
+export interface VaultHardeningStatus {
+  mode: 'dpapi_only' | 'session_gate_only' | 'wrapped_master_key';
+  has_master_password: boolean;
+  wrapped_key_active: boolean;
+  total_entries: number;
+  protected_entries: number;
+  legacy_entries: number;
+}
+
 export interface AiConfig {
   provider: string;
   api_key: string;
@@ -140,6 +223,387 @@ export interface AiConfig {
   base_url: string | null;
   auto_categorize: boolean;
   auto_summary: boolean;
+}
+
+export type LocalAiMode = 'no_ai' | 'local_only' | 'hybrid' | 'cloud_only';
+export type SensitiveDataPolicy = 'never_send' | 'ask_every_time' | 'allow_cloud';
+export type LocalAiProfileMode = 'auto' | 'manual';
+export type LocalAiProfileId =
+  | 'cpu_first'
+  | 'd_gpu_4gb'
+  | 'baseline_6gb'
+  | 'performance_8gb'
+  | 'workstation_16gb';
+export type LocalAiBenchmarkState = 'not_run' | 'ready' | 'unavailable';
+export type LocalAiBenchmarkRunState = 'idle' | 'running' | 'completed' | 'cancelled' | 'error';
+export type LocalAiBenchmarkPhase =
+  | 'idle'
+  | 'preparing'
+  | 'starting_backend'
+  | 'loading_embedding'
+  | 'benchmarking_embedding'
+  | 'loading_generation'
+  | 'benchmarking_generation'
+  | 'restoring'
+  | 'finalizing';
+export type LocalAiEngineStatus = 'bundled' | 'missing' | 'safe_mode';
+export type LocalAiLaneId = 'generation' | 'embedding';
+export type LocalAiRuntimeState = 'stopped' | 'starting' | 'ready' | 'error';
+export type LocalAiModelLane = 'generation' | 'embedding' | 'vision';
+export type LocalAiModelInstallState = 'not_downloaded' | 'downloading' | 'downloaded' | 'revoked';
+export type LocalAiModelDownloadState = 'idle' | 'downloading' | 'verifying' | 'completed' | 'cancelled' | 'error';
+export type LocalAiRuntimeBackend = 'cpu' | 'vulkan' | 'cuda';
+export type LocalAiQueuePriority = 'medium' | 'low';
+export type LocalAiBackgroundJobKind = 'process_clip' | 'embed_clip';
+export type LocalAiQueueErrorType =
+  | 'model_not_found'
+  | 'out_of_memory'
+  | 'timeout'
+  | 'engine_crashed'
+  | 'model_busy'
+  | 'inference_error';
+export type LocalAiRuntimeInstallState = 'not_installed' | 'downloading' | 'installed';
+export type LocalAiRuntimeDownloadState =
+  | 'idle'
+  | 'downloading'
+  | 'verifying'
+  | 'extracting'
+  | 'completed'
+  | 'cancelled'
+  | 'error';
+export type LocalAiSetupNextAction =
+  | 'blocked_by_safe_mode'
+  | 'runtime_download_in_progress'
+  | 'model_download_in_progress'
+  | 'download_runtime'
+  | 'activate_runtime'
+  | 'download_embedding_model'
+  | 'download_generation_model'
+  | 'ready'
+  | 'manual_attention';
+export type LocalAiSetupOrchestrationState =
+  | 'idle'
+  | 'running'
+  | 'waiting_for_download'
+  | 'waiting_for_user'
+  | 'completed'
+  | 'cancelled'
+  | 'error';
+
+export interface LocalAiConfig {
+  mode: LocalAiMode;
+  sensitive_policy: SensitiveDataPolicy;
+  profile_mode: LocalAiProfileMode;
+  selected_profile: LocalAiProfileId | null;
+  keep_embedding_warm: boolean;
+  keep_generation_warm: boolean;
+  enable_vision_lane: boolean;
+  safe_mode: boolean;
+  crash_count_24h: number;
+}
+
+export interface LocalAiProfile {
+  id: LocalAiProfileId;
+  label: string;
+  description: string;
+  min_system_ram_gb: number;
+  recommended_vram_gb: number | null;
+  generation_default_model: string | null;
+  generation_alternatives: string[];
+  embedding_default_model: string;
+  embedding_alternatives: string[];
+  ocr_default_model: string | null;
+  ocr_alternatives: string[];
+}
+
+export interface LocalAiBenchmarkCache {
+  state: LocalAiBenchmarkState;
+  cpu_tps: number | null;
+  vulkan_tps: number | null;
+  cuda_tps: number | null;
+  best_backend: string | null;
+  recommended_profile: LocalAiProfileId | null;
+  generation_ok: boolean | null;
+  vision_ok: boolean | null;
+  timestamp: string | null;
+  note: string | null;
+}
+
+export interface LocalAiBenchmarkBackendResult {
+  backend: string;
+  score_tps: number;
+  generation_tps: number | null;
+  embedding_tps: number | null;
+  generation_ok: boolean | null;
+  embedding_ok: boolean | null;
+  note: string | null;
+}
+
+export interface LocalAiBenchmarkRunStatus {
+  state: LocalAiBenchmarkRunState;
+  phase: LocalAiBenchmarkPhase;
+  backend: string | null;
+  progress: number | null;
+  started_at: string | null;
+  updated_at: string | null;
+  error: string | null;
+  generation_model_path: string | null;
+  embedding_model_path: string | null;
+  tested_backends: string[];
+  completed_backends: string[];
+  results: LocalAiBenchmarkBackendResult[];
+}
+
+export interface LocalAiGpuAdapter {
+  name: string;
+  vendor: string;
+  dedicated_vram_mb: number | null;
+  shared_vram_mb: number | null;
+  is_integrated: boolean;
+  is_discrete: boolean;
+  backend_candidates: string[];
+}
+
+export interface LocalAiHardwareProbe {
+  platform: string;
+  arch: string;
+  system_ram_mb: number;
+  gpu_adapters: LocalAiGpuAdapter[];
+  has_discrete_gpu: boolean;
+  best_backend_hint: string;
+  recommended_profile: LocalAiProfileId;
+  benchmark_required: boolean;
+  benchmark_reason: string;
+}
+
+export interface LocalAiWorkerInfo {
+  status: LocalAiEngineStatus;
+  worker_path: string | null;
+  runtime_path: string | null;
+}
+
+export interface LocalAiLaneRuntimeStatus {
+  lane: LocalAiLaneId;
+  state: LocalAiRuntimeState;
+  pid: number | null;
+  protocol_version: number | null;
+  worker_version: string | null;
+  capabilities: string[];
+  backends: string[];
+  backend: string | null;
+  model_loaded: boolean;
+  memory_mb: number | null;
+  loaded_model_path: string | null;
+  current_job_id: string | null;
+  last_error: string | null;
+  last_event_at: string | null;
+  last_pong_at: string | null;
+}
+
+export interface LocalAiRuntimeStatus {
+  generation: LocalAiLaneRuntimeStatus;
+  embedding: LocalAiLaneRuntimeStatus;
+}
+
+export interface LocalAiQueueJobStatus {
+  id: string;
+  clip_id: string;
+  kind: LocalAiBackgroundJobKind;
+  priority: LocalAiQueuePriority;
+  requires_idle: boolean;
+  queued_at: string;
+  retry_count: number;
+  max_retries: number;
+  next_retry_at: string | null;
+  last_error_type: LocalAiQueueErrorType | null;
+  last_error_message: string | null;
+}
+
+export interface LocalAiQueueStatus {
+  pending_count: number;
+  idle_ready: boolean;
+  last_hot_path_activity_at: string;
+  running: LocalAiQueueJobStatus | null;
+  pending: LocalAiQueueJobStatus[];
+}
+
+export interface LocalAiStatus {
+  config: LocalAiConfig;
+  profiles: LocalAiProfile[];
+  hardware: LocalAiHardwareProbe;
+  benchmark_cache: LocalAiBenchmarkCache;
+  worker: LocalAiWorkerInfo;
+  runtime: LocalAiRuntimeStatus;
+  setup_orchestration: LocalAiSetupOrchestrationStatus;
+  effective_profile: LocalAiProfileId;
+  using_recommended_profile: boolean;
+}
+
+export interface LocalAiSetupOrchestrationStatus {
+  state: LocalAiSetupOrchestrationState;
+  current_action: LocalAiSetupNextAction | null;
+  started_at: string | null;
+  updated_at: string | null;
+  steps_completed: number;
+  message: string | null;
+  last_error: string | null;
+}
+
+export interface LocalAiSetupPlanRuntime {
+  runtime_id: string;
+  label: string;
+  backend: LocalAiRuntimeBackend;
+  description: string;
+  installed: boolean;
+  active: boolean;
+  install_dir: string | null;
+  server_path: string | null;
+}
+
+export interface LocalAiSetupPlanModel {
+  model_id: string;
+  lane: LocalAiModelLane;
+  name: string;
+  variant: string;
+  license_name: string;
+  installed: boolean;
+  installed_path: string | null;
+  required: boolean;
+  loaded_on_lane: boolean;
+}
+
+export interface LocalAiSetupPlan {
+  effective_profile: LocalAiProfileId;
+  using_recommended_profile: boolean;
+  benchmark_required: boolean;
+  benchmark_reason: string;
+  benchmark_state: LocalAiBenchmarkState;
+  blocked_by_safe_mode: boolean;
+  runtime_ready: boolean;
+  generation_ready: boolean;
+  embedding_ready: boolean;
+  ready_for_local_tasks: boolean;
+  next_action: LocalAiSetupNextAction;
+  runtime: LocalAiSetupPlanRuntime | null;
+  generation_model: LocalAiSetupPlanModel | null;
+  embedding_model: LocalAiSetupPlanModel | null;
+}
+
+export interface LocalAiSetupAdvanceResult {
+  action: LocalAiSetupNextAction;
+  plan: LocalAiSetupPlan;
+  orchestration: LocalAiSetupOrchestrationStatus;
+}
+
+export interface LocalAiModelRegistryEntry {
+  id: string;
+  lane: LocalAiModelLane;
+  name: string;
+  variant: string;
+  repo_id: string;
+  file_name: string;
+  download_url: string;
+  sha256: string;
+  size_bytes: number;
+  license_id: string;
+  license_name: string;
+  min_system_ram_gb: number;
+  min_vram_gb: number | null;
+  recommended_profiles: LocalAiProfileId[];
+}
+
+export interface LocalAiModelDownloadStatus {
+  state: LocalAiModelDownloadState;
+  model_id: string | null;
+  received_bytes: number;
+  total_bytes: number | null;
+  progress: number | null;
+  speed_bytes_per_sec: number | null;
+  started_at: string | null;
+  updated_at: string | null;
+  final_path: string | null;
+  error: string | null;
+}
+
+export interface LocalAiModelCatalogEntry {
+  id: string;
+  lane: LocalAiModelLane;
+  name: string;
+  variant: string;
+  repo_id: string;
+  file_name: string;
+  download_url: string;
+  sha256: string;
+  size_bytes: number;
+  license_id: string;
+  license_name: string;
+  min_system_ram_gb: number;
+  min_vram_gb: number | null;
+  recommended_profiles: LocalAiProfileId[];
+  state: LocalAiModelInstallState;
+  installed_path: string | null;
+  installed_bytes: number | null;
+  license_accepted: boolean;
+  revoked: boolean;
+}
+
+export interface LocalAiModelCatalog {
+  version: number;
+  storage_dir: string;
+  revoked_models: string[];
+  download: LocalAiModelDownloadStatus;
+  models: LocalAiModelCatalogEntry[];
+}
+
+export interface LocalAiRuntimeArchive {
+  id: string;
+  label: string;
+  file_name: string;
+  download_url: string;
+  sha256: string;
+  size_bytes: number;
+}
+
+export interface LocalAiRuntimeCatalogEntry {
+  id: string;
+  label: string;
+  backend: LocalAiRuntimeBackend;
+  platform: string;
+  arch: string;
+  release_tag: string;
+  description: string;
+  min_system_ram_gb: number;
+  min_vram_gb: number | null;
+  recommended_profiles: LocalAiProfileId[];
+  archives: LocalAiRuntimeArchive[];
+  state: LocalAiRuntimeInstallState;
+  installed: boolean;
+  active: boolean;
+  install_dir: string | null;
+  server_path: string | null;
+}
+
+export interface LocalAiRuntimeDownloadStatus {
+  state: LocalAiRuntimeDownloadState;
+  runtime_id: string | null;
+  archive_id: string | null;
+  received_bytes: number;
+  total_bytes: number | null;
+  progress: number | null;
+  speed_bytes_per_sec: number | null;
+  started_at: string | null;
+  updated_at: string | null;
+  install_dir: string | null;
+  error: string | null;
+}
+
+export interface LocalAiRuntimeCatalog {
+  version: number;
+  storage_dir: string;
+  active_runtime_id: string | null;
+  active_server_path: string | null;
+  download: LocalAiRuntimeDownloadStatus;
+  runtimes: LocalAiRuntimeCatalogEntry[];
 }
 
 export interface TransformInfo {
@@ -150,9 +614,45 @@ export interface TransformInfo {
   requires_ai?: boolean;
 }
 
-export interface HotkeyConfig {
+export type HotkeyActionId =
+  | 'toggle_main_window'
+  | 'open_home'
+  | 'open_search'
+  | 'show_quickpaste'
+  | 'paste_plain_text'
+  | 'paste_stack_next'
+  | 'paste_stack_previous'
+  | 'paste_stack_cancel'
+  | 'paste_stack_resume'
+  | 'paste_stack_restart'
+  | 'paste_stack_dismiss'
+  | 'open_notes'
+  | 'open_compose'
+  | 'open_tools'
+  | 'open_settings'
+  | 'open_settings_appearance'
+  | 'open_settings_language'
+  | 'open_settings_ai'
+  | 'open_settings_security'
+  | 'open_settings_hotkeys'
+  | 'open_settings_storage'
+  | 'open_settings_sync'
+  | 'open_settings_excluded_apps'
+  | 'open_settings_collections'
+  | 'open_settings_extension'
+  | 'open_stats'
+  | 'open_collections'
+  | 'open_vault'
+  | 'toggle_monitoring';
+
+export interface HotkeyBinding {
+  enabled: boolean;
   modifiers: string[];
-  key: string;
+  key: string | null;
+}
+
+export interface HotkeyConfig {
+  bindings: Record<HotkeyActionId, HotkeyBinding>;
 }
 
 export interface SyncConfig {
@@ -200,7 +700,18 @@ export interface TextExpander {
   description: string;
 }
 
-export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections';
+export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections' | 'vault';
+export type SettingsTabId =
+  | 'appearance'
+  | 'language'
+  | 'ai'
+  | 'security'
+  | 'hotkeys'
+  | 'storage'
+  | 'sync'
+  | 'excluded_apps'
+  | 'extension'
+  | 'collections';
 
 export type ViewMode = 'matrix' | 'list' | 'calendar';
 

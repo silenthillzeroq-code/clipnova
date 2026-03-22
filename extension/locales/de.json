@@ -17,5 +17,27 @@
         "daysAgo": "Vor {n}T",
         "image": "Bild",
         "openImageHint": "In Clipnova öffnen, um Bilder zu kopieren"
+    },
+    "content": {
+        "selectionSaved": "In Clipnova gespeichert",
+        "pageSaved": "Seite in Clipnova gespeichert",
+        "formSaved": "Formular gespeichert",
+        "formSaveFailed": "Formular konnte nicht gespeichert werden",
+        "formBlocked": "Form Memory ist f?r diese Seite blockiert",
+        "formDisabled": "Form Memory ist derzeit deaktiviert",
+        "formFillReady": "Gespeichertes Formular bereit",
+        "formChooseTitle": "Gespeichertes Formular w?hlen",
+        "formFillSingle": "{n} gespeicherte Felder ausf?llen",
+        "formFillMultiple": "{n} gespeicherte Formulare f?r diese Seite verf?gbar",
+        "formMatchedFields": "{n} passende Felder",
+        "formFallbackTitle": "Gespeichertes Formular",
+        "formScore": "Wert {n}",
+        "formFillAction": "Ausf?llen",
+        "formFilled": "{n} Felder ausgef?llt",
+        "close": "Schlie?en",
+        "justNow": "Gerade eben",
+        "minsAgo": "vor {n} Min.",
+        "hoursAgo": "vor {n} Std.",
+        "daysAgo": "vor {n} T."
     }
 }

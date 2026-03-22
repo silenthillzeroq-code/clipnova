@@ -61,7 +61,9 @@ pub fn open_popup(app_handle: &tauri::AppHandle, position: PhysicalPosition<f64>
     let logical_y = y as f64 / scale;
 
     if let Some(window) = app_handle.get_webview_window("tray-hub") {
-        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(logical_x, logical_y)));
+        let _ = window.set_position(tauri::Position::Logical(tauri::LogicalPosition::new(
+            logical_x, logical_y,
+        )));
         let _ = window.show();
         let _ = window.set_focus();
         TRAY_HUB_OPEN.store(true, Ordering::SeqCst);
@@ -167,8 +169,17 @@ fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {
 
                 let mut scale = 1.0_f64;
                 let shcore_name: [u16; 11] = [
-                    b'S' as u16, b'h' as u16, b'c' as u16, b'o' as u16, b'r' as u16,
-                    b'e' as u16, b'.' as u16, b'd' as u16, b'l' as u16, b'l' as u16, 0,
+                    b'S' as u16,
+                    b'h' as u16,
+                    b'c' as u16,
+                    b'o' as u16,
+                    b'r' as u16,
+                    b'e' as u16,
+                    b'.' as u16,
+                    b'd' as u16,
+                    b'l' as u16,
+                    b'l' as u16,
+                    0,
                 ];
                 let shcore = LoadLibraryW(shcore_name.as_ptr());
                 if shcore != 0 {

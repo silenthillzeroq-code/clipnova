@@ -135,40 +135,6 @@
 
   /* ── Zoom controls ──────────────────────── */
 
-  .cn-compose-toolbar__zoom {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-
-  .cn-compose-toolbar__zoom-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    background: transparent;
-    border: var(--border-width) solid var(--border);
-    cursor: pointer;
-    color: var(--text-main);
-    padding: 0;
-    transition: background var(--t-snap), color var(--t-snap);
-  }
-
-  .cn-compose-toolbar__zoom-btn:hover {
-    background: var(--accent-1);
-    color: var(--accent-1-text);
-  }
-
-  .cn-compose-toolbar__zoom-value {
-    font-family: var(--font-data);
-    font-size: var(--fs-micro);
-    color: var(--text-main);
-    min-width: 38px;
-    text-align: center;
-  }
-
   /* ── Info badges ─────────────────────────── */
 
   .cn-compose-toolbar__info {

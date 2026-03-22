@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "runtimes": [
+    {
+      "id": "windows_x64_cpu_b8461",
+      "label": "Windows x64 CPU",
+      "backend": "cpu",
+      "platform": "windows",
+      "arch": "x64",
+      "release_tag": "b8461",
+      "description": "Official llama.cpp CPU runtime for Windows x64. Safe default when no GPU backend is available.",
+      "min_system_ram_gb": 8,
+      "min_vram_gb": 0,
+      "recommended_profiles": ["cpu_first", "d_gpu_4gb"],
+      "archives": [
+        {
+          "id": "runtime",
+          "label": "llama.cpp runtime",
+          "file_name": "llama-b8461-bin-win-cpu-x64.zip",
+          "download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b8461/llama-b8461-bin-win-cpu-x64.zip",
+          "sha256": "3257651c0f59a896ad93979f4df1add0ec8af75abd516b89350cabef596f037a",
+          "size_bytes": 37516904
+        }
+      ]
+    },
+    {
+      "id": "windows_x64_vulkan_b8461",
+      "label": "Windows x64 Vulkan",
+      "backend": "vulkan",
+      "platform": "windows",
+      "arch": "x64",
+      "release_tag": "b8461",
+      "description": "Official llama.cpp Vulkan runtime for Windows x64. Recommended for compatible AMD, Intel and NVIDIA drivers when CUDA is not preferred.",
+      "min_system_ram_gb": 12,
+      "min_vram_gb": 4,
+      "recommended_profiles": ["baseline_6gb", "performance_8gb", "workstation_16gb"],
+      "archives": [
+        {
+          "id": "runtime",
+          "label": "llama.cpp runtime",
+          "file_name": "llama-b8461-bin-win-vulkan-x64.zip",
+          "download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b8461/llama-b8461-bin-win-vulkan-x64.zip",
+          "sha256": "f86b1b30e05ca2cc737620cc4b54c38203a433590006892d6a816a24373c65c0",
+          "size_bytes": 54646262
+        }
+      ]
+    },
+    {
+      "id": "windows_x64_cuda12_4_b8461",
+      "label": "Windows x64 CUDA 12.4",
+      "backend": "cuda",
+      "platform": "windows",
+      "arch": "x64",
+      "release_tag": "b8461",
+      "description": "Official llama.cpp CUDA 12.4 runtime for Windows x64. Requires a compatible NVIDIA driver and the matching CUDA runtime package.",
+      "min_system_ram_gb": 12,
+      "min_vram_gb": 6,
+      "recommended_profiles": ["baseline_6gb", "performance_8gb", "workstation_16gb"],
+      "archives": [
+        {
+          "id": "runtime",
+          "label": "llama.cpp runtime",
+          "file_name": "llama-b8461-bin-win-cuda-12.4-x64.zip",
+          "download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b8461/llama-b8461-bin-win-cuda-12.4-x64.zip",
+          "sha256": "767b89711351202c0da15c3154ada4746372fafe16de6b0dee623c6209ebcd62",
+          "size_bytes": 227083081
+        },
+        {
+          "id": "cudart",
+          "label": "CUDA 12.4 DLLs",
+          "file_name": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "download_url": "https://github.com/ggml-org/llama.cpp/releases/download/b8461/cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+          "size_bytes": 391443627
+        }
+      ]
+    }
+  ]
+}

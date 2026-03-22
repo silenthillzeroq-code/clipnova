@@ -2,8 +2,8 @@
 @layer components {
 
   .cn-compose-block {
-    position: absolute;
-    cursor: grab;
+    position: relative;
+    cursor: default;
     user-select: none;
     z-index: 1;
     animation: cn-block-in 0.2s ease-out;
@@ -31,7 +31,7 @@
   }
 
   .cn-compose-block:active {
-    cursor: grabbing;
+    cursor: default;
   }
 
   /* ── Visual wrapper ─────────────────────── */
@@ -71,27 +71,16 @@
     border-color: var(--accent-1);
   }
 
-  /* Connect-from state: pulsing accent */
-  .cn-compose-block--connect-from .cn-compose-block-visual {
-    border-color: var(--accent-2);
-    box-shadow: 4px 4px 0px 0px var(--accent-2);
-    transform: translate(-2px, -2px);
-  }
-
   /* ── List mode ──────────────────────────── */
-
-  .cn-compose-block--list {
-    position: relative;
-    cursor: default;
-  }
-
-  .cn-compose-block--list:active {
-    cursor: default;
-  }
 
   .cn-compose-block--list .cn-compose-block-visual {
     min-height: 44px;
     height: auto;
+  }
+
+  .cn-compose-block--list .cn-compose-block__grip {
+    opacity: 1;
+    cursor: move;
   }
 
   /* ── Heading block ──────────────────────── */
@@ -300,6 +289,26 @@
     opacity: 1;
   }
 
+  .cn-compose-block__resize-handle--list {
+    top: 0;
+    right: -3px;
+    bottom: auto;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
+  }
+
+  .cn-compose-block__resize-handle--list::before {
+    top: 50%;
+    right: 2px;
+    bottom: auto;
+    width: 2px;
+    height: 40%;
+    border-right: 2px solid var(--accent-1);
+    border-bottom: 0;
+    transform: translateY(-50%);
+  }
+
   /* ── Image block ─────────────────────────── */
 
   .cn-compose-block__content--image {
@@ -454,6 +463,98 @@
 
   .cn-compose-block__pinned-unpin:hover {
     color: var(--danger);
+  }
+
+  .cn-compose-block-menu {
+    position: absolute;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 180px;
+    padding: 8px;
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 6px 6px 0 0 var(--border);
+    animation: cn-ctx-in 0.15s ease-out;
+  }
+
+  @keyframes cn-ctx-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .cn-compose-block-menu__title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-ui);
+    text-transform: uppercase;
+    color: var(--text-main);
+    padding: 2px 4px;
+  }
+
+  .cn-compose-block-menu__divider {
+    height: 1px;
+    background: var(--border);
+  }
+
+  .cn-compose-block-menu__section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    padding: 4px 4px 0;
+  }
+
+  .cn-compose-block-menu__btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 5px 8px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-compose-block-menu__btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-compose-block-menu__btn:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  .cn-compose-block-menu__btn:disabled:hover {
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .cn-compose-block-menu__btn--danger:hover {
+    background: var(--danger);
+    color: var(--text-invert);
   }
 
   /* ── Equation block (KaTeX) ──────────────────── */

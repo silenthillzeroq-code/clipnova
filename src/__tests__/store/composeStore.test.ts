@@ -2,9 +2,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { useComposeStore } from '../../store/composeStore';
-import type { ComposeBlock } from '../../lib/types';
+import { getAiReadiness } from '../../lib/aiCapabilities';
+import type { ComposeBlock, ComposeDocument, ComposeSnapshot } from '../../lib/types';
 
 const invokeMock = vi.mocked(invoke);
+const EMPTY_AI_READINESS = getAiReadiness({
+  provider: 'openai',
+  api_key: '',
+  model: null,
+  base_url: null,
+  auto_categorize: false,
+  auto_summary: false,
+});
 
 async function flushMicrotasks(): Promise<void> {
   await Promise.resolve();
@@ -23,11 +32,42 @@ function makeBlock(overrides: Partial<ComposeBlock> = {}): ComposeBlock {
     width: 220,
     height: 120,
     sort_order: 0,
-    group_id: null,
     source_clip_id: null,
     pinned_clip_ids: null,
     created_at: '2025-01-01T00:00:00Z',
     updated_at: '2025-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function makeDocument(overrides: Partial<ComposeDocument> = {}): ComposeDocument {
+  return {
+    id: 'doc1',
+    title: 'Doc One',
+    template: null,
+    created_at: '2025-01-01T00:00:00Z',
+    updated_at: '2025-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeSnapshot(overrides: Partial<ComposeSnapshot> = {}): ComposeSnapshot {
+  return {
+    id: 'snap1',
+    document_id: 'doc1',
+    name: 'Snapshot',
+    blocks_json: '[]',
+    created_at: '2025-01-01T00:00:00Z',
     ...overrides,
   };
 }
@@ -40,43 +80,18 @@ describe('composeStore', () => {
       documents: [],
       activeDocument: null,
       blocks: [],
-      connections: [],
       snapshots: [],
+      aiReadiness: EMPTY_AI_READINESS,
       selectedBlockId: null,
-      connectMode: false,
-      connectFromId: null,
       isLoading: false,
       expandBlockId: null,
       undoStack: [],
       redoStack: [],
-      viewMode: 'canvas',
-      zoom: 1,
-      panOffset: { x: 0, y: 0 },
-      snapToGrid: false,
     });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  // ==================== Zoom clamping ====================
-
-  describe('setZoom', () => {
-    it('clamps zoom to minimum 0.5', () => {
-      useComposeStore.getState().setZoom(0.1);
-      expect(useComposeStore.getState().zoom).toBe(0.5);
-    });
-
-    it('clamps zoom to maximum 2', () => {
-      useComposeStore.getState().setZoom(5);
-      expect(useComposeStore.getState().zoom).toBe(2);
-    });
-
-    it('allows valid zoom', () => {
-      useComposeStore.getState().setZoom(1.5);
-      expect(useComposeStore.getState().zoom).toBe(1.5);
-    });
   });
 
   // ==================== Undo/Redo ====================
@@ -93,7 +108,10 @@ describe('composeStore', () => {
 
     it('undo restores previous state and persists it', async () => {
       // Set up initial state and push to undo
-      useComposeStore.setState({ blocks: [makeBlock({ content: 'V1' })] });
+      useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc1' }),
+        blocks: [makeBlock({ content: 'V1' })],
+      });
       useComposeStore.getState().pushUndo();
 
       // Modify state
@@ -106,13 +124,17 @@ describe('composeStore', () => {
       expect(useComposeStore.getState().redoStack).toHaveLength(1);
 
       await flushMicrotasks();
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ content: 'V1' }),
+      expect(invokeMock).toHaveBeenCalledWith('apply_compose_layout', {
+        documentId: 'doc1',
+        blocks: [expect.objectContaining({ content: 'V1' })],
       });
     });
 
     it('redo restores after undo and persists it', async () => {
-      useComposeStore.setState({ blocks: [makeBlock({ content: 'V1' })] });
+      useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc1' }),
+        blocks: [makeBlock({ content: 'V1' })],
+      });
       useComposeStore.getState().pushUndo();
       useComposeStore.setState({ blocks: [makeBlock({ content: 'V2' })] });
 
@@ -122,8 +144,9 @@ describe('composeStore', () => {
       expect(useComposeStore.getState().blocks[0].content).toBe('V2');
 
       await flushMicrotasks();
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ content: 'V2' }),
+      expect(invokeMock).toHaveBeenCalledWith('apply_compose_layout', {
+        documentId: 'doc1',
+        blocks: [expect.objectContaining({ content: 'V2' })],
       });
     });
 
@@ -158,119 +181,247 @@ describe('composeStore', () => {
     });
   });
 
-  // ==================== Block Position ====================
-
-  describe('updateBlockPosition', () => {
-    it('updates x, y of specified block and persists the latest position', async () => {
+  describe('updateBlockSize', () => {
+    it('updates width and height of specified block and persists the latest size', async () => {
       vi.useFakeTimers();
       useComposeStore.setState({
-        blocks: [
-          makeBlock({ id: 'b1', x: 0, y: 0 }),
-          makeBlock({ id: 'b2', x: 100, y: 100 }),
-        ],
+        blocks: [makeBlock({ id: 'b1', width: 220, height: 120 })],
       });
 
-      useComposeStore.getState().updateBlockPosition('b1', 50, 75);
+      useComposeStore.getState().updateBlockSize('b1', 360, 180);
 
-      const b1 = useComposeStore.getState().blocks.find((b) => b.id === 'b1');
-      expect(b1?.x).toBe(50);
-      expect(b1?.y).toBe(75);
-
-      // b2 should be unchanged
-      const b2 = useComposeStore.getState().blocks.find((b) => b.id === 'b2');
-      expect(b2?.x).toBe(100);
+      const block = useComposeStore.getState().blocks.find((candidate) => candidate.id === 'b1');
+      expect(block?.width).toBe(360);
+      expect(block?.height).toBe(180);
 
       await vi.advanceTimersByTimeAsync(150);
       expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ id: 'b1', x: 50, y: 75 }),
+        block: expect.objectContaining({ id: 'b1', width: 360, height: 180 }),
       });
     });
   });
 
-  // ==================== Groups ====================
-
-  describe('groupBlocks', () => {
-    it('assigns group_id to specified blocks and persists them', async () => {
+  describe('applyListLayout', () => {
+    it('replaces blocks order/layout through batch layout persistence', async () => {
       useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc1' }),
         blocks: [
-          makeBlock({ id: 'b1' }),
-          makeBlock({ id: 'b2' }),
-          makeBlock({ id: 'b3' }),
+          makeBlock({ id: 'b1', x: 0, y: 0, sort_order: 0 }),
+          makeBlock({ id: 'b2', x: 1000, y: 0, sort_order: 1 }),
         ],
       });
 
-      useComposeStore.getState().groupBlocks(['b1', 'b2'], 'grp1');
+      const nextBlocks = [
+        makeBlock({ id: 'b2', x: 0, y: 0, sort_order: 0 }),
+        makeBlock({ id: 'b1', x: 1000, y: 0, sort_order: 1 }),
+      ];
 
-      const state = useComposeStore.getState();
-      expect(state.blocks.find((b) => b.id === 'b1')?.group_id).toBe('grp1');
-      expect(state.blocks.find((b) => b.id === 'b2')?.group_id).toBe('grp1');
-      expect(state.blocks.find((b) => b.id === 'b3')?.group_id).toBeNull();
+      await useComposeStore.getState().applyListLayout(nextBlocks, 'b2');
 
-      await flushMicrotasks();
-      expect(invokeMock).toHaveBeenCalledTimes(2);
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ id: 'b1', group_id: 'grp1' }),
-      });
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ id: 'b2', group_id: 'grp1' }),
+      expect(useComposeStore.getState().blocks.map((block) => block.id)).toEqual(['b2', 'b1']);
+      expect(useComposeStore.getState().selectedBlockId).toBe('b2');
+      expect(invokeMock).toHaveBeenCalledWith('apply_compose_layout', {
+        documentId: 'doc1',
+        blocks: [
+          expect.objectContaining({ id: 'b2', x: 0, y: 0, sort_order: 0 }),
+          expect.objectContaining({ id: 'b1', x: 1000, y: 0, sort_order: 1 }),
+        ],
       });
     });
   });
 
-  describe('ungroupBlocks', () => {
-    it('removes group_id from blocks in group and persists them', async () => {
+  describe('insertBlocksAtTarget', () => {
+    it('creates blocks at the requested row target and reflows them into list order', async () => {
+      let createdIndex = 0;
+
+      invokeMock.mockImplementation((command: string, args?: unknown) => {
+        if (command === 'add_compose_block') {
+          createdIndex += 1;
+          const payload = args as Record<string, unknown>;
+          return Promise.resolve(
+            makeBlock({
+              id: `new-${createdIndex}`,
+              document_id: 'doc1',
+              block_type: String(payload.blockType ?? 'text'),
+              content: String(payload.content ?? ''),
+              x: Number(payload.x ?? 0),
+              y: Number(payload.y ?? 0),
+              width: Number(payload.width ?? 320),
+              height: Number(payload.height ?? 120),
+              sort_order: 99,
+            }),
+          );
+        }
+
+        return Promise.resolve(undefined);
+      });
+
       useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc1' }),
         blocks: [
-          makeBlock({ id: 'b1', group_id: 'grp1' }),
-          makeBlock({ id: 'b2', group_id: 'grp1' }),
-          makeBlock({ id: 'b3', group_id: 'grp2' }),
+          makeBlock({ id: 'b1', document_id: 'doc1', x: 0, y: 0, sort_order: 0 }),
+          makeBlock({ id: 'b2', document_id: 'doc1', x: 1000, y: 0, sort_order: 1 }),
         ],
       });
 
-      useComposeStore.getState().ungroupBlocks('grp1');
+      const created = await useComposeStore.getState().insertBlocksAtTarget(
+        { kind: 'row', rowIndex: 1 },
+        [{ blockType: 'text', content: 'Inserted row' }],
+      );
 
-      const state = useComposeStore.getState();
-      expect(state.blocks.find((b) => b.id === 'b1')?.group_id).toBeNull();
-      expect(state.blocks.find((b) => b.id === 'b2')?.group_id).toBeNull();
-      expect(state.blocks.find((b) => b.id === 'b3')?.group_id).toBe('grp2');
+      expect(created).toHaveLength(1);
+      expect(created[0].id).toBe('new-1');
 
-      await flushMicrotasks();
-      expect(invokeMock).toHaveBeenCalledTimes(2);
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ id: 'b1', group_id: null }),
+      const inserted = useComposeStore.getState().blocks.find((block) => block.id === 'new-1');
+      expect(inserted).toMatchObject({
+        y: 1000,
+        x: 0,
+        sort_order: 2,
+        content: 'Inserted row',
       });
-      expect(invokeMock).toHaveBeenCalledWith('update_compose_block', {
-        block: expect.objectContaining({ id: 'b2', group_id: null }),
-      });
+
+      expect(invokeMock).toHaveBeenCalledWith('add_compose_block', expect.objectContaining({
+        documentId: 'doc1',
+        blockType: 'text',
+        content: 'Inserted row',
+      }));
     });
   });
 
-  // ==================== Connect Mode ====================
+  describe('restoreSnapshot', () => {
+    it('restores a normalized list layout through batch layout persistence', async () => {
+      const currentKeep = makeBlock({
+        id: 'keep-1',
+        content: 'Current keep',
+        x: 5000,
+        y: 5000,
+        sort_order: 7,
+      });
+      const currentExtra = makeBlock({
+        id: 'extra-1',
+        content: 'Extra block',
+        x: 0,
+        y: 1000,
+        sort_order: 1,
+      });
+      const snapshotBlocks = [
+        makeBlock({
+          id: 'keep-1',
+          content: 'Restored keep',
+          x: 3000,
+          y: 7000,
+          width: 420,
+          sort_order: 9,
+        }),
+        makeBlock({
+          id: 'missing-1',
+          block_type: 'heading',
+          content: 'Restored heading',
+          x: 0,
+          y: 0,
+          width: 860,
+          sort_order: 4,
+        }),
+      ];
+      const restoredBlocks = [
+        makeBlock({
+          id: 'recreated-1',
+          block_type: 'heading',
+          content: 'Restored heading',
+          x: 0,
+          y: 0,
+          width: 860,
+          sort_order: 0,
+        }),
+        makeBlock({
+          id: 'keep-1',
+          content: 'Restored keep',
+          x: 0,
+          y: 1000,
+          width: 420,
+          sort_order: 1,
+        }),
+      ];
 
-  describe('toggleConnectMode', () => {
-    it('toggles connect mode on/off', () => {
-      useComposeStore.getState().toggleConnectMode();
-      expect(useComposeStore.getState().connectMode).toBe(true);
-      useComposeStore.getState().toggleConnectMode();
-      expect(useComposeStore.getState().connectMode).toBe(false);
-    });
+      invokeMock.mockImplementation((command: string, args?: unknown) => {
+        if (command === 'get_compose_blocks') {
+          return Promise.resolve([currentKeep, currentExtra]);
+        }
 
-    it('resets connectFromId on toggle', () => {
-      useComposeStore.setState({ connectFromId: 'b1' });
-      useComposeStore.getState().toggleConnectMode();
-      expect(useComposeStore.getState().connectFromId).toBeNull();
-    });
-  });
+        if (command === 'add_compose_block') {
+          const payload = args as Record<string, unknown>;
+          return Promise.resolve(
+            makeBlock({
+              id: 'recreated-1',
+              block_type: String(payload.blockType ?? 'text'),
+              content: String(payload.content ?? ''),
+              x: Number(payload.x ?? 0),
+              y: Number(payload.y ?? 0),
+              width: Number(payload.width ?? 320),
+              height: Number(payload.height ?? 120),
+              sort_order: 0,
+            }),
+          );
+        }
 
-  // ==================== Snap to Grid ====================
+        if (command === 'apply_compose_layout') {
+          return Promise.resolve(restoredBlocks);
+        }
 
-  describe('toggleSnapToGrid', () => {
-    it('toggles snap to grid', () => {
-      expect(useComposeStore.getState().snapToGrid).toBe(false);
-      useComposeStore.getState().toggleSnapToGrid();
-      expect(useComposeStore.getState().snapToGrid).toBe(true);
-      useComposeStore.getState().toggleSnapToGrid();
-      expect(useComposeStore.getState().snapToGrid).toBe(false);
+        return Promise.resolve(undefined);
+      });
+
+      useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc1' }),
+        blocks: [currentKeep, currentExtra],
+        snapshots: [
+          makeSnapshot({
+            id: 'snap-restore',
+            document_id: 'doc1',
+            blocks_json: JSON.stringify(snapshotBlocks),
+          }),
+        ],
+      });
+
+      await useComposeStore.getState().restoreSnapshot('snap-restore');
+
+      expect(useComposeStore.getState().undoStack).toHaveLength(1);
+      expect(invokeMock).toHaveBeenCalledWith('delete_compose_block', {
+        blockId: 'extra-1',
+      });
+      expect(invokeMock).toHaveBeenCalledWith('add_compose_block', expect.objectContaining({
+        documentId: 'doc1',
+        blockType: 'heading',
+        content: 'Restored heading',
+        x: 0,
+        y: 0,
+      }));
+      expect(invokeMock).toHaveBeenCalledWith('apply_compose_layout', {
+        documentId: 'doc1',
+        blocks: [
+          expect.objectContaining({
+            id: 'recreated-1',
+            content: 'Restored heading',
+            x: 0,
+            y: 0,
+            sort_order: 0,
+            width: 860,
+          }),
+          expect.objectContaining({
+            id: 'keep-1',
+            content: 'Restored keep',
+            x: 0,
+            y: 1000,
+            sort_order: 1,
+            width: 420,
+          }),
+        ],
+      });
+      expect(useComposeStore.getState().blocks.map((block) => block.id)).toEqual([
+        'recreated-1',
+        'keep-1',
+      ]);
+      expect(useComposeStore.getState().selectedBlockId).toBe('recreated-1');
     });
   });
 
@@ -281,11 +432,8 @@ describe('composeStore', () => {
       useComposeStore.setState({
         activeDocument: { id: 'doc1', title: 'Test', template: null, created_at: '', updated_at: '' },
         blocks: [makeBlock()],
-        connections: [{ id: 'conn1', document_id: 'doc1', from_block_id: 'b1', to_block_id: 'b2', conn_type: 'flow', label: null }],
         snapshots: [],
         selectedBlockId: 'b1',
-        zoom: 1.5,
-        panOffset: { x: 100, y: 200 },
       });
 
       useComposeStore.getState().deselectDocument();
@@ -293,10 +441,7 @@ describe('composeStore', () => {
       const state = useComposeStore.getState();
       expect(state.activeDocument).toBeNull();
       expect(state.blocks).toEqual([]);
-      expect(state.connections).toEqual([]);
       expect(state.selectedBlockId).toBeNull();
-      expect(state.zoom).toBe(1);
-      expect(state.panOffset).toEqual({ x: 0, y: 0 });
     });
   });
 
@@ -331,6 +476,204 @@ describe('composeStore', () => {
       useComposeStore.setState({ blocks: [makeBlock({ id: 'b1' })] });
       useComposeStore.getState().pinClipToBlock('nonexistent', 'clip1');
       expect(useComposeStore.getState().blocks).toHaveLength(1);
+    });
+  });
+
+  // ==================== Document Loading ====================
+
+  describe('createDocument', () => {
+    it('returns the created document and activates it immediately', async () => {
+      const created = makeDocument({ id: 'doc-new', title: 'New Doc' });
+      invokeMock.mockResolvedValue(created);
+
+      const result = await useComposeStore.getState().createDocument('New Doc', 'blank');
+
+      expect(result).toEqual(created);
+      expect(useComposeStore.getState().activeDocument).toEqual(created);
+      expect(useComposeStore.getState().documents[0]).toEqual(created);
+    });
+  });
+
+  describe('createDocumentFromTemplate', () => {
+    it('creates a document with seeded template blocks and opens it fully populated', async () => {
+      const created = makeDocument({ id: 'doc-template', title: 'Template Doc', template: 'readme' });
+      const seededBlocks = [
+        makeBlock({
+          id: 'seed-1',
+          document_id: 'doc-template',
+          block_type: 'heading',
+          content: '# Heading',
+          width: 860,
+        }),
+        makeBlock({
+          id: 'seed-2',
+          document_id: 'doc-template',
+          y: 1000,
+          sort_order: 1,
+          content: 'Body',
+        }),
+      ];
+
+      invokeMock.mockImplementation((command: string) => {
+        if (command === 'create_seeded_compose_document') {
+          return Promise.resolve({
+            document: created,
+            blocks: seededBlocks,
+          });
+        }
+        return Promise.resolve(undefined);
+      });
+
+      const result = await useComposeStore.getState().createDocumentFromTemplate(
+        'Template Doc',
+        'readme',
+        [
+          { blockType: 'heading', content: '# Heading', width: 860 },
+          { blockType: 'text', content: 'Body' },
+        ],
+      );
+
+      expect(result).toEqual(created);
+      expect(invokeMock).toHaveBeenCalledWith('create_seeded_compose_document', {
+        title: 'Template Doc',
+        template: 'readme',
+        specs: [
+          expect.objectContaining({ blockType: 'heading', content: '# Heading', width: 860 }),
+          expect.objectContaining({ blockType: 'text', content: 'Body', width: 320 }),
+        ],
+      });
+      expect(useComposeStore.getState().activeDocument).toEqual(created);
+      expect(useComposeStore.getState().blocks).toEqual(seededBlocks);
+      expect(useComposeStore.getState().selectedBlockId).toBe('seed-1');
+    });
+  });
+
+  describe('selectDocument', () => {
+    it('opens a known document immediately while full data loads in background', async () => {
+      const listedDoc = makeDocument({ id: 'doc1', title: 'Known Doc' });
+      const fullDoc = makeDocument({ id: 'doc1', title: 'Known Doc Full' });
+      const blockRequest = deferred<ComposeBlock[]>();
+      const snapshotRequest = deferred<ComposeSnapshot[]>();
+
+      useComposeStore.setState({ documents: [listedDoc] });
+
+      invokeMock.mockImplementation((command: string) => {
+        if (command === 'get_compose_document') return Promise.resolve(fullDoc);
+        if (command === 'get_compose_blocks') return blockRequest.promise;
+        if (command === 'list_compose_snapshots') return snapshotRequest.promise;
+        return Promise.resolve(undefined);
+      });
+
+      const promise = useComposeStore.getState().selectDocument('doc1');
+
+      expect(useComposeStore.getState().activeDocument).toEqual(listedDoc);
+      expect(useComposeStore.getState().isLoading).toBe(true);
+
+      blockRequest.resolve([makeBlock({ id: 'b-doc1', document_id: 'doc1' })]);
+      snapshotRequest.resolve([makeSnapshot({ document_id: 'doc1' })]);
+      await promise;
+
+      expect(useComposeStore.getState().activeDocument).toEqual(fullDoc);
+      expect(useComposeStore.getState().blocks).toHaveLength(1);
+      expect(useComposeStore.getState().snapshots).toHaveLength(1);
+      expect(useComposeStore.getState().isLoading).toBe(false);
+    });
+
+    it('normalizes legacy spatial blocks into list rows when a document opens', async () => {
+      const doc = makeDocument({ id: 'doc-legacy', title: 'Legacy Doc' });
+      const legacyBlocks = [
+        makeBlock({ id: 'b-2', document_id: 'doc-legacy', x: 4200, y: 9000, sort_order: 9, content: 'Second' }),
+        makeBlock({ id: 'b-1', document_id: 'doc-legacy', x: 200, y: 1500, sort_order: 3, content: 'First' }),
+      ];
+
+      invokeMock.mockImplementation((command: string) => {
+        if (command === 'get_compose_document') return Promise.resolve(doc);
+        if (command === 'get_compose_blocks') return Promise.resolve(legacyBlocks);
+        if (command === 'list_compose_snapshots') return Promise.resolve([]);
+        return Promise.resolve(undefined);
+      });
+
+      await useComposeStore.getState().selectDocument('doc-legacy');
+
+      expect(useComposeStore.getState().blocks).toEqual([
+        expect.objectContaining({ id: 'b-1', x: 0, y: 0, sort_order: 0 }),
+        expect.objectContaining({ id: 'b-2', x: 0, y: 1000, sort_order: 1 }),
+      ]);
+      expect(invokeMock).toHaveBeenCalledWith('apply_compose_layout', {
+        documentId: 'doc-legacy',
+        blocks: [
+          expect.objectContaining({ id: 'b-1', x: 0, y: 0, sort_order: 0 }),
+          expect.objectContaining({ id: 'b-2', x: 0, y: 1000, sort_order: 1 }),
+        ],
+      });
+    });
+
+    it('ignores stale responses when user switches documents quickly', async () => {
+      const doc1 = makeDocument({ id: 'doc1', title: 'Doc One' });
+      const doc2 = makeDocument({ id: 'doc2', title: 'Doc Two' });
+      const doc1Blocks = deferred<ComposeBlock[]>();
+      const doc1Snapshots = deferred<ComposeSnapshot[]>();
+
+      useComposeStore.setState({ documents: [doc1, doc2] });
+
+      invokeMock.mockImplementation((command: string, args?: unknown) => {
+        const payload = (args && typeof args === 'object' && !Array.isArray(args))
+          ? args as Record<string, unknown>
+          : undefined;
+
+        if (command === 'get_compose_document' && payload?.id === 'doc1') return Promise.resolve(doc1);
+        if (command === 'get_compose_document' && payload?.id === 'doc2') return Promise.resolve(doc2);
+        if (command === 'get_compose_blocks' && payload?.documentId === 'doc1') return doc1Blocks.promise;
+        if (command === 'get_compose_blocks' && payload?.documentId === 'doc2') return Promise.resolve([makeBlock({ id: 'b-doc2', document_id: 'doc2' })]);
+        if (command === 'list_compose_snapshots' && payload?.documentId === 'doc1') return doc1Snapshots.promise;
+        if (command === 'list_compose_snapshots' && payload?.documentId === 'doc2') return Promise.resolve([]);
+        return Promise.resolve(undefined);
+      });
+
+      const first = useComposeStore.getState().selectDocument('doc1');
+      const second = useComposeStore.getState().selectDocument('doc2');
+
+      await second;
+      expect(useComposeStore.getState().activeDocument?.id).toBe('doc2');
+      expect(useComposeStore.getState().blocks[0]?.id).toBe('b-doc2');
+
+      doc1Blocks.resolve([makeBlock({ id: 'b-doc1', document_id: 'doc1' })]);
+      doc1Snapshots.resolve([]);
+      await first;
+
+      expect(useComposeStore.getState().activeDocument?.id).toBe('doc2');
+      expect(useComposeStore.getState().blocks[0]?.id).toBe('b-doc2');
+      expect(useComposeStore.getState().isLoading).toBe(false);
+    });
+
+    it('does not reopen a document after user exits while load is still in flight', async () => {
+      const doc1 = makeDocument({ id: 'doc1', title: 'Doc One' });
+      const doc1Blocks = deferred<ComposeBlock[]>();
+      const doc1Snapshots = deferred<ComposeSnapshot[]>();
+
+      useComposeStore.setState({ documents: [doc1] });
+
+      invokeMock.mockImplementation((command: string, args?: unknown) => {
+        const payload = (args && typeof args === 'object' && !Array.isArray(args))
+          ? args as Record<string, unknown>
+          : undefined;
+
+        if (command === 'get_compose_document' && payload?.id === 'doc1') return Promise.resolve(doc1);
+        if (command === 'get_compose_blocks' && payload?.documentId === 'doc1') return doc1Blocks.promise;
+        if (command === 'list_compose_snapshots' && payload?.documentId === 'doc1') return doc1Snapshots.promise;
+        return Promise.resolve(undefined);
+      });
+
+      const pending = useComposeStore.getState().selectDocument('doc1');
+      useComposeStore.getState().deselectDocument();
+
+      doc1Blocks.resolve([makeBlock({ id: 'b-doc1', document_id: 'doc1' })]);
+      doc1Snapshots.resolve([]);
+      await pending;
+
+      expect(useComposeStore.getState().activeDocument).toBeNull();
+      expect(useComposeStore.getState().blocks).toEqual([]);
+      expect(useComposeStore.getState().isLoading).toBe(false);
     });
   });
 });

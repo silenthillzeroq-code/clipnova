@@ -4,8 +4,8 @@
 /// Encrypt bytes with Windows DPAPI (user-scoped)
 #[cfg(target_os = "windows")]
 pub fn dpapi_encrypt(data: &[u8]) -> Result<Vec<u8>, String> {
-    use windows_sys::Win32::Security::Cryptography::*;
     use windows_sys::Win32::Foundation::*;
+    use windows_sys::Win32::Security::Cryptography::*;
 
     if data.is_empty() {
         return Ok(Vec::new());
@@ -44,8 +44,8 @@ pub fn dpapi_encrypt(data: &[u8]) -> Result<Vec<u8>, String> {
 /// Decrypt bytes with Windows DPAPI (user-scoped)
 #[cfg(target_os = "windows")]
 pub fn dpapi_decrypt(data: &[u8]) -> Result<Vec<u8>, String> {
-    use windows_sys::Win32::Security::Cryptography::*;
     use windows_sys::Win32::Foundation::*;
+    use windows_sys::Win32::Security::Cryptography::*;
 
     if data.is_empty() {
         return Ok(Vec::new());
@@ -82,6 +82,10 @@ pub fn dpapi_decrypt(data: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn dpapi_encrypt(data: &[u8]) -> Result<Vec<u8>, String> { Ok(data.to_vec()) }
+pub fn dpapi_encrypt(data: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(data.to_vec())
+}
 #[cfg(not(target_os = "windows"))]
-pub fn dpapi_decrypt(data: &[u8]) -> Result<Vec<u8>, String> { Ok(data.to_vec()) }
+pub fn dpapi_decrypt(data: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(data.to_vec())
+}

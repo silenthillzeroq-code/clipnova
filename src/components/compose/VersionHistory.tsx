@@ -1,4 +1,4 @@
-// VersionHistory.tsx — Timeline UI for document snapshots
+// VersionHistory.tsx - Timeline UI for document snapshots
 import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { IconClose, IconRotate, IconDelete, IconCamera, IconClock, IconCheckCircle } from '../common/BrutalIcons';
@@ -132,7 +132,7 @@ export function VersionHistory({ onClose }: VersionHistoryProps) {
                         <span className="cn-vh-name">{snap.name}</span>
                       </div>
                       <div className="cn-vh-card-time">
-                        {dateStr} • {timeStr}
+                        {dateStr} / {timeStr}
                       </div>
                     </div>
 

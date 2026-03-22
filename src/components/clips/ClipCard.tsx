@@ -6,6 +6,7 @@ import { highlightToHtml } from '../../lib/syntaxHighlight';
 import type { Clip } from '../../lib/types';
 import { getEstimatedHeight } from '../../lib/layout';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { canShowSourceFileChip } from '../../lib/sourceContext';
 import { openExternalUrl } from '../../lib/openExternal';
 import { useClipStore } from '../../store/clipStore';
 import { useAppDialogs } from '../common/AppDialogs';
@@ -28,7 +29,9 @@ interface ClipCardProps {
   clip: Clip;
   isActive: boolean;
   isSelected?: boolean;
+  isFocused?: boolean;
   isComposeMode?: boolean;
+  canUseOcr?: boolean;
   focusIndex?: number;
   /** Query used to build a safe highlighted preview from clip.content */
   highlightQuery?: string;
@@ -37,6 +40,7 @@ interface ClipCardProps {
   onPin?: (clip: Clip) => void;
   onDelete?: (clip: Clip) => void;
   onCopy?: (clip: Clip) => void;
+  onSourceFileClick?: (clip: Clip) => void;
   onContextMenu?: (e: React.MouseEvent, clip: Clip) => void;
 }
 
@@ -44,7 +48,9 @@ export function ClipCard({
   clip,
   isActive,
   isSelected = false,
+  isFocused = false,
   isComposeMode = false,
+  canUseOcr = true,
   focusIndex,
   highlightQuery,
   onClick,
@@ -52,6 +58,7 @@ export function ClipCard({
   onPin,
   onDelete,
   onCopy,
+  onSourceFileClick,
   onContextMenu,
 }: ClipCardProps) {
   const { t } = useTranslation();
@@ -227,7 +234,7 @@ export function ClipCard({
   // OCR handler for image clips
   const handleOcr = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (ocrBusy) return;
+    if (ocrBusy || !canUseOcr) return;
     setOcrBusy(true);
     try {
       const text = await invoke<string>('ocr_image', { id: clip.id });
@@ -245,15 +252,16 @@ export function ClipCard({
       console.error('[ClipCard] OCR failed:', err);
     }
     setOcrBusy(false);
-  }, [clip.id, ocrBusy, showAlert, t]);
+  }, [canUseOcr, clip.id, ocrBusy, showAlert, t]);
 
   // ── Build className ────────────────────────
   const wrapperClass = useMemo(() => {
     let cls = 'cn-clip-wrapper';
     if (isActive) cls += ' cn-clip-wrapper--active';
     if (isSelected) cls += ' cn-clip-wrapper--selected';
+    if (isFocused) cls += ' cn-clip-wrapper--focused';
     return cls;
-  }, [isActive, isSelected]);
+  }, [isActive, isFocused, isSelected]);
 
   if (!isVisible) {
     return (
@@ -314,10 +322,18 @@ export function ClipCard({
             ) : clip.source_app && (
               <span className="cn-clip-visual__source">{clip.source_app}</span>
             )}
-            {clip.source_file_name && clip.source_file_kind !== 'unsaved' && (
-              <span className="cn-clip-visual__file-chip" title={clip.source_file_path || clip.source_file_name}>
-                📄 {clip.source_file_name}
-              </span>
+            {canShowSourceFileChip(clip) && (
+              <button
+                type="button"
+                className="cn-clip-visual__file-chip"
+                title={clip.source_file_path || clip.source_file_name || ''}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSourceFileClick?.(clip);
+                }}
+              >
+                {t('labels.file', 'FILE:')} {clip.source_file_name}
+              </button>
             )}
           </div>
           <span className={`cn-clip-visual__status${statusClass}`} />
@@ -367,7 +383,7 @@ export function ClipCard({
 
           {/* ── Quick actions (inline in footer) ── */}
           <div className="cn-clip-actions">
-            {clip.content_type === 'image' && (
+            {clip.content_type === 'image' && canUseOcr && (
               <button
                 className={`cn-clip-actions__btn${ocrBusy ? ' cn-clip-actions__btn--busy' : ''}`}
                 onClick={handleOcr}

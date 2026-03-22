@@ -1,13 +1,36 @@
-// ComposeToolbar.tsx — Contextual toolbar for Compose canvas
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  IconPlus, IconCamera, IconArrowLeft, IconZoomIn, IconZoomOut, IconMaximize2,
-  IconGrid3x3, IconLayoutList, IconLayoutDashboard, IconPanelRight,
-  IconLayoutGrid, IconDownload, IconClock, IconListTree,
+  IconArrowLeft,
+  IconCamera,
+  IconCheckSquare,
+  IconClock,
+  IconColumns,
+  IconDownload,
+  IconLayoutList,
+  IconListTree,
+  IconMinus,
+  IconPanelRight,
+  IconPlus,
+  IconSplit,
+  IconTable,
 } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
-import { blocksToMarkdown, blocksToPlainText, blocksToHtml, downloadString, copyRichText } from '../../lib/composeExport';
+import {
+  blocksToHtml,
+  blocksToMarkdown,
+  blocksToPlainText,
+  copyRichText,
+  downloadString,
+} from '../../lib/composeExport';
+import {
+  buildComposeListRows,
+  getDefaultComposeBlockWidth,
+} from '../../lib/composeListLayout';
+import {
+  buildComposeRowTemplateSpecs,
+  type ComposeRowTemplateId,
+} from '../../lib/composeRowTemplates';
 import { AddBlockPopup } from './AddBlockPopup';
 import { VersionHistory } from './VersionHistory';
 import './ComposeToolbar.css';
@@ -17,24 +40,17 @@ interface ComposeToolbarProps {
   onTogglePreview: () => void;
 }
 
-
-
 export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarProps) {
   const { t } = useTranslation();
 
   const activeDocument = useComposeStore((s) => s.activeDocument);
   const blocks = useComposeStore((s) => s.blocks);
-
-  const viewMode = useComposeStore((s) => s.viewMode);
-  const zoom = useComposeStore((s) => s.zoom);
-  const snapToGrid = useComposeStore((s) => s.snapToGrid);
   const deselectDocument = useComposeStore((s) => s.deselectDocument);
   const renameDocument = useComposeStore((s) => s.renameDocument);
-  const setViewMode = useComposeStore((s) => s.setViewMode);
-  const setZoom = useComposeStore((s) => s.setZoom);
-  const toggleSnapToGrid = useComposeStore((s) => s.toggleSnapToGrid);
   const createSnapshot = useComposeStore((s) => s.createSnapshot);
-  const updateBlock = useComposeStore((s) => s.updateBlock);
+  const appendRowFromSpecs = useComposeStore((s) => s.appendRowFromSpecs);
+  const insertBlocksAtTarget = useComposeStore((s) => s.insertBlocksAtTarget);
+  const pushUndo = useComposeStore((s) => s.pushUndo);
 
   const [showAddBlock, setShowAddBlock] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -42,12 +58,33 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
   const [showSnapshots, setShowSnapshots] = useState(false);
   const [showExport, setShowExport] = useState(false);
 
+  const rowCount = useMemo(() => buildComposeListRows(blocks).length, [blocks]);
+  const rowTemplateLabels = useMemo(
+    () => ({
+      pros: t('compose.row_template_content.pros'),
+      cons: t('compose.row_template_content.cons'),
+      checklist: t('compose.row_template_content.checklist'),
+      notes: t('compose.row_template_content.notes'),
+      actions: t('compose.row_template_content.actions'),
+      followUp: t('compose.row_template_content.follow_up'),
+    }),
+    [t],
+  );
+
+  useEffect(() => {
+    const handleOpenAddBlock = () => setShowAddBlock(true);
+    document.addEventListener('compose:add-block', handleOpenAddBlock);
+    return () => document.removeEventListener('compose:add-block', handleOpenAddBlock);
+  }, []);
+
   const handleBack = useCallback(() => {
     deselectDocument();
   }, [deselectDocument]);
 
   const handleStartRename = useCallback(() => {
-    if (!activeDocument) return;
+    if (!activeDocument) {
+      return;
+    }
     setTitleDraft(activeDocument.title);
     setIsEditingTitle(true);
   }, [activeDocument]);
@@ -57,49 +94,105 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
       setIsEditingTitle(false);
       return;
     }
-    renameDocument(activeDocument.id, titleDraft.trim());
+    void renameDocument(activeDocument.id, titleDraft.trim());
     setIsEditingTitle(false);
-  }, [activeDocument, titleDraft, renameDocument]);
+  }, [activeDocument, renameDocument, titleDraft]);
 
   const handleTitleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter') handleFinishRename();
-      if (e.key === 'Escape') setIsEditingTitle(false);
+    (event: React.KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        handleFinishRename();
+      }
+      if (event.key === 'Escape') {
+        setIsEditingTitle(false);
+      }
     },
     [handleFinishRename],
   );
 
   const handleSnapshot = useCallback(() => {
-    if (!activeDocument) return;
-    const name = `Snapshot ${new Date().toLocaleString()}`;
-    createSnapshot(name);
-  }, [activeDocument, createSnapshot]);
-
-  // ── Auto-layout ─────────────────────────────
-  const handleAutoLayout = useCallback(() => {
-    if (blocks.length === 0) return;
-    const COLS = 3;
-    const GAP_X = 260;
-    const GAP_Y = 160;
-    const sorted = [...blocks].sort((a, b) => {
-      const rowA = Math.round(a.y / 100);
-      const rowB = Math.round(b.y / 100);
-      if (rowA !== rowB) return rowA - rowB;
-      return a.x - b.x;
+    if (!activeDocument) {
+      return;
+    }
+    const name = t('compose.manual_save_name', {
+      time: new Date().toLocaleString(),
+      defaultValue: `Manual save ${new Date().toLocaleString()}`,
     });
-    sorted.forEach((block, i) => {
-      const col = i % COLS;
-      const row = Math.floor(i / COLS);
-      updateBlock({ ...block, x: col * GAP_X + 40, y: row * GAP_Y + 40 });
-    });
-  }, [blocks, updateBlock]);
+    void createSnapshot(name);
+  }, [activeDocument, createSnapshot, t]);
 
-  const zoomDisplay = Math.round(zoom * 100);
+  const createPresetRow = useCallback(
+    async (columns: number, blockType: string = 'text') => {
+      if (!activeDocument) {
+        return;
+      }
+
+      pushUndo();
+      await appendRowFromSpecs(
+        Array.from({ length: columns }, () => ({
+          blockType,
+          content: blockType === 'separator' ? null : '',
+          width: blockType === 'separator'
+            ? getDefaultComposeBlockWidth('separator')
+            : Math.max(240, Math.floor(960 / columns)),
+        })),
+      );
+    },
+    [activeDocument, appendRowFromSpecs, pushUndo],
+  );
+
+  const createTemplateRow = useCallback(
+    async (templateId: ComposeRowTemplateId) => {
+      if (!activeDocument) {
+        return;
+      }
+
+      pushUndo();
+      const specs = buildComposeRowTemplateSpecs(templateId, rowTemplateLabels);
+      if (specs.length === 0) {
+        return;
+      }
+
+      await appendRowFromSpecs(
+        specs.map((spec) => ({
+          blockType: spec.blockType,
+          content: spec.content,
+          width: spec.width ?? getDefaultComposeBlockWidth(spec.blockType),
+        })),
+      );
+    },
+    [activeDocument, appendRowFromSpecs, pushUndo, rowTemplateLabels],
+  );
+
+  const handleInsertToc = useCallback(async () => {
+    const headings = blocks.filter((block) => block.block_type === 'heading');
+    if (headings.length === 0) {
+      return;
+    }
+
+    pushUndo();
+    const tocLines = headings.map((heading) => {
+      const text = (heading.content || '').replace(/^#{1,6}\s+/, '').trim();
+      const level = (heading.content || '').match(/^#{1,6}/)?.[0].length || 1;
+      const indent = '  '.repeat(level - 1);
+      return `${indent}- [${text}]()`;
+    });
+
+    await insertBlocksAtTarget(
+      { kind: 'row', rowIndex: 0 },
+      [
+        {
+          blockType: 'text',
+          content: `**Table of Contents**\n\n${tocLines.join('\n')}`,
+          width: getDefaultComposeBlockWidth('text'),
+        },
+      ],
+    );
+  }, [blocks, insertBlocksAtTarget, pushUndo]);
 
   return (
     <>
       <div className="cn-compose-toolbar">
-        {/* Back + Breadcrumb */}
         <button
           className="cn-compose-toolbar__btn"
           onClick={handleBack}
@@ -110,12 +203,12 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
 
         <div className="cn-compose-toolbar__breadcrumb">
           <span className="cn-compose-toolbar__breadcrumb-root">{t('compose.title')}</span>
-          <span className="cn-compose-toolbar__breadcrumb-sep">›</span>
+          <span className="cn-compose-toolbar__breadcrumb-sep">{'>'}</span>
           {isEditingTitle ? (
             <input
               className="cn-compose-toolbar__title-input"
               value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
+              onChange={(event) => setTitleDraft(event.target.value)}
               onBlur={handleFinishRename}
               onKeyDown={handleTitleKeyDown}
               autoFocus
@@ -133,7 +226,6 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
 
         <div className="cn-compose-toolbar__divider" />
 
-        {/* + Block */}
         <button
           className="cn-compose-toolbar__btn cn-compose-toolbar__btn--accent"
           onClick={() => setShowAddBlock(true)}
@@ -143,18 +235,104 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           <span>{t('compose.add_block')}</span>
         </button>
 
-        {/* Snap */}
         <button
-          className={`cn-compose-toolbar__btn${snapToGrid ? ' cn-compose-toolbar__btn--active' : ''}`}
-          onClick={toggleSnapToGrid}
-          title={t('compose.snap_grid')}
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createPresetRow(1, 'separator');
+          }}
+          title={t('compose.block_types.separator')}
         >
-          <IconGrid3x3 size={14} />
+          <IconMinus size={14} />
+          <span>{t('compose.block_types.separator')}</span>
         </button>
 
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createPresetRow(2);
+          }}
+          title={t('compose.quick_two_columns')}
+        >
+          <IconColumns size={14} />
+          <span>{t('compose.quick_two_columns')}</span>
+        </button>
 
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createPresetRow(3);
+          }}
+          title={t('compose.quick_three_columns')}
+        >
+          <IconColumns size={14} />
+          <span>{t('compose.quick_three_columns')}</span>
+        </button>
 
-        {/* Snapshot save */}
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createPresetRow(4);
+          }}
+          title={t('compose.quick_four_columns')}
+        >
+          <IconColumns size={14} />
+          <span>{t('compose.quick_four_columns')}</span>
+        </button>
+
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createPresetRow(1, 'table');
+          }}
+          title={t('compose.block_types.table')}
+        >
+          <IconTable size={14} />
+          <span>{t('compose.block_types.table')}</span>
+        </button>
+
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createTemplateRow('comparison');
+          }}
+          title={t('compose.row_templates.comparison')}
+        >
+          <IconSplit size={14} />
+          <span>{t('compose.row_templates.comparison')}</span>
+        </button>
+
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createTemplateRow('checklist');
+          }}
+          title={t('compose.row_templates.checklist')}
+        >
+          <IconCheckSquare size={14} />
+          <span>{t('compose.row_templates.checklist')}</span>
+        </button>
+
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void createTemplateRow('notes_grid');
+          }}
+          title={t('compose.row_templates.notes_grid')}
+        >
+          <IconLayoutList size={14} />
+          <span>{t('compose.row_templates.notes_grid')}</span>
+        </button>
+
+        <button
+          className="cn-compose-toolbar__btn"
+          onClick={() => {
+            void handleInsertToc();
+          }}
+          title={t('tooltips.generate_toc')}
+        >
+          <IconListTree size={14} />
+        </button>
+
         <button
           className="cn-compose-toolbar__btn"
           onClick={handleSnapshot}
@@ -163,7 +341,6 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           <IconCamera size={14} />
         </button>
 
-        {/* Snapshot list / Version History */}
         <button
           className="cn-compose-toolbar__btn"
           onClick={() => setShowSnapshots(true)}
@@ -176,85 +353,61 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
 
         <div className="cn-compose-toolbar__spacer" />
 
-        {/* Auto-TOC */}
-        <button
-          className="cn-compose-toolbar__btn"
-          onClick={() => {
-            if (!activeDocument) return;
-            const sorted = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
-            const headings = sorted.filter(b => b.block_type === 'heading');
-            if (headings.length === 0) return;
+        <span className="cn-compose-toolbar__info">
+          {t('compose.workspace_summary', { blocks: blocks.length, rows: rowCount })}
+        </span>
 
-            const tocLines = headings.map(h => {
-              const text = (h.content || '').replace(/^#{1,6}\s+/, '').trim();
-              const level = (h.content || '').match(/^#{1,6}/)?.[0].length || 1;
-              const indent = '  '.repeat(level - 1);
-              return `${indent}- [${text}]()`;
-            });
+        <div className="cn-compose-toolbar__divider" />
 
-            useComposeStore.getState().addBlock(
-              activeDocument.id,
-              'text',
-              `**Table of Contents**\n\n${tocLines.join('\n')}`,
-              Math.min(...blocks.map(b => b.x)) - 300,
-              Math.min(...blocks.map(b => b.y))
-            );
-          }}
-          title={t('tooltips.generate_toc')}
-        >
-          <IconListTree size={14} />
-        </button>
-
-        {/* Auto-layout */}
-        <button
-          className="cn-compose-toolbar__btn"
-          onClick={handleAutoLayout}
-          title={t('tooltips.auto_layout')}
-        >
-          <IconLayoutGrid size={14} />
-        </button>
-
-        {/* Export dropdown */}
-        <div className="cn-compose-toolbar__dropdown-wrapper" style={{ position: 'relative' }}>
+        <div className="cn-compose-toolbar__dropdown-wrapper">
           <button
             className={`cn-compose-toolbar__btn${showExport ? ' cn-compose-toolbar__btn--active' : ''}`}
-            onClick={() => setShowExport(!showExport)}
-            title={t('tooltips.export_md')}
+            onClick={() => setShowExport((prev) => !prev)}
+            title={t('actions.export', 'EXPORT')}
           >
             <IconDownload size={14} />
-            <span>{t("actions.export", "EXPORT")}</span>
+            <span>{t('actions.export', 'EXPORT')}</span>
           </button>
           {showExport && (
             <div className="cn-compose-toolbar__export-menu">
               <button
                 className="cn-compose-toolbar__export-item"
                 onClick={() => {
-                  const md = blocksToMarkdown(blocks, activeDocument?.title);
-                  downloadString(md, `${activeDocument?.title || 'document'}.md`, 'text/markdown');
+                  downloadString(
+                    blocksToMarkdown(blocks, activeDocument?.title),
+                    `${activeDocument?.title || 'document'}.md`,
+                    'text/markdown',
+                  );
                   setShowExport(false);
                 }}
               >
-                📝 MARKDOWN (.md)
+                {t('compose.export_markdown')}
               </button>
               <button
                 className="cn-compose-toolbar__export-item"
                 onClick={() => {
-                  const txt = blocksToPlainText(blocks, activeDocument?.title);
-                  downloadString(txt, `${activeDocument?.title || 'document'}.txt`, 'text/plain');
+                  downloadString(
+                    blocksToPlainText(blocks, activeDocument?.title),
+                    `${activeDocument?.title || 'document'}.txt`,
+                    'text/plain',
+                  );
                   setShowExport(false);
                 }}
               >
-                📄 PLAIN TEXT (.txt)
+                {t('compose.export_plain_text')}
               </button>
               <button
                 className="cn-compose-toolbar__export-item"
                 onClick={() => {
-                  const html = blocksToHtml(blocks, activeDocument?.title);
-                  downloadString(html, `${activeDocument?.title || 'document'}.html`, 'text/html');
+                  downloadString(
+                    blocksToHtml(blocks, activeDocument?.title),
+                    `${activeDocument?.title || 'document'}.html`,
+                    'text/html',
+                  );
                   setShowExport(false);
                 }}
               >
-                🌐 HTML (.html)
+                {t('compose.export_html')}
               </button>
               <div className="cn-compose-toolbar__export-divider" />
               <button
@@ -264,7 +417,7 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
                   setShowExport(false);
                 }}
               >
-                📋 COPY ALL (Rich)
+                {t('compose.copy_all_rich')}
               </button>
               <div className="cn-compose-toolbar__export-divider" />
               <button
@@ -273,84 +426,55 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
                   const PptxGenJS = (await import('pptxgenjs')).default;
                   const pptx = new PptxGenJS();
                   pptx.layout = 'LAYOUT_WIDE';
-                  const sorted = [...blocks].sort((a, b) => a.y - b.y || a.x - b.x);
-                  if (sorted.length === 0) return;
-                  for (const b of sorted) {
-                    if (b.block_type === 'separator') continue;
+                  const sorted = buildComposeListRows(blocks).flatMap((row) => row.blocks);
+                  for (const block of sorted) {
+                    if (block.block_type === 'separator') {
+                      continue;
+                    }
+
                     const slide = pptx.addSlide();
-                    if (b.block_type === 'heading') {
-                      slide.addText(b.content || '', { x: 0.5, y: 0.5, fontSize: 28, bold: true, color: '333333' });
-                    } else if (b.block_type === 'code') {
-                      slide.addText(b.content || '', { x: 0.5, y: 0.5, w: '90%', h: '80%', fontSize: 12, fontFace: 'Courier New', color: '444444' });
+                    if (block.block_type === 'heading') {
+                      slide.addText(block.content || '', {
+                        x: 0.5,
+                        y: 0.5,
+                        fontSize: 28,
+                        bold: true,
+                        color: '333333',
+                      });
+                    } else if (block.block_type === 'code') {
+                      slide.addText(block.content || '', {
+                        x: 0.5,
+                        y: 0.5,
+                        w: '90%',
+                        h: '80%',
+                        fontSize: 12,
+                        fontFace: 'Courier New',
+                        color: '444444',
+                      });
                     } else {
-                      slide.addText(b.content || '', { x: 0.5, y: 0.5, w: '90%', h: '80%', fontSize: 16, color: '333333' });
+                      slide.addText(block.content || '', {
+                        x: 0.5,
+                        y: 0.5,
+                        w: '90%',
+                        h: '80%',
+                        fontSize: 16,
+                        color: '333333',
+                      });
                     }
                   }
-                  const filename = (activeDocument?.title || 'compose') + '.pptx';
-                  pptx.writeFile({ fileName: filename });
+
+                  await pptx.writeFile({
+                    fileName: `${activeDocument?.title || 'compose'}.pptx`,
+                  });
                   setShowExport(false);
                 }}
               >
-                📊 POWERPOINT (.pptx)
+                {t('compose.export_powerpoint')}
               </button>
             </div>
           )}
         </div>
 
-        {/* Info */}
-        <span className="cn-compose-toolbar__info">
-          {blocks.length}B
-        </span>
-
-        <div className="cn-compose-toolbar__divider" />
-
-        {/* Zoom */}
-        <div className="cn-compose-toolbar__zoom">
-          <button
-            className="cn-compose-toolbar__zoom-btn"
-            onClick={() => setZoom(zoom - 0.1)}
-            title={t('compose.zoom_out')}
-          >
-            <IconZoomOut size={13} />
-          </button>
-          <span className="cn-compose-toolbar__zoom-value">{zoomDisplay}%</span>
-          <button
-            className="cn-compose-toolbar__zoom-btn"
-            onClick={() => setZoom(zoom + 0.1)}
-            title={t('compose.zoom_in')}
-          >
-            <IconZoomIn size={13} />
-          </button>
-          <button
-            className="cn-compose-toolbar__zoom-btn"
-            onClick={() => setZoom(1)}
-            title={t('compose.zoom_fit')}
-          >
-            <IconMaximize2 size={13} />
-          </button>
-        </div>
-
-        <div className="cn-compose-toolbar__divider" />
-
-        {/* View toggle */}
-        <button
-          className={`cn-compose-toolbar__btn${viewMode === 'canvas' ? ' cn-compose-toolbar__btn--active' : ''}`}
-          onClick={() => setViewMode('canvas')}
-          title={t('compose.view_canvas')}
-        >
-          <IconLayoutDashboard size={14} />
-        </button>
-        <button
-          className={`cn-compose-toolbar__btn${viewMode === 'list' ? ' cn-compose-toolbar__btn--active' : ''}`}
-          onClick={() => setViewMode('list')}
-          title={t('compose.view_list')}
-        >
-          <IconLayoutList size={14} />
-        </button>
-
-        <div className="cn-compose-toolbar__divider" />
-
-        {/* Preview toggle */}
         <button
           className={`cn-compose-toolbar__btn${showPreview ? ' cn-compose-toolbar__btn--active' : ''}`}
           onClick={onTogglePreview}
@@ -359,8 +483,6 @@ export function ComposeToolbar({ showPreview, onTogglePreview }: ComposeToolbarP
           <IconPanelRight size={14} />
         </button>
       </div>
-
-
 
       {showAddBlock && <AddBlockPopup onClose={() => setShowAddBlock(false)} />}
     </>

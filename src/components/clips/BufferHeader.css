@@ -53,6 +53,167 @@
     flex-shrink: 0;
   }
 
+  .cn-buffer-header__scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    min-width: 0;
+    max-width: min(320px, 42vw);
+    padding: 2px 6px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .cn-buffer-header__scope-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+    padding: 0 2px;
+    background: transparent;
+    color: inherit;
+    border: none;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer-header__scope-trigger:hover,
+  .cn-buffer-header__scope-trigger--open {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-trigger:hover .cn-buffer-header__scope-label,
+  .cn-buffer-header__scope-trigger--open .cn-buffer-header__scope-label {
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .cn-buffer-header__scope-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-data);
+    font-size: var(--fs-ui);
+    color: var(--text-main);
+  }
+
+  .cn-buffer-header__scope-trigger:hover .cn-buffer-header__scope-name,
+  .cn-buffer-header__scope-trigger--open .cn-buffer-header__scope-name {
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: currentColor;
+    transition: transform var(--t-snap);
+  }
+
+  .cn-buffer-header__scope-trigger--open .cn-buffer-header__scope-chevron {
+    transform: rotate(90deg);
+  }
+
+  .cn-buffer-header__scope-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    font-family: var(--font-data);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer-header__scope-clear:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 20;
+    min-width: 176px;
+    padding: 4px 0;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+  }
+
+  .cn-buffer-header__scope-menu-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    background: transparent;
+    color: var(--text-main);
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    text-align: left;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
+  }
+
+  .cn-buffer-header__scope-menu-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-menu-btn:hover svg {
+    stroke: var(--accent-1-text);
+  }
+
+  .cn-buffer-header__scope-menu-state {
+    padding: 6px 10px 4px;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-buffer-header__scope-menu-sep {
+    height: 1px;
+    margin: 4px 8px;
+    background: var(--border);
+  }
+
   /* ── Mode Switcher Buttons ──────────────────── */
 
   .cn-buffer-header__mode-btn {

@@ -749,6 +749,20 @@
     cursor: default;
   }
 
+  .cn-detail__source-chip--interactive {
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-detail__source-chip--interactive:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
   /* ── Source File in SRC popup ── */
 
   .cn-detail__source-divider {
@@ -811,6 +825,19 @@
   .cn-detail__confidence-badge--low {
     border-color: var(--text-muted);
     color: var(--text-muted);
+  }
+
+  .cn-detail__file-state-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    border: 1.5px solid var(--danger);
+    color: var(--danger);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
 
   .cn-detail__source-file-actions {

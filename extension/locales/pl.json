@@ -26,5 +26,27 @@
         "pin": "Przypnij",
         "delete": "Usuń",
         "deleted": "Usunięto"
+    },
+    "content": {
+        "selectionSaved": "Zapisano w Clipnova",
+        "pageSaved": "Strona zapisana w Clipnova",
+        "formSaved": "Formularz zapisany",
+        "formSaveFailed": "Nie uda?o si? zapisa? formularza",
+        "formBlocked": "Pami?? formularzy jest zablokowana dla tej strony",
+        "formDisabled": "Pami?? formularzy jest wy??czona",
+        "formFillReady": "Zapisany formularz gotowy",
+        "formChooseTitle": "Wybierz zapisany formularz",
+        "formFillSingle": "Wype?nij {n} zapisanych p?l",
+        "formFillMultiple": "Dla tej strony dost?pnych jest {n} zapisanych formularzy",
+        "formMatchedFields": "{n} pasuj?cych p?l",
+        "formFallbackTitle": "Zapisany formularz",
+        "formScore": "Wynik {n}",
+        "formFillAction": "Wype?nij",
+        "formFilled": "Wype?niono {n} p?l",
+        "close": "Zamknij",
+        "justNow": "Przed chwil?",
+        "minsAgo": "{n} min temu",
+        "hoursAgo": "{n} godz. temu",
+        "daysAgo": "{n} dni temu"
     }
 }

@@ -1,12 +1,22 @@
-// AddBlockPopup.tsx — Popup for selecting block type to add
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  IconType, IconCode2, IconLink, IconImageIcon, IconHeading1,
-  IconMinus, IconTable, IconWarning, IconSigma, IconStats,
-  IconListChecks, IconQuote, IconGitBranch, IconColumns,
+  IconType,
+  IconCode2,
+  IconLink,
+  IconImageIcon,
+  IconHeading1,
+  IconMinus,
+  IconTable,
+  IconWarning,
+  IconSigma,
+  IconStats,
+  IconCheckSquare,
+  IconLayoutList,
+  IconSplit,
 } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
+import { buildComposeRowTemplateSpecs, type ComposeRowTemplateId } from '../../lib/composeRowTemplates';
 import './AddBlockPopup.css';
 
 interface AddBlockPopupProps {
@@ -29,53 +39,32 @@ const STRUCTURE_BLOCKS = [
   { type: 'separator', icon: IconMinus, key: 'separator' },
 ] as const;
 
-const TEMPLATE_BLOCKS = [
-  {
-    type: 'text',
-    icon: IconColumns,
-    key: 'pro_con',
-    fallback: 'PRO / CON',
-    content: '✅ PRO\n• \n• \n\n❌ CON\n• \n• ',
-  },
-  {
-    type: 'text',
-    icon: IconListChecks,
-    key: 'checklist',
-    fallback: 'CHECKLIST',
-    content: '☐ Task 1\n☐ Task 2\n☐ Task 3\n☐ Task 4',
-  },
-  {
-    type: 'text',
-    icon: IconQuote,
-    key: 'quote',
-    fallback: 'QUOTE',
-    content: '"Your quote here"\n\n— Author Name',
-  },
-  {
-    type: 'text',
-    icon: IconGitBranch,
-    key: 'timeline',
-    fallback: 'TIMELINE',
-    content: '→ Step 1: \n→ Step 2: \n→ Step 3: \n→ Step 4: ',
-  },
+const TEMPLATE_ROWS = [
+  { type: 'comparison' as const, icon: IconSplit },
+  { type: 'checklist' as const, icon: IconCheckSquare },
+  { type: 'notes_grid' as const, icon: IconLayoutList },
 ] as const;
 
 export function AddBlockPopup({ onClose }: AddBlockPopupProps) {
   const { t } = useTranslation();
-  const activeDocument = useComposeStore((s) => s.activeDocument);
-  const blocks = useComposeStore((s) => s.blocks);
-  const addBlock = useComposeStore((s) => s.addBlock);
-  const zoom = useComposeStore((s) => s.zoom);
-  const panOffset = useComposeStore((s) => s.panOffset);
+  const appendRowFromSpecs = useComposeStore((s) => s.appendRowFromSpecs);
+  const pushUndo = useComposeStore((s) => s.pushUndo);
+
+  const rowTemplateLabels = useMemo(
+    () => ({
+      pros: t('compose.row_template_content.pros'),
+      cons: t('compose.row_template_content.cons'),
+      checklist: t('compose.row_template_content.checklist'),
+      notes: t('compose.row_template_content.notes'),
+      actions: t('compose.row_template_content.actions'),
+      followUp: t('compose.row_template_content.follow_up'),
+    }),
+    [t],
+  );
 
   const handleAdd = useCallback(
     (blockType: string) => {
-      if (!activeDocument) return;
-
-      // Place new block at center of viewport (approximately)
-      const lastBlock = blocks[blocks.length - 1];
-      const x = lastBlock ? lastBlock.x + 40 : (-panOffset.x + 200) / zoom;
-      const y = lastBlock ? lastBlock.y + lastBlock.height + 30 : (-panOffset.y + 100) / zoom;
+      pushUndo();
 
       let content: string | null = null;
       if (blockType === 'text') content = '';
@@ -86,27 +75,24 @@ export function AddBlockPopup({ onClose }: AddBlockPopupProps) {
       if (blockType === 'equation') content = 'E = mc^2';
       if (blockType === 'chart') content = 'A,10\nB,20\nC,15\nD,25';
 
-      addBlock(activeDocument.id, blockType, content, Math.round(x), Math.round(y));
+      void appendRowFromSpecs([{ blockType, content }]);
       onClose();
     },
-    [activeDocument, blocks, addBlock, zoom, panOffset, onClose, t],
+    [appendRowFromSpecs, onClose, pushUndo, t],
   );
 
   const handleAddTemplate = useCallback(
-    (blockType: string, templateContent: string) => {
-      if (!activeDocument) return;
-      const lastBlock = blocks[blocks.length - 1];
-      const x = lastBlock ? lastBlock.x + 40 : (-panOffset.x + 200) / zoom;
-      const y = lastBlock ? lastBlock.y + lastBlock.height + 30 : (-panOffset.y + 100) / zoom;
-      addBlock(activeDocument.id, blockType, templateContent, Math.round(x), Math.round(y));
+    (templateId: ComposeRowTemplateId) => {
+      pushUndo();
+      void appendRowFromSpecs(buildComposeRowTemplateSpecs(templateId, rowTemplateLabels));
       onClose();
     },
-    [activeDocument, blocks, addBlock, zoom, panOffset, onClose],
+    [appendRowFromSpecs, onClose, pushUndo, rowTemplateLabels],
   );
 
   const handleOverlayClick = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.target === e.currentTarget) onClose();
+    (event: React.MouseEvent) => {
+      if (event.target === event.currentTarget) onClose();
     },
     [onClose],
   );
@@ -150,14 +136,16 @@ export function AddBlockPopup({ onClose }: AddBlockPopupProps) {
 
         <span className="cn-add-block-popup__category">{t('labels.templates', 'TEMPLATES')}</span>
         <div className="cn-add-block-popup__grid">
-          {TEMPLATE_BLOCKS.map(({ type, icon: Icon, key, fallback, content }) => (
+          {TEMPLATE_ROWS.map(({ type, icon: Icon }) => (
             <button
-              key={key}
+              key={type}
               className="cn-add-block-popup__item"
-              onClick={() => handleAddTemplate(type, content)}
+              onClick={() => handleAddTemplate(type)}
             >
               <Icon size={18} />
-              <span className="cn-add-block-popup__item-label">{t(`compose.templates.${key}`, fallback)}</span>
+              <span className="cn-add-block-popup__item-label">
+                {t(`compose.row_templates.${type}`)}
+              </span>
             </button>
           ))}
         </div>

@@ -1,4 +1,4 @@
-// ComposeBlock.tsx — Block on canvas with drag, resize, inline edit
+// ComposeBlock.tsx — Builder block with drag, resize, and inline edit
 import { useCallback, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,13 +6,17 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   IconClose, IconGripVertical, IconInfo, IconHeading1, IconMinus, IconDelete,
   IconCode2, IconLink, IconImageIcon, IconType, IconWarning, IconTable, IconMaximize2,
-  IconLight, IconBookOpen, IconAlertCircle, IconExternalLink,
+  IconLight, IconBookOpen, IconAlertCircle, IconExternalLink, IconPin,
   IconSparkles, IconSplit, IconSigma, IconStats,
 } from '../common/BrutalIcons';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { getAiReadiness } from '../../lib/aiCapabilities';
-import type { AiConfig, ComposeBlock as ComposeBlockType } from '../../lib/types';
+import { canUseAiTask } from '../../lib/aiCapabilities';
+import {
+  buildComposeListRows,
+  getDefaultComposeBlockWidth,
+} from '../../lib/composeListLayout';
+import type { ComposeBlock as ComposeBlockType } from '../../lib/types';
 import { COMPOSE_BLOCK_AI_ACTIONS } from '../../lib/composeAiActions';
 import { useComposeStore } from '../../store/composeStore';
 import { BlockEditor } from './BlockEditor';
@@ -23,7 +27,6 @@ import './CodeHighlight.css';
 
 interface ComposeBlockProps {
   block: ComposeBlockType;
-  listMode?: boolean;
 }
 
 const TYPE_ICONS: Record<string, typeof IconType> = {
@@ -39,22 +42,20 @@ const TYPE_ICONS: Record<string, typeof IconType> = {
   chart: IconStats,
 };
 
-export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
+export function ComposeBlock({ block }: ComposeBlockProps) {
   const { t } = useTranslation();
 
   const selectedBlockId = useComposeStore((s) => s.selectedBlockId);
-  const connectMode = useComposeStore((s) => s.connectMode);
-  const connectFromId = useComposeStore((s) => s.connectFromId);
-  const snapToGrid = useComposeStore((s) => s.snapToGrid);
   const selectBlock = useComposeStore((s) => s.selectBlock);
   const updateBlock = useComposeStore((s) => s.updateBlock);
-  const updateBlockPosition = useComposeStore((s) => s.updateBlockPosition);
+  const updateBlockSize = useComposeStore((s) => s.updateBlockSize);
   const deleteBlock = useComposeStore((s) => s.deleteBlock);
-  const handleBlockClickForConnect = useComposeStore((s) => s.handleBlockClickForConnect);
+  const insertBlocksAtTarget = useComposeStore((s) => s.insertBlocksAtTarget);
+  const blocks = useComposeStore((s) => s.blocks);
+  const pushUndo = useComposeStore((s) => s.pushUndo);
+  const aiReadiness = useComposeStore((s) => s.aiReadiness);
 
   const blockRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ startX: number; startY: number; blockX: number; blockY: number } | null>(null);
-  const groupInitRef = useRef<{ id: string; x: number; y: number }[] | null>(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(block.content || '');
@@ -63,15 +64,13 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [linkPreview, setLinkPreview] = useState<{ title?: string; description?: string; image?: string; favicon?: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
   const [showSideCard, setShowSideCard] = useState(false);
   const [showPinnedCards, setShowPinnedCards] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
   const isSelected = selectedBlockId === block.id;
-  const isConnectFrom = connectFromId === block.id;
   const TypeIcon = TYPE_ICONS[block.block_type] || IconType;
-  const aiReadiness = getAiReadiness(aiConfig);
+  const canUseComposeAi = canUseAiTask(aiReadiness, 'compose');
 
   // Listen for expand trigger from keyboard shortcut (Enter key)
   const expandBlockId = useComposeStore((s) => s.expandBlockId);
@@ -82,9 +81,6 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
       setExpandBlockId(null);
     }
   }, [expandBlockId, block.id, setExpandBlockId]);
-
-  // Get current zoom from store for drag compensation
-  const zoom = useComposeStore((s) => s.zoom);
 
   // ── Sync edit content when block changes ────
   useEffect(() => {
@@ -110,26 +106,6 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
     return () => { cancelled = true; };
   }, [block.block_type, block.source_clip_id]);
 
-  useEffect(() => {
-    let cancelled = false;
-    invoke<AiConfig>('load_ai_config', {})
-      .then((config) => {
-        if (!cancelled) {
-          setAiConfig(config);
-        }
-      })
-      .catch((error) => {
-        console.error('[ComposeBlock] load_ai_config failed:', error);
-        if (!cancelled) {
-          setAiConfig(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // ── Fetch link preview for link blocks ───────
   useEffect(() => {
     if (block.block_type !== 'link' || !block.content) return;
@@ -147,153 +123,28 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
     return () => { cancelled = true; };
   }, [block.block_type, block.content]);
 
-  // ── Snap helper ─────────────────────────────
-  const snap = useCallback(
-    (val: number) => (snapToGrid ? Math.round(val / 24) * 24 : val),
-    [snapToGrid],
-  );
-
-  // ── Drag (zoom-aware) ───────────────────────
+  // ── Selection / legacy free-position drag (unused in list mode) ───────────────────────
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
-      if (listMode) return;
-      if (connectMode) {
-        handleBlockClickForConnect(block.id);
-        e.stopPropagation();
-        return;
-      }
-      if (isEditing) return;
-
-      e.preventDefault();
       e.stopPropagation();
       selectBlock(block.id);
-
-      dragRef.current = {
-        startX: e.clientX,
-        startY: e.clientY,
-        blockX: block.x,
-        blockY: block.y,
-      };
-
-      const handleMouseMove = (me: MouseEvent) => {
-        if (!dragRef.current) return;
-        // Divide by zoom to compensate for the CSS transform scale
-        const dx = (me.clientX - dragRef.current.startX) / zoom;
-        const dy = (me.clientY - dragRef.current.startY) / zoom;
-        const newX = snap(dragRef.current.blockX + dx);
-        const newY = snap(dragRef.current.blockY + dy);
-
-        updateBlockPosition(block.id, newX, newY);
-
-        // Move all group siblings by the same delta
-        if (block.group_id) {
-          const actualDx = newX - dragRef.current.blockX;
-          const actualDy = newY - dragRef.current.blockY;
-          const siblings = useComposeStore.getState().blocks.filter(
-            (b) => b.group_id === block.group_id && b.id !== block.id,
-          );
-          // Store initial positions of all siblings on first move
-          if (!groupInitRef.current && siblings.length > 0) {
-            groupInitRef.current = siblings.map((s) => ({ id: s.id, x: s.x, y: s.y }));
-          }
-          if (groupInitRef.current) {
-            for (const init of groupInitRef.current) {
-              updateBlockPosition(init.id, init.x + actualDx, init.y + actualDy);
-            }
-          }
-        }
-      };
-
-      const handleMouseUp = (me: MouseEvent) => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
-
-        if (dragRef.current) {
-          const store = useComposeStore.getState();
-          const current = store.blocks.find((b) => b.id === block.id);
-
-          if (current) {
-            // Check for merge if Shift is held
-            if (me.shiftKey) {
-              const target = store.blocks.find((b) => {
-                if (b.id === block.id) return false;
-                const bW = b.width || 220;
-                const bH = b.height || 120;
-                const cW = current.width || 220;
-                const cH = current.height || 120;
-
-                return (
-                  current.x < b.x + bW &&
-                  current.x + cW > b.x &&
-                  current.y < b.y + bH &&
-                  current.y + cH > b.y
-                );
-              });
-
-              if (target) {
-                store.mergeBlocks(block.id, target.id);
-                dragRef.current = null;
-                return;
-              }
-            }
-
-            // Check for group if Alt is held
-            if (me.altKey) {
-              const target = store.blocks.find((b) => {
-                if (b.id === block.id) return false;
-                const bW = b.width || 220;
-                const bH = b.height || 120;
-                const cW = current.width || 220;
-                const cH = current.height || 120;
-
-                return (
-                  current.x < b.x + bW &&
-                  current.x + cW > b.x &&
-                  current.y < b.y + bH &&
-                  current.y + cH > b.y
-                );
-              });
-
-              if (target) {
-                const groupId = target.group_id || current.group_id || `group-${Date.now()}`;
-                store.groupBlocks([block.id, target.id], groupId);
-                dragRef.current = null;
-                return;
-              }
-            }
-
-            // Normal drop — persist position
-            if (current.x !== dragRef.current.blockX || current.y !== dragRef.current.blockY) {
-              updateBlock({ ...current });
-            }
-          }
-          dragRef.current = null;
-          groupInitRef.current = null;
-        }
-      };
-
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
     },
-    [block, connectMode, handleBlockClickForConnect, selectBlock, updateBlock, updateBlockPosition, snap, isEditing, listMode],
+    [block.id, selectBlock],
   );
 
   // ── Resize ──────────────────────────────────
   const handleResizeStart = useCallback(
     (e: React.MouseEvent) => {
-      if (listMode) return;
       e.preventDefault();
       e.stopPropagation();
 
       const startX = e.clientX;
-      const startY = e.clientY;
       const startW = block.width || 220;
       const startH = block.height || 120;
 
       const handleMove = (me: MouseEvent) => {
-        const newW = Math.max(160, startW + (me.clientX - startX));
-        const newH = Math.max(60, startH + (me.clientY - startY));
-        updateBlock({ ...block, width: Math.round(newW), height: Math.round(newH) });
+        const newW = Math.max(220, startW + (me.clientX - startX));
+        updateBlockSize(block.id, Math.round(newW), startH);
       };
 
       const handleUp = () => {
@@ -304,7 +155,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
       window.addEventListener('mousemove', handleMove);
       window.addEventListener('mouseup', handleUp);
     },
-    [block, updateBlock, listMode],
+    [block.id, block.width, block.height, updateBlockSize],
   );
 
   // ── Inline editing ──────────────────────────
@@ -336,6 +187,43 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   );
 
   // ── Delete ──────────────────────────────────
+  const insertGeneratedBlocks = useCallback(
+    async (
+      specs: Array<{
+        blockType: string;
+        content: string | null;
+        meta?: string | null;
+        sourceClipId?: string | null;
+        width?: number;
+        height?: number;
+        pinnedClipIds?: string | null;
+      }>,
+      selectedId?: string | null,
+    ) => {
+      if (specs.length === 0) {
+        return [];
+      }
+
+      const rows = buildComposeListRows(blocks);
+      const rowIndex = rows.findIndex((row) => row.blocks.some((entry) => entry.id === block.id));
+      if (rowIndex < 0) {
+        return insertBlocksAtTarget(
+          { kind: 'row', rowIndex: rows.length },
+          specs,
+          selectedId,
+        );
+      }
+
+      const columnIndex = rows[rowIndex].blocks.findIndex((entry) => entry.id === block.id);
+      return insertBlocksAtTarget(
+        { kind: 'cell', rowIndex, columnIndex: columnIndex + 1 },
+        specs,
+        selectedId,
+      );
+    },
+    [block.id, blocks, insertBlocksAtTarget],
+  );
+
   const handleDelete = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -345,32 +233,31 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   );
 
   // ── Right-click context menu ────────────────
-  const addBlock = useComposeStore((s) => s.addBlock);
-  const activeDocument = useComposeStore((s) => s.activeDocument);
-
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
-      if (listMode) return;
       e.preventDefault();
       e.stopPropagation();
       selectBlock(block.id);
       setShowContextMenu({ x: e.clientX, y: e.clientY });
     },
-    [block.id, selectBlock, listMode],
+    [block.id, selectBlock],
   );
 
-  const handleDuplicate = useCallback(() => {
-    if (!activeDocument) return;
-    addBlock(
-      activeDocument.id,
-      block.block_type,
-      block.content,
-      block.x + 30,
-      block.y + 30,
-      block.source_clip_id || undefined,
-    );
+  const handleDuplicate = useCallback(async () => {
+    pushUndo();
+    await insertGeneratedBlocks([
+      {
+        blockType: block.block_type,
+        content: block.content,
+        meta: block.meta,
+        sourceClipId: block.source_clip_id,
+        width: block.width || undefined,
+        height: block.height || undefined,
+        pinnedClipIds: block.pinned_clip_ids,
+      },
+    ]);
     setShowContextMenu(null);
-  }, [activeDocument, addBlock, block]);
+  }, [block, insertGeneratedBlocks, pushUndo]);
 
   // Close context menu on outside click
   useEffect(() => {
@@ -382,10 +269,8 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
 
   const typeLabel = t(`compose.block_types.${block.block_type}`, block.block_type.toUpperCase());
 
-  let className = 'cn-compose-block';
+  let className = 'cn-compose-block cn-compose-block--list';
   if (isSelected) className += ' cn-compose-block--selected';
-  if (isConnectFrom) className += ' cn-compose-block--connect-from';
-  if (listMode) className += ' cn-compose-block--list';
   if (block.block_type === 'heading') className += ' cn-compose-block--heading';
   if (block.block_type === 'separator') className += ' cn-compose-block--separator';
 
@@ -393,7 +278,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   const contextMenuEl = showContextMenu
     ? createPortal(
       <div
-        className="cn-conn-popup"
+        className="cn-compose-block-menu"
         style={{
           position: 'fixed',
           left: showContextMenu.x,
@@ -402,58 +287,58 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
         }}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <span className="cn-conn-popup__title">{typeLabel}</span>
-        <div className="cn-conn-popup__divider" />
-        <button className="cn-conn-popup__btn" onClick={handleDuplicate}>
+        <span className="cn-compose-block-menu__title">{typeLabel}</span>
+        <div className="cn-compose-block-menu__divider" />
+        <button className="cn-compose-block-menu__btn" onClick={handleDuplicate}>
           <span>{t("actions.duplicate", "DUPLICATE")}</span>
         </button>
-        {/* AI Transform */}
-        <div className="cn-conn-popup__divider" />
-        <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
-          <IconSparkles size={10} /> {t('labels.ai', 'AI')}
-        </span>
-        {COMPOSE_BLOCK_AI_ACTIONS.map((action) => (
-          <button
-            key={action.id}
-            className="cn-conn-popup__btn"
-            disabled={aiLoading || !aiReadiness.canUseComposeAi}
-            onClick={async () => {
-              if (!block.content) return;
-              setAiLoading(true);
-              try {
-                const result = await invoke<string>('compose_ai_transform', { action: action.id, content: block.content });
-                updateBlock({ ...block, content: result });
-              } catch (e) {
-                console.error('[ComposeBlock] AI transform failed:', e);
-              }
-              setAiLoading(false);
-              setShowContextMenu(null);
-            }}
-          >
-            <span>{t(action.labelKey, action.defaultLabel)}</span>
-          </button>
-        ))}
+        {aiReadiness.mode !== 'no_ai' ? (
+          <>
+            <div className="cn-compose-block-menu__divider" />
+            <span className="cn-compose-block-menu__section-label">
+              <IconSparkles size={10} /> {t('labels.ai', 'AI')}
+            </span>
+            {COMPOSE_BLOCK_AI_ACTIONS.map((action) => (
+              <button
+                key={action.id}
+                className="cn-compose-block-menu__btn"
+                disabled={aiLoading || !canUseComposeAi}
+                onClick={async () => {
+                  if (!block.content) return;
+                  setAiLoading(true);
+                  try {
+                    const result = await invoke<string>('compose_ai_transform', { action: action.id, content: block.content });
+                    updateBlock({ ...block, content: result });
+                  } catch (e) {
+                    console.error('[ComposeBlock] AI transform failed:', e);
+                  }
+                  setAiLoading(false);
+                  setShowContextMenu(null);
+                }}
+              >
+                <span>{t(action.labelKey, action.defaultLabel)}</span>
+              </button>
+            ))}
+          </>
+        ) : null}
         {/* Split */}
         {block.block_type === 'text' && block.content && block.content.includes('\n\n') && (
           <>
-            <div className="cn-conn-popup__divider" />
-            <button className="cn-conn-popup__btn" onClick={() => {
-              if (!activeDocument || !block.content) return;
+            <div className="cn-compose-block-menu__divider" />
+            <button className="cn-compose-block-menu__btn" onClick={() => {
+              if (!block.content) return;
               const paragraphs = block.content.split('\n\n').filter(Boolean);
               if (paragraphs.length < 2) return;
-              // First paragraph stays in current block
+              pushUndo();
               updateBlock({ ...block, content: paragraphs[0] });
-              // Remaining paragraphs create new blocks
-              for (let i = 1; i < paragraphs.length; i++) {
-                addBlock(
-                  activeDocument.id,
-                  block.block_type,
-                  paragraphs[i],
-                  block.x,
-                  block.y + (block.height || 120) * i + 20 * i,
-                );
-              }
-              setShowContextMenu(null);
+              void insertGeneratedBlocks(
+                paragraphs.slice(1).map((paragraph) => ({
+                  blockType: block.block_type,
+                  content: paragraph,
+                })),
+              ).finally(() => {
+                setShowContextMenu(null);
+              });
             }}>
               <IconSplit size={12} />
               <span>{t("actions.split", "SPLIT")}</span>
@@ -463,11 +348,11 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
         {/* Script tools */}
         {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
           <>
-            <div className="cn-conn-popup__divider" />
-            <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
+            <div className="cn-compose-block-menu__divider" />
+            <span className="cn-compose-block-menu__section-label">
               {t('sections.tools', 'TOOLS')}
             </span>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
               const readMins = Math.max(1, Math.ceil(words / 200));
               const chars = (block.content || '').length;
@@ -481,7 +366,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 })}
               </span>
             </button>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
               const readMins = Math.max(1, Math.ceil(words / 200));
               updateBlock({ ...block, meta: JSON.stringify({ ...JSON.parse(block.meta || '{}'), readingTime: `${readMins}m` }) });
@@ -494,12 +379,17 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 })}
               </span>
             </button>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               const urls = (block.content || '').match(/https?:\/\/[^\s)]+/g);
-              if (urls && urls.length > 0 && activeDocument) {
-                for (const url of urls) {
-                  addBlock(activeDocument.id, 'link', url, block.x + 250, block.y);
-                }
+              if (urls && urls.length > 0) {
+                pushUndo();
+                void insertGeneratedBlocks(
+                  urls.map((url) => ({
+                    blockType: 'link',
+                    content: url,
+                    width: getDefaultComposeBlockWidth('link'),
+                  })),
+                );
               }
               setShowContextMenu(null);
             }}>
@@ -512,21 +402,20 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             </button>
             {/* Extract Code */}
             {block.content && block.content.includes('```') && (
-              <button className="cn-conn-popup__btn" onClick={() => {
-                if (!activeDocument) return;
+              <button className="cn-compose-block-menu__btn" onClick={() => {
                 const regex = /```([\w-]*)\n([\s\S]*?)```/g;
+                const codeBlocks: Array<{ blockType: string; content: string }> = [];
                 let match;
-                let count = 0;
                 while ((match = regex.exec(block.content!)) !== null) {
                   const code = match[2].trim();
-                  count++;
-                  addBlock(
-                    activeDocument.id,
-                    'code',
-                    code,
-                    block.x + 250,
-                    block.y + (140 * count),
-                  );
+                  codeBlocks.push({
+                    blockType: 'code',
+                    content: code,
+                  });
+                }
+                if (codeBlocks.length > 0) {
+                  pushUndo();
+                  void insertGeneratedBlocks(codeBlocks);
                 }
                 setShowContextMenu(null);
               }}>
@@ -535,7 +424,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             )}
             {/* Flatten */}
             {block.block_type === 'text' && (
-              <button className="cn-conn-popup__btn" onClick={() => {
+              <button className="cn-compose-block-menu__btn" onClick={() => {
                 const flat = (block.content || '')
                   .replace(/(\*\*|__)(.*?)\1/g, '$2')
                   .replace(/(\*|_)(.*?)\1/g, '$2')
@@ -553,7 +442,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             {/* Code formatters */}
             {block.block_type === 'code' && (
               <>
-                <button className="cn-conn-popup__btn" onClick={() => {
+                <button className="cn-compose-block-menu__btn" onClick={() => {
                   const m = JSON.parse(block.meta || '{}');
                   m.showLineNumbers = m.showLineNumbers === false ? true : false;
                   updateBlock({ ...block, meta: JSON.stringify(m) });
@@ -561,7 +450,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 }}>
                   <span>{t("actions.toggle_line_numbers", "TOGGLE LINE NUMBERS")}</span>
                 </button>
-                <button className="cn-conn-popup__btn" onClick={() => {
+                <button className="cn-compose-block-menu__btn" onClick={() => {
                   const m = JSON.parse(block.meta || '{}');
                   m.wordWrap = !m.wordWrap;
                   updateBlock({ ...block, meta: JSON.stringify(m) });
@@ -569,7 +458,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 }}>
                   <span>{t("actions.toggle_word_wrap", "TOGGLE WORD WRAP")}</span>
                 </button>
-                <button className="cn-conn-popup__btn" onClick={() => {
+                <button className="cn-compose-block-menu__btn" onClick={() => {
                   try {
                     const parsed = JSON.parse(block.content || '');
                     updateBlock({ ...block, content: JSON.stringify(parsed, null, 2) });
@@ -578,7 +467,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 }}>
                   <span>{t("actions.format_json", "FORMAT JSON")}</span>
                 </button>
-                <button className="cn-conn-popup__btn" onClick={() => {
+                <button className="cn-compose-block-menu__btn" onClick={() => {
                   try {
                     const parsed = JSON.parse(block.content || '');
                     updateBlock({ ...block, content: JSON.stringify(parsed) });
@@ -593,24 +482,24 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
         )}
         {/* Table CSV conversion */}
         {block.content && block.block_type === 'text' && /[,\t]/.test(block.content) && (
-          <button className="cn-conn-popup__btn" onClick={() => {
+          <button className="cn-compose-block-menu__btn" onClick={() => {
             useComposeStore.getState().pushUndo();
             updateBlock({ ...block, block_type: 'table' });
             setShowContextMenu(null);
           }}>
-            <span>{t('compose.convert_to_table', '→ TABLE')}</span>
+            <span>{t('compose.convert_to_table', 'AS TABLE')}</span>
           </button>
         )}
         {block.content && block.block_type === 'table' && (
           <>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               useComposeStore.getState().pushUndo();
               updateBlock({ ...block, block_type: 'text' });
               setShowContextMenu(null);
             }}>
-              <span>{t('compose.convert_to_csv_text', '→ CSV TEXT')}</span>
+              <span>{t('compose.convert_to_csv_text', 'AS CSV TEXT')}</span>
             </button>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               // Export: download as .csv file
               const blob = new Blob([block.content || ''], { type: 'text/csv;charset=utf-8;' });
               const url = URL.createObjectURL(blob);
@@ -623,7 +512,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             }}>
               <span>{t("actions.export_csv", "EXPORT CSV")}</span>
             </button>
-            <button className="cn-conn-popup__btn" onClick={() => {
+            <button className="cn-compose-block-menu__btn" onClick={() => {
               // Import: file picker → replace table content
               const input = document.createElement('input');
               input.type = 'file';
@@ -649,22 +538,22 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
           </>
         )}
         {/* Pin as Footnote */}
-        {block.content && block.source_clip_id && (
-          <button className="cn-conn-popup__btn" onClick={() => {
-            const meta = JSON.parse(block.meta || '{}');
-            meta.footnote = true;
-            meta.footnoteRef = `[${block.sort_order + 1}]`;
-            updateBlock({ ...block, meta: JSON.stringify(meta) });
-            setShowContextMenu(null);
-          }}>
+          {block.content && block.source_clip_id && (
+            <button className="cn-compose-block-menu__btn" onClick={() => {
+              const meta = JSON.parse(block.meta || '{}');
+              meta.footnote = true;
+              delete meta.footnoteRef;
+              updateBlock({ ...block, meta: JSON.stringify(meta) });
+              setShowContextMenu(null);
+            }}>
             <span>{t("actions.pin_as_footnote", "PIN AS FOOTNOTE")}</span>
           </button>
         )}
         {/* Text & Encode tools */}
         {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
           <>
-            <div className="cn-conn-popup__divider" />
-            <span className="cn-conn-popup__title" style={{ fontSize: '9px', opacity: 0.5 }}>
+            <div className="cn-compose-block-menu__divider" />
+            <span className="cn-compose-block-menu__section-label">
               {t('compose.text_encode_tools', 'TEXT / ENCODE')}
             </span>
             {([
@@ -679,7 +568,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
               [t('compose.text_tools.url_encode', 'URL Encode'), (s: string) => encodeURIComponent(s)],
               [t('compose.text_tools.url_decode', 'URL Decode'), (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }],
             ] as [string, (s: string) => string][]).map(([label, fn]) => (
-              <button key={label} className="cn-conn-popup__btn" onClick={() => {
+              <button key={label} className="cn-compose-block-menu__btn" onClick={() => {
                 useComposeStore.getState().pushUndo();
                 updateBlock({ ...block, content: fn(block.content || '') });
                 setShowContextMenu(null);
@@ -689,8 +578,8 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             ))}
           </>
         )}
-        <div className="cn-conn-popup__divider" />
-        <button className="cn-conn-popup__btn cn-conn-popup__btn--danger" onClick={handleDelete}>
+        <div className="cn-compose-block-menu__divider" />
+        <button className="cn-compose-block-menu__btn cn-compose-block-menu__btn--danger" onClick={handleDelete}>
           <IconDelete size={12} />
           <span>{t('compose.delete_block')}</span>
         </button>
@@ -704,8 +593,9 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
     return (
       <div
         ref={blockRef}
+        id={`compose-block-${block.id}`}
         className={className}
-        style={listMode ? undefined : { left: block.x, top: block.y, width: block.width || 220 }}
+        style={{ width: block.width || 220 }}
         onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
         onClick={(e) => { e.stopPropagation(); selectBlock(block.id); }}
@@ -718,7 +608,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
             </button>
           )}
         </div>
-        {!listMode && <div className="cn-compose-block__resize-handle" onMouseDown={handleResizeStart} />}
+        <div className="cn-compose-block__resize-handle cn-compose-block__resize-handle--list" onMouseDown={handleResizeStart} />
         {contextMenuEl}
       </div>
     );
@@ -728,10 +618,9 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
   return (
     <div
       ref={blockRef}
+      id={`compose-block-${block.id}`}
       className={className}
-      style={listMode ? undefined : {
-        left: block.x,
-        top: block.y,
+      style={{
         width: block.width || 220,
         minHeight: block.height || 120,
       }}
@@ -742,7 +631,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
       <div className="cn-compose-block-visual">
         {/* Header */}
         <div className="cn-compose-block__header">
-          {!listMode && <IconGripVertical size={12} className="cn-compose-block__grip" />}
+          <IconGripVertical size={12} className="cn-compose-block__grip" />
           <TypeIcon size={12} className="cn-compose-block__type-icon" />
           <span className="cn-compose-block__type-badge">{typeLabel}</span>
           {/* Status indicators: modified / linked / saved */}
@@ -775,8 +664,8 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
               {showSideCard && (
                 <div className="cn-compose-block__side-card">
                   <span className="cn-compose-block__side-card-title">{t("labels.source_clip", "SOURCE CLIP")}</span>
-                  <span className="cn-compose-block__side-card-id">{block.source_clip_id.slice(0, 12)}…</span>
-                  <span className="cn-compose-block__side-card-content">{(block.content || '').slice(0, 80)}{(block.content || '').length > 80 ? '…' : ''}</span>
+                  <span className="cn-compose-block__side-card-id">{block.source_clip_id.slice(0, 12)}...</span>
+                  <span className="cn-compose-block__side-card-content">{(block.content || '').slice(0, 80)}{(block.content || '').length > 80 ? '...' : ''}</span>
                 </div>
               )}
             </span>
@@ -792,14 +681,14 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
                 onMouseEnter={() => setShowPinnedCards(true)}
                 onMouseLeave={() => setShowPinnedCards(false)}
               >
-                <span>📌</span>
+                <IconPin size={10} />
                 <span>{pinnedIds.length}</span>
                 {showPinnedCards && (
                   <div className="cn-compose-block__side-card cn-compose-block__side-card--pinned">
                     <span className="cn-compose-block__side-card-title">{t("labels.pinned_clips", "PINNED CLIPS")}</span>
                     {pinnedIds.map((cid) => (
                       <div key={cid} className="cn-compose-block__pinned-item">
-                        <span className="cn-compose-block__side-card-id">{cid.slice(0, 12)}…</span>
+                        <span className="cn-compose-block__side-card-id">{cid.slice(0, 12)}...</span>
                         <button
                           className="cn-compose-block__pinned-unpin"
                           onClick={(e) => {
@@ -887,7 +776,7 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
               {linkPreview ? (
                 <>
                   {linkPreview.image && <img className="cn-compose-block__link-img" src={linkPreview.image} alt="" />}
-                  <div className="cn-compose-block__link-IconInfo">
+                  <div className="cn-compose-block__link-info">
                     <span className="cn-compose-block__link-title">{linkPreview.title || block.content}</span>
                     {linkPreview.description && <span className="cn-compose-block__link-desc">{linkPreview.description.slice(0, 120)}</span>}
                     <span className="cn-compose-block__link-url">
@@ -992,15 +881,14 @@ export function ComposeBlock({ block, listMode }: ComposeBlockProps) {
           ) : (
             <span className="cn-compose-block__text">
               {block.content
-                ? (block.content.length > 300 ? block.content.slice(0, 300) + '…' : block.content)
+                ? (block.content.length > 300 ? block.content.slice(0, 300) + '...' : block.content)
                 : t('compose.type_here')}
             </span>
           )}
         </div>
       </div>
 
-      {/* Resize handle (canvas mode only) */}
-      {!listMode && <div className="cn-compose-block__resize-handle" onMouseDown={handleResizeStart} />}
+      <div className="cn-compose-block__resize-handle cn-compose-block__resize-handle--list" onMouseDown={handleResizeStart} />
       {contextMenuEl}
     </div>
   );

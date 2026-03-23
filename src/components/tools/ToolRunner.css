@@ -30,7 +30,9 @@
     color: var(--accent-1);
   }
 
-  .cn-tools-runner__spacer { flex: 1; }
+  .cn-tools-runner__spacer {
+    flex: 1;
+  }
 
   /* ── Body ─────────────────────────────────── */
 
@@ -98,7 +100,10 @@
     box-shadow: 4px 4px 0 var(--accent-1-text);
   }
 
-  .cn-tr__btn--wide { width: 100%; justify-content: center; }
+  .cn-tr__btn--wide {
+    width: 100%;
+    justify-content: center;
+  }
 
   /* ── Copy mini button ────────────────────── */
 
@@ -223,6 +228,19 @@
     background: var(--accent-1);
     color: var(--accent-1-text);
     border-color: var(--accent-1-text);
+  }
+
+  .cn-tr__toggle-group {
+    display: flex;
+    gap: 0;
+  }
+
+  .cn-tr__toggle-group .cn-tr__toggle {
+    border-right-width: 0;
+  }
+
+  .cn-tr__toggle-group .cn-tr__toggle:last-child {
+    border-right-width: var(--border-width);
   }
 
   /* ── Strength meter ──────────────────────── */

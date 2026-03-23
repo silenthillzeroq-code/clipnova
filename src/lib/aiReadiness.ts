@@ -3,10 +3,11 @@ import { listen } from '@tauri-apps/api/event';
 import { useCallback, useEffect, useState } from 'react';
 
 import { getAiReadiness, type AiReadiness } from './aiCapabilities';
-import type { AiConfig, LocalAiSetupPlan, LocalAiStatus } from './types';
+import type { AiConfig, LocalAiConfig, LocalAiSetupPlan, LocalAiStatus } from './types';
 
 export interface AiReadinessSnapshot {
   aiConfig: AiConfig | null;
+  localAiConfig: LocalAiConfig | null;
   localAiStatus: LocalAiStatus | null;
   localAiSetupPlan: LocalAiSetupPlan | null;
   readiness: AiReadiness;
@@ -14,6 +15,7 @@ export interface AiReadinessSnapshot {
 
 interface UseAiReadinessOptions {
   enabled?: boolean;
+  detail?: 'basic' | 'full';
 }
 
 const EMPTY_AI_CONFIG: AiConfig = {
@@ -27,23 +29,28 @@ const EMPTY_AI_CONFIG: AiConfig = {
 
 function buildAiReadinessSnapshot(
   aiConfig: AiConfig | null,
+  localAiConfig: LocalAiConfig | null,
   localAiStatus: LocalAiStatus | null,
   localAiSetupPlan: LocalAiSetupPlan | null,
 ): AiReadinessSnapshot {
   return {
     aiConfig,
+    localAiConfig,
     localAiStatus,
     localAiSetupPlan,
     readiness: getAiReadiness(aiConfig ?? EMPTY_AI_CONFIG, {
-      localConfig: localAiStatus?.config ?? null,
+      localConfig: localAiStatus?.config ?? localAiConfig ?? null,
       localStatus: localAiStatus,
       localSetupPlan: localAiSetupPlan,
     }),
   };
 }
 
-export async function loadAiReadinessSnapshot(): Promise<AiReadinessSnapshot> {
+export async function loadAiReadinessSnapshot(
+  detail: 'basic' | 'full' = 'basic',
+): Promise<AiReadinessSnapshot> {
   let aiConfig: AiConfig | null = null;
+  let localAiConfig: LocalAiConfig | null = null;
   let localAiStatus: LocalAiStatus | null = null;
   let localAiSetupPlan: LocalAiSetupPlan | null = null;
 
@@ -54,7 +61,18 @@ export async function loadAiReadinessSnapshot(): Promise<AiReadinessSnapshot> {
   }
 
   try {
+    localAiConfig = await invoke<LocalAiConfig>('load_local_ai_config', {});
+  } catch (error) {
+    console.error('[aiReadiness] load_local_ai_config failed:', error);
+  }
+
+  if (detail !== 'full') {
+    return buildAiReadinessSnapshot(aiConfig, localAiConfig, null, null);
+  }
+
+  try {
     localAiStatus = await invoke<LocalAiStatus>('get_local_ai_status', {});
+    localAiConfig = localAiStatus.config;
   } catch (error) {
     console.error('[aiReadiness] get_local_ai_status failed:', error);
   }
@@ -69,37 +87,37 @@ export async function loadAiReadinessSnapshot(): Promise<AiReadinessSnapshot> {
     }
   }
 
-  return buildAiReadinessSnapshot(aiConfig, localAiStatus, localAiSetupPlan);
+  return buildAiReadinessSnapshot(aiConfig, localAiConfig, localAiStatus, localAiSetupPlan);
 }
 
 export function notifyAiConfigChanged() {
   window.dispatchEvent(new Event('clipnova:ai-config-changed'));
 }
 
-export function useAiReadiness({ enabled = true }: UseAiReadinessOptions = {}) {
+export function useAiReadiness({ enabled = true, detail = 'basic' }: UseAiReadinessOptions = {}) {
   const [snapshot, setSnapshot] = useState<AiReadinessSnapshot>(() =>
-    buildAiReadinessSnapshot(null, null, null),
+    buildAiReadinessSnapshot(null, null, null, null),
   );
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!enabled) {
-      setSnapshot(buildAiReadinessSnapshot(null, null, null));
+      setSnapshot(buildAiReadinessSnapshot(null, null, null, null));
       setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      setSnapshot(await loadAiReadinessSnapshot());
+      setSnapshot(await loadAiReadinessSnapshot(detail));
     } finally {
       setLoading(false);
     }
-  }, [enabled]);
+  }, [detail, enabled]);
 
   useEffect(() => {
     if (!enabled) {
-      setSnapshot(buildAiReadinessSnapshot(null, null, null));
+      setSnapshot(buildAiReadinessSnapshot(null, null, null, null));
       setLoading(false);
       return undefined;
     }
@@ -115,6 +133,10 @@ export function useAiReadiness({ enabled = true }: UseAiReadinessOptions = {}) {
     };
 
     const subscribe = async () => {
+      if (detail !== 'full') {
+        return;
+      }
+
       const events = [
         'local-ai-status-refresh',
         'local-ai-model-catalog-refresh',
@@ -138,7 +160,7 @@ export function useAiReadiness({ enabled = true }: UseAiReadinessOptions = {}) {
       window.removeEventListener('clipnova:ai-config-changed', handleWindowRefresh);
       unlisteners.forEach((unlisten) => unlisten());
     };
-  }, [enabled, refresh]);
+  }, [detail, enabled, refresh]);
 
   return {
     ...snapshot,

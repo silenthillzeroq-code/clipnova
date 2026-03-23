@@ -35,6 +35,22 @@ export const LOCAL_AI_PROFILE_IDS: LocalAiProfileId[] = [
   'workstation_16gb',
 ];
 
+export const LOCAL_AI_PROFILE_FALLBACK_LABELS: Record<LocalAiProfileId, string> = {
+  cpu_first: 'CPU-FIRST / IGP',
+  d_gpu_4gb: '4 GB DGPU',
+  baseline_6gb: '6 GB BASELINE',
+  performance_8gb: '8+ GB PERFORMANCE',
+  workstation_16gb: '16+ GB WORKSTATION',
+};
+
+export const LOCAL_AI_PROFILE_FALLBACK_DESCRIPTIONS: Record<LocalAiProfileId, string> = {
+  cpu_first: 'Embedding-first profile for systems without a stable discrete GPU.',
+  d_gpu_4gb: 'Compact local generation for weaker GPUs, with embeddings as the main always-on win.',
+  baseline_6gb: 'Recommended baseline for ClipNova with balanced local generation and embeddings.',
+  performance_8gb: 'Higher-quality local generation with more headroom for OCR and longer prompts.',
+  workstation_16gb: 'High-end profile with optional heavy generation models and advanced vision candidates.',
+};
+
 export const LOCAL_AI_LANES: LocalAiLaneId[] = ['generation', 'embedding'];
 
 export function localAiModeLabelKey(mode: LocalAiMode): string {
@@ -59,6 +75,14 @@ export function localAiProfileLabelKey(profile: LocalAiProfileId): string {
 
 export function localAiProfileDescriptionKey(profile: LocalAiProfileId): string {
   return `settings.ai.local.profile_descriptions.${profile}`;
+}
+
+export function localAiFallbackProfileLabel(profile: LocalAiProfileId): string {
+  return LOCAL_AI_PROFILE_FALLBACK_LABELS[profile];
+}
+
+export function localAiFallbackProfileDescription(profile: LocalAiProfileId): string {
+  return LOCAL_AI_PROFILE_FALLBACK_DESCRIPTIONS[profile];
 }
 
 export function localAiEngineStatusKey(status: LocalAiEngineStatus): string {
@@ -131,4 +155,20 @@ export function effectiveSensitivePolicy(config: LocalAiConfig): SensitiveDataPo
 
 export function hasBenchmarkResult(cache: LocalAiBenchmarkCache): boolean {
   return cache.state === 'ready';
+}
+
+export function localAiGuidedProfileOptions(
+  selectedProfile: LocalAiProfileId,
+  recommendedProfile: LocalAiProfileId,
+): LocalAiProfileId[] {
+  if (selectedProfile !== recommendedProfile) {
+    return [recommendedProfile, selectedProfile];
+  }
+
+  const recommendedIndex = LOCAL_AI_PROFILE_IDS.indexOf(recommendedProfile);
+  if (recommendedIndex > 0) {
+    return [recommendedProfile, LOCAL_AI_PROFILE_IDS[recommendedIndex - 1]];
+  }
+
+  return [recommendedProfile];
 }

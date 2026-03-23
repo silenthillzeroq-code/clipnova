@@ -193,7 +193,12 @@ export function QuickPaste() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const { readiness: aiReadiness } = useAiReadiness();
+  const quickPasteAiDetail =
+    transformClip !== null
+      || (ctxClip !== null && ctxClip.content_type !== 'image')
+      ? 'full'
+      : 'basic';
+  const { readiness: aiReadiness } = useAiReadiness({ detail: quickPasteAiDetail });
   const groupedTransforms = useMemo(() => splitTransforms(transforms), [transforms]);
   const canUseQuickPasteOcr = canUseAiTask(aiReadiness, 'ocr');
 
@@ -264,11 +269,11 @@ export function QuickPaste() {
       setPreviewClip(null);
       setTransformClip(null);
       setTransformMode('all');
-        setToolInputId(null);
-        setOcrStatus(null);
-        loadClips();
-        setTimeout(() => searchRef.current?.focus(), 50);
-      })
+      setToolInputId(null);
+      setOcrStatus(null);
+      loadClips();
+      setTimeout(() => searchRef.current?.focus(), 50);
+    })
       .then(fn => { unlistenFn = fn; })
       .catch(() => { });
 
@@ -322,6 +327,16 @@ export function QuickPaste() {
         const base64 = await invoke<string>('get_image_original', { id: clip.id });
         await invoke('copy_image_to_clipboard', { base64Data: base64 });
         await invoke('paste_as_plain_text', {});
+        await invoke('close_quickpaste', {});
+      } else if (clip.content_type === 'files') {
+        // For files: re-copy actual files to clipboard
+        try {
+          const data = JSON.parse(clip.content);
+          const paths = (data.files || []).map((f: { path: string }) => f.path);
+          if (paths.length > 0) {
+            await invoke('re_copy_files', { paths });
+          }
+        } catch { /* ignore parse errors */ }
         await invoke('close_quickpaste', {});
       } else {
         await invoke('paste_and_close', { content: clip.content, contentType: clip.content_type });
@@ -532,20 +547,6 @@ export function QuickPaste() {
     clearSelection();
   };
 
-  const canGenerateSnippetWithAi = useCallback((snippetClips: Clip[]) => {
-    if (snippetClips.length === 0) {
-      return false;
-    }
-
-    if (snippetClips.some((clip) => clip.content_type === 'image')) {
-      return false;
-    }
-
-    return canUseAiTask(aiReadiness, 'compose', {
-      sensitive: snippetClips.some((clip) => clip.privacy_flag),
-    });
-  }, [aiReadiness]);
-
   const showSnippetCreatedStatus = useCallback(() => {
     setOcrStatus(t('quickpaste.snippet_created'));
     setTimeout(() => setOcrStatus(null), 2000);
@@ -559,17 +560,9 @@ export function QuickPaste() {
 
   const createSnippetFromClip = async (clip: Clip) => {
     try {
-      if (canGenerateSnippetWithAi([clip])) {
-        await invoke<string>('generate_snippet_from_clips', {
-          clipIds: [clip.id],
-        });
-      } else {
-        await invoke('create_snippet', {
-          title: clip.content.slice(0, 40).replace(/\n/g, ' '),
-          content: clip.content,
-          category: clip.content_type,
-        });
-      }
+      await invoke<string>('generate_snippet_from_clips', {
+        clipIds: [clip.id],
+      });
       await refreshSnippetsIfVisible();
       showSnippetCreatedStatus();
     } catch (e) {
@@ -578,19 +571,11 @@ export function QuickPaste() {
   };
 
   const createSnippetFromSelected = async () => {
-    const combined = selectedClips.map(c => c.content).join('\n\n');
+    if (selectedClips.length === 0) return;
     try {
-      if (canGenerateSnippetWithAi(selectedClips)) {
-        await invoke<string>('generate_snippet_from_clips', {
-          clipIds: selectedClips.map((clip) => clip.id),
-        });
-      } else {
-        await invoke('create_snippet', {
-          title: combined.slice(0, 40).replace(/\n/g, ' '),
-          content: combined,
-          category: 'text',
-        });
-      }
+      await invoke<string>('generate_snippet_from_clips', {
+        clipIds: selectedClips.map((clip) => clip.id),
+      });
       await refreshSnippetsIfVisible();
       showSnippetCreatedStatus();
       clearSelection();

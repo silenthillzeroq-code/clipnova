@@ -1919,3 +1919,12 @@ export function IconLanguages({ size, className, style }: IconProps) {
     </Svg>
   );
 }
+
+/** IconFolder — folder shape for file history */
+export function IconFolder({ size, className, style }: IconProps) {
+  return (
+    <Svg size={size} className={className} style={style}>
+      <path d="M3 5 L3 20 L21 20 L21 8 L12 8 L10 5 Z" strokeWidth="2" fill="none" />
+    </Svg>
+  );
+}

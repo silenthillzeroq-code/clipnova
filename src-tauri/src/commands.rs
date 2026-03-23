@@ -46,9 +46,20 @@ fn compute_local_ai_setup_plan(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AiAvailabilityTaskKind {
+pub(crate) enum AiAvailabilityTaskKind {
     Generation,
     Embedding,
+}
+
+fn cloud_provider_supports_task(
+    cloud_config: &crate::ai::AiConfig,
+    kind: AiAvailabilityTaskKind,
+) -> bool {
+    let capability = match kind {
+        AiAvailabilityTaskKind::Generation => crate::ai::AiTaskCapability::Generation,
+        AiAvailabilityTaskKind::Embedding => crate::ai::AiTaskCapability::Embedding,
+    };
+    crate::ai::provider_supports_task(&cloud_config.provider, capability)
 }
 
 fn cloud_ai_configured(config: &crate::ai::AiConfig) -> bool {
@@ -89,7 +100,7 @@ fn local_ai_route_ready(
     }
 }
 
-fn any_ai_route_available(
+pub(crate) fn any_ai_route_available(
     app: &tauri::AppHandle,
     cloud_config: &crate::ai::AiConfig,
     kind: AiAvailabilityTaskKind,
@@ -103,15 +114,20 @@ fn any_ai_route_available(
     }
 
     let local_config = crate::local_ai::load_config_for_app(app).ok();
-    cloud_route_allowed(local_config.as_ref(), cloud_config, privacy_sensitive)
+    cloud_route_allowed(local_config.as_ref(), cloud_config, kind, privacy_sensitive)
 }
 
 fn cloud_route_allowed(
     local_config: Option<&crate::local_ai::LocalAiConfig>,
     cloud_config: &crate::ai::AiConfig,
+    kind: AiAvailabilityTaskKind,
     privacy_sensitive: bool,
 ) -> bool {
     if !cloud_ai_configured(cloud_config) {
+        return false;
+    }
+
+    if !cloud_provider_supports_task(cloud_config, kind) {
         return false;
     }
 
@@ -152,6 +168,123 @@ fn parse_generated_snippet_response(
         fallback_content.to_string(),
         "General".to_string(),
     )
+}
+
+fn metadata_snippet_fallback(clip: &crate::database::Clip) -> Option<String> {
+    let mut lines = Vec::new();
+
+    for value in [
+        clip.ai_summary.as_deref(),
+        clip.source_title.as_deref(),
+        clip.source_url.as_deref(),
+        clip.file_name.as_deref(),
+    ] {
+        let Some(text) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        if !lines.iter().any(|existing: &String| existing == text) {
+            lines.push(text.to_string());
+        }
+    }
+
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines.join("\n"))
+    }
+}
+
+fn clip_snippet_source_text(clip: &crate::database::Clip) -> Option<String> {
+    if clip.content_type == "image" {
+        return metadata_snippet_fallback(clip);
+    }
+
+    let trimmed = clip.content.trim();
+    if !trimmed.is_empty() {
+        Some(trimmed.to_string())
+    } else {
+        metadata_snippet_fallback(clip)
+    }
+}
+
+fn collect_snippet_source_content(clips: &[crate::database::Clip]) -> Option<String> {
+    let parts = clips
+        .iter()
+        .filter_map(clip_snippet_source_text)
+        .collect::<Vec<_>>();
+
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("\n---\n"))
+    }
+}
+
+fn related_clip_embedding_input(clip: &crate::database::Clip) -> Option<String> {
+    if !clip_embedding_candidate(&clip.content_type, &clip.content) {
+        return None;
+    }
+
+    let trimmed = clip.content.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let text = if trimmed.len() > 2000 {
+        trimmed[..2000].to_string()
+    } else {
+        trimmed.to_string()
+    };
+
+    Some(text)
+}
+
+fn score_related_clip(
+    source: &crate::database::Clip,
+    candidate: &crate::database::Clip,
+    semantic_similarity: Option<f32>,
+) -> f64 {
+    let mut score = 0.0f64;
+
+    if let Some(similarity) = semantic_similarity {
+        if similarity > 0.4 {
+            score += similarity as f64 * 50.0;
+        }
+    }
+
+    if let (Some(ref url_a), Some(ref url_b)) = (&source.source_url, &candidate.source_url) {
+        if !url_a.is_empty() && url_a == url_b {
+            score += 30.0;
+        }
+    }
+
+    if let (Some(ref app_a), Some(ref app_b)) = (&source.source_app, &candidate.source_app) {
+        if !app_a.is_empty() && app_a == app_b {
+            score += 10.0;
+        }
+    }
+
+    if let (Some(ref cat_a), Some(ref cat_b)) = (&source.ai_category, &candidate.ai_category) {
+        if !cat_a.is_empty() && cat_a == cat_b {
+            score += 15.0;
+        }
+    }
+
+    if !source.tags.is_empty() && !candidate.tags.is_empty() {
+        let shared = source
+            .tags
+            .iter()
+            .filter(|tag| candidate.tags.contains(tag))
+            .count();
+        score += shared as f64 * 8.0;
+    }
+
+    let time_diff_min = ((source.created_at - candidate.created_at).abs() as f64) / 60000.0;
+    if time_diff_min < 5.0 {
+        score += 15.0 * (1.0 - time_diff_min / 5.0);
+    }
+
+    score
 }
 
 #[tauri::command]
@@ -683,7 +816,7 @@ pub fn cancel_local_ai_setup(
 pub fn probe_local_ai_hardware(
     _app: tauri::AppHandle,
 ) -> Result<crate::local_ai::LocalAiHardwareProbe, String> {
-    crate::local_ai::probe_hardware()
+    crate::local_ai::probe_hardware_refresh()
 }
 
 #[tauri::command]
@@ -694,7 +827,9 @@ pub fn list_local_ai_profiles() -> Result<Vec<crate::local_ai::LocalAiProfile>, 
 #[tauri::command]
 pub fn clear_local_ai_benchmark_cache(app: tauri::AppHandle) -> Result<(), String> {
     let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    crate::local_ai::clear_benchmark_cache(&dir)
+    crate::local_ai::clear_benchmark_cache(&dir)?;
+    crate::local_ai::clear_hardware_probe_cache();
+    Ok(())
 }
 
 #[tauri::command]
@@ -756,14 +891,14 @@ pub fn cancel_local_ai_queue_job(
     job_id: String,
     queue: LocalAiQueue<'_>,
 ) -> Result<crate::local_ai_queue::LocalAiQueueStatus, String> {
-    queue.cancel_pending_job(&job_id)
+    queue.cancel_job(&job_id)
 }
 
 #[tauri::command]
 pub fn clear_local_ai_queue(
     queue: LocalAiQueue<'_>,
 ) -> Result<crate::local_ai_queue::LocalAiQueueStatus, String> {
-    Ok(queue.clear_pending_jobs())
+    queue.clear_jobs()
 }
 
 #[tauri::command]
@@ -912,7 +1047,9 @@ pub fn delete_local_ai_model(
     let mut models = models
         .lock()
         .map_err(|_| "Local AI models lock poisoned".to_string())?;
-    models.delete_model(&app, &model_id)
+    models.delete_model(&app, &model_id)?;
+    crate::local_ai::clear_model_override_for_app(&app, &model_id)?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -931,22 +1068,24 @@ pub fn local_ai_start_lane(
 pub fn local_ai_ping_lane(
     lane: crate::local_ai::LocalAiLaneId,
     runtime: LocalAiRuntime<'_>,
+    app: tauri::AppHandle,
 ) -> Result<crate::local_ai::LocalAiRuntimeStatus, String> {
     let mut runtime = runtime
         .lock()
         .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
-    runtime.ping_lane(lane)
+    runtime.ping_lane(&app, lane)
 }
 
 #[tauri::command]
 pub fn local_ai_request_lane_status(
     lane: crate::local_ai::LocalAiLaneId,
     runtime: LocalAiRuntime<'_>,
+    app: tauri::AppHandle,
 ) -> Result<crate::local_ai::LocalAiRuntimeStatus, String> {
     let mut runtime = runtime
         .lock()
         .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
-    runtime.request_lane_status(lane)
+    runtime.request_lane_status(&app, lane)
 }
 
 #[tauri::command]
@@ -975,22 +1114,40 @@ pub fn local_ai_unload_model(
 }
 
 #[tauri::command]
-pub fn local_ai_generate_text(
+pub async fn local_ai_generate_text(
     prompt: String,
     max_tokens: Option<u32>,
-    runtime: LocalAiRuntime<'_>,
+    privacy_sensitive: Option<bool>,
     app: tauri::AppHandle,
 ) -> Result<String, String> {
-    crate::local_ai_runtime::run_generation_job(&runtime, &app, prompt, max_tokens.unwrap_or(256))
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+    crate::local_ai_router::generate_text(
+        &app,
+        &prompt,
+        max_tokens.unwrap_or(256),
+        &config,
+        privacy_sensitive.unwrap_or(true),
+    )
+    .await
 }
 
 #[tauri::command]
-pub fn local_ai_embed_texts(
+pub async fn local_ai_embed_texts(
     texts: Vec<String>,
-    runtime: LocalAiRuntime<'_>,
+    privacy_sensitive: Option<bool>,
     app: tauri::AppHandle,
 ) -> Result<Vec<Vec<f32>>, String> {
-    crate::local_ai_runtime::run_embedding_job(&runtime, &app, texts)
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let config = crate::ai::load_config(&dir);
+    let (vectors, _) = crate::local_ai_router::embed_texts(
+        &app,
+        texts,
+        &config,
+        privacy_sensitive.unwrap_or(true),
+    )
+    .await?;
+    Ok(vectors)
 }
 
 #[tauri::command]
@@ -1043,15 +1200,11 @@ pub async fn ai_process_clip(
     )
     .await;
 
-    // Update clip in DB
-    db.update_ai_meta(
-        &clip_id,
-        meta.category.as_deref(),
-        meta.summary.as_deref(),
-        &meta.suggested_tags,
-    )?;
-    if let Ok(updated_clip) = db.get_clip_by_id(&clip_id) {
-        let _ = app.emit("clip:updated", &updated_clip);
+    if let Some((category, summary, tags)) = merge_manual_clip_meta(&clip, &meta) {
+        db.update_ai_meta(&clip_id, category.as_deref(), summary.as_deref(), &tags)?;
+        if let Ok(updated_clip) = db.get_clip_by_id(&clip_id) {
+            let _ = app.emit("clip:updated", &updated_clip);
+        }
     }
 
     Ok(meta)
@@ -1090,22 +1243,24 @@ pub async fn generate_snippet_from_clips(
         return Err("No clips provided".to_string());
     }
 
-    // Gather clip content
-    let all_clips = db.get_clips(500, 0, None)?;
-    let selected: Vec<&crate::database::Clip> = all_clips
-        .iter()
-        .filter(|c| clip_ids.contains(&c.id))
-        .collect();
+    let mut selected = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    for clip_id in &clip_ids {
+        if !seen.insert(clip_id) {
+            continue;
+        }
+        if let Ok(clip) = db.get_clip_by_id(clip_id) {
+            selected.push(clip);
+        }
+    }
 
     if selected.is_empty() {
         return Err("No matching clips found".to_string());
     }
 
-    let combined_content: String = selected
-        .iter()
-        .map(|c| c.content.as_str())
-        .collect::<Vec<_>>()
-        .join("\n---\n");
+    let combined_content = collect_snippet_source_content(&selected)
+        .ok_or_else(|| "No snippet-friendly clip content found".to_string())?;
     let privacy_sensitive = selected.iter().any(|clip| clip.privacy_flag);
 
     // Try to use AI to generate a titled, clean snippet
@@ -1289,12 +1444,14 @@ pub fn import_clips_json(db: Db) -> Result<usize, String> {
 #[tauri::command]
 pub async fn ai_smart_search(
     query: String,
+    privacy_sensitive: Option<bool>,
     db: Db<'_>,
     app: tauri::AppHandle,
     runtime: LocalAiRuntime<'_>,
     models: LocalAiModels<'_>,
     runtimes: LocalAiRuntimePackages<'_>,
 ) -> Result<Vec<crate::database::Clip>, String> {
+    let privacy_sensitive = privacy_sensitive.unwrap_or(false);
     // Tier 1: Regular FTS search
     let mut results = db.search_clips(&query, 20)?;
     let mut existing_ids: std::collections::HashSet<String> =
@@ -1308,7 +1465,7 @@ pub async fn ai_smart_search(
             &app,
             &config,
             AiAvailabilityTaskKind::Embedding,
-            false,
+            privacy_sensitive,
             &runtime,
             &models,
             &runtimes,
@@ -1316,7 +1473,8 @@ pub async fn ai_smart_search(
 
         if embedding_available {
             if let Ok((query_emb, _model_name)) =
-                crate::local_ai_router::generate_embedding(&app, &query, &config, false).await
+                crate::local_ai_router::generate_embedding(&app, &query, &config, privacy_sensitive)
+                    .await
             {
                 if let Ok(semantic_results) = db.semantic_search(&query_emb, 10) {
                     for (clip, _sim) in semantic_results {
@@ -1338,7 +1496,7 @@ pub async fn ai_smart_search(
             &app,
             &config,
             AiAvailabilityTaskKind::Generation,
-            false,
+            privacy_sensitive,
             &runtime,
             &models,
             &runtimes,
@@ -1352,7 +1510,7 @@ pub async fn ai_smart_search(
                 system_prompt,
                 &query,
                 &config,
-                false,
+                privacy_sensitive,
             )
             .await
             {
@@ -1373,14 +1531,17 @@ pub async fn ai_smart_search(
 #[tauri::command]
 pub async fn semantic_search(
     query: String,
+    privacy_sensitive: Option<bool>,
     db: Db<'_>,
     app: tauri::AppHandle,
 ) -> Result<Vec<crate::database::Clip>, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let config = crate::ai::load_config(&dir);
+    let privacy_sensitive = privacy_sensitive.unwrap_or(false);
 
     let (query_emb, _model_name) =
-        crate::local_ai_router::generate_embedding(&app, &query, &config, false).await?;
+        crate::local_ai_router::generate_embedding(&app, &query, &config, privacy_sensitive)
+            .await?;
     let results = db.semantic_search(&query_emb, 20)?;
     Ok(results.into_iter().map(|(clip, _sim)| clip).collect())
 }
@@ -1420,9 +1581,20 @@ pub async fn embed_clips(
     let pending = db.get_clips_without_embeddings(20)?;
     let mut count = 0u32;
 
-    for (clip_id, content, _content_type, privacy_sensitive) in &pending {
-        // Skip very short content
-        if content.len() < 10 {
+    for (clip_id, content, content_type, privacy_sensitive) in &pending {
+        if !clip_embedding_candidate(content_type, content) {
+            continue;
+        }
+
+        if !any_ai_route_available(
+            &app,
+            &config,
+            AiAvailabilityTaskKind::Embedding,
+            *privacy_sensitive,
+            &runtime,
+            &models,
+            &runtimes,
+        ) {
             continue;
         }
 
@@ -1441,11 +1613,11 @@ pub async fn embed_clips(
                     count += 1;
                 }
             }
-            Err(e) => {
+            Err(error) => {
                 eprintln!(
                     "[Clipnova Embed] Failed to embed clip {}: {}",
                     &clip_id[..8.min(clip_id.len())],
-                    e
+                    error
                 );
             }
         }
@@ -1460,80 +1632,91 @@ pub fn expire_sensitive_clips(max_age_hours: Option<i64>, db: Db) -> Result<u32,
     db.expire_sensitive_clips(max_age_hours.unwrap_or(24))
 }
 
-/// Find clips related to a given clip using embeddings + metadata
+/// Find clips related to a given clip using Local-AI-backed semantic retrieval plus metadata.
 #[tauri::command]
-pub fn find_related_clips(clip_id: String, db: Db) -> Result<Vec<crate::database::Clip>, String> {
-    // Get the source clip
-    let all_clips = db.get_clips(200, 0, None)?;
-    let source = all_clips
-        .iter()
-        .find(|c| c.id == clip_id)
-        .ok_or("Clip not found")?;
+pub async fn find_related_clips(
+    clip_id: String,
+    db: Db<'_>,
+    app: tauri::AppHandle,
+    runtime: LocalAiRuntime<'_>,
+    models: LocalAiModels<'_>,
+    runtimes: LocalAiRuntimePackages<'_>,
+) -> Result<Vec<crate::database::Clip>, String> {
+    let source = db.get_clip_by_id(&clip_id)?;
+    let ai_config = crate::ai::load_config(&app.path().app_data_dir().map_err(|e| e.to_string())?);
 
-    let mut scored: Vec<(f64, &crate::database::Clip)> = Vec::new();
+    let mut semantic_scores: std::collections::HashMap<String, f32> =
+        std::collections::HashMap::new();
+    let mut candidate_map: std::collections::HashMap<String, crate::database::Clip> = db
+        .get_clips(200, 0, None)?
+        .into_iter()
+        .filter(|clip| clip.id != clip_id)
+        .map(|clip| (clip.id.clone(), clip))
+        .collect();
 
-    for clip in &all_clips {
-        if clip.id == clip_id {
-            continue;
-        }
-        let mut score = 0.0f64;
-
-        // Strategy 1: Embedding similarity (if available)
-        if let (Ok(Some(emb_a)), Ok(Some(emb_b))) =
-            (db.get_embedding(&clip_id), db.get_embedding(&clip.id))
-        {
-            let sim = crate::ai::cosine_similarity(&emb_a, &emb_b);
-            if sim > 0.4 {
-                score += sim as f64 * 50.0; // Up to 50 pts
+    let mut source_embedding = db.get_embedding(&clip_id)?;
+    if source_embedding.is_none()
+        && related_clip_embedding_input(&source).is_some()
+        && any_ai_route_available(
+            &app,
+            &ai_config,
+            AiAvailabilityTaskKind::Embedding,
+            source.privacy_flag,
+            &runtime,
+            &models,
+            &runtimes,
+        )
+    {
+        if let Some(text) = related_clip_embedding_input(&source) {
+            match crate::local_ai_router::generate_embedding(
+                &app,
+                &text,
+                &ai_config,
+                source.privacy_flag,
+            )
+            .await
+            {
+                Ok((embedding, model_name)) => {
+                    let _ = db.save_embedding(&clip_id, &embedding, &model_name);
+                    source_embedding = Some(embedding);
+                }
+                Err(error) => {
+                    eprintln!(
+                        "[Clipnova Related] Failed to generate source embedding for {}: {}",
+                        &clip_id[..8.min(clip_id.len())],
+                        error
+                    );
+                }
             }
-        }
-
-        // Strategy 2: Same source URL
-        if let (Some(ref url_a), Some(ref url_b)) = (&source.source_url, &clip.source_url) {
-            if !url_a.is_empty() && url_a == url_b {
-                score += 30.0;
-            }
-        }
-
-        // Strategy 3: Same source app
-        if let (Some(ref app_a), Some(ref app_b)) = (&source.source_app, &clip.source_app) {
-            if !app_a.is_empty() && app_a == app_b {
-                score += 10.0;
-            }
-        }
-
-        // Strategy 4: Same AI category
-        if let (Some(ref cat_a), Some(ref cat_b)) = (&source.ai_category, &clip.ai_category) {
-            if !cat_a.is_empty() && cat_a == cat_b {
-                score += 15.0;
-            }
-        }
-
-        // Strategy 5: Shared tags
-        if !source.tags.is_empty() && !clip.tags.is_empty() {
-            let shared = source.tags.iter().filter(|t| clip.tags.contains(t)).count();
-            score += shared as f64 * 8.0;
-        }
-
-        // Strategy 6: Temporal proximity (copied near same time → likely related)
-        let time_diff_min = ((source.created_at - clip.created_at).abs() as f64) / 60000.0;
-        if time_diff_min < 5.0 {
-            score += 15.0 * (1.0 - time_diff_min / 5.0); // Up to 15 pts if within 5 min
-        }
-
-        if score > 5.0 {
-            scored.push((score, clip));
         }
     }
 
-    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    let result: Vec<crate::database::Clip> = scored
-        .into_iter()
-        .take(10)
-        .map(|(_, clip)| clip.clone())
+    if let Some(embedding) = source_embedding.as_ref() {
+        if let Ok(semantic_results) = db.semantic_search(embedding, 20) {
+            for (clip, similarity) in semantic_results {
+                if clip.id == clip_id {
+                    continue;
+                }
+                semantic_scores.insert(clip.id.clone(), similarity);
+                candidate_map.entry(clip.id.clone()).or_insert(clip);
+            }
+        }
+    }
+
+    let mut scored: Vec<(f64, crate::database::Clip)> = candidate_map
+        .into_values()
+        .filter_map(|clip| {
+            let score = score_related_clip(&source, &clip, semantic_scores.get(&clip.id).copied());
+            if score > 5.0 {
+                Some((score, clip))
+            } else {
+                None
+            }
+        })
         .collect();
 
-    Ok(result)
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(scored.into_iter().take(10).map(|(_, clip)| clip).collect())
 }
 
 // ──── Quick Tools → commands/tools.rs ────
@@ -1595,6 +1778,12 @@ pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<S
         source_file_path: None,
         source_file_kind: None,
         source_file_meta: None,
+        source_project_name: None,
+        source_project_path: None,
+        file_operation: None,
+        file_source_dir: None,
+        file_count: None,
+        move_status: None,
     };
     db.insert_clip(&new_clip)?;
     for id in &clip_ids {
@@ -1999,49 +2188,46 @@ pub fn re_register_hotkey(
 
 #[tauri::command]
 pub async fn ocr_image(db: Db<'_>, app: tauri::AppHandle, id: String) -> Result<String, String> {
-    // Get the clip
     let clip = db.get_clip_by_id(&id).map_err(|e| e.to_string())?;
-
-    // Resolve image content to a base64 data URI (for AI APIs and OCR)
-    let content = &clip.content;
-    let data_uri = if content.starts_with("file://") {
-        // Read from disk and encode as base64 data URI
-        use base64::Engine;
-        let images_dir = db.app_data_dir.join("images");
-        let clip_file_id = content.strip_prefix("file://").unwrap_or(&id);
-        let path = images_dir.join(format!("{}.png", clip_file_id));
-        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read image: {}", e))?;
-        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        format!("data:image/png;base64,{}", b64)
-    } else if content.starts_with("data:image/") {
-        content.to_string()
-    } else {
-        return Err("Not an image clip".to_string());
-    };
-
-    // Try Gemini Vision OCR first (if configured)
+    let data_uri = resolve_image_clip_data_uri(&clip.content, &db.app_data_dir, Some(&id))?;
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let ai_config = crate::ai::load_config(&dir);
 
-    if ai_config.provider == crate::ai::AiProvider::Gemini && !ai_config.api_key.is_empty() {
-        let model = ai_config.model.as_deref().unwrap_or("gemini-2.0-flash");
-        match crate::ai::ocr_with_gemini_vision(&data_uri, &ai_config.api_key, model).await {
-            Ok(text) => return Ok(text),
-            Err(e) => {
-                eprintln!(
-                    "[Clipnova OCR] Gemini Vision failed: {} — trying Windows OCR",
-                    e
-                );
-            }
-        }
-    }
+    return crate::local_ai_router::ocr_text_from_data_uri(
+        &app,
+        &data_uri,
+        &ai_config,
+        clip.privacy_flag,
+    )
+    .await;
+}
 
-    // Fallback: Windows OCR via PowerShell + C#
-    windows_ocr_fallback(&data_uri)
+pub(crate) fn resolve_image_clip_data_uri(
+    content: &str,
+    app_data_dir: &std::path::Path,
+    clip_id_hint: Option<&str>,
+) -> Result<String, String> {
+    if content.starts_with("file://") {
+        use base64::Engine;
+
+        let images_dir = app_data_dir.join("images");
+        let clip_file_id = content
+            .strip_prefix("file://")
+            .or(clip_id_hint)
+            .ok_or_else(|| "Missing image clip file id".to_string())?;
+        let path = images_dir.join(format!("{}.png", clip_file_id));
+        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read image: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        Ok(format!("data:image/png;base64,{}", b64))
+    } else if content.starts_with("data:image/") {
+        Ok(content.to_string())
+    } else {
+        Err("Not an image clip".to_string())
+    }
 }
 
 /// Windows OCR fallback using PowerShell + WinRT directly
-fn windows_ocr_fallback(content: &str) -> Result<String, String> {
+pub(crate) fn windows_ocr_fallback(content: &str) -> Result<String, String> {
     let b64_data = content
         .split(',')
         .nth(1)
@@ -2062,6 +2248,8 @@ fn windows_ocr_fallback(content: &str) -> Result<String, String> {
     // Use PowerShell with WinRT types directly — no C# compilation needed
     let ps_script = format!(
         r#"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 try {{
     Add-Type -AssemblyName System.Runtime.WindowsRuntime
 
@@ -2126,6 +2314,11 @@ try {{
 
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let stdout = if stdout.is_empty() {
+        "(No text found)".to_string()
+    } else {
+        stdout
+    };
 
     if stdout.starts_with("OCR_ERR:") {
         return Err(format!("Windows OCR error: {}", &stdout[8..]));
@@ -2142,10 +2335,6 @@ try {{
             output.status.code().unwrap_or(-1),
             stderr
         ));
-    }
-
-    if stdout.is_empty() {
-        return Ok("(Текст не распознан)".to_string());
     }
 
     Ok(stdout)
@@ -2198,6 +2387,45 @@ pub fn remove_pin(app: tauri::AppHandle) -> Result<(), String> {
         std::fs::remove_file(path).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct BootstrapperSetup {
+    pub locale: String,
+    pub theme: String,
+}
+
+fn bootstrapper_setup_path() -> Result<std::path::PathBuf, String> {
+    let local_app_data =
+        std::env::var_os("LOCALAPPDATA").ok_or("Failed to resolve LOCALAPPDATA".to_string())?;
+    Ok(std::path::PathBuf::from(local_app_data)
+        .join("Clipnova")
+        .join("installer-preferences.json"))
+}
+
+#[tauri::command]
+pub fn consume_bootstrapper_setup() -> Result<Option<BootstrapperSetup>, String> {
+    let path = bootstrapper_setup_path()?;
+    if !path.exists() {
+        return Ok(None);
+    }
+
+    let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let data: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let locale = data
+        .get("locale")
+        .and_then(|value| value.as_str())
+        .unwrap_or("en")
+        .to_string();
+    let theme = data
+        .get("theme")
+        .and_then(|value| value.as_str())
+        .unwrap_or("dark-default")
+        .to_string();
+
+    std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+
+    Ok(Some(BootstrapperSetup { locale, theme }))
 }
 
 /// Sync current theme + locale to extension_prefs.json so the HTTP bridge can serve them
@@ -2678,8 +2906,87 @@ pub fn update_note(
     title: String,
     content: String,
     tags: Option<Vec<String>>,
-) -> Result<(), String> {
-    db.update_note(&id, &title, &content, &tags.unwrap_or_default())
+    privacy_flag: Option<bool>,
+    source_clip_ids: Option<Vec<String>>,
+) -> Result<crate::database::Note, String> {
+    db.update_note(
+        &id,
+        &title,
+        &content,
+        tags.as_deref(),
+        privacy_flag,
+        source_clip_ids.as_deref(),
+    )
+}
+
+fn merge_restored_note_provenance(
+    current_note: &crate::database::Note,
+    version: &crate::database::NoteVersion,
+) -> (bool, Vec<String>) {
+    let restored_privacy_flag = version.privacy_flag || current_note.privacy_flag;
+    let restored_source_clip_ids = if version.source_clip_ids.is_empty() {
+        current_note.source_clip_ids.clone()
+    } else {
+        version.source_clip_ids.clone()
+    };
+
+    (restored_privacy_flag, restored_source_clip_ids)
+}
+
+fn merge_manual_clip_meta(
+    clip: &crate::database::Clip,
+    meta: &crate::ai::AiClipMeta,
+) -> Option<(Option<String>, Option<String>, Vec<String>)> {
+    let next_category = meta.category.clone().or_else(|| clip.ai_category.clone());
+    let next_summary = meta.summary.clone().or_else(|| clip.ai_summary.clone());
+
+    let mut next_tags = clip.tags.clone();
+    for tag in &meta.suggested_tags {
+        let normalized = tag.trim();
+        if normalized.is_empty() {
+            continue;
+        }
+        if !next_tags.iter().any(|existing| existing == normalized) {
+            next_tags.push(normalized.to_string());
+        }
+    }
+
+    if next_category == clip.ai_category
+        && next_summary == clip.ai_summary
+        && next_tags == clip.tags
+    {
+        None
+    } else {
+        Some((next_category, next_summary, next_tags))
+    }
+}
+
+fn merge_workflow_auto_category_meta(
+    clip: &crate::database::Clip,
+    meta: &crate::ai::AiClipMeta,
+) -> Option<(Option<String>, Vec<String>)> {
+    let next_category = meta.category.clone().or_else(|| clip.ai_category.clone());
+
+    let mut next_tags = clip.tags.clone();
+    for tag in &meta.suggested_tags {
+        let normalized = tag.trim();
+        if normalized.is_empty() {
+            continue;
+        }
+        if !next_tags.iter().any(|existing| existing == normalized) {
+            next_tags.push(normalized.to_string());
+        }
+    }
+
+    if next_category == clip.ai_category && next_tags == clip.tags {
+        None
+    } else {
+        Some((next_category, next_tags))
+    }
+}
+
+fn clip_embedding_candidate(content_type: &str, content: &str) -> bool {
+    content_type != "image" && content.len() >= 10
 }
 
 #[tauri::command]
@@ -2688,13 +2995,15 @@ pub fn delete_note(db: Db, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn toggle_note_favorite(db: Db, id: String) -> Result<bool, String> {
-    db.toggle_note_favorite(&id)
+pub fn toggle_note_favorite(db: Db, id: String) -> Result<crate::database::Note, String> {
+    db.toggle_note_favorite(&id)?;
+    db.get_note(&id)
 }
 
 #[tauri::command]
-pub fn toggle_note_pinned(db: Db, id: String) -> Result<bool, String> {
-    db.toggle_note_pinned(&id)
+pub fn toggle_note_pinned(db: Db, id: String) -> Result<crate::database::Note, String> {
+    db.toggle_note_pinned(&id)?;
+    db.get_note(&id)
 }
 
 #[tauri::command]
@@ -2707,11 +3016,14 @@ pub fn save_note_version(
     max_versions: Option<i64>,
 ) -> Result<(), String> {
     let version_id = uuid::Uuid::new_v4().to_string();
+    let note = db.get_note(&note_id)?;
     db.save_note_version(
         &version_id,
         &note_id,
         &title,
         &content,
+        note.privacy_flag,
+        &note.source_clip_ids,
         is_auto.unwrap_or(false),
         max_versions.unwrap_or(50),
     )
@@ -2739,9 +3051,18 @@ pub fn restore_note_version(
     note_id: String,
     version_id: String,
 ) -> Result<crate::database::Note, String> {
+    let current_note = db.get_note(&note_id)?;
     let version = db.get_note_version(&version_id)?;
-    db.update_note(&note_id, &version.title, &version.content, &[])?;
-    db.get_note(&note_id)
+    let (restored_privacy_flag, restored_source_clip_ids) =
+        merge_restored_note_provenance(&current_note, &version);
+    db.update_note(
+        &note_id,
+        &version.title,
+        &version.content,
+        Some(&current_note.tags),
+        Some(restored_privacy_flag),
+        Some(&restored_source_clip_ids),
+    )
 }
 
 // ──── Clipnova Compose ────
@@ -3014,12 +3335,23 @@ pub fn delete_workflow(db: Db, workflow_id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn run_workflows_on_clip(db: Db, clip_id: String) -> Result<Vec<String>, String> {
-    let clip = db.get_clip_by_id(&clip_id).map_err(|e| e.to_string())?;
+pub async fn run_workflows_on_clip(
+    db: Db<'_>,
+    clip_id: String,
+    app: tauri::AppHandle,
+) -> Result<Vec<String>, String> {
+    let mut clip = db.get_clip_by_id(&clip_id)?;
     let workflows = db.get_enabled_workflows()?;
     let mut actions_taken: Vec<String> = Vec::new();
+    let ai_config = crate::ai::load_config(&app.path().app_data_dir().map_err(|e| e.to_string())?);
+    let mut clip_changed = false;
+    let mut clip_deleted = false;
 
     for wf in &workflows {
+        if clip.deleted {
+            break;
+        }
+
         let matches = match wf.trigger_type.as_str() {
             "content_type" => clip.content_type == wf.trigger_value,
             "content_contains" => clip
@@ -3054,32 +3386,69 @@ pub fn run_workflows_on_clip(db: Db, clip_id: String) -> Result<Vec<String>, Str
                 let mut tags = clip.tags.clone();
                 if !tags.contains(&wf.action_value) {
                     tags.push(wf.action_value.clone());
-                    let _ = db.update_tags(&clip_id, tags);
+                    clip = db.update_tags(&clip_id, tags)?;
+                    clip_changed = true;
                     actions_taken.push(format!("Added tag: {}", wf.action_value));
                 }
             }
             "set_favorite" => {
                 if !clip.favorited {
-                    let _ = db.toggle_favorite(&clip_id);
+                    clip = db.toggle_favorite(&clip_id)?;
+                    clip_changed = true;
                     actions_taken.push("Set favorite".to_string());
                 }
             }
             "set_pin" => {
                 if !clip.pinned {
-                    let _ = db.toggle_pin(&clip_id);
+                    clip = db.toggle_pin(&clip_id)?;
+                    clip_changed = true;
                     actions_taken.push("Set pinned".to_string());
                 }
             }
             "delete" => {
-                let _ = db.delete_clip(&clip_id);
+                db.delete_clip(&clip_id)?;
+                clip_deleted = true;
+                clip.deleted = true;
                 actions_taken.push("Deleted clip".to_string());
             }
             "auto_category" => {
-                let _ = db.set_ai_fields(&clip_id, Some(&wf.action_value), None);
-                actions_taken.push(format!("Set category: {}", wf.action_value));
+                let manual_category = wf.action_value.trim();
+                if !manual_category.is_empty() {
+                    if clip.ai_category.as_deref() != Some(manual_category) {
+                        db.set_ai_fields(&clip_id, Some(manual_category), None)?;
+                        clip = db.get_clip_by_id(&clip_id)?;
+                        clip_changed = true;
+                        actions_taken.push(format!("Set category: {}", manual_category));
+                    }
+                } else {
+                    let meta = crate::local_ai_router::process_clip(
+                        &app,
+                        &clip.content,
+                        &clip.content_type,
+                        &ai_config,
+                        clip.privacy_flag,
+                    )
+                    .await;
+                    if let Some((category, tags)) = merge_workflow_auto_category_meta(&clip, &meta)
+                    {
+                        db.update_ai_meta(
+                            &clip_id,
+                            category.as_deref(),
+                            clip.ai_summary.as_deref(),
+                            &tags,
+                        )?;
+                        clip = db.get_clip_by_id(&clip_id)?;
+                        clip_changed = true;
+                        actions_taken.push("Auto-categorized clip".to_string());
+                    }
+                }
             }
             _ => {}
         }
+    }
+
+    if clip_changed && !clip_deleted {
+        let _ = app.emit("clip:updated", &clip);
     }
 
     Ok(actions_taken)
@@ -3234,14 +3603,278 @@ pub fn copy_source_file_path(file_path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Dismiss source file from a clip (user says "not this file")
+#[tauri::command]
+pub fn dismiss_source_file(db: Db, clip_id: String) -> Result<(), String> {
+    // Get current source info for the correction record
+    let clip = db.get_clip_by_id(&clip_id)?;
+
+    // Record the correction (wrong → nothing)
+    db.insert_source_correction(
+        &clip_id,
+        clip.source_file_name.as_deref(),
+        clip.source_file_path.as_deref(),
+        None,
+        None,
+        clip.source_app.as_deref(),
+    )?;
+
+    // Clear the source file fields
+    db.dismiss_source_file(&clip_id)?;
+    Ok(())
+}
+
+/// Submit a corrected source file path from user feedback
+#[tauri::command]
+pub fn submit_source_file_correction(
+    db: Db,
+    clip_id: String,
+    correct_path: String,
+) -> Result<(), String> {
+    let clip = db.get_clip_by_id(&clip_id)?;
+
+    let path = std::path::Path::new(&correct_path);
+    let correct_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string());
+
+    let kind = if correct_path.starts_with(r"\\wsl") {
+        "wsl"
+    } else if correct_path.starts_with(r"\\") {
+        "network"
+    } else {
+        "local"
+    };
+
+    let meta = serde_json::json!({
+        "confidence": "high",
+        "method": "user_correction"
+    })
+    .to_string();
+
+    // Record the correction
+    db.insert_source_correction(
+        &clip_id,
+        clip.source_file_name.as_deref(),
+        clip.source_file_path.as_deref(),
+        correct_name.as_deref(),
+        Some(&correct_path),
+        clip.source_app.as_deref(),
+    )?;
+
+    // Update the clip with the correct info
+    db.update_source_file_context(
+        &clip_id,
+        correct_name.as_deref(),
+        Some(&correct_path),
+        Some(kind),
+        Some(&meta),
+    )?;
+
+    Ok(())
+}
+
+/// Re-copy files to clipboard (write CF_HDROP)
+#[tauri::command]
+pub fn re_copy_files(paths: Vec<String>) -> Result<(), String> {
+    crate::file_copy::re_copy_files_to_clipboard(&paths)
+}
+
+/// Approve a pending extension pairing request
+#[tauri::command]
+pub async fn approve_extension_pair(
+    state: tauri::State<'_, crate::ws_bridge::WsState>,
+    request_id: String,
+) -> Result<bool, String> {
+    let s = state.lock().await;
+    let token = s.auth_token.clone();
+    drop(s);
+
+    Ok(crate::http_bridge::approve_pair(&request_id, &token))
+}
+
+/// Deny a pending extension pairing request
+#[tauri::command]
+pub fn deny_extension_pair(request_id: String) -> Result<bool, String> {
+    Ok(crate::http_bridge::deny_pair(&request_id))
+}
+
+#[tauri::command]
+pub fn get_file_entries(db: Db, clip_id: String) -> Result<Vec<crate::database::FileEntryRow>, String> {
+    db.get_file_entries(&clip_id)
+}
+
+#[tauri::command]
+pub fn check_file_move_status(db: Db) -> Result<usize, String> {
+    Ok(crate::file_copy::check_pending_moves(&db))
+}
+
+#[tauri::command]
+pub fn read_file_content(file_path: String) -> Result<serde_json::Value, String> {
+    use std::path::Path;
+
+    let path = Path::new(&file_path);
+    if !path.exists() {
+        return Err("File not found".to_string());
+    }
+
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
+    // Image files → return base64
+    let image_exts = ["png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico"];
+    if image_exts.contains(&ext.as_str()) {
+        let data = std::fs::read(path).map_err(|e| e.to_string())?;
+        let mime = match ext.as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            "webp" => "image/webp",
+            "svg" => "image/svg+xml",
+            "ico" => "image/x-icon",
+            _ => "application/octet-stream",
+        };
+        let b64 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &data);
+        return Ok(serde_json::json!({
+            "mode": "image",
+            "mime": mime,
+            "data": format!("data:{};base64,{}", mime, b64),
+        }));
+    }
+
+    // PDF → return path for iframe embed  
+    if ext == "pdf" {
+        return Ok(serde_json::json!({
+            "mode": "pdf",
+            "path": file_path,
+        }));
+    }
+
+    // Text files → read content (max 5MB)
+    let text_exts = [
+        "txt", "md", "markdown", "json", "yaml", "yml", "toml", "xml", "csv", "log",
+        "rs", "py", "js", "ts", "tsx", "jsx", "html", "css", "scss", "less",
+        "c", "cpp", "h", "hpp", "java", "kt", "go", "rb", "php", "sh", "bat", "ps1",
+        "sql", "graphql", "proto", "ini", "cfg", "conf", "env", "gitignore",
+        "dockerfile", "makefile",
+    ];
+
+    let lang = match ext.as_str() {
+        "rs" => "rust",
+        "py" => "python",
+        "js" => "javascript",
+        "ts" => "typescript",
+        "tsx" => "tsx",
+        "jsx" => "jsx",
+        "html" | "htm" => "html",
+        "css" => "css",
+        "json" => "json",
+        "yaml" | "yml" => "yaml",
+        "toml" => "toml",
+        "xml" => "xml",
+        "md" | "markdown" => "markdown",
+        "sql" => "sql",
+        "sh" | "bash" => "bash",
+        "bat" | "cmd" => "batch",
+        "ps1" => "powershell",
+        "c" | "h" => "c",
+        "cpp" | "hpp" => "cpp",
+        "java" => "java",
+        "kt" => "kotlin",
+        "go" => "go",
+        "rb" => "ruby",
+        "php" => "php",
+        "csv" => "csv",
+        "txt" | "log" => "plaintext",
+        _ => "plaintext",
+    };
+
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_lowercase();
+    let is_text = text_exts.contains(&ext.as_str())
+        || name == "makefile"
+        || name == "dockerfile"
+        || name == ".gitignore"
+        || name == ".env";
+
+    if !is_text {
+        return Ok(serde_json::json!({
+            "mode": "unsupported",
+            "extension": ext,
+        }));
+    }
+
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if meta.len() > 5 * 1024 * 1024 {
+        return Ok(serde_json::json!({
+            "mode": "too_large",
+            "size": meta.len(),
+        }));
+    }
+
+    let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "mode": "text",
+        "content": content,
+        "language": lang,
+        "extension": ext,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        cloud_ai_configured, cloud_route_allowed, parse_generated_snippet_response,
-        probe_source_file_actions_impl,
+        clip_embedding_candidate, clip_snippet_source_text, cloud_ai_configured,
+        cloud_route_allowed, collect_snippet_source_content, merge_manual_clip_meta,
+        merge_restored_note_provenance, merge_workflow_auto_category_meta,
+        parse_generated_snippet_response, probe_source_file_actions_impl,
+        related_clip_embedding_input, score_related_clip, AiAvailabilityTaskKind,
     };
-    use crate::ai::{AiConfig, AiProvider};
+    use crate::ai::{AiClipMeta, AiConfig, AiProvider};
+    use crate::database::{Clip, Note, NoteVersion};
     use crate::local_ai::{LocalAiConfig, LocalAiMode, SensitiveDataPolicy};
+
+    fn test_manual_ai_clip() -> Clip {
+        Clip {
+            id: "clip-1".to_string(),
+            content: "hello world".to_string(),
+            content_type: "text".to_string(),
+            content_hash: "hash".to_string(),
+            created_at: 0,
+            updated_at: 0,
+            pinned: false,
+            favorited: false,
+            privacy_flag: false,
+            deleted: false,
+            source_app: None,
+            source_url: None,
+            source_title: None,
+            ai_category: Some("Existing".to_string()),
+            ai_summary: Some("Existing summary".to_string()),
+            code_language: None,
+            file_name: None,
+            file_size: None,
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            via_extension: false,
+            tags: vec!["manual".to_string()],
+            source_file_name: None,
+            source_file_path: None,
+            source_file_kind: None,
+            source_file_meta: None,
+            source_project_name: None,
+            source_project_path: None,
+            file_operation: None,
+            file_source_dir: None,
+            file_count: None,
+            move_status: None,
+        }
+    }
 
     #[test]
     fn source_file_probe_handles_missing_path() {
@@ -3330,8 +3963,18 @@ mod tests {
             base_url: None,
         };
 
-        assert!(cloud_route_allowed(None, &configured, false));
-        assert!(!cloud_route_allowed(None, &configured, true));
+        assert!(cloud_route_allowed(
+            None,
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            false,
+        ));
+        assert!(!cloud_route_allowed(
+            None,
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            true,
+        ));
     }
 
     #[test]
@@ -3347,13 +3990,28 @@ mod tests {
         let mut config = LocalAiConfig::default();
         config.mode = LocalAiMode::Hybrid;
         config.sensitive_policy = SensitiveDataPolicy::NeverSend;
-        assert!(!cloud_route_allowed(Some(&config), &configured, true));
+        assert!(!cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            true,
+        ));
 
         config.sensitive_policy = SensitiveDataPolicy::AskEveryTime;
-        assert!(!cloud_route_allowed(Some(&config), &configured, true));
+        assert!(!cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            true,
+        ));
 
         config.sensitive_policy = SensitiveDataPolicy::AllowCloud;
-        assert!(cloud_route_allowed(Some(&config), &configured, true));
+        assert!(cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            true,
+        ));
     }
 
     #[test]
@@ -3370,7 +4028,40 @@ mod tests {
         config.mode = LocalAiMode::LocalOnly;
         config.sensitive_policy = SensitiveDataPolicy::AllowCloud;
 
-        assert!(!cloud_route_allowed(Some(&config), &configured, false));
+        assert!(!cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            false,
+        ));
+    }
+
+    #[test]
+    fn cloud_route_allowed_blocks_embedding_for_provider_without_support() {
+        let configured = AiConfig {
+            provider: AiProvider::Anthropic,
+            api_key: "anthropic-key".to_string(),
+            auto_categorize: false,
+            auto_summary: false,
+            model: None,
+            base_url: None,
+        };
+        let mut config = LocalAiConfig::default();
+        config.mode = LocalAiMode::CloudOnly;
+        config.sensitive_policy = SensitiveDataPolicy::AllowCloud;
+
+        assert!(!cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Embedding,
+            false,
+        ));
+        assert!(cloud_route_allowed(
+            Some(&config),
+            &configured,
+            AiAvailabilityTaskKind::Generation,
+            false,
+        ));
     }
 
     #[test]
@@ -3390,5 +4081,239 @@ mod tests {
         assert_eq!(parsed.0, "Snippet");
         assert_eq!(parsed.1, "fallback body");
         assert_eq!(parsed.2, "General");
+    }
+
+    #[test]
+    fn merge_restored_note_provenance_keeps_current_source_for_legacy_versions() {
+        let current = Note {
+            id: "note-1".to_string(),
+            title: "Current".to_string(),
+            content: "<p>Current</p>".to_string(),
+            folder: String::new(),
+            tags: vec!["work".to_string()],
+            privacy_flag: true,
+            source_clip_ids: vec!["clip-1".to_string(), "clip-2".to_string()],
+            is_favorite: false,
+            is_pinned: false,
+            word_count: 2,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let legacy_version = NoteVersion {
+            id: "version-1".to_string(),
+            note_id: "note-1".to_string(),
+            content: "<p>Old</p>".to_string(),
+            title: "Old".to_string(),
+            privacy_flag: false,
+            source_clip_ids: vec![],
+            is_auto: false,
+            created_at: 0,
+        };
+
+        let (privacy_flag, source_clip_ids) =
+            merge_restored_note_provenance(&current, &legacy_version);
+
+        assert!(privacy_flag);
+        assert_eq!(source_clip_ids, vec!["clip-1", "clip-2"]);
+    }
+
+    #[test]
+    fn merge_restored_note_provenance_prefers_version_source_when_present() {
+        let current = Note {
+            id: "note-1".to_string(),
+            title: "Current".to_string(),
+            content: "<p>Current</p>".to_string(),
+            folder: String::new(),
+            tags: vec!["work".to_string()],
+            privacy_flag: false,
+            source_clip_ids: vec!["clip-1".to_string()],
+            is_favorite: false,
+            is_pinned: false,
+            word_count: 2,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let version = NoteVersion {
+            id: "version-1".to_string(),
+            note_id: "note-1".to_string(),
+            content: "<p>Old</p>".to_string(),
+            title: "Old".to_string(),
+            privacy_flag: true,
+            source_clip_ids: vec!["clip-9".to_string()],
+            is_auto: false,
+            created_at: 0,
+        };
+
+        let (privacy_flag, source_clip_ids) = merge_restored_note_provenance(&current, &version);
+
+        assert!(privacy_flag);
+        assert_eq!(source_clip_ids, vec!["clip-9"]);
+    }
+
+    #[test]
+    fn merge_manual_clip_meta_merges_tags_without_erasing_existing_ones() {
+        let clip = test_manual_ai_clip();
+        let meta = AiClipMeta {
+            category: Some("Reference".to_string()),
+            summary: None,
+            suggested_tags: vec!["manual".to_string(), "generated".to_string()],
+            intent: None,
+        };
+
+        let merged = merge_manual_clip_meta(&clip, &meta).expect("manual merge expected");
+        assert_eq!(merged.0, Some("Reference".to_string()));
+        assert_eq!(merged.1, clip.ai_summary);
+        assert_eq!(merged.2, vec!["manual", "generated"]);
+    }
+
+    #[test]
+    fn merge_manual_clip_meta_skips_noop_updates() {
+        let clip = test_manual_ai_clip();
+        let meta = AiClipMeta {
+            category: None,
+            summary: None,
+            suggested_tags: vec!["manual".to_string()],
+            intent: None,
+        };
+
+        assert!(merge_manual_clip_meta(&clip, &meta).is_none());
+    }
+
+    #[test]
+    fn merge_workflow_auto_category_meta_merges_tags_without_touching_summary() {
+        let clip = test_manual_ai_clip();
+        let meta = AiClipMeta {
+            category: Some("Reference".to_string()),
+            summary: Some("New summary should be ignored".to_string()),
+            suggested_tags: vec!["manual".to_string(), "generated".to_string()],
+            intent: None,
+        };
+
+        let merged = merge_workflow_auto_category_meta(&clip, &meta)
+            .expect("workflow auto-category merge expected");
+        assert_eq!(merged.0, Some("Reference".to_string()));
+        assert_eq!(merged.1, vec!["manual", "generated"]);
+        assert_eq!(clip.ai_summary.as_deref(), Some("Existing summary"));
+    }
+
+    #[test]
+    fn merge_workflow_auto_category_meta_skips_noop_updates() {
+        let clip = test_manual_ai_clip();
+        let meta = AiClipMeta {
+            category: None,
+            summary: Some("Ignored summary".to_string()),
+            suggested_tags: vec!["manual".to_string()],
+            intent: None,
+        };
+
+        assert!(merge_workflow_auto_category_meta(&clip, &meta).is_none());
+    }
+
+    #[test]
+    fn clip_embedding_candidate_skips_images_and_short_content() {
+        assert!(!clip_embedding_candidate(
+            "image",
+            "text that should not matter"
+        ));
+        assert!(!clip_embedding_candidate("text", "short"));
+        assert!(clip_embedding_candidate(
+            "text",
+            "this content is long enough for embeddings"
+        ));
+    }
+
+    #[test]
+    fn clip_snippet_source_text_uses_metadata_for_images_without_leaking_raw_payload() {
+        let mut clip = test_manual_ai_clip();
+        clip.content_type = "image".to_string();
+        clip.content = "data:image/png;base64,AAAA".to_string();
+        clip.ai_summary = Some("Screenshot of a login form".to_string());
+        clip.source_title = Some("Example Login".to_string());
+        clip.source_url = Some("https://example.com/login".to_string());
+
+        let source = clip_snippet_source_text(&clip).expect("image metadata snippet");
+        assert!(source.contains("Screenshot of a login form"));
+        assert!(source.contains("Example Login"));
+        assert!(source.contains("https://example.com/login"));
+        assert!(!source.contains("data:image/png;base64"));
+    }
+
+    #[test]
+    fn collect_snippet_source_content_preserves_clip_order_and_skips_empty_images() {
+        let mut first = test_manual_ai_clip();
+        first.id = "clip-a".to_string();
+        first.content = "First snippet block".to_string();
+
+        let mut image = test_manual_ai_clip();
+        image.id = "clip-b".to_string();
+        image.content_type = "image".to_string();
+        image.content = "file://clip-b".to_string();
+        image.ai_summary = Some("Image metadata".to_string());
+        image.source_title = Some("Screen".to_string());
+        image.source_url = None;
+
+        let mut last = test_manual_ai_clip();
+        last.id = "clip-c".to_string();
+        last.content = "Third block".to_string();
+
+        let combined = collect_snippet_source_content(&[first, image, last])
+            .expect("snippet content should exist");
+        assert_eq!(
+            combined,
+            "First snippet block\n---\nImage metadata\nScreen\n---\nThird block"
+        );
+    }
+
+    #[test]
+    fn related_clip_embedding_input_skips_invalid_clips_and_truncates_long_text() {
+        let mut image = test_manual_ai_clip();
+        image.content_type = "image".to_string();
+        image.content = "data:image/png;base64,AAAA".to_string();
+        assert!(related_clip_embedding_input(&image).is_none());
+
+        let mut short = test_manual_ai_clip();
+        short.content = "short".to_string();
+        assert!(related_clip_embedding_input(&short).is_none());
+
+        let mut long = test_manual_ai_clip();
+        long.content = "a".repeat(2505);
+        let prepared = related_clip_embedding_input(&long).expect("embedding text");
+        assert_eq!(prepared.len(), 2000);
+    }
+
+    #[test]
+    fn score_related_clip_includes_semantic_similarity() {
+        let source = test_manual_ai_clip();
+        let mut candidate = test_manual_ai_clip();
+        candidate.id = "clip-2".to_string();
+        candidate.content = "related content".to_string();
+        candidate.tags = vec![];
+        candidate.ai_category = None;
+        candidate.source_app = None;
+        candidate.source_url = None;
+
+        let semantic_only = score_related_clip(&source, &candidate, Some(0.8));
+        assert!(semantic_only >= 40.0);
+    }
+
+    #[test]
+    fn score_related_clip_combines_metadata_signals() {
+        let mut source = test_manual_ai_clip();
+        source.created_at = 10 * 60 * 1000;
+        source.source_url = Some("https://example.com".to_string());
+        source.source_app = Some("chrome.exe".to_string());
+        source.tags = vec!["rust".to_string(), "docs".to_string()];
+
+        let mut candidate = test_manual_ai_clip();
+        candidate.id = "clip-2".to_string();
+        candidate.content = "related content".to_string();
+        candidate.created_at = 9 * 60 * 1000;
+        candidate.source_url = Some("https://example.com".to_string());
+        candidate.source_app = Some("chrome.exe".to_string());
+        candidate.ai_category = Some("Existing".to_string());
+        candidate.tags = vec!["docs".to_string()];
+
+        let score = score_related_clip(&source, &candidate, None);
+        assert!(score >= 60.0);
     }
 }

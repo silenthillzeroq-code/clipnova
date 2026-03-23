@@ -26,8 +26,8 @@
     "generate_snippet": "Générer extrait",
     "snippet": "EXTRAIT",
     "workflow": {
-      "note_title": "CR?ER UNE NOTE ? PARTIR DE LA S?LECTION",
-      "compose_title": "CR?ER UN COMPOSE ? PARTIR DE LA S?LECTION",
+      "note_title": "CRÉER NOTE DEPUIS SÉLECTION",
+      "compose_title": "CRÉER COMPOSE DEPUIS SÉLECTION",
       "note_subtitle": "Choisis comment transformer les clips s?lectionn?s en note.",
       "compose_subtitle": "Choisis comment transformer les clips s?lectionn?s en document Compose.",
       "selection_count": "{{count}} clips s?lectionn?s",
@@ -104,7 +104,7 @@
     "run_workflows": "EXÉCUTER WORKFLOWS",
     "add_to_compose": "AJOUTER À COMPOSE ({{count}})",
     "add_to_note": "AJOUTER À LA NOTE ({{count}})",
-    "ai_process": "PROCESSUS D'IA",
+    "ai_process": "ANALYSE IA",
     "apply": "APPLIQUER",
     "create_collection": "CRÉER UNE COLLECTION",
     "hide": "CACHER",
@@ -123,14 +123,18 @@
     "reveal": "AFFICHER",
     "reveal_in_explorer": "AFFICHER DANS L’EXPLORATEUR",
     "show_all_from_file": "TOUT AFFICHER DE CE FICHIER",
-    "refresh": "ACTUALISER"
+    "refresh": "ACTUALISER",
+    "re_copy": "RE-COPIER",
+    "copy_paths": "COPIER CHEMINS",
+    "reveal_files": "RÉVÉLER"
   },
   "clip_types": {
     "text": "TEXTE",
     "code": "CODE",
     "link": "LIEN",
     "image": "IMAGE",
-    "file": "FICHIER"
+    "file": "FICHIER",
+    "files": "FICHIERS"
   },
   "status": {
     "sync_ok": "SYNC : OK",
@@ -292,8 +296,10 @@
         "generation_model": "G?N?RATION",
         "embedding_model": "EMBEDDING",
         "ocr_model": "OCR",
-        "keep_embedding_warm": "GARDER L'EMBEDDING LANE CHARG?E",
-        "keep_generation_warm": "GARDER LA GENERATION LANE CHARG?E",
+        "keep_embedding_warm": "GARDER LA RECHERCHE LOCALE PRETE",
+        "keep_embedding_warm_hint": "Utilise plus de RAM, mais la recherche semantique et les clips similaires repondent plus vite apres le lancement.",
+        "keep_generation_warm": "GARDER LES ACTIONS LOCALES D'AI PRETES",
+        "keep_generation_warm_hint": "Utilise plus de RAM/VRAM, mais traduction, resume et reecriture evitent le long premier demarrage.",
         "enable_vision_lane": "ACTIVER LA VISION LANE",
         "run_benchmark": "LANCER LE BENCHMARK",
         "cancel_benchmark": "ANNULER LE BENCHMARK",
@@ -390,39 +396,44 @@
           "performance_8gb": "G?n?ration locale de meilleure qualit? avec plus de marge pour l?OCR et les prompts longs.",
           "workstation_16gb": "Profil haut de gamme avec mod?les lourds optionnels pour la g?n?ration et candidats vision avanc?s."
         },
-        "catalog_title": "MODEL CATALOG",
-        "catalog_desc": "Download verified GGUF packs into Local AI storage, then assign installed models to a lane before loading them.",
-        "catalog_storage": "MODEL STORAGE",
+        "catalog_title": "CATALOGUE DE MODÈLES",
+        "catalog_desc": "Téléchargez des packs GGUF vérifiés dans le stockage Local AI.",
+        "catalog_storage": "STOCKAGE MODÈLES",
         "catalog_lane": "LANE",
-        "catalog_license": "LICENSE",
-        "catalog_size": "SIZE",
+        "catalog_license": "LICENCE",
+        "catalog_size": "TAILLE",
         "catalog_min_ram": "MIN RAM",
         "catalog_min_vram": "MIN VRAM",
-        "catalog_use_model": "USE FOR {{lane}}",
-        "catalog_download": "DOWNLOAD",
-        "catalog_delete": "DELETE",
-        "catalog_cancel": "CANCEL DOWNLOAD",
-        "catalog_progress": "DOWNLOAD STATUS",
-        "catalog_no_models": "No approved local models are registered yet.",
-        "catalog_download_notice": "{{name}} download started.",
-        "catalog_model_selected": "{{lane}} now points at {{name}}.",
-        "catalog_model_deleted": "{{name}} deleted.",
-        "catalog_delete_confirm": "Delete {{name}} from local storage?",
-        "catalog_license_confirm": "Download {{name}} under license {{license}}?",
-        "catalog_revoked": "REVOKED",
+        "catalog_use_model": "UTILISER POUR {{lane}}",
+        "catalog_set_active": "ACTIVER POUR {{lane}}",
+        "catalog_replace_active": "REMPLACER LE MODELE ACTIF",
+        "catalog_active_badge": "ACTIF",
+        "catalog_download": "TÉLÉCHARGER",
+        "catalog_delete": "SUPPRIMER",
+        "catalog_cancel": "ANNULER TÉLÉCHARGEMENT",
+        "catalog_progress": "ÉTAT DU TÉLÉCHARGEMENT",
+        "catalog_no_models": "Aucun modèle local enregistré.",
+        "catalog_download_notice": "Téléchargement de {{name}} démarré.",
+        "catalog_model_selected": "{{lane}} pointe maintenant vers {{name}}.",
+        "catalog_active_notice": "{{name}} est maintenant actif pour {{lane}}.",
+        "catalog_model_deleted": "{{name}} supprimé.",
+        "catalog_active_deleted_notice": "{{name}} a été supprimé. {{lane}} revient au profil par défaut.",
+        "catalog_delete_confirm": "Supprimer {{name}} du stockage local ?",
+        "catalog_license_confirm": "Télécharger {{name}} sous licence {{license}} ?",
+        "catalog_revoked": "RÉVOQUÉ",
         "model_state": {
-          "not_downloaded": "NOT DOWNLOADED",
-          "downloading": "DOWNLOADING",
-          "downloaded": "INSTALLED",
-          "revoked": "REVOKED"
+          "not_downloaded": "NON TÉLÉCHARGÉ",
+          "downloading": "EN TÉLÉCHARGEMENT",
+          "downloaded": "INSTALLÉ",
+          "revoked": "RÉVOQUÉ"
         },
         "download_state": {
-          "idle": "IDLE",
-          "downloading": "DOWNLOADING",
-          "verifying": "VERIFYING",
-          "completed": "COMPLETED",
-          "cancelled": "CANCELLED",
-          "error": "ERROR"
+          "idle": "INACTIF",
+          "downloading": "EN TÉLÉCHARGEMENT",
+          "verifying": "VÉRIFICATION",
+          "completed": "TERMINÉ",
+          "cancelled": "ANNULÉ",
+          "error": "ERREUR"
         },
         "queue_title": "FILE D'ATTENTE EN ARRIÈRE-PLAN",
         "queue_desc": "Les tâches IA des clips attendent ici jusqu'à ce que le hot path redevienne inactif. Les tâches en attente peuvent être vérifiées ou annulées avant le lancement.",
@@ -660,16 +671,16 @@
           "description": "Ouvrir les Réglages sur l’onglet Extension."
         },
         "paste_stack_resume": {
-          "label": "STACK RESUME",
-          "description": "Resume the paused Paste Stack from the current item."
+          "label": "REPRENDRE PILE",
+          "description": "Reprendre la pile depuis l'élément actuel."
         },
         "paste_stack_restart": {
-          "label": "STACK RESTART",
-          "description": "Restart the current Paste Stack from the first item."
+          "label": "REDÉMARRER PILE",
+          "description": "Redémarrer la pile depuis le premier élément."
         },
         "paste_stack_dismiss": {
-          "label": "STACK DISMISS",
-          "description": "Dismiss the current Paste Stack and clear it."
+          "label": "FERMER PILE",
+          "description": "Fermer la pile actuelle et la vider."
         }
       },
       "search_placeholder": "Rechercher des raccourcis ou des actions",
@@ -796,10 +807,15 @@
     "ph_default": "Saisissez...",
     "strength_levels": {
       "weak": "FAIBLE",
-      "fair": "ÉQUITABLE",
+      "fair": "MOYEN",
       "strong": "FORT",
       "very_strong": "TRÈS FORT"
-    }
+    },
+    "lorem_type": "TYPE",
+    "lorem_paragraphs": "PARAGRAPHES",
+    "lorem_sentences": "PHRASES",
+    "lorem_words": "MOTS",
+    "regex_test": "REGEX"
   },
   "empty_state": {
     "no_clips": "PAS ENCORE DE CLIPS",
@@ -1770,6 +1786,11 @@
     "ai_ready": "Les actions IA sont pr?tes pour ce clip.",
     "ai_needs_setup": "Configurez l?IA dans les param?tres pour activer le traitement, la recherche intelligente et les transformations IA.",
     "ai_transforms": "TRANSFORMATIONS IA",
+    "ai_local_starting": "L?IA locale d?marre. Le premier lancement apr?s l?ouverture de l?application peut prendre jusqu?? une minute; les actions suivantes seront nettement plus rapides.",
+    "ai_action_running": "{{action}} en cours...",
+    "ai_action_completed": "{{action}} termin?.",
+    "ai_process_completed": "Clip mis ? jour avec les r?sultats IA.",
+    "ai_ocr_completed": "Le texte reconnu a ?t? copi? dans le presse-papiers.",
     "save_clip_title": "ENREGISTRER LE CLIP DANS UN FICHIER",
     "save_clip_text_description": "Enregistrer le clip texte actuel comme fichier texte UTF-8.",
     "save_clip_code_description": "Enregistrer le clip de code actuel avec une extension sugg?r?e.",

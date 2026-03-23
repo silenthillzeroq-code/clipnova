@@ -479,7 +479,13 @@
     margin: 6px 8px;
   }
 
-  .cn-topbar__sort-grid,
+  .cn-topbar__sort-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(80px, auto));
+    gap: 4px;
+    padding: 0 8px;
+  }
+
   .cn-topbar__filter-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

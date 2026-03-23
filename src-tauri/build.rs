@@ -40,6 +40,13 @@ fn build_sidecar(manifest_dir: &PathBuf, sidecar_manifest: &PathBuf) {
     let target = env::var("TARGET").expect("cargo target triple");
     let exe_suffix = env::consts::EXE_SUFFIX;
     let binary_name = format!("clipnova-ai-worker{}", exe_suffix);
+    let dev_target_dir = env::temp_dir()
+        .join("clipnova-sidecar-target")
+        .join(target.replace('-', "_"));
+    println!(
+        "cargo:rustc-env=CLIPNOVA_SIDECAR_DEV_TARGET={}",
+        dev_target_dir.display()
+    );
 
     let mut command = Command::new("cargo");
     command
@@ -48,6 +55,8 @@ fn build_sidecar(manifest_dir: &PathBuf, sidecar_manifest: &PathBuf) {
         .arg(sidecar_manifest);
     if profile == "release" {
         command.arg("--release");
+    } else {
+        command.env("CARGO_TARGET_DIR", &dev_target_dir);
     }
 
     let status = command.status().expect("failed to spawn sidecar build");
@@ -55,17 +64,23 @@ fn build_sidecar(manifest_dir: &PathBuf, sidecar_manifest: &PathBuf) {
         panic!("clipnova-ai-worker build failed");
     }
 
-    let built_binary = manifest_dir
-        .join("sidecar")
-        .join("clipnova-ai-worker")
-        .join("target")
-        .join(&profile)
-        .join(&binary_name);
+    let built_binary = if profile == "release" {
+        manifest_dir
+            .join("sidecar")
+            .join("clipnova-ai-worker")
+            .join("target")
+            .join(&profile)
+            .join(&binary_name)
+    } else {
+        dev_target_dir.join(&profile).join(&binary_name)
+    };
 
-    let binaries_dir = manifest_dir.join("binaries");
-    fs::create_dir_all(&binaries_dir).expect("failed to create binaries dir");
+    if profile == "release" {
+        let binaries_dir = manifest_dir.join("binaries");
+        fs::create_dir_all(&binaries_dir).expect("failed to create binaries dir");
 
-    let packaged_name = format!("clipnova-ai-worker-{}{}", target, exe_suffix);
-    let packaged_path = binaries_dir.join(packaged_name);
-    fs::copy(&built_binary, &packaged_path).expect("failed to copy sidecar binary");
+        let packaged_name = format!("clipnova-ai-worker-{}{}", target, exe_suffix);
+        let packaged_path = binaries_dir.join(packaged_name);
+        fs::copy(&built_binary, &packaged_path).expect("failed to copy sidecar binary");
+    }
 }

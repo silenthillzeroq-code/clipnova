@@ -33,6 +33,35 @@ impl Default for AiConfig {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiTaskCapability {
+    Generation,
+    Embedding,
+    Ocr,
+}
+
+pub fn provider_supports_task(provider: &AiProvider, task: AiTaskCapability) -> bool {
+    match task {
+        AiTaskCapability::Generation => true,
+        AiTaskCapability::Embedding => {
+            matches!(
+                provider,
+                AiProvider::OpenAI | AiProvider::Gemini | AiProvider::Ollama
+            )
+        }
+        AiTaskCapability::Ocr => matches!(provider, AiProvider::Gemini),
+    }
+}
+
+pub fn provider_label(provider: &AiProvider) -> &'static str {
+    match provider {
+        AiProvider::Gemini => "Gemini",
+        AiProvider::OpenAI => "OpenAI",
+        AiProvider::Anthropic => "Anthropic",
+        AiProvider::Ollama => "Ollama",
+    }
+}
+
 /// Model info returned to frontend
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelInfo {
@@ -519,6 +548,7 @@ impl Default for StoredAiConfig {
 
 pub(crate) const AI_SYSTEM_PROMPT: &str = r#"You are a clipboard content analyzer. Given clipboard content, respond ONLY with a JSON object (no markdown fences):
 {"category":"<one of: Development, Documentation, Entertainment, Shopping, Web, Contact, Article, Note, Files, Media, Finance, Social, Communication, Design, Research>","summary":"<max 60 character summary of the content>","tags":["tag1","tag2"]}"#;
+pub(crate) const IMAGE_OCR_EMPTY_TEXT: &str = "(No text found)";
 
 pub(crate) fn build_clip_analysis_prompt(content: &str, content_type: &str) -> String {
     format!(
@@ -853,12 +883,13 @@ pub async fn ocr_with_gemini_vision(
         .unwrap_or("")
         .trim()
         .to_string();
-
-    if text.is_empty() || text == "NO_TEXT_FOUND" {
-        Ok("(Текст не распознан)".to_string())
+    let text = if text.is_empty() || text == "NO_TEXT_FOUND" {
+        IMAGE_OCR_EMPTY_TEXT.to_string()
     } else {
-        Ok(text)
-    }
+        text
+    };
+
+    Ok(text)
 }
 
 /// Describe and categorize an image using Gemini Vision API
@@ -1132,6 +1163,42 @@ pub async fn compose_ai_transform(
                 .as_deref()
                 .unwrap_or("http://localhost:11434");
             compose_call_openai(system_prompt, truncated, "", model, Some(base)).await
+        }
+    }
+}
+
+/// Generic AI text generation using the configured provider.
+/// Returns plain text and is intended for route-aware diagnostic or utility flows.
+pub async fn generate_text_with_ai(
+    prompt: &str,
+    max_tokens: u32,
+    config: &AiConfig,
+) -> Result<String, String> {
+    if config.api_key.is_empty() && config.provider != AiProvider::Ollama {
+        return Err("AI not configured. Set up an API key in Settings -> AI.".to_string());
+    }
+
+    let model = config.model.as_deref().unwrap_or(match config.provider {
+        AiProvider::OpenAI => "gpt-4o-mini",
+        AiProvider::Gemini => "gemini-2.0-flash",
+        AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Ollama => "llama3.2",
+    });
+
+    match config.provider {
+        AiProvider::OpenAI => {
+            call_openai_raw(prompt, &config.api_key, model, None, max_tokens).await
+        }
+        AiProvider::Gemini => call_gemini_raw(prompt, &config.api_key, model, max_tokens).await,
+        AiProvider::Anthropic => {
+            call_anthropic_raw(prompt, &config.api_key, model, max_tokens).await
+        }
+        AiProvider::Ollama => {
+            let base = config
+                .base_url
+                .as_deref()
+                .unwrap_or("http://localhost:11434");
+            call_openai_raw(prompt, "", model, Some(base), max_tokens).await
         }
     }
 }
@@ -1508,15 +1575,15 @@ pub async fn transform_with_ai(
     });
 
     let result = match config.provider {
-        AiProvider::OpenAI => call_openai_raw(&prompt, &config.api_key, model, None).await,
-        AiProvider::Gemini => call_gemini_raw(&prompt, &config.api_key, model).await,
-        AiProvider::Anthropic => call_anthropic_raw(&prompt, &config.api_key, model).await,
+        AiProvider::OpenAI => call_openai_raw(&prompt, &config.api_key, model, None, 2000).await,
+        AiProvider::Gemini => call_gemini_raw(&prompt, &config.api_key, model, 2000).await,
+        AiProvider::Anthropic => call_anthropic_raw(&prompt, &config.api_key, model, 2000).await,
         AiProvider::Ollama => {
             let base = config
                 .base_url
                 .as_deref()
                 .unwrap_or("http://localhost:11434");
-            call_openai_raw(&prompt, "", model, Some(base)).await
+            call_openai_raw(&prompt, "", model, Some(base), 2000).await
         }
     };
 
@@ -1564,6 +1631,7 @@ async fn call_openai_raw(
     api_key: &str,
     model: &str,
     base_url: Option<&str>,
+    max_tokens: u32,
 ) -> Result<String, String> {
     let url = format!(
         "{}/v1/chat/completions",
@@ -1575,7 +1643,7 @@ async fn call_openai_raw(
         "messages": [
             { "role": "user", "content": prompt }
         ],
-        "max_tokens": 2000,
+        "max_tokens": max_tokens,
         "temperature": 0.3
     });
 
@@ -1605,7 +1673,12 @@ async fn call_openai_raw(
 }
 
 /// Call Gemini API and return raw text response
-async fn call_gemini_raw(prompt: &str, api_key: &str, model: &str) -> Result<String, String> {
+async fn call_gemini_raw(
+    prompt: &str,
+    api_key: &str,
+    model: &str,
+    max_tokens: u32,
+) -> Result<String, String> {
     let url = format!(
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
         model, api_key
@@ -1613,7 +1686,7 @@ async fn call_gemini_raw(prompt: &str, api_key: &str, model: &str) -> Result<Str
 
     let body = serde_json::json!({
         "contents": [{ "parts": [{ "text": prompt }] }],
-        "generationConfig": { "maxOutputTokens": 2000, "temperature": 0.3 }
+        "generationConfig": { "maxOutputTokens": max_tokens, "temperature": 0.3 }
     });
 
     let client = reqwest::Client::new();
@@ -1641,10 +1714,15 @@ async fn call_gemini_raw(prompt: &str, api_key: &str, model: &str) -> Result<Str
 }
 
 /// Call Anthropic API and return raw text response
-async fn call_anthropic_raw(prompt: &str, api_key: &str, model: &str) -> Result<String, String> {
+async fn call_anthropic_raw(
+    prompt: &str,
+    api_key: &str,
+    model: &str,
+    max_tokens: u32,
+) -> Result<String, String> {
     let body = serde_json::json!({
         "model": model,
-        "max_tokens": 2000,
+        "max_tokens": max_tokens,
         "messages": [{ "role": "user", "content": prompt }]
     });
 
@@ -1675,4 +1753,21 @@ async fn call_anthropic_raw(prompt: &str, api_key: &str, model: &str) -> Result<
         .unwrap_or("")
         .trim()
         .to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{generate_text_with_ai, AiConfig};
+
+    #[test]
+    fn generate_text_requires_ai_configuration_for_cloud_providers() {
+        let runtime = tokio::runtime::Runtime::new().expect("runtime");
+        let error = runtime
+            .block_on(generate_text_with_ai("hello", 64, &AiConfig::default()))
+            .expect_err("cloud providers without config should fail early");
+        assert_eq!(
+            error,
+            "AI not configured. Set up an API key in Settings -> AI."
+        );
+    }
 }

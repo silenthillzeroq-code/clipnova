@@ -36,6 +36,8 @@ import { notifyAiConfigChanged } from '../../lib/aiReadiness';
 import {
   effectiveSensitivePolicy,
   hasBenchmarkResult,
+  localAiFallbackProfileDescription,
+  localAiFallbackProfileLabel,
   localAiBenchmarkPhaseKey,
   localAiBenchmarkRunStateKey,
   LOCAL_AI_LANES,
@@ -51,6 +53,7 @@ import {
   localAiPolicyDescriptionKey,
   localAiPolicyLabelKey,
   localAiProfileDescriptionKey,
+  localAiGuidedProfileOptions,
   localAiProfileLabelKey,
   localAiQueueErrorTypeKey,
   localAiQueueKindKey,
@@ -123,6 +126,17 @@ const THEMES: { id: string; name: string; colors: string[]; category?: string }[
 
 const LANGUAGES = ['en', 'es', 'de', 'fr', 'zh', 'pl', 'ru', 'uk'] as const;
 const LANGUAGE_FALLBACK_LABELS: Record<(typeof LANGUAGES)[number], string> = {
+  en: 'English',
+  es: 'Español',
+  de: 'Deutsch',
+  fr: 'Français',
+  zh: '中文',
+  pl: 'Polski',
+  ru: 'Русский',
+  uk: 'Українська',
+};
+
+const LANGUAGE_DISPLAY_LABELS: Record<(typeof LANGUAGES)[number], string> = {
   en: 'English',
   es: 'Español',
   de: 'Deutsch',
@@ -233,6 +247,8 @@ const DEFAULT_LOCAL_AI_CONFIG: LocalAiConfig = {
   sensitive_policy: 'never_send',
   profile_mode: 'auto',
   selected_profile: null,
+  selected_generation_model_id: null,
+  selected_embedding_model_id: null,
   keep_embedding_warm: true,
   keep_generation_warm: false,
   enable_vision_lane: false,
@@ -279,9 +295,12 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const [localAiBenchmarkStatus, setLocalAiBenchmarkStatus] = useState<LocalAiBenchmarkRunStatus>(EMPTY_LOCAL_AI_BENCHMARK_STATUS);
   const [localAiRuntimeCatalog, setLocalAiRuntimeCatalog] = useState<LocalAiRuntimeCatalog | null>(null);
   const [localAiCatalog, setLocalAiCatalog] = useState<LocalAiModelCatalog | null>(null);
+  const [localAiRuntimeDownloadStatus, setLocalAiRuntimeDownloadStatus] = useState<LocalAiRuntimeDownloadStatus | null>(null);
+  const [localAiModelDownloadStatus, setLocalAiModelDownloadStatus] = useState<LocalAiModelDownloadStatus | null>(null);
   const [localAiSetupPlan, setLocalAiSetupPlan] = useState<LocalAiSetupPlan | null>(null);
   const [localAiNotice, setLocalAiNotice] = useState('');
   const [localAiError, setLocalAiError] = useState('');
+  const [localAiShowAdvanced, setLocalAiShowAdvanced] = useState(false);
   const [localAiModelPaths, setLocalAiModelPaths] = useState<Record<LocalAiLaneId, string>>(EMPTY_LOCAL_AI_MODEL_PATHS);
   const [localAiGenerationPrompt, setLocalAiGenerationPrompt] = useState('');
   const [localAiEmbeddingInput, setLocalAiEmbeddingInput] = useState('');
@@ -352,8 +371,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     () => localStorage.getItem('clipnova_theme') || 'dark-default'
   );
 
-  const refreshLocalAiStatus = useCallback(async () => {
+  const refreshLocalAiStatus = useCallback(async (forceHardwareProbe = false) => {
     try {
+      if (forceHardwareProbe) {
+        await invoke('probe_local_ai_hardware', {});
+      }
       const status = await invoke<LocalAiStatus>('get_local_ai_status', {});
       setLocalAiStatus(status);
       setLocalAiConfig(status.config);
@@ -362,9 +384,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         embedding: prev.embedding || status.runtime.embedding.loaded_model_path || '',
       }));
       setLocalAiError('');
+      return status;
     } catch (error) {
       console.error('[SettingsView] get_local_ai_status failed:', error);
       setLocalAiError(String(error));
+      return null;
     }
   }, []);
 
@@ -399,6 +423,31 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, []);
 
+  const refreshLocalAiRuntimeDownloadStatus = useCallback(async () => {
+    try {
+      const status = await invoke<LocalAiRuntimeDownloadStatus>('get_local_ai_runtime_download_status', {});
+      setLocalAiRuntimeDownloadStatus(status);
+    } catch (error) {
+      console.error('[SettingsView] get_local_ai_runtime_download_status failed:', error);
+    }
+  }, []);
+
+  const refreshLocalAiModelDownloadStatus = useCallback(async () => {
+    try {
+      const status = await invoke<LocalAiModelDownloadStatus>('get_local_ai_model_download_status', {});
+      setLocalAiModelDownloadStatus(status);
+    } catch (error) {
+      console.error('[SettingsView] get_local_ai_model_download_status failed:', error);
+    }
+  }, []);
+
+  const refreshLocalAiDownloadStatuses = useCallback(async () => {
+    await Promise.all([
+      refreshLocalAiRuntimeDownloadStatus(),
+      refreshLocalAiModelDownloadStatus(),
+    ]);
+  }, [refreshLocalAiModelDownloadStatus, refreshLocalAiRuntimeDownloadStatus]);
+
   const refreshLocalAiRuntimeCatalog = useCallback(async () => {
     try {
       const catalog = await invoke<LocalAiRuntimeCatalog>('get_local_ai_runtime_catalog', {});
@@ -421,22 +470,49 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, []);
 
+  const refreshLocalAiSetupCatalogs = useCallback(async () => {
+    await Promise.all([refreshLocalAiRuntimeCatalog(), refreshLocalAiCatalog()]);
+  }, [refreshLocalAiCatalog, refreshLocalAiRuntimeCatalog]);
+
+  const refreshLocalAiAdvancedCatalogs = useCallback(async () => {
+    if (!localAiShowAdvanced) {
+      return;
+    }
+    await refreshLocalAiSetupCatalogs();
+  }, [localAiShowAdvanced, refreshLocalAiSetupCatalogs]);
+
+  const handleRefreshLocalAiDiagnostics = useCallback(async () => {
+    setLocalAiNotice('');
+    setLocalAiError('');
+    const status = await refreshLocalAiStatus(true);
+    if (!status) {
+      return;
+    }
+    await Promise.all([
+      refreshLocalAiBenchmarkStatus(),
+      refreshLocalAiSetupPlan(status.config),
+      refreshLocalAiDownloadStatuses(),
+      refreshLocalAiAdvancedCatalogs(),
+    ]);
+  }, [
+    refreshLocalAiAdvancedCatalogs,
+    refreshLocalAiBenchmarkStatus,
+    refreshLocalAiDownloadStatuses,
+    refreshLocalAiSetupPlan,
+    refreshLocalAiStatus,
+  ]);
+
   // Load configs
   useEffect(() => {
     const loadConfigs = async () => {
       try {
-        const [aiConfig, pinStatus, clearConfig, hotkeyConfig, syncConfig, excludedConfig, localStatus, localQueueStatus, localBenchmarkStatus, localRuntimeCatalog, localCatalog] = await Promise.all([
+        const [aiConfig, pinStatus, clearConfig, hotkeyConfig, syncConfig, excludedConfig] = await Promise.all([
           invoke<AiConfig>('load_ai_config', {}),
           invoke<boolean>('has_pin', {}),
           invoke<ClearOnLockConfig>('get_clear_on_lock_config', {}),
           invoke<HotkeyConfig>('load_hotkey_config', {}),
           invoke<SyncConfig>('load_sync_config', {}),
           invoke<ExcludedAppsConfig>('get_excluded_apps_config', {}),
-          invoke<LocalAiStatus>('get_local_ai_status', {}),
-          invoke<LocalAiQueueStatus>('get_local_ai_queue_status', {}),
-          invoke<LocalAiBenchmarkRunStatus>('get_local_ai_benchmark_status', {}),
-          invoke<LocalAiRuntimeCatalog>('get_local_ai_runtime_catalog', {}),
-          invoke<LocalAiModelCatalog>('get_local_ai_model_catalog', {}),
         ]);
         setAiProvider(aiConfig.provider || 'openai');
         setAiApiKey(aiConfig.api_key || '');
@@ -457,20 +533,6 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         setSyncEnabled(syncConfig.enabled);
         setExcludedApps(excludedConfig.excluded_apps || []);
         setBlacklistedUrls(excludedConfig.excluded_urls || []);
-        setLocalAiStatus(localStatus);
-        setLocalAiQueueStatus(localQueueStatus);
-        setLocalAiBenchmarkStatus(localBenchmarkStatus);
-        setLocalAiRuntimeCatalog(localRuntimeCatalog);
-        setLocalAiCatalog(localCatalog);
-        setLocalAiConfig(localStatus.config);
-        setLocalAiModelPaths((prev) => ({
-          generation: prev.generation || localStatus.runtime.generation.loaded_model_path || '',
-          embedding: prev.embedding || localStatus.runtime.embedding.loaded_model_path || '',
-        }));
-        const setupPlan = await invoke<LocalAiSetupPlan>('get_local_ai_setup_plan', {
-          config: localStatus.config,
-        });
-        setLocalAiSetupPlan(setupPlan);
         // Load smart collections
         try {
           const colls = await invoke<SmartCollection[]>('get_smart_collections', {});
@@ -495,7 +557,20 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
 
     void refreshLocalAiSetupPlan(localAiConfig);
-  }, [activeTab, localAiConfig, refreshLocalAiSetupPlan]);
+  }, [
+    activeTab,
+    localAiConfig.mode,
+    localAiConfig.sensitive_policy,
+    localAiConfig.profile_mode,
+    localAiConfig.selected_profile,
+    localAiConfig.selected_generation_model_id,
+    localAiConfig.selected_embedding_model_id,
+    localAiConfig.keep_embedding_warm,
+    localAiConfig.keep_generation_warm,
+    localAiConfig.enable_vision_lane,
+    localAiConfig.safe_mode,
+    refreshLocalAiSetupPlan,
+  ]);
 
   useEffect(() => {
     if (activeTab !== 'ai') {
@@ -506,7 +581,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     const unlisteners: UnlistenFn[] = [];
 
     const subscribe = async () => {
-      const queueEvents = [
+      const baseEvents = [
         'local-ai-progress',
         'local-ai-complete',
         'local-ai-error',
@@ -514,13 +589,18 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         'local-ai-status-refresh',
       ] as const;
 
-      for (const eventName of queueEvents) {
+      for (const eventName of baseEvents) {
         const unlisten = await listen(eventName, () => {
           if (mounted) {
             if (eventName === 'local-ai-status-refresh') {
-              void refreshLocalAiStatus();
-              void refreshLocalAiBenchmarkStatus();
-              void refreshLocalAiSetupPlan();
+              void (async () => {
+                const status = await refreshLocalAiStatus();
+                void refreshLocalAiBenchmarkStatus();
+                void refreshLocalAiDownloadStatuses();
+                if (status?.setup_orchestration.state && status.setup_orchestration.state !== 'idle') {
+                  void refreshLocalAiSetupPlan(status.config);
+                }
+              })();
             } else {
               void refreshLocalAiQueueStatus();
             }
@@ -533,6 +613,9 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         await listen<LocalAiBenchmarkRunStatus>('local-ai-benchmark-status', (event) => {
           if (mounted) {
             setLocalAiBenchmarkStatus(event.payload);
+            if (event.payload.state !== 'running') {
+              void refreshLocalAiStatus(true);
+            }
             void refreshLocalAiSetupPlan();
           }
         }),
@@ -543,6 +626,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           if (!mounted) {
             return;
           }
+          setLocalAiModelDownloadStatus(event.payload);
           setLocalAiCatalog((current) =>
             current
               ? {
@@ -556,9 +640,13 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
       unlisteners.push(
         await listen('local-ai-model-catalog-refresh', () => {
-          if (mounted) {
+          if (!mounted) {
+            return;
+          }
+          void refreshLocalAiModelDownloadStatus();
+          void refreshLocalAiSetupPlan();
+          if (localAiShowAdvanced) {
             void refreshLocalAiCatalog();
-            void refreshLocalAiSetupPlan();
           }
         }),
       );
@@ -568,6 +656,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           if (!mounted) {
             return;
           }
+          setLocalAiRuntimeDownloadStatus(event.payload);
           setLocalAiRuntimeCatalog((current) =>
             current
               ? {
@@ -581,21 +670,32 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
       unlisteners.push(
         await listen('local-ai-runtime-catalog-refresh', () => {
-          if (mounted) {
+          if (!mounted) {
+            return;
+          }
+          void refreshLocalAiRuntimeDownloadStatus();
+          void refreshLocalAiSetupPlan();
+          if (localAiShowAdvanced) {
             void refreshLocalAiRuntimeCatalog();
-            void refreshLocalAiSetupPlan();
           }
         }),
       );
     };
 
     void subscribe();
-    void refreshLocalAiQueueStatus();
-    void refreshLocalAiBenchmarkStatus();
-    void refreshLocalAiStatus();
-    void refreshLocalAiCatalog();
-    void refreshLocalAiRuntimeCatalog();
-    void refreshLocalAiSetupPlan();
+    void (async () => {
+      const status = await refreshLocalAiStatus();
+      const mode = status?.config.mode ?? localAiConfig.mode;
+      const usesLocalRuntime = mode === 'local_only' || mode === 'hybrid';
+      if (!usesLocalRuntime) {
+        return;
+      }
+      void refreshLocalAiQueueStatus();
+      void refreshLocalAiBenchmarkStatus();
+      void refreshLocalAiSetupPlan(status?.config ?? localAiConfig);
+      void refreshLocalAiDownloadStatuses();
+      void refreshLocalAiAdvancedCatalogs();
+    })();
 
     return () => {
       mounted = false;
@@ -603,9 +703,15 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     };
   }, [
     activeTab,
+    localAiConfig.mode,
+    localAiShowAdvanced,
+    refreshLocalAiAdvancedCatalogs,
     refreshLocalAiCatalog,
     refreshLocalAiBenchmarkStatus,
+    refreshLocalAiDownloadStatuses,
+    refreshLocalAiModelDownloadStatus,
     refreshLocalAiQueueStatus,
+    refreshLocalAiRuntimeDownloadStatus,
     refreshLocalAiRuntimeCatalog,
     refreshLocalAiStatus,
     refreshLocalAiSetupPlan,
@@ -666,7 +772,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   }, [t]);
 
   const languageLabel = useCallback(
-    (langCode: (typeof LANGUAGES)[number]) => LANGUAGE_FALLBACK_LABELS[langCode],
+    (langCode: (typeof LANGUAGES)[number]) => LANGUAGE_DISPLAY_LABELS[langCode] ?? LANGUAGE_FALLBACK_LABELS[langCode],
     [],
   );
 
@@ -716,18 +822,41 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     () => localAiStatus?.profiles.find((profile) => profile.id === localAiSelectedProfileId) ?? null,
     [localAiSelectedProfileId, localAiStatus],
   );
+  const localAiActiveModelIds = useMemo(
+    () => ({
+      generation: localAiConfig.selected_generation_model_id ?? localAiSetupPlan?.generation_model?.model_id ?? null,
+      embedding: localAiConfig.selected_embedding_model_id ?? localAiSetupPlan?.embedding_model?.model_id ?? null,
+    }),
+    [
+      localAiConfig.selected_embedding_model_id,
+      localAiConfig.selected_generation_model_id,
+      localAiSetupPlan?.embedding_model?.model_id,
+      localAiSetupPlan?.generation_model?.model_id,
+    ],
+  );
+  const localAiRecommendedProfileId = localAiStatus?.hardware.recommended_profile ?? 'baseline_6gb';
+  const localAiGuidedProfileIds = useMemo(
+    () => localAiGuidedProfileOptions(localAiSelectedProfileId, localAiRecommendedProfileId),
+    [localAiRecommendedProfileId, localAiSelectedProfileId],
+  );
+  const localAiGuidedProfiles = useMemo(
+    () => localAiGuidedProfileIds
+      .map((profileId) => localAiStatus?.profiles.find((profile) => profile.id === profileId) ?? null)
+      .filter((profile): profile is NonNullable<typeof profile> => profile !== null),
+    [localAiGuidedProfileIds, localAiStatus],
+  );
 
   const localAiProfileLabel = useCallback((profileId: LocalAiProfileId) => {
     const profile = localAiStatus?.profiles.find((entry) => entry.id === profileId);
     const key = localAiProfileLabelKey(profileId);
-    const fallback = profile?.label ?? profileId.toUpperCase();
+    const fallback = profile?.label ?? localAiFallbackProfileLabel(profileId);
     return translateOrFallback(key, fallback);
   }, [localAiStatus, translateOrFallback]);
 
   const localAiProfileDescription = useCallback((profileId: LocalAiProfileId) => {
     const profile = localAiStatus?.profiles.find((entry) => entry.id === profileId);
     const key = localAiProfileDescriptionKey(profileId);
-    const fallback = profile?.description ?? '';
+    const fallback = profile?.description ?? localAiFallbackProfileDescription(profileId);
     return translateOrFallback(key, fallback);
   }, [localAiStatus, translateOrFallback]);
 
@@ -812,6 +941,10 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         defaultValue: localAiBenchmarkStatus.backend.toUpperCase(),
       })
     : null;
+  const localAiPreferredBackendLabel =
+    localAiStatus?.benchmark_cache.best_backend?.toUpperCase()
+    ?? localAiStatus?.hardware.best_backend_hint?.toUpperCase()
+    ?? 'CPU';
 
   const localAiRuntimeById = useMemo(
     () => new Map((localAiRuntimeCatalog?.runtimes ?? []).map((runtime) => [runtime.id, runtime])),
@@ -823,32 +956,122 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     [localAiCatalog],
   );
 
-  const localAiSetupRuntimeEntry = useMemo(
-    () => (
+  const localAiSetupDownloadItems = useMemo(() => {
+    const items: Array<{ id: string; label: string; sizeBytes: number; kind: 'runtime' | 'model' }> = [];
+
+    const runtimeEntry = localAiSetupPlan?.runtime
+      ? (localAiRuntimeById.get(localAiSetupPlan.runtime.runtime_id) ?? null)
+      : null;
+    const generationEntry = localAiSetupPlan?.generation_model
+      ? (localAiModelById.get(localAiSetupPlan.generation_model.model_id) ?? null)
+      : null;
+    const embeddingEntry = localAiSetupPlan?.embedding_model
+      ? (localAiModelById.get(localAiSetupPlan.embedding_model.model_id) ?? null)
+      : null;
+
+    if (
       localAiSetupPlan?.runtime
-        ? (localAiRuntimeById.get(localAiSetupPlan.runtime.runtime_id) ?? null)
-        : null
-    ),
-    [localAiRuntimeById, localAiSetupPlan],
-  );
+      && !localAiSetupPlan.runtime_ready
+      && !(runtimeEntry?.installed ?? localAiSetupPlan.runtime.installed)
+    ) {
+      items.push({
+        id: localAiSetupPlan.runtime.runtime_id,
+        label: runtimeEntry?.label ?? localAiSetupPlan.runtime.label,
+        sizeBytes: runtimeEntry?.archives.reduce((sum, archive) => sum + archive.size_bytes, 0) ?? 0,
+        kind: 'runtime',
+      });
+    }
 
-  const localAiSetupGenerationEntry = useMemo(
-    () => (
+    if (
       localAiSetupPlan?.generation_model
-        ? (localAiModelById.get(localAiSetupPlan.generation_model.model_id) ?? null)
-        : null
-    ),
-    [localAiModelById, localAiSetupPlan],
+      && !localAiSetupPlan.generation_ready
+      && !(generationEntry?.installed_path ?? localAiSetupPlan.generation_model.installed_path)
+    ) {
+      items.push({
+        id: localAiSetupPlan.generation_model.model_id,
+        label: generationEntry?.name ?? localAiSetupPlan.generation_model.name,
+        sizeBytes: generationEntry?.size_bytes ?? 0,
+        kind: 'model',
+      });
+    }
+
+    if (
+      localAiSetupPlan?.embedding_model
+      && !localAiSetupPlan.embedding_ready
+      && !(embeddingEntry?.installed_path ?? localAiSetupPlan.embedding_model.installed_path)
+    ) {
+      items.push({
+        id: localAiSetupPlan.embedding_model.model_id,
+        label: embeddingEntry?.name ?? localAiSetupPlan.embedding_model.name,
+        sizeBytes: embeddingEntry?.size_bytes ?? 0,
+        kind: 'model',
+      });
+    }
+
+    return items;
+  }, [
+    localAiModelById,
+    localAiRuntimeById,
+    localAiSetupPlan,
+  ]);
+
+  const localAiSetupDownloadBytes = useMemo(
+    () => localAiSetupDownloadItems.reduce((sum, item) => sum + item.sizeBytes, 0),
+    [localAiSetupDownloadItems],
   );
 
-  const localAiSetupEmbeddingEntry = useMemo(
-    () => (
-      localAiSetupPlan?.embedding_model
-        ? (localAiModelById.get(localAiSetupPlan.embedding_model.model_id) ?? null)
-        : null
-    ),
-    [localAiModelById, localAiSetupPlan],
-  );
+  const localAiResolvedRuntimeDownload = localAiRuntimeCatalog?.download ?? localAiRuntimeDownloadStatus;
+  const localAiResolvedModelDownload = localAiCatalog?.download ?? localAiModelDownloadStatus;
+
+  const localAiActiveDownloadSummary = useMemo(() => {
+    if (
+      localAiResolvedRuntimeDownload
+      && ['downloading', 'verifying', 'extracting'].includes(localAiResolvedRuntimeDownload.state)
+    ) {
+      const runtimeEntry = localAiRuntimeCatalog?.runtimes.find(
+        (runtime) => runtime.id === localAiResolvedRuntimeDownload.runtime_id,
+      ) ?? null;
+      return {
+        kind: 'runtime' as const,
+        label: runtimeEntry?.label ?? localAiSetupPlan?.runtime?.label ?? (localAiResolvedRuntimeDownload.runtime_id ?? 'Runtime'),
+        state: localAiResolvedRuntimeDownload.state,
+        receivedBytes: localAiResolvedRuntimeDownload.received_bytes,
+        totalBytes: localAiResolvedRuntimeDownload.total_bytes,
+        progress: localAiResolvedRuntimeDownload.progress,
+        speedBytesPerSec: localAiResolvedRuntimeDownload.speed_bytes_per_sec,
+      };
+    }
+
+    if (
+      localAiResolvedModelDownload
+      && ['downloading', 'verifying'].includes(localAiResolvedModelDownload.state)
+    ) {
+      const modelEntry = localAiCatalog?.models.find((model) => model.id === localAiResolvedModelDownload.model_id) ?? null;
+      const setupPlanModel =
+        localAiSetupPlan?.generation_model?.model_id === localAiResolvedModelDownload.model_id
+          ? localAiSetupPlan.generation_model
+          : localAiSetupPlan?.embedding_model?.model_id === localAiResolvedModelDownload.model_id
+            ? localAiSetupPlan.embedding_model
+            : null;
+      return {
+        kind: 'model' as const,
+        label: modelEntry?.name ?? setupPlanModel?.name ?? (localAiResolvedModelDownload.model_id ?? 'Model'),
+        state: localAiResolvedModelDownload.state,
+        receivedBytes: localAiResolvedModelDownload.received_bytes,
+        totalBytes: localAiResolvedModelDownload.total_bytes,
+        progress: localAiResolvedModelDownload.progress,
+        speedBytesPerSec: localAiResolvedModelDownload.speed_bytes_per_sec,
+      };
+    }
+
+    return null;
+  }, [
+    localAiCatalog,
+    localAiResolvedModelDownload,
+    localAiResolvedRuntimeDownload,
+    localAiRuntimeCatalog,
+    localAiSetupPlan,
+  ]);
 
   const localAiSetupSession = localAiStatus?.setup_orchestration ?? null;
   const localAiSetupSessionState = localAiSetupSession?.state ?? 'idle';
@@ -869,6 +1092,64 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       || localAiSetupPlan.next_action === 'download_generation_model'
     );
   }, [localAiSetupPlan]);
+  const localAiUsesLocalRuntime =
+    localAiConfig.mode === 'local_only' || localAiConfig.mode === 'hybrid';
+  const localAiUsesCloud =
+    localAiConfig.mode === 'cloud_only' || localAiConfig.mode === 'hybrid';
+  const localAiSetupNeedsInstall = Boolean(localAiUsesLocalRuntime && localAiSetupPlan && !localAiSetupPlan.ready_for_local_tasks);
+  const localAiSetupNeedsCalibration = Boolean(
+    localAiUsesLocalRuntime
+      && localAiSetupPlan?.ready_for_local_tasks
+      && localAiSetupPlan.benchmark_required
+      && localAiStatus?.benchmark_cache.state !== 'ready',
+  );
+  const localAiRuntimeDownloadBusy = useMemo(
+    () =>
+      localAiResolvedRuntimeDownload !== null
+      && ['downloading', 'verifying', 'extracting'].includes(localAiResolvedRuntimeDownload.state),
+    [localAiResolvedRuntimeDownload],
+  );
+  const localAiModelDownloadBusy = useMemo(
+    () =>
+      localAiResolvedModelDownload !== null
+      && ['downloading', 'verifying'].includes(localAiResolvedModelDownload.state),
+    [localAiResolvedModelDownload],
+  );
+  const localAiAnyDownloadBusy = localAiRuntimeDownloadBusy || localAiModelDownloadBusy;
+  const localAiDownloadBusyNotice = localAiRuntimeDownloadBusy
+    ? t('settings.ai.local.setup_notice_runtime_download_in_progress')
+    : t('settings.ai.local.setup_notice_model_download_in_progress');
+  const localAiShowQueue =
+    localAiShowAdvanced || Boolean(localAiQueueStatus?.running || localAiQueueStatus?.pending_count);
+  const localAiAdvancedLabel = translateOrFallback(
+    'settings.ai.local.advanced_controls',
+    localAiShowAdvanced ? 'HIDE ADVANCED CONTROLS' : 'SHOW ADVANCED CONTROLS',
+  );
+
+  useEffect(() => {
+    if (!localAiUsesLocalRuntime && localAiShowAdvanced) {
+      setLocalAiShowAdvanced(false);
+    }
+  }, [localAiShowAdvanced, localAiUsesLocalRuntime]);
+
+  useEffect(() => {
+    if (
+      activeTab !== 'ai'
+      || !localAiUsesLocalRuntime
+      || (!localAiShowAdvanced && !localAiSetupNeedsInstall && !localAiSetupSessionActive && !localAiAnyDownloadBusy)
+    ) {
+      return;
+    }
+    void refreshLocalAiSetupCatalogs();
+  }, [
+    activeTab,
+    localAiAnyDownloadBusy,
+    localAiSetupNeedsInstall,
+    localAiSetupSessionActive,
+    localAiShowAdvanced,
+    localAiUsesLocalRuntime,
+    refreshLocalAiSetupCatalogs,
+  ]);
 
   const localAiSetupActionLabelKey = useCallback((action: LocalAiSetupNextAction) => {
     switch (action) {
@@ -897,6 +1178,26 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     const key = localAiSetupActionLabelKey(action);
     return translateOrFallback(key, LOCAL_AI_SETUP_ACTION_FALLBACKS[action]);
   }, [localAiSetupActionLabelKey, translateOrFallback]);
+
+  const localAiSetupActionHint = useMemo(() => {
+    if (!localAiUsesLocalRuntime || !localAiSetupPlan || localAiSetupPlan.ready_for_local_tasks) {
+      return null;
+    }
+    return localAiSetupActionLabel(localAiSetupCurrentAction);
+  }, [
+    localAiSetupActionLabel,
+    localAiSetupCurrentAction,
+    localAiSetupPlan,
+    localAiUsesLocalRuntime,
+  ]);
+
+  const aiPrimaryStatusText = useMemo(
+    () => localAiSetupActionHint ?? translateOrFallback(
+      aiStatusKey,
+      aiReadiness.canUseAnyAi ? 'READY' : aiReadiness.mode === 'no_ai' ? 'DISABLED' : 'NEEDS SETUP',
+    ),
+    [aiReadiness.canUseAnyAi, aiReadiness.mode, aiStatusKey, localAiSetupActionHint, translateOrFallback],
+  );
 
   const localAiSetupActionNoticeKey = useCallback((action: LocalAiSetupNextAction) => {
     switch (action) {
@@ -1109,26 +1410,37 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, []);
 
-  const handleSaveLocalAi = useCallback(async () => {
+  const persistLocalAiConfig = useCallback(async (configToSave: LocalAiConfig) => {
     try {
       setLocalAiNotice('');
       setLocalAiError('');
       await invoke('save_local_ai_config', {
         config: {
-          ...localAiConfig,
-          sensitive_policy: effectiveSensitivePolicy(localAiConfig),
-          selected_profile: localAiConfig.profile_mode === 'manual' ? localAiConfig.selected_profile : null,
+          ...configToSave,
+          sensitive_policy: effectiveSensitivePolicy(configToSave),
+          selected_profile: configToSave.profile_mode === 'manual' ? configToSave.selected_profile : null,
         },
       });
       await refreshLocalAiStatus();
-      await refreshLocalAiSetupPlan(localAiConfig);
+      await refreshLocalAiSetupPlan(configToSave);
       notifyAiConfigChanged();
       setLocalAiNotice(t('settings.ai.local.saved'));
+      return true;
     } catch (error) {
       console.error('[SettingsView] save_local_ai_config failed:', error);
       setLocalAiError(String(error));
+      return false;
     }
-  }, [localAiConfig, refreshLocalAiSetupPlan, refreshLocalAiStatus, t]);
+  }, [refreshLocalAiSetupPlan, refreshLocalAiStatus, t]);
+
+  const handleSaveLocalAi = useCallback(async () => {
+    await persistLocalAiConfig(localAiConfig);
+  }, [localAiConfig, persistLocalAiConfig]);
+
+  const applyLocalAiConfigUpdate = useCallback((nextConfig: LocalAiConfig) => {
+    setLocalAiConfig(nextConfig);
+    void persistLocalAiConfig(nextConfig);
+  }, [persistLocalAiConfig]);
 
   const handleClearLocalAiBenchmark = useCallback(async () => {
     try {
@@ -1147,6 +1459,16 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
   const handleRunLocalAiBenchmark = useCallback(async () => {
     try {
+      if (localAiAnyDownloadBusy || localAiSetupSessionActive) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
+      if (!localAiSetupPlan?.ready_for_local_tasks) {
+        setLocalAiNotice('');
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+        return;
+      }
       setLocalAiNotice('');
       setLocalAiError('');
       const status = await invoke<LocalAiBenchmarkRunStatus>('run_local_ai_benchmark', {
@@ -1154,13 +1476,32 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         embeddingModelPath: localAiModelPaths.embedding.trim() || null,
       });
       setLocalAiBenchmarkStatus(status);
-      await refreshLocalAiSetupPlan();
+      await Promise.all([refreshLocalAiSetupPlan(), refreshLocalAiStatus(), refreshLocalAiDownloadStatuses()]);
       setLocalAiNotice(t('settings.ai.local.benchmark_started'));
     } catch (error) {
       console.error('[SettingsView] run_local_ai_benchmark failed:', error);
-      setLocalAiError(String(error));
+      const message = String(error);
+      if (
+        message.includes('runtime is not installed')
+        || message.includes('installed or manually selected local model')
+      ) {
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+      } else {
+        setLocalAiError(message);
+      }
     }
-  }, [localAiModelPaths.embedding, localAiModelPaths.generation, refreshLocalAiSetupPlan, t]);
+  }, [
+    localAiAnyDownloadBusy,
+    localAiDownloadBusyNotice,
+    localAiModelPaths.embedding,
+    localAiModelPaths.generation,
+    localAiSetupPlan?.ready_for_local_tasks,
+    localAiSetupSessionActive,
+    refreshLocalAiDownloadStatuses,
+    refreshLocalAiSetupPlan,
+    refreshLocalAiStatus,
+    t,
+  ]);
 
   const handleCancelLocalAiBenchmark = useCallback(async () => {
     try {
@@ -1192,6 +1533,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
   const handleAdvanceLocalAiSetup = useCallback(async () => {
     try {
+      if (localAiAnyDownloadBusy) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
       setLocalAiNotice('');
       setLocalAiError('');
       const result = await invoke<LocalAiSetupAdvanceResult>('advance_local_ai_setup', {
@@ -1204,8 +1550,8 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       setLocalAiSetupPlan(result.plan);
       await Promise.all([
         refreshLocalAiStatus(),
-        refreshLocalAiRuntimeCatalog(),
-        refreshLocalAiCatalog(),
+        refreshLocalAiDownloadStatuses(),
+        refreshLocalAiSetupCatalogs(),
       ]);
       setLocalAiNotice(t(localAiSetupActionNoticeKey(result.orchestration.current_action ?? result.action)));
     } catch (error) {
@@ -1213,10 +1559,12 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       setLocalAiError(String(error));
     }
   }, [
+    localAiAnyDownloadBusy,
     localAiConfig,
+    localAiDownloadBusyNotice,
     localAiSetupActionNoticeKey,
-    refreshLocalAiCatalog,
-    refreshLocalAiRuntimeCatalog,
+    refreshLocalAiDownloadStatuses,
+    refreshLocalAiSetupCatalogs,
     refreshLocalAiStatus,
     t,
   ]);
@@ -1226,20 +1574,16 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       setLocalAiNotice('');
       setLocalAiError('');
       await invoke('cancel_local_ai_setup', {});
-      await Promise.all([
-        refreshLocalAiStatus(),
-        refreshLocalAiRuntimeCatalog(),
-        refreshLocalAiCatalog(),
-        refreshLocalAiSetupPlan(),
-      ]);
+      await Promise.all([refreshLocalAiStatus(), refreshLocalAiSetupPlan()]);
+      await Promise.all([refreshLocalAiDownloadStatuses(), refreshLocalAiSetupCatalogs()]);
       setLocalAiNotice(t('settings.ai.local.setup_notice_cancelled'));
     } catch (error) {
       console.error('[SettingsView] cancel_local_ai_setup failed:', error);
       setLocalAiError(String(error));
     }
   }, [
-    refreshLocalAiCatalog,
-    refreshLocalAiRuntimeCatalog,
+    refreshLocalAiDownloadStatuses,
+    refreshLocalAiSetupCatalogs,
     refreshLocalAiSetupPlan,
     refreshLocalAiStatus,
     t,
@@ -1325,7 +1669,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       await invoke('local_ai_load_model', {
         lane,
         path: modelPath,
-        gpu: localAiStatus?.hardware.best_backend_hint ?? 'auto',
+        gpu: localAiStatus?.benchmark_cache.best_backend ?? localAiStatus?.hardware.best_backend_hint ?? 'auto',
       });
       await refreshLocalAiStatus();
       setLocalAiNotice(`${t(localAiLaneLabelKey(lane))}: ${t('settings.ai.local.model_loaded_notice')}`);
@@ -1371,52 +1715,74 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, [refreshLocalAiStatus, t]);
 
-  const ensureLocalAiLaneLoaded = useCallback(async (lane: LocalAiLaneId) => {
-    if (localAiStatus?.runtime[lane].model_loaded) {
-      return true;
-    }
-    return handleLoadLocalAiModel(lane);
-  }, [handleLoadLocalAiModel, localAiStatus]);
-
   const handleRunLocalAiGenerationTest = useCallback(async () => {
     try {
+      if (localAiAnyDownloadBusy || localAiSetupSessionActive) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
+      if (!localAiSetupPlan?.generation_ready) {
+        setLocalAiNotice('');
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+        return;
+      }
       setIsLocalAiGenerationRunning(true);
       setLocalAiNotice('');
       setLocalAiError('');
       setLocalAiGenerationOutput('');
 
-      const loaded = await ensureLocalAiLaneLoaded('generation');
-      if (!loaded) return;
-
       const prompt = localAiGenerationPrompt.trim() || t('settings.ai.local.test_prompt_default');
       const output = await invoke<string>('local_ai_generate_text', {
         prompt,
         maxTokens: 160,
+        privacySensitive: true,
       });
       setLocalAiGenerationOutput(output || t('settings.ai.local.output_empty'));
       setLocalAiNotice(t('settings.ai.local.generation_test_done'));
       await refreshLocalAiStatus();
     } catch (error) {
       console.error('[SettingsView] local_ai_generate_text failed:', error);
-      setLocalAiError(String(error));
+      const message = String(error);
+      if (message.includes('Local generation is unavailable and cloud fallback is blocked')) {
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+      } else {
+        setLocalAiError(message);
+      }
     } finally {
       setIsLocalAiGenerationRunning(false);
     }
-  }, [ensureLocalAiLaneLoaded, localAiGenerationPrompt, refreshLocalAiStatus, t]);
+  }, [
+    localAiAnyDownloadBusy,
+    localAiDownloadBusyNotice,
+    localAiGenerationPrompt,
+    localAiSetupPlan?.generation_ready,
+    localAiSetupSessionActive,
+    refreshLocalAiStatus,
+    t,
+  ]);
 
   const handleRunLocalAiEmbeddingTest = useCallback(async () => {
     try {
+      if (localAiAnyDownloadBusy || localAiSetupSessionActive) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
+      if (!localAiSetupPlan?.embedding_ready) {
+        setLocalAiNotice('');
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+        return;
+      }
       setIsLocalAiEmbeddingRunning(true);
       setLocalAiNotice('');
       setLocalAiError('');
       setLocalAiEmbeddingOutput('');
 
-      const loaded = await ensureLocalAiLaneLoaded('embedding');
-      if (!loaded) return;
-
       const input = localAiEmbeddingInput.trim() || t('settings.ai.local.test_input_default');
       const vectors = await invoke<number[][]>('local_ai_embed_texts', {
         texts: [input],
+        privacySensitive: true,
       });
       const firstVector = vectors[0] ?? [];
       const preview = firstVector
@@ -1434,14 +1800,32 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       await refreshLocalAiStatus();
     } catch (error) {
       console.error('[SettingsView] local_ai_embed_texts failed:', error);
-      setLocalAiError(String(error));
+      const message = String(error);
+      if (message.includes('Local embedding is unavailable and cloud fallback is blocked')) {
+        setLocalAiError(t('settings.ai.local.setup_not_ready'));
+      } else {
+        setLocalAiError(message);
+      }
     } finally {
       setIsLocalAiEmbeddingRunning(false);
     }
-  }, [ensureLocalAiLaneLoaded, localAiEmbeddingInput, refreshLocalAiStatus, t]);
+  }, [
+    localAiAnyDownloadBusy,
+    localAiDownloadBusyNotice,
+    localAiEmbeddingInput,
+    localAiSetupPlan?.embedding_ready,
+    localAiSetupSessionActive,
+    refreshLocalAiStatus,
+    t,
+  ]);
 
   const handleDownloadLocalAiModel = useCallback(async (model: LocalAiModelCatalogEntry) => {
     try {
+      if (localAiAnyDownloadBusy) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
       setLocalAiNotice('');
       setLocalAiError('');
       const accepted = model.license_accepted || window.confirm(
@@ -1457,25 +1841,38 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         modelId: model.id,
         acceptLicense: true,
       });
-      await Promise.all([refreshLocalAiCatalog(), refreshLocalAiSetupPlan()]);
+      await Promise.all([refreshLocalAiCatalog(), refreshLocalAiModelDownloadStatus(), refreshLocalAiSetupPlan()]);
       setLocalAiNotice(t('settings.ai.local.catalog_download_notice', { name: model.name }));
     } catch (error) {
       console.error('[SettingsView] download_local_ai_model failed:', error);
-      setLocalAiError(String(error));
+      const message = String(error);
+      if (message.includes('download is already in progress')) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+      } else {
+        setLocalAiError(message);
+      }
     }
-  }, [refreshLocalAiCatalog, refreshLocalAiSetupPlan, t]);
+  }, [
+    localAiAnyDownloadBusy,
+    localAiDownloadBusyNotice,
+    refreshLocalAiCatalog,
+    refreshLocalAiModelDownloadStatus,
+    refreshLocalAiSetupPlan,
+    t,
+  ]);
 
   const handleCancelLocalAiDownload = useCallback(async () => {
     try {
       setLocalAiNotice('');
       setLocalAiError('');
       await invoke('cancel_local_ai_model_download', {});
-      await Promise.all([refreshLocalAiCatalog(), refreshLocalAiSetupPlan()]);
+      await Promise.all([refreshLocalAiCatalog(), refreshLocalAiModelDownloadStatus(), refreshLocalAiSetupPlan()]);
     } catch (error) {
       console.error('[SettingsView] cancel_local_ai_model_download failed:', error);
       setLocalAiError(String(error));
     }
-  }, [refreshLocalAiCatalog, refreshLocalAiSetupPlan]);
+  }, [refreshLocalAiCatalog, refreshLocalAiModelDownloadStatus, refreshLocalAiSetupPlan]);
 
   const handleDeleteLocalAiModel = useCallback(async (model: LocalAiModelCatalogEntry) => {
     try {
@@ -1487,17 +1884,47 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       if (!confirmed) {
         return;
       }
+      const activeLane = model.lane !== 'vision' && localAiActiveModelIds[model.lane] === model.id
+        ? model.lane
+        : null;
       await invoke('delete_local_ai_model', { modelId: model.id });
-      await Promise.all([refreshLocalAiCatalog(), refreshLocalAiSetupPlan()]);
-      setLocalAiNotice(t('settings.ai.local.catalog_model_deleted', { name: model.name }));
+      await Promise.all([refreshLocalAiStatus(), refreshLocalAiCatalog(), refreshLocalAiSetupPlan()]);
+      if (model.lane !== 'vision' && model.installed_path) {
+        const lane = model.lane;
+        setLocalAiModelPaths((prev) => ({
+          ...prev,
+          [lane]: prev[lane] === model.installed_path ? '' : prev[lane],
+        }));
+      }
+      setLocalAiNotice(
+        activeLane
+          ? t('settings.ai.local.catalog_active_deleted_notice', {
+              lane: localAiModelLaneLabel(activeLane),
+              name: model.name,
+            })
+          : t('settings.ai.local.catalog_model_deleted', { name: model.name }),
+      );
     } catch (error) {
       console.error('[SettingsView] delete_local_ai_model failed:', error);
       setLocalAiError(String(error));
     }
-  }, [refreshLocalAiCatalog, refreshLocalAiSetupPlan, t]);
+  }, [localAiActiveModelIds, localAiModelLaneLabel, refreshLocalAiCatalog, refreshLocalAiSetupPlan, refreshLocalAiStatus, t]);
 
-  const handleUseInstalledLocalAiModel = useCallback((model: LocalAiModelCatalogEntry) => {
+  const handleUseInstalledLocalAiModel = useCallback(async (model: LocalAiModelCatalogEntry) => {
     if (!model.installed_path || model.lane === 'vision') {
+      return;
+    }
+    const nextConfig: LocalAiConfig = {
+      ...localAiConfig,
+      selected_generation_model_id: model.lane === 'generation'
+        ? model.id
+        : localAiConfig.selected_generation_model_id,
+      selected_embedding_model_id: model.lane === 'embedding'
+        ? model.id
+        : localAiConfig.selected_embedding_model_id,
+    };
+    const saved = await persistLocalAiConfig(nextConfig);
+    if (!saved) {
       return;
     }
     setLocalAiModelPaths((prev) => ({
@@ -1505,40 +1932,58 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       [model.lane]: model.installed_path ?? '',
     }));
     setLocalAiNotice(
-      t('settings.ai.local.catalog_model_selected', {
-        lane: t(localAiLaneLabelKey(model.lane)),
+      t('settings.ai.local.catalog_active_notice', {
+        lane: localAiModelLaneLabel(model.lane),
         name: model.name,
       }),
     );
     setLocalAiError('');
-  }, [t]);
+  }, [localAiConfig, localAiModelLaneLabel, persistLocalAiConfig, t]);
 
   const handleDownloadLocalAiRuntime = useCallback(async (runtime: LocalAiRuntimeCatalogEntry) => {
     try {
+      if (localAiAnyDownloadBusy) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+        return;
+      }
       setLocalAiNotice('');
       setLocalAiError('');
       await invoke('download_local_ai_runtime', { runtimeId: runtime.id });
-      await Promise.all([refreshLocalAiRuntimeCatalog(), refreshLocalAiSetupPlan()]);
+      await Promise.all([refreshLocalAiRuntimeCatalog(), refreshLocalAiRuntimeDownloadStatus(), refreshLocalAiSetupPlan()]);
       setLocalAiNotice(
         t('settings.ai.local.catalog_download_notice', { name: runtime.label }),
       );
     } catch (error) {
       console.error('[SettingsView] download_local_ai_runtime failed:', error);
-      setLocalAiError(String(error));
+      const message = String(error);
+      if (message.includes('download is already in progress')) {
+        setLocalAiError('');
+        setLocalAiNotice(localAiDownloadBusyNotice);
+      } else {
+        setLocalAiError(message);
+      }
     }
-  }, [refreshLocalAiRuntimeCatalog, refreshLocalAiSetupPlan, t]);
+  }, [
+    localAiAnyDownloadBusy,
+    localAiDownloadBusyNotice,
+    refreshLocalAiRuntimeCatalog,
+    refreshLocalAiRuntimeDownloadStatus,
+    refreshLocalAiSetupPlan,
+    t,
+  ]);
 
   const handleCancelLocalAiRuntimeDownload = useCallback(async () => {
     try {
       setLocalAiNotice('');
       setLocalAiError('');
       await invoke('cancel_local_ai_runtime_download', {});
-      await Promise.all([refreshLocalAiRuntimeCatalog(), refreshLocalAiSetupPlan()]);
+      await Promise.all([refreshLocalAiRuntimeCatalog(), refreshLocalAiRuntimeDownloadStatus(), refreshLocalAiSetupPlan()]);
     } catch (error) {
       console.error('[SettingsView] cancel_local_ai_runtime_download failed:', error);
       setLocalAiError(String(error));
     }
-  }, [refreshLocalAiRuntimeCatalog, refreshLocalAiSetupPlan]);
+  }, [refreshLocalAiRuntimeCatalog, refreshLocalAiRuntimeDownloadStatus, refreshLocalAiSetupPlan]);
 
   const handleActivateLocalAiRuntime = useCallback(async (runtime: LocalAiRuntimeCatalogEntry) => {
     try {
@@ -1870,11 +2315,12 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                 key={mode}
                 className={`cn-settings__choice-card${localAiConfig.mode === mode ? ' cn-settings__choice-card--active' : ''}`}
                 onClick={() => {
-                  setLocalAiConfig((prev) => ({
-                    ...prev,
+                  const nextConfig: LocalAiConfig = {
+                    ...localAiConfig,
                     mode,
-                    sensitive_policy: mode === 'local_only' ? 'never_send' : prev.sensitive_policy,
-                  }));
+                    sensitive_policy: mode === 'local_only' ? 'never_send' : localAiConfig.sensitive_policy,
+                  };
+                  applyLocalAiConfigUpdate(nextConfig);
                   setLocalAiNotice('');
                   setLocalAiError('');
                 }}
@@ -1896,7 +2342,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                     key={policy}
                     className={`cn-settings__choice-card${localAiEffectivePolicy === policy ? ' cn-settings__choice-card--active' : ''}`}
                     onClick={() => {
-                      setLocalAiConfig((prev) => ({ ...prev, sensitive_policy: policy }));
+                      const nextConfig: LocalAiConfig = {
+                        ...localAiConfig,
+                        sensitive_policy: policy,
+                      };
+                      applyLocalAiConfigUpdate(nextConfig);
                       setLocalAiNotice('');
                       setLocalAiError('');
                     }}
@@ -1912,7 +2362,57 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           )}
           </div>
 
-          {localAiStatus?.config.safe_mode ? (
+          {(localAiNotice || localAiError || localAiActiveDownloadSummary) ? (
+            <div className="cn-settings__group cn-settings__group--panel">
+              <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
+              {localAiNotice ? (
+                <span className="cn-settings__badge">{localAiNotice}</span>
+              ) : null}
+              {localAiError ? (
+                <span className="cn-settings__badge cn-settings__badge--danger">{localAiError}</span>
+              ) : null}
+              {localAiActiveDownloadSummary ? (
+                <>
+                  <div className="cn-settings__badge-row">
+                    <span className="cn-settings__badge">
+                      {localAiActiveDownloadSummary.kind === 'runtime'
+                        ? t('settings.ai.local.runtime')
+                        : t('settings.ai.local.catalog_lane')}: {localAiActiveDownloadSummary.label}
+                    </span>
+                    <span className="cn-settings__badge cn-settings__badge--subtle">
+                      {localAiActiveDownloadSummary.progress !== null && localAiActiveDownloadSummary.progress !== undefined
+                        ? `${Math.round(localAiActiveDownloadSummary.progress * 100)}%`
+                        : t('status.loading')}
+                    </span>
+                  </div>
+                  <span className="cn-settings__hint cn-settings__hint--settings-summary">
+                    {t('settings.ai.local.catalog_progress')}: {formatStorageBytes(localAiActiveDownloadSummary.receivedBytes)}
+                    {localAiActiveDownloadSummary.totalBytes
+                      ? ` / ${formatStorageBytes(localAiActiveDownloadSummary.totalBytes)}`
+                      : ''}
+                  </span>
+                  {localAiActiveDownloadSummary.speedBytesPerSec ? (
+                    <span className="cn-settings__hint cn-settings__hint--settings-summary">
+                      {formatStorageBytes(Math.round(localAiActiveDownloadSummary.speedBytesPerSec))}/s
+                    </span>
+                  ) : null}
+                  <div className="cn-settings__actions">
+                    {localAiActiveDownloadSummary.kind === 'runtime' ? (
+                      <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiRuntimeDownload()}>
+                        <span>{t('settings.ai.local.catalog_cancel')}</span>
+                      </button>
+                    ) : (
+                      <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiDownload()}>
+                        <span>{t('settings.ai.local.catalog_cancel')}</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {localAiUsesLocalRuntime && localAiStatus?.config.safe_mode ? (
             <div className="cn-settings__group cn-settings__group--panel">
               <div className="cn-settings__row cn-settings__row--wrap">
                 <div className="cn-settings__stack">
@@ -1937,11 +2437,15 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             </div>
           ) : null}
 
-          {localAiSetupPlan ? (
+          {localAiUsesLocalRuntime && localAiSetupPlan ? (
             <div className="cn-settings__group cn-settings__group--panel">
               <div className="cn-settings__group-title">{t('settings.ai.local.setup_title')}</div>
               <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                {t('settings.ai.local.setup_desc')}
+                {localAiSetupNeedsInstall
+                  ? t('settings.ai.local.setup_desc')
+                  : localAiSetupNeedsCalibration
+                    ? localAiSetupPlan.benchmark_reason
+                    : aiSummaryText}
               </span>
               <div className="cn-settings__badge-row">
                 <span className={`cn-settings__badge${localAiSetupPlan.ready_for_local_tasks ? ' cn-settings__badge--ok' : ''}`}>
@@ -1964,9 +2468,100 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                   </span>
                 ) : null}
               </div>
-              <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                {localAiSetupPlan.benchmark_reason}
-              </span>
+              <div className="cn-settings__status-list">
+                <div className="cn-settings__status-row">
+                  <span className="cn-settings__label">{t('settings.ai.local.recommended_profile')}</span>
+                  <span className="cn-settings__value">{localAiProfileLabel(localAiRecommendedProfileId)}</span>
+                </div>
+                <div className="cn-settings__status-row">
+                  <span className="cn-settings__label">{t('settings.ai.local.selected_profile')}</span>
+                  <span className="cn-settings__value">{localAiProfileLabel(localAiSelectedProfileId)}</span>
+                </div>
+                <div className="cn-settings__status-row">
+                  <span className="cn-settings__label">{t('settings.ai.local.runtime')}</span>
+                  <span className="cn-settings__value">
+                    {localAiSetupPlan.runtime?.label ?? t('settings.ai.local.setup_missing')}
+                  </span>
+                </div>
+                <div className="cn-settings__status-row">
+                  <span className="cn-settings__label">{t('settings.ai.local.generation_model')}</span>
+                  <span className="cn-settings__value">
+                    {localAiSetupPlan.generation_model?.name ?? '-'}
+                  </span>
+                </div>
+                <div className="cn-settings__status-row">
+                  <span className="cn-settings__label">{t('settings.ai.local.embedding_model')}</span>
+                  <span className="cn-settings__value">
+                    {localAiSetupPlan.embedding_model?.name ?? '-'}
+                  </span>
+                </div>
+                {localAiSetupDownloadItems.length ? (
+                  <div className="cn-settings__status-row">
+                    <span className="cn-settings__label">{t('settings.ai.local.catalog_size')}</span>
+                    <span className="cn-settings__value">
+                      {formatStorageBytes(localAiSetupDownloadBytes)} ({localAiSetupDownloadItems.length})
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {localAiGuidedProfiles.length ? (
+                <>
+                  <div className="cn-settings__group-title cn-settings__group-title--subtle">
+                    {t('settings.ai.local.profile')}
+                  </div>
+                  <div className="cn-settings__choice-grid cn-settings__choice-grid--setup-profiles">
+                    {localAiGuidedProfiles.map((profile) => {
+                      const isActive = localAiSelectedProfileId === profile.id;
+                      const isRecommended = localAiRecommendedProfileId === profile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          className={`cn-settings__choice-card${isActive ? ' cn-settings__choice-card--active' : ''}`}
+                          onClick={() => applyLocalAiConfigUpdate({
+                            ...localAiConfig,
+                            profile_mode: 'manual',
+                            selected_profile: profile.id,
+                          })}
+                        >
+                          <span className="cn-settings__choice-name">
+                            {localAiProfileLabel(profile.id)}
+                          </span>
+                          <span className="cn-settings__hint">{localAiProfileDescription(profile.id)}</span>
+                          <div className="cn-settings__badge-row">
+                            <span className="cn-settings__badge">{profile.min_system_ram_gb} GB RAM</span>
+                            {profile.recommended_vram_gb ? (
+                              <span className="cn-settings__badge">{profile.recommended_vram_gb}+ GB VRAM</span>
+                            ) : (
+                              <span className="cn-settings__badge">CPU</span>
+                            )}
+                            {isRecommended ? (
+                              <span className="cn-settings__badge cn-settings__badge--ok">
+                                {t('settings.ai.local.recommended_badge')}
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : null}
+              {localAiSetupDownloadItems.length ? (
+                <span className="cn-settings__hint cn-settings__hint--settings-summary">
+                  {localAiSetupDownloadItems.map((item) => item.label).join(' / ')}
+                </span>
+              ) : null}
+              <div className="cn-settings__badge-row">
+                <span className={`cn-settings__badge${localAiBenchmarkStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
+                  {t(localAiBenchmarkRunStateKey(localAiBenchmarkStatus.state))}
+                </span>
+                {localAiBenchmarkBackendLabel ? (
+                  <span className="cn-settings__badge">{localAiBenchmarkBackendLabel}</span>
+                ) : null}
+                {localAiBenchmarkProgress ? (
+                  <span className="cn-settings__badge cn-settings__badge--subtle">{localAiBenchmarkProgress}</span>
+                ) : null}
+              </div>
               <div className="cn-settings__row cn-settings__row--wrap">
                 <div className="cn-settings__stack">
                   <span className="cn-settings__label">{t('settings.ai.local.setup_next_step')}</span>
@@ -1984,140 +2579,43 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                     </span>
                   ) : null}
                 </div>
-                {localAiSetupSessionActive ? (
-                  <div className="cn-settings__actions">
-                    <button className="cn-settings__btn" onClick={() => void handleCancelLocalAiSetup()}>
+                <div className="cn-settings__actions">
+                  <button className="cn-settings__btn" onClick={() => void handleRefreshLocalAiDiagnostics()}>
+                    <IconRefresh size={12} />
+                    <span>{t('actions.refresh')}</span>
+                  </button>
+                  {localAiSetupSessionActive ? (
+                    <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiSetup()}>
                       <span>{t('actions.cancel')}</span>
                     </button>
-                  </div>
-                ) : localAiSetupCanAdvance || localAiSetupSessionCanResume ? (
-                  <div className="cn-settings__actions">
+                  ) : null}
+                  {!localAiSetupSessionActive && localAiSetupNeedsInstall && (localAiSetupCanAdvance || localAiSetupSessionCanResume) ? (
                     <button className="cn-settings__btn" onClick={() => void handleAdvanceLocalAiSetup()}>
                       <span>{localAiSetupActionLabel(localAiSetupCurrentAction)}</span>
                     </button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="cn-settings__catalog-grid">
-                <div className="cn-settings__catalog-card">
-                  <div className="cn-settings__row cn-settings__row--wrap">
-                    <div className="cn-settings__stack">
-                      <span className="cn-settings__choice-name">{t('settings.ai.local.runtime')}</span>
-                      <span className="cn-settings__hint">
-                        {localAiSetupPlan.runtime?.label ?? t('settings.ai.local.setup_missing')}
-                      </span>
-                    </div>
-                    <div className="cn-settings__badge-row">
-                      <span className={`cn-settings__badge${localAiSetupPlan.runtime_ready ? ' cn-settings__badge--ok' : ''}`}>
-                        {t(localAiSetupPlan.runtime_ready ? 'settings.ai.local.setup_ready' : 'settings.ai.local.setup_not_ready')}
-                      </span>
-                      {localAiSetupPlan.runtime ? (
-                        <span className="cn-settings__badge">
-                          {t(localAiRuntimeBackendKey(localAiSetupPlan.runtime.backend))}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  {localAiSetupPlan.runtime ? (
-                    <>
-                      <span className="cn-settings__hint">{localAiSetupPlan.runtime.description}</span>
-                      <div className="cn-settings__badge-row">
-                        {localAiSetupPlan.runtime.active ? (
-                          <span className="cn-settings__badge cn-settings__badge--ok">
-                            {t('settings.ai.local.runtime_active_badge')}
-                          </span>
-                        ) : null}
-                        {localAiSetupPlan.runtime.installed ? (
-                          <span className="cn-settings__badge">
-                            {t(localAiRuntimeInstallStateKey('installed'))}
-                          </span>
-                        ) : (
-                          <span className="cn-settings__badge cn-settings__badge--danger">
-                            {t('settings.ai.local.setup_missing')}
-                          </span>
-                        )}
-                      </div>
-                      {!localAiSetupPlan.runtime_ready && localAiSetupRuntimeEntry ? (
-                        <div className="cn-settings__actions">
-                          {!localAiSetupRuntimeEntry.installed ? (
-                            <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiRuntime(localAiSetupRuntimeEntry)}>
-                              <span>{t('settings.ai.local.catalog_download')}</span>
-                            </button>
-                          ) : null}
-                          {localAiSetupRuntimeEntry.installed && !localAiSetupRuntimeEntry.active ? (
-                            <button className="cn-settings__btn" onClick={() => void handleActivateLocalAiRuntime(localAiSetupRuntimeEntry)}>
-                              <span>{t('settings.ai.local.runtime_activate')}</span>
-                            </button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </>
                   ) : null}
+                  {!localAiSetupNeedsInstall && localAiBenchmarkRunning ? (
+                    <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiBenchmark()}>
+                      <span>{t('settings.ai.local.cancel_benchmark')}</span>
+                    </button>
+                  ) : null}
+                  {!localAiSetupNeedsInstall && !localAiBenchmarkRunning && localAiSetupNeedsCalibration ? (
+                    <button className="cn-settings__btn" onClick={() => void handleRunLocalAiBenchmark()}>
+                      <span>{t('settings.ai.local.run_benchmark')}</span>
+                    </button>
+                  ) : null}
+                  <button
+                    className={`cn-settings__btn${localAiShowAdvanced ? ' cn-settings__btn--active' : ''}`}
+                    onClick={() => setLocalAiShowAdvanced((value) => !value)}
+                  >
+                    <span>{localAiAdvancedLabel}</span>
+                  </button>
                 </div>
-
-                {[localAiSetupPlan.generation_model, localAiSetupPlan.embedding_model].filter(Boolean).map((planModel) => {
-                  const item = planModel!;
-                  const catalogEntry =
-                    item.lane === 'generation' ? localAiSetupGenerationEntry : localAiSetupEmbeddingEntry;
-                  const labelKey =
-                    item.lane === 'generation'
-                      ? 'settings.ai.local.generation_model'
-                      : 'settings.ai.local.embedding_model';
-                  const laneReady =
-                    item.lane === 'generation'
-                      ? localAiSetupPlan.generation_ready
-                      : localAiSetupPlan.embedding_ready;
-
-                  return (
-                    <div key={item.model_id} className="cn-settings__catalog-card">
-                      <div className="cn-settings__row cn-settings__row--wrap">
-                        <div className="cn-settings__stack">
-                          <span className="cn-settings__choice-name">{t(labelKey)}</span>
-                          <span className="cn-settings__hint">{item.name}</span>
-                        </div>
-                        <div className="cn-settings__badge-row">
-                          <span className={`cn-settings__badge${laneReady ? ' cn-settings__badge--ok' : ''}`}>
-                            {t(laneReady ? 'settings.ai.local.setup_ready' : 'settings.ai.local.setup_not_ready')}
-                          </span>
-                          {item.required ? null : (
-                            <span className="cn-settings__badge cn-settings__badge--subtle">
-                              {t('settings.ai.local.setup_optional')}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="cn-settings__badge-row">
-                        <span className="cn-settings__badge">{item.variant}</span>
-                        <span className="cn-settings__badge">{item.license_name}</span>
-                        {item.loaded_on_lane ? (
-                          <span className="cn-settings__badge cn-settings__badge--ok">
-                            {t('settings.ai.local.model_loaded')}
-                          </span>
-                        ) : null}
-                      </div>
-                      {item.installed_path ? (
-                        <span className="cn-settings__hint cn-settings__hint--mono">
-                          {item.installed_path}
-                        </span>
-                      ) : (
-                        <span className="cn-settings__hint">{t('settings.ai.local.setup_missing')}</span>
-                      )}
-                      {!laneReady && catalogEntry ? (
-                        <div className="cn-settings__actions">
-                          {!catalogEntry.installed_path ? (
-                            <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiModel(catalogEntry)}>
-                              <span>{t('settings.ai.local.catalog_download')}</span>
-                            </button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
               </div>
             </div>
           ) : null}
 
+          {localAiUsesLocalRuntime && localAiShowAdvanced ? (
           <div className="cn-settings__group cn-settings__group--panel">
             <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
             <div className="cn-settings__badge-row">
@@ -2125,7 +2623,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                 {t(localAiEngineStatusKey(localAiStatus?.worker.status ?? 'missing'))}
             </span>
             <span className="cn-settings__badge">
-              {localAiStatus?.hardware.best_backend_hint?.toUpperCase() ?? 'CPU'}
+              {localAiPreferredBackendLabel}
             </span>
             {localAiStatus?.config.crash_count_24h ? (
               <span className={`cn-settings__badge${localAiStatus.config.safe_mode ? ' cn-settings__badge--danger' : ''}`}>
@@ -2185,6 +2683,19 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                   const laneStatus = localAiStatus.runtime[lane];
                   const lanePath = localAiModelPaths[lane];
                   const isLaneBusy = localAiBusyLane === lane;
+                  const laneHasProcess = laneStatus.pid !== null;
+                  const laneCanPing =
+                    laneHasProcess
+                    || laneStatus.state === 'starting'
+                    || laneStatus.state === 'ready';
+                  const laneCanStart =
+                    !laneHasProcess
+                    && laneStatus.state !== 'starting'
+                    && laneStatus.state !== 'ready';
+                  const laneCanStop =
+                    laneHasProcess
+                    || laneStatus.state === 'starting'
+                    || laneStatus.current_job_id !== null;
                   return (
                     <div key={lane} className="cn-settings__device-item cn-settings__lane-card">
                       <div className="cn-settings__row cn-settings__row--wrap">
@@ -2244,21 +2755,21 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                         <button
                           className="cn-settings__btn"
                           onClick={() => handleLocalAiLaneAction(lane, 'start')}
-                          disabled={isLaneBusy}
+                          disabled={isLaneBusy || !laneCanStart}
                         >
                           <span>{t('settings.ai.local.start_lane')}</span>
                         </button>
                         <button
                           className="cn-settings__btn"
                           onClick={() => handleLocalAiLaneAction(lane, 'ping')}
-                          disabled={isLaneBusy}
+                          disabled={isLaneBusy || !laneCanPing}
                         >
                           <span>{t('settings.ai.local.ping_lane')}</span>
                         </button>
                         <button
                           className="cn-settings__btn"
                           onClick={() => handleLocalAiLaneAction(lane, 'stop')}
-                          disabled={isLaneBusy}
+                          disabled={isLaneBusy || !laneCanStop}
                         >
                           <span>{t('settings.ai.local.stop_lane')}</span>
                         </button>
@@ -2349,8 +2860,10 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             <span className="cn-settings__hint">{t('status.loading')}</span>
           )}
         </div>
+        ) : null}
       </div>
 
+      {localAiUsesLocalRuntime && localAiShowQueue ? (
       <div className="cn-settings__group cn-settings__group--panel">
         <div className="cn-settings__group-title">{t('settings.ai.local.queue_title')}</div>
         <span className="cn-settings__hint cn-settings__hint--settings-summary">
@@ -2412,6 +2925,14 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                 ) : null}
               </div>
             ) : null}
+            <div className="cn-settings__actions">
+              <button
+                className="cn-settings__btn cn-settings__btn--danger"
+                onClick={() => void handleCancelLocalAiQueueJob(localAiQueueStatus.running!.id)}
+              >
+                <span>{t('actions.cancel')}</span>
+              </button>
+            </div>
           </div>
         ) : null}
         {localAiQueuePreview.length ? (
@@ -2467,56 +2988,42 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         ) : (
           <span className="cn-settings__hint">{t('settings.ai.local.queue_empty')}</span>
         )}
-        {localAiQueueStatus?.pending_count ? (
+        {(localAiQueueStatus?.running || localAiQueueStatus?.pending_count) ? (
           <div className="cn-settings__actions">
             <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleClearLocalAiQueue()}>
-              <span>{t('settings.ai.local.queue_clear_pending')}</span>
+              <span>{localAiQueueStatus?.running ? t('actions.clear') : t('settings.ai.local.queue_clear_pending')}</span>
             </button>
           </div>
         ) : null}
       </div>
+      ) : null}
 
+      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
       <div className="cn-settings__group cn-settings__group--panel">
         <div className="cn-settings__group-title">{t('settings.ai.local.profile')}</div>
         <div className="cn-settings__actions">
           <button
             className={`cn-settings__btn${localAiConfig.profile_mode === 'auto' ? ' cn-settings__btn--active' : ''}`}
-            onClick={() => setLocalAiConfig((prev) => ({ ...prev, profile_mode: 'auto', selected_profile: null }))}
+            onClick={() => applyLocalAiConfigUpdate({
+              ...localAiConfig,
+              profile_mode: 'auto',
+              selected_profile: null,
+            })}
           >
             <span>{t('settings.ai.local.auto_profile')}</span>
           </button>
           <button
             className={`cn-settings__btn${localAiConfig.profile_mode === 'manual' ? ' cn-settings__btn--active' : ''}`}
-            onClick={() =>
-              setLocalAiConfig((prev) => ({
-                ...prev,
-                profile_mode: 'manual',
-                selected_profile: prev.selected_profile ?? localAiStatus?.hardware.recommended_profile ?? 'baseline_6gb',
-              }))
-            }
+            onClick={() => applyLocalAiConfigUpdate({
+              ...localAiConfig,
+              profile_mode: 'manual',
+              selected_profile: localAiConfig.selected_profile ?? localAiStatus?.hardware.recommended_profile ?? 'baseline_6gb',
+            })}
           >
             <span>{t('settings.ai.local.manual_profile')}</span>
           </button>
-          <button className="cn-settings__btn" onClick={refreshLocalAiStatus}>
-            <IconRefresh size={12} />
-            <span>{t('actions.refresh')}</span>
-          </button>
           <button className="cn-settings__btn" onClick={handleClearLocalAiBenchmark}>
             <span>{t('settings.ai.local.clear_benchmark')}</span>
-          </button>
-          <button
-            className="cn-settings__btn"
-            onClick={() => void handleRunLocalAiBenchmark()}
-            disabled={localAiBenchmarkRunning}
-          >
-            <span>{t('settings.ai.local.run_benchmark')}</span>
-          </button>
-          <button
-            className="cn-settings__btn cn-settings__btn--danger"
-            onClick={() => void handleCancelLocalAiBenchmark()}
-            disabled={!localAiBenchmarkRunning}
-          >
-            <span>{t('settings.ai.local.cancel_benchmark')}</span>
           </button>
           <button className="cn-settings__btn" onClick={handleSaveLocalAi}>
             <span>{t('settings.ai.local.save')}</span>
@@ -2574,13 +3081,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
               <button
                 key={profile.id}
                 className={`cn-settings__choice-card${isActive ? ' cn-settings__choice-card--active' : ''}`}
-                onClick={() =>
-                  setLocalAiConfig((prev) => ({
-                    ...prev,
-                    profile_mode: 'manual',
-                    selected_profile: profile.id,
-                  }))
-                }
+                onClick={() => applyLocalAiConfigUpdate({
+                  ...localAiConfig,
+                  profile_mode: 'manual',
+                  selected_profile: profile.id,
+                })}
               >
                 <span className="cn-settings__choice-name">
                   {localAiProfileLabel(profile.id)}
@@ -2632,19 +3137,35 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         ) : null}
         <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
           <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.local.keep_embedding_warm')}</span>
+            <div className="cn-settings__stack">
+              <span className="cn-settings__label">{t('settings.ai.local.keep_embedding_warm')}</span>
+              <span className="cn-settings__hint cn-settings__hint--micro">
+                {t('settings.ai.local.keep_embedding_warm_hint')}
+              </span>
+            </div>
             <button
               className={`cn-settings__toggle${localAiConfig.keep_embedding_warm ? ' cn-settings__toggle--on' : ''}`}
-              onClick={() => setLocalAiConfig((prev) => ({ ...prev, keep_embedding_warm: !prev.keep_embedding_warm }))}
+              onClick={() => applyLocalAiConfigUpdate({
+                ...localAiConfig,
+                keep_embedding_warm: !localAiConfig.keep_embedding_warm,
+              })}
             >
               <div className="cn-settings__toggle-dot" />
             </button>
           </div>
           <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.local.keep_generation_warm')}</span>
+            <div className="cn-settings__stack">
+              <span className="cn-settings__label">{t('settings.ai.local.keep_generation_warm')}</span>
+              <span className="cn-settings__hint cn-settings__hint--micro">
+                {t('settings.ai.local.keep_generation_warm_hint')}
+              </span>
+            </div>
             <button
               className={`cn-settings__toggle${localAiConfig.keep_generation_warm ? ' cn-settings__toggle--on' : ''}`}
-              onClick={() => setLocalAiConfig((prev) => ({ ...prev, keep_generation_warm: !prev.keep_generation_warm }))}
+              onClick={() => applyLocalAiConfigUpdate({
+                ...localAiConfig,
+                keep_generation_warm: !localAiConfig.keep_generation_warm,
+              })}
             >
               <div className="cn-settings__toggle-dot" />
             </button>
@@ -2653,14 +3174,79 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             <span className="cn-settings__label">{t('settings.ai.local.enable_vision_lane')}</span>
             <button
               className={`cn-settings__toggle${localAiConfig.enable_vision_lane ? ' cn-settings__toggle--on' : ''}`}
-              onClick={() => setLocalAiConfig((prev) => ({ ...prev, enable_vision_lane: !prev.enable_vision_lane }))}
+              onClick={() => applyLocalAiConfigUpdate({
+                ...localAiConfig,
+                enable_vision_lane: !localAiConfig.enable_vision_lane,
+              })}
             >
               <div className="cn-settings__toggle-dot" />
             </button>
           </div>
         </div>
       </div>
+      ) : null}
 
+      {localAiUsesLocalRuntime && !localAiSetupPlan ? (
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
+        <span className="cn-settings__hint cn-settings__hint--settings-summary">
+          {aiSummaryText}
+        </span>
+        <div className="cn-settings__status-list">
+          <div className="cn-settings__status-row">
+            <span className="cn-settings__label">{t('settings.ai.local.selected_profile')}</span>
+            <span className="cn-settings__value">{localAiProfileLabel(localAiSelectedProfileId)}</span>
+          </div>
+          <div className="cn-settings__status-row">
+            <span className="cn-settings__label">{t('settings.ai.local.runtime')}</span>
+            <span className="cn-settings__value">
+              {localAiStatus?.worker.runtime_path ? t('settings.ai.local.setup_ready') : t('settings.ai.local.setup_missing')}
+            </span>
+          </div>
+          <div className="cn-settings__status-row">
+            <span className="cn-settings__label">{t('settings.ai.local.catalog_size')}</span>
+            <span className="cn-settings__value">
+              {localAiSetupDownloadItems.length
+                ? `${formatStorageBytes(localAiSetupDownloadBytes)} (${localAiSetupDownloadItems.length})`
+                : '-'}
+            </span>
+          </div>
+        </div>
+        <div className="cn-settings__badge-row">
+          <span className={`cn-settings__badge${localAiBenchmarkStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
+            {t(localAiBenchmarkRunStateKey(localAiBenchmarkStatus.state))}
+          </span>
+          {localAiBenchmarkBackendLabel ? (
+            <span className="cn-settings__badge">{localAiBenchmarkBackendLabel}</span>
+          ) : null}
+          {localAiBenchmarkProgress ? (
+            <span className="cn-settings__badge cn-settings__badge--subtle">{localAiBenchmarkProgress}</span>
+          ) : null}
+        </div>
+        <div className="cn-settings__actions">
+          <button className="cn-settings__btn" onClick={() => void handleRefreshLocalAiDiagnostics()}>
+            <IconRefresh size={12} />
+            <span>{t('actions.refresh')}</span>
+          </button>
+          <button
+            className="cn-settings__btn"
+            onClick={() => void handleRunLocalAiBenchmark()}
+            disabled={localAiBenchmarkRunning}
+          >
+            <span>{t('settings.ai.local.run_benchmark')}</span>
+          </button>
+          <button
+            className="cn-settings__btn cn-settings__btn--danger"
+            onClick={() => void handleCancelLocalAiBenchmark()}
+            disabled={!localAiBenchmarkRunning}
+          >
+            <span>{t('settings.ai.local.cancel_benchmark')}</span>
+          </button>
+        </div>
+      </div>
+      ) : null}
+
+      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
       <div className="cn-settings__group cn-settings__group--panel">
         <div className="cn-settings__group-title">{t('settings.ai.local.runtime_catalog_title')}</div>
         <span className="cn-settings__hint cn-settings__hint--settings-summary">
@@ -2771,7 +3357,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                   ) : null}
                   <div className="cn-settings__actions">
                     {!isDownloading && runtime.state === 'not_installed' ? (
-                      <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiRuntime(runtime)}>
+                      <button
+                        className="cn-settings__btn"
+                        onClick={() => void handleDownloadLocalAiRuntime(runtime)}
+                        disabled={localAiAnyDownloadBusy}
+                      >
                         <span>{t('settings.ai.local.catalog_download')}</span>
                       </button>
                     ) : null}
@@ -2799,7 +3389,9 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           <span className="cn-settings__hint">{t('settings.ai.local.catalog_no_models')}</span>
         )}
       </div>
+      ) : null}
 
+      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
       <div className="cn-settings__group cn-settings__group--panel">
         <div className="cn-settings__group-title">{t('settings.ai.local.model_catalog_title')}</div>
         <span className="cn-settings__hint cn-settings__hint--settings-summary">
@@ -2842,6 +3434,14 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
               const isDownloading = localAiCatalog.download.model_id === model.id
                 && ['downloading', 'verifying'].includes(localAiCatalog.download.state);
               const canUseInstalled = Boolean(model.installed_path && model.lane !== 'vision');
+              const activeLaneModelId = model.lane === 'vision' ? null : localAiActiveModelIds[model.lane];
+              const isActiveModel = activeLaneModelId === model.id;
+              const hasLaneOverride = model.lane === 'vision'
+                ? false
+                : (model.lane === 'generation'
+                  ? Boolean(localAiConfig.selected_generation_model_id)
+                  : Boolean(localAiConfig.selected_embedding_model_id));
+              const laneHasDifferentActiveModel = Boolean(activeLaneModelId && activeLaneModelId !== model.id);
               return (
                 <div key={model.id} className="cn-settings__catalog-card">
                   <div className="cn-settings__row cn-settings__row--wrap">
@@ -2856,6 +3456,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                       {model.revoked ? (
                         <span className="cn-settings__badge cn-settings__badge--danger">
                           {t('settings.ai.local.catalog_revoked')}
+                        </span>
+                      ) : null}
+                      {isActiveModel ? (
+                        <span className="cn-settings__badge cn-settings__badge--ok">
+                          {t('settings.ai.local.catalog_active_badge')}
                         </span>
                       ) : null}
                     </div>
@@ -2902,7 +3507,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                   ) : null}
                   <div className="cn-settings__actions">
                     {!isDownloading && model.state === 'not_downloaded' ? (
-                      <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiModel(model)}>
+                      <button
+                        className="cn-settings__btn"
+                        onClick={() => void handleDownloadLocalAiModel(model)}
+                        disabled={localAiAnyDownloadBusy}
+                      >
                         <span>{t('settings.ai.local.catalog_download')}</span>
                       </button>
                     ) : null}
@@ -2911,9 +3520,16 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                         <span>{t('settings.ai.local.catalog_cancel')}</span>
                       </button>
                     ) : null}
-                    {canUseInstalled ? (
-                      <button className="cn-settings__btn" onClick={() => handleUseInstalledLocalAiModel(model)}>
-                        <span>{t('settings.ai.local.catalog_use_model', { lane: localAiModelLaneLabel(model.lane) })}</span>
+                    {canUseInstalled && !isActiveModel ? (
+                      <button className="cn-settings__btn" onClick={() => void handleUseInstalledLocalAiModel(model)}>
+                        <span>
+                          {t(
+                            hasLaneOverride || laneHasDifferentActiveModel
+                              ? 'settings.ai.local.catalog_replace_active'
+                              : 'settings.ai.local.catalog_set_active',
+                            { lane: localAiModelLaneLabel(model.lane) },
+                          )}
+                        </span>
                       </button>
                     ) : null}
                     {model.installed_path ? (
@@ -2930,7 +3546,9 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           <span className="cn-settings__hint">{t('settings.ai.local.catalog_no_models')}</span>
         )}
       </div>
+      ) : null}
 
+      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
       <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
         <div className="cn-settings__group cn-settings__group--panel">
           <div className="cn-settings__group-title">{t('settings.ai.local.generation_smoke')}</div>
@@ -2947,7 +3565,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             <button
               className="cn-settings__btn"
               onClick={() => void handleRunLocalAiGenerationTest()}
-              disabled={isLocalAiGenerationRunning}
+              disabled={isLocalAiGenerationRunning || !localAiSetupPlan?.generation_ready}
             >
               <span>{t('settings.ai.local.run_generation_test')}</span>
             </button>
@@ -2975,7 +3593,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             <button
               className="cn-settings__btn"
               onClick={() => void handleRunLocalAiEmbeddingTest()}
-              disabled={isLocalAiEmbeddingRunning}
+              disabled={isLocalAiEmbeddingRunning || !localAiSetupPlan?.embedding_ready}
             >
               <span>{t('settings.ai.local.run_embedding_test')}</span>
             </button>
@@ -2988,6 +3606,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           </pre>
         </div>
       </div>
+      ) : null}
 
       <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
         <div className="cn-settings__group cn-settings__group--panel">
@@ -3016,10 +3635,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
               : aiReadiness.mode === 'no_ai'
                 ? ' cn-settings__badge--subtle'
                 : ' cn-settings__badge--danger'}`}>
-              {translateOrFallback(
-                aiStatusKey,
-                aiReadiness.canUseAnyAi ? 'READY' : aiReadiness.mode === 'no_ai' ? 'DISABLED' : 'NEEDS SETUP',
-              )}
+              {aiPrimaryStatusText}
             </span>
           </div>
           <span className="cn-settings__hint cn-settings__hint--settings-summary">{aiSummaryText}</span>
@@ -3044,30 +3660,33 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                     </span>
                     <span className="cn-settings__hint">
                       {capability.enabled
-                        ? t(`settings.ai.route_labels.${aiReadiness.routeKind}`, {
-                          defaultValue: aiReadiness.routeKind.toUpperCase(),
+                        ? t(`settings.ai.route_labels.${capability.routeKind}`, {
+                          defaultValue: capability.routeKind.toUpperCase(),
                         })
-                        : translateOrFallback(aiStatusKey, 'NEEDS SETUP')}
+                        : localAiSetupActionHint ?? translateOrFallback(aiStatusKey, 'NEEDS SETUP')}
                     </span>
                   </div>
-                  <span
-                    className={`cn-settings__badge${capability.status === 'ready' || capability.status === 'available'
-                      ? ' cn-settings__badge--ok'
-                      : capability.status === 'blocked_mode'
-                        ? ' cn-settings__badge--subtle'
-                      : ' cn-settings__badge--danger'
-                      }`}
-                  >
-                    {t(`settings.ai.capability_${capability.status}`, {
-                      defaultValue: capability.status.replace(/_/g, ' ').toUpperCase(),
-                    })}
-                  </span>
+                  <div className="cn-settings__badge-row">
+                    <span
+                      className={`cn-settings__badge${capability.status === 'ready' || capability.status === 'available'
+                        ? ' cn-settings__badge--ok'
+                        : capability.status === 'blocked_mode'
+                          ? ' cn-settings__badge--subtle'
+                        : ' cn-settings__badge--danger'
+                        }`}
+                    >
+                      {t(`settings.ai.capability_${capability.status}`, {
+                        defaultValue: capability.status.replace(/_/g, ' ').toUpperCase(),
+                      })}
+                    </span>
+                  </div>
                 </div>
               ))}
           </div>
         </div>
       </div>
 
+      {localAiUsesCloud ? (
       <div className="cn-settings__group cn-settings__group--panel">
         <div className="cn-settings__group-title">{t('settings.ai.cloud_title')}</div>
         <div className="cn-settings__row">
@@ -3159,6 +3778,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           )}
         </div>
       </div>
+      ) : null}
     </>
   );
 
@@ -3461,7 +4081,6 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                       <span className="cn-settings__hotkey-label">{actionLabel}</span>
                       <span className="cn-settings__hotkey-description">{actionDescription}</span>
                     </div>
-
                     <div className="cn-settings__hotkey-binding">
                       <span className={`cn-settings__badge cn-settings__hotkey-value${hasHotkey(binding) ? '' : ' cn-settings__badge--danger'}`}>
                         {isRecording

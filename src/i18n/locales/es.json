@@ -26,8 +26,8 @@
     "generate_snippet": "Generar fragmento",
     "snippet": "FRAGMENTO",
     "workflow": {
-      "note_title": "CREAR NOTA DESDE LA SELECCI?N",
-      "compose_title": "CREAR COMPOSE DESDE LA SELECCI?N",
+      "note_title": "CREAR NOTA DESDE SELECCIÓN",
+      "compose_title": "CREAR COMPOSE DESDE SELECCIÓN",
       "note_subtitle": "Elige c?mo convertir los clips seleccionados en una nota.",
       "compose_subtitle": "Elige c?mo convertir los clips seleccionados en un documento Compose.",
       "selection_count": "{{count}} clips seleccionados",
@@ -104,7 +104,7 @@
     "run_workflows": "EJECUTAR FLUJOS",
     "add_to_compose": "AÑADIR A COMPOSE ({{count}})",
     "add_to_note": "AÑADIR A LA NOTA ({{count}})",
-    "ai_process": "PROCESO DE IA",
+    "ai_process": "ANÁLISIS IA",
     "apply": "APLICAR",
     "create_collection": "CREAR COLECCIÓN",
     "hide": "ESCONDER",
@@ -123,14 +123,18 @@
     "reveal": "MOSTRAR",
     "reveal_in_explorer": "MOSTRAR EN EL EXPLORADOR",
     "show_all_from_file": "MOSTRAR TODO DE ESTE ARCHIVO",
-    "refresh": "ACTUALIZAR"
+    "refresh": "ACTUALIZAR",
+    "re_copy": "RE-COPIAR",
+    "copy_paths": "COPIAR RUTAS",
+    "reveal_files": "REVELAR"
   },
   "clip_types": {
     "text": "TEXTO",
     "code": "CÓDIGO",
     "link": "ENLACE",
     "image": "IMG",
-    "file": "ARCHIVO"
+    "file": "ARCHIVO",
+    "files": "ARCHIVOS"
   },
   "status": {
     "sync_ok": "SINCRONIZACIÓN: OK",
@@ -292,8 +296,10 @@
         "generation_model": "GENERACI?N",
         "embedding_model": "EMBEDDING",
         "ocr_model": "OCR",
-        "keep_embedding_warm": "MANTENER EMBEDDING LANE ACTIVA",
-        "keep_generation_warm": "MANTENER GENERATION LANE ACTIVA",
+        "keep_embedding_warm": "MANTENER LISTA LA BUSQUEDA LOCAL",
+        "keep_embedding_warm_hint": "Usa mas RAM, pero la busqueda semantica y los clips relacionados responden mas rapido tras iniciar la app.",
+        "keep_generation_warm": "MANTENER LISTAS LAS ACCIONES LOCALES DE AI",
+        "keep_generation_warm_hint": "Usa mas RAM/VRAM, pero traducir, resumir y reescribir evitan el largo primer arranque.",
         "enable_vision_lane": "ACTIVAR VISION LANE",
         "run_benchmark": "INICIAR BENCHMARK",
         "cancel_benchmark": "CANCELAR BENCHMARK",
@@ -399,6 +405,9 @@
         "catalog_min_ram": "MIN RAM",
         "catalog_min_vram": "MIN VRAM",
         "catalog_use_model": "USE FOR {{lane}}",
+        "catalog_set_active": "ACTIVAR PARA {{lane}}",
+        "catalog_replace_active": "REEMPLAZAR ACTIVO",
+        "catalog_active_badge": "ACTIVO",
         "catalog_download": "DOWNLOAD",
         "catalog_delete": "DELETE",
         "catalog_cancel": "CANCEL DOWNLOAD",
@@ -406,7 +415,9 @@
         "catalog_no_models": "No approved local models are registered yet.",
         "catalog_download_notice": "{{name}} download started.",
         "catalog_model_selected": "{{lane}} now points at {{name}}.",
+        "catalog_active_notice": "{{name}} ahora esta activo para {{lane}}.",
         "catalog_model_deleted": "{{name}} deleted.",
+        "catalog_active_deleted_notice": "{{name}} se elimino. {{lane}} vuelve al perfil por defecto.",
         "catalog_delete_confirm": "Delete {{name}} from local storage?",
         "catalog_license_confirm": "Download {{name}} under license {{license}}?",
         "catalog_revoked": "REVOKED",
@@ -660,16 +671,16 @@
           "description": "Abrir Ajustes en la pestaña Extensión."
         },
         "paste_stack_resume": {
-          "label": "STACK RESUME",
-          "description": "Resume the paused Paste Stack from the current item."
+          "label": "REANUDAR PILA",
+          "description": "Reanudar la pila desde el elemento actual."
         },
         "paste_stack_restart": {
-          "label": "STACK RESTART",
-          "description": "Restart the current Paste Stack from the first item."
+          "label": "REINICIAR PILA",
+          "description": "Reiniciar la pila desde el primer elemento."
         },
         "paste_stack_dismiss": {
-          "label": "STACK DISMISS",
-          "description": "Dismiss the current Paste Stack and clear it."
+          "label": "CERRAR PILA",
+          "description": "Cerrar la pila actual y borrarla."
         }
       },
       "search_placeholder": "Buscar atajos o acciones",
@@ -796,10 +807,15 @@
     "ph_default": "Introduzca...",
     "strength_levels": {
       "weak": "DÉBIL",
-      "fair": "JUSTO",
+      "fair": "MEDIA",
       "strong": "FUERTE",
-      "very_strong": "ACÉRRIMO"
-    }
+      "very_strong": "MUY FUERTE"
+    },
+    "lorem_type": "TIPO",
+    "lorem_paragraphs": "PÁRRAFOS",
+    "lorem_sentences": "ORACIONES",
+    "lorem_words": "PALABRAS",
+    "regex_test": "REGEX"
   },
   "empty_state": {
     "no_clips": "AÚN NO HAY CLIPS",
@@ -1770,6 +1786,11 @@
     "ai_ready": "Las acciones de IA est?n listas para este clip.",
     "ai_needs_setup": "Configura la IA en Ajustes para habilitar el procesamiento, la b?squeda inteligente y las transformaciones con IA.",
     "ai_transforms": "TRANSFORMACIONES IA",
+    "ai_local_starting": "La IA local se est? iniciando. La primera ejecuci?n tras abrir la aplicaci?n puede tardar hasta un minuto; despu?s las acciones ser?n mucho m?s r?pidas.",
+    "ai_action_running": "{{action}} en curso...",
+    "ai_action_completed": "{{action}} completado.",
+    "ai_process_completed": "Clip actualizado con resultados de IA.",
+    "ai_ocr_completed": "El texto reconocido se copi? al portapapeles.",
     "save_clip_title": "GUARDAR CLIP EN ARCHIVO",
     "save_clip_text_description": "Guardar el clip de texto actual como archivo de texto UTF-8.",
     "save_clip_code_description": "Guardar el clip de c?digo actual con una extensi?n sugerida.",

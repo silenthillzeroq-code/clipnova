@@ -439,11 +439,63 @@ pub struct InstalledLocalAiModel {
     pub path: PathBuf,
 }
 
+pub fn registry_entry(model_id: &str) -> Option<LocalAiModelRegistryEntry> {
+    BUILTIN_MODEL_REGISTRY
+        .models
+        .iter()
+        .find(|entry| entry.id == model_id)
+        .cloned()
+}
+
+pub fn model_is_revoked(model_id: &str) -> bool {
+    BUILTIN_MODEL_REGISTRY
+        .revoked_models
+        .iter()
+        .any(|candidate| candidate == model_id)
+}
+
+pub fn validate_model_override(model_id: &str, lane: LocalAiModelLane) -> Result<(), String> {
+    let Some(entry) = registry_entry(model_id) else {
+        return Err(format!("Unknown local AI model '{}'", model_id));
+    };
+
+    if entry.lane != lane {
+        return Err(format!(
+            "Local AI model '{}' does not belong to the '{}' lane",
+            model_id,
+            match lane {
+                LocalAiModelLane::Generation => "generation",
+                LocalAiModelLane::Embedding => "embedding",
+                LocalAiModelLane::Vision => "vision",
+            }
+        ));
+    }
+
+    if model_is_revoked(model_id) {
+        return Err(format!("Local AI model '{}' has been revoked", model_id));
+    }
+
+    Ok(())
+}
+
 pub fn resolve_preferred_model_for_profile(
     app: &tauri::AppHandle,
     lane: LocalAiModelLane,
     profile_id: LocalAiProfileId,
+    preferred_model_id: Option<&str>,
 ) -> Result<Option<InstalledLocalAiModel>, String> {
+    if let Some(model_id) = preferred_model_id
+        .map(str::trim)
+        .filter(|model_id| !model_id.is_empty())
+    {
+        if let Some(entry) = registry_entry(model_id) {
+            if entry.lane == lane && !model_is_revoked(model_id) {
+                let path = installed_model_path(app, model_id)?;
+                return Ok(path.map(|path| InstalledLocalAiModel { entry, path }));
+            }
+        }
+    }
+
     let profile = crate::local_ai::builtin_profiles()
         .into_iter()
         .find(|candidate| candidate.id == profile_id);

@@ -104,7 +104,7 @@
     "run_workflows": "WORKFLOWS AUSFÜHREN",
     "add_to_compose": "ZU COMPOSE HINZUFÜGEN ({{count}})",
     "add_to_note": "ZUR NOTIZ HINZUFÜGEN ({{count}})",
-    "ai_process": "KI-PROZESS",
+    "ai_process": "KI-ANALYSE",
     "apply": "ANWENDEN",
     "create_collection": "SAMMLUNG ERSTELLEN",
     "hide": "VERSTECKEN",
@@ -123,14 +123,18 @@
     "reveal": "ANZEIGEN",
     "reveal_in_explorer": "IM EXPLORER ANZEIGEN",
     "show_all_from_file": "ALLES AUS DIESER DATEI ZEIGEN",
-    "refresh": "AKTUALISIEREN"
+    "refresh": "AKTUALISIEREN",
+    "re_copy": "ERNEUT KOPIEREN",
+    "copy_paths": "PFADE KOPIEREN",
+    "reveal_files": "ANZEIGEN"
   },
   "clip_types": {
     "text": "TEXT",
     "code": "CODE",
     "link": "LINK",
     "image": "BILD",
-    "file": "DATEI"
+    "file": "DATEI",
+    "files": "DATEIEN"
   },
   "status": {
     "sync_ok": "SYNC: OK",
@@ -292,8 +296,10 @@
         "generation_model": "GENERATION",
         "embedding_model": "EMBEDDING",
         "ocr_model": "OCR",
-        "keep_embedding_warm": "EMBEDDING-LANE WARM HALTEN",
-        "keep_generation_warm": "GENERATION-LANE WARM HALTEN",
+        "keep_embedding_warm": "LOKALE SUCHE BEREITHALTEN",
+        "keep_embedding_warm_hint": "Verbraucht mehr RAM, dafuer reagieren semantische Suche und aehnliche Clips nach dem Start schneller.",
+        "keep_generation_warm": "LOKALE AI-TEXTHILFEN BEREITHALTEN",
+        "keep_generation_warm_hint": "Verbraucht mehr RAM/VRAM, dafuer entfallen die langen ersten Starts fuer Uebersetzen, Zusammenfassen und Umschreiben.",
         "enable_vision_lane": "VISION-LANE AKTIVIEREN",
         "run_benchmark": "BENCHMARK STARTEN",
         "cancel_benchmark": "BENCHMARK ABBRECHEN",
@@ -390,39 +396,44 @@
           "performance_8gb": "H?herwertige lokale Generierung mit mehr Spielraum f?r OCR und l?ngere Prompts.",
           "workstation_16gb": "High-End-Profil mit optionalen schweren Generierungsmodellen und fortgeschrittenen Vision-Kandidaten."
         },
-        "catalog_title": "MODEL CATALOG",
-        "catalog_desc": "Download verified GGUF packs into Local AI storage, then assign installed models to a lane before loading them.",
-        "catalog_storage": "MODEL STORAGE",
+        "catalog_title": "MODELLKATALOG",
+        "catalog_desc": "Verifizierte GGUF-Pakete in den Local-AI-Speicher laden.",
+        "catalog_storage": "MODELLSPEICHER",
         "catalog_lane": "LANE",
-        "catalog_license": "LICENSE",
-        "catalog_size": "SIZE",
+        "catalog_license": "LIZENZ",
+        "catalog_size": "GRÖSSE",
         "catalog_min_ram": "MIN RAM",
         "catalog_min_vram": "MIN VRAM",
-        "catalog_use_model": "USE FOR {{lane}}",
-        "catalog_download": "DOWNLOAD",
-        "catalog_delete": "DELETE",
-        "catalog_cancel": "CANCEL DOWNLOAD",
-        "catalog_progress": "DOWNLOAD STATUS",
-        "catalog_no_models": "No approved local models are registered yet.",
-        "catalog_download_notice": "{{name}} download started.",
-        "catalog_model_selected": "{{lane}} now points at {{name}}.",
-        "catalog_model_deleted": "{{name}} deleted.",
-        "catalog_delete_confirm": "Delete {{name}} from local storage?",
-        "catalog_license_confirm": "Download {{name}} under license {{license}}?",
-        "catalog_revoked": "REVOKED",
+        "catalog_use_model": "FÜR {{lane}} VERWENDEN",
+        "catalog_set_active": "ALS AKTIV FUR {{lane}} SETZEN",
+        "catalog_replace_active": "AKTIVES MODELL ERSETZEN",
+        "catalog_active_badge": "AKTIV",
+        "catalog_download": "HERUNTERLADEN",
+        "catalog_delete": "LÖSCHEN",
+        "catalog_cancel": "DOWNLOAD ABBRECHEN",
+        "catalog_progress": "DOWNLOAD-STATUS",
+        "catalog_no_models": "Noch keine lokalen Modelle registriert.",
+        "catalog_download_notice": "{{name}} Download gestartet.",
+        "catalog_model_selected": "{{lane}} zeigt jetzt auf {{name}}.",
+        "catalog_active_notice": "{{name}} ist jetzt aktiv fur {{lane}}.",
+        "catalog_model_deleted": "{{name}} gelöscht.",
+        "catalog_active_deleted_notice": "{{name}} wurde geloscht. {{lane}} fallt auf das Profil-Standardmodell zuruck.",
+        "catalog_delete_confirm": "{{name}} aus dem lokalen Speicher löschen?",
+        "catalog_license_confirm": "{{name}} unter Lizenz {{license}} herunterladen?",
+        "catalog_revoked": "WIDERRUFEN",
         "model_state": {
-          "not_downloaded": "NOT DOWNLOADED",
-          "downloading": "DOWNLOADING",
-          "downloaded": "INSTALLED",
-          "revoked": "REVOKED"
+          "not_downloaded": "NICHT HERUNTERGELADEN",
+          "downloading": "WIRD HERUNTERGELADEN",
+          "downloaded": "INSTALLIERT",
+          "revoked": "WIDERRUFEN"
         },
         "download_state": {
-          "idle": "IDLE",
-          "downloading": "DOWNLOADING",
-          "verifying": "VERIFYING",
-          "completed": "COMPLETED",
-          "cancelled": "CANCELLED",
-          "error": "ERROR"
+          "idle": "INAKTIV",
+          "downloading": "WIRD HERUNTERGELADEN",
+          "verifying": "WIRD VERIFIZIERT",
+          "completed": "ABGESCHLOSSEN",
+          "cancelled": "ABGEBROCHEN",
+          "error": "FEHLER"
         },
         "queue_title": "HINTERGRUND-WARTESCHLANGE",
         "queue_desc": "Hintergrund-AI-Jobs für Clips warten hier, bis der Hot Path wieder frei ist. Wartende Jobs können vor dem Start geprüft oder abgebrochen werden.",
@@ -660,16 +671,16 @@
           "description": "Einstellungen im Erweiterungs-Tab öffnen."
         },
         "paste_stack_resume": {
-          "label": "STACK RESUME",
-          "description": "Resume the paused Paste Stack from the current item."
+          "label": "STACK FORTSETZEN",
+          "description": "Den pausierten Paste Stack ab dem aktuellen Element fortsetzen."
         },
         "paste_stack_restart": {
-          "label": "STACK RESTART",
-          "description": "Restart the current Paste Stack from the first item."
+          "label": "STACK NEU STARTEN",
+          "description": "Den aktuellen Paste Stack vom ersten Element neu starten."
         },
         "paste_stack_dismiss": {
-          "label": "STACK DISMISS",
-          "description": "Dismiss the current Paste Stack and clear it."
+          "label": "STACK SCHLIESSEN",
+          "description": "Den aktuellen Paste Stack schließen und leeren."
         }
       },
       "search_placeholder": "Shortcuts oder Aktionen suchen",
@@ -796,10 +807,15 @@
     "ph_default": "Bitte eingeben...",
     "strength_levels": {
       "weak": "SCHWACH",
-      "fair": "GERECHT",
+      "fair": "MITTEL",
       "strong": "STARK",
       "very_strong": "SEHR STARK"
-    }
+    },
+    "lorem_type": "TYP",
+    "lorem_paragraphs": "ABSÄTZE",
+    "lorem_sentences": "SÄTZE",
+    "lorem_words": "WÖRTER",
+    "regex_test": "REGEX"
   },
   "empty_state": {
     "no_clips": "NOCH KEINE CLIPS",
@@ -1770,6 +1786,11 @@
     "ai_ready": "AI-Aktionen sind f?r diesen Clip bereit.",
     "ai_needs_setup": "Richte AI in den Einstellungen ein, um Verarbeitung, Smart Search und AI-Transformationen zu aktivieren.",
     "ai_transforms": "AI-TRANSFORMATIONEN",
+    "ai_local_starting": "Lokale AI startet. Der erste Lauf nach dem Start der App kann bis zu einer Minute dauern, danach sind weitere Aktionen deutlich schneller.",
+    "ai_action_running": "{{action}} wird ausgeführt...",
+    "ai_action_completed": "{{action}} abgeschlossen.",
+    "ai_process_completed": "Clip mit AI-Ergebnissen aktualisiert.",
+    "ai_ocr_completed": "Erkannter Text wurde in die Zwischenablage kopiert.",
     "save_clip_title": "CLIP IN DATEI SPEICHERN",
     "save_clip_text_description": "Den aktuellen Text-Clip als UTF-8-Textdatei speichern.",
     "save_clip_code_description": "Den aktuellen Code-Clip mit vorgeschlagener Dateiendung speichern.",

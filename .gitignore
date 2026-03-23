@@ -25,6 +25,8 @@ dist-ssr
 
 # Clipnova Security & Data Ignores
 src-tauri/target/
+src-tauri/sidecar/clipnova-ai-worker/target/
+src-tauri/binaries/clipnova-ai-worker*
 src-tauri/data/
 clipnova.db*
 *.db

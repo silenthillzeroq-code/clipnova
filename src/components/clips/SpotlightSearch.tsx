@@ -5,7 +5,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain } from '../common/BrutalIcons';
 import type { Clip } from '../../lib/types';
 import { useAiReadiness } from '../../lib/aiReadiness';
+import { canUseAiTask, getAiTaskStatus } from '../../lib/aiCapabilities';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { localAiModeDescriptionKey, localAiPolicyDescriptionKey } from '../../lib/localAi';
 import './SpotlightSearch.css';
 
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
@@ -43,8 +45,17 @@ export function SpotlightSearch({
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
   const [searchMode, setSearchMode] = useState<SearchMode>('fts');
-  const [modeNoticeKey, setModeNoticeKey] = useState<string | null>(null);
-  const { readiness: aiReadiness } = useAiReadiness({ enabled: isOpen });
+  const [modeNotice, setModeNotice] = useState<string | null>(null);
+  const { readiness: aiReadiness } = useAiReadiness({ enabled: isOpen, detail: 'full' });
+
+  const canUseSensitiveSemanticSearch = useMemo(
+    () => canUseAiTask(aiReadiness, 'semantic_search', { sensitive: true }),
+    [aiReadiness],
+  );
+  const canUseSensitiveSmartSearch = useMemo(
+    () => canUseAiTask(aiReadiness, 'smart_search', { sensitive: true }),
+    [aiReadiness],
+  );
 
   const getFilterLabel = useCallback((filter: ContentFilter) => {
     switch (filter) {
@@ -81,9 +92,23 @@ export function SpotlightSearch({
   // Debounced search
   const debounceRef = useRef<number>(0);
 
+  const getBlockedNotice = useCallback((task: 'semantic_search' | 'smart_search') => {
+    const status = getAiTaskStatus(aiReadiness, task, { sensitive: true });
+    if (status === 'blocked_privacy') {
+      return t(localAiPolicyDescriptionKey(aiReadiness.sensitivePolicy));
+    }
+    if (status === 'blocked_mode') {
+      return t(localAiModeDescriptionKey(aiReadiness.mode));
+    }
+    if (status === 'provider_limit' && task === 'semantic_search') {
+      return t('spotlight.semantic_unavailable');
+    }
+    return t('spotlight.ai_setup_required');
+  }, [aiReadiness, t]);
+
   const doSearch = useCallback(async (q: string, modeOverride?: SearchMode) => {
     const activeMode = modeOverride ?? searchMode;
-    setModeNoticeKey(null);
+    setModeNotice(null);
 
     if (!q.trim()) {
       // Show recent clips when empty
@@ -112,29 +137,31 @@ export function SpotlightSearch({
       let clips: Clip[];
 
       if (activeMode === 'semantic' && actualQuery.trim()) {
-        if (!aiReadiness.canUseSemanticSearch) {
+        if (!canUseSensitiveSemanticSearch) {
           setResults([]);
           setSnippets(new Map());
-          setModeNoticeKey(
-            aiReadiness.canUseAnyAi
-              ? 'spotlight.semantic_unavailable'
-              : 'spotlight.ai_setup_required',
-          );
+          setModeNotice(getBlockedNotice('semantic_search'));
           setIsSearching(false);
           return;
         }
-        clips = await invoke<Clip[]>('semantic_search', { query: actualQuery });
+        clips = await invoke<Clip[]>('semantic_search', {
+          query: actualQuery,
+          privacySensitive: true,
+        });
         setSnippets(new Map());
       } else if (activeMode === 'ai' && actualQuery.trim()) {
-        if (!aiReadiness.canUseSmartSearch) {
+        if (!canUseSensitiveSmartSearch) {
           setResults([]);
           setSnippets(new Map());
-          setModeNoticeKey('spotlight.ai_setup_required');
+          setModeNotice(getBlockedNotice('smart_search'));
           setIsSearching(false);
           return;
         }
         // AI-powered search
-        clips = await invoke<Clip[]>('ai_smart_search', { query: actualQuery });
+        clips = await invoke<Clip[]>('ai_smart_search', {
+          query: actualQuery,
+          privacySensitive: true,
+        });
         setSnippets(new Map());
       } else if (actualQuery.trim()) {
         // Standard FTS search
@@ -171,7 +198,12 @@ export function SpotlightSearch({
       setSnippets(new Map());
     }
     setIsSearching(false);
-  }, [aiReadiness.canUseAnyAi, aiReadiness.canUseSemanticSearch, aiReadiness.canUseSmartSearch, searchMode]);
+  }, [
+    canUseSensitiveSemanticSearch,
+    canUseSensitiveSmartSearch,
+    getBlockedNotice,
+    searchMode,
+  ]);
 
   // Handle input change with debounce
   const handleInput = useCallback((val: string) => {
@@ -194,7 +226,7 @@ export function SpotlightSearch({
       setResults([]);
       setSnippets(new Map());
       setHighlightQuery('');
-      setModeNoticeKey(null);
+      setModeNotice(null);
       setSelectedIds(new Set());
       setFocusedIdx(-1);
       setActiveFilter('all');
@@ -441,7 +473,7 @@ export function SpotlightSearch({
               ↑↓ {t('spotlight.hint_nav', 'NAV')} · Enter {t('spotlight.hint_select', 'SELECT')} · Ctrl+A {t('spotlight.hint_all', 'ALL')} · Esc {t('spotlight.hint_close', 'CLOSE')}
             </span>
           </div>
-          {modeNoticeKey && <div className="cn-spotlight__notice">{t(modeNoticeKey)}</div>}
+          {modeNotice && <div className="cn-spotlight__notice">{modeNotice}</div>}
         </div>
 
         {/* ── Results Grid ── */}

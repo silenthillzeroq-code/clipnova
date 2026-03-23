@@ -31,14 +31,17 @@ export interface AiProviderProfile {
   label: string;
   isLocal: boolean;
   requiresApiKey: boolean;
+  supportsGeneration: boolean;
   supportsEmbeddings: boolean;
   supportsSemanticSearch: boolean;
+  supportsOcr: boolean;
 }
 
 export interface AiCapabilityState {
   id: AiCapabilityId;
   status: AiCapabilityStatus;
   enabled: boolean;
+  routeKind: AiRouteKind;
 }
 
 export interface AiReadinessOptions {
@@ -57,8 +60,10 @@ export interface AiReadiness {
   canValidate: boolean;
   localGenerationAvailable: boolean;
   localEmbeddingAvailable: boolean;
+  localOcrAvailable: boolean;
   cloudGenerationAvailable: boolean;
   cloudEmbeddingAvailable: boolean;
+  cloudOcrAvailable: boolean;
   canUseSensitiveCloud: boolean;
   sensitivePolicy: SensitiveDataPolicy;
   canProcessClips: boolean;
@@ -78,6 +83,7 @@ export interface AiTaskOptions {
 interface AiRouteResolution {
   status: AiCapabilityStatus;
   enabled: boolean;
+  routeKind: AiRouteKind;
 }
 
 const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
@@ -86,32 +92,40 @@ const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
     label: 'OPENAI',
     isLocal: false,
     requiresApiKey: true,
+    supportsGeneration: true,
     supportsEmbeddings: true,
     supportsSemanticSearch: true,
+    supportsOcr: false,
   },
   gemini: {
     id: 'gemini',
     label: 'GEMINI',
     isLocal: false,
     requiresApiKey: true,
+    supportsGeneration: true,
     supportsEmbeddings: true,
     supportsSemanticSearch: true,
+    supportsOcr: true,
   },
   anthropic: {
     id: 'anthropic',
     label: 'ANTHROPIC',
     isLocal: false,
     requiresApiKey: true,
+    supportsGeneration: true,
     supportsEmbeddings: false,
     supportsSemanticSearch: false,
+    supportsOcr: false,
   },
   ollama: {
     id: 'ollama',
     label: 'OLLAMA',
     isLocal: true,
     requiresApiKey: false,
+    supportsGeneration: true,
     supportsEmbeddings: true,
     supportsSemanticSearch: true,
+    supportsOcr: false,
   },
 };
 
@@ -159,69 +173,101 @@ function resolveTaskStatus(
   task: AiCapabilityId,
   options: AiTaskOptions = {},
 ): AiRouteResolution {
-  if (task === 'ocr') {
-    return {
-      status: readiness.mode === 'no_ai' ? 'blocked_mode' : 'available',
-      enabled: readiness.mode !== 'no_ai',
-    };
-  }
-
   const sensitive = Boolean(options.sensitive);
   const localAllowed = readiness.mode === 'local_only' || readiness.mode === 'hybrid';
   const cloudAllowed = readiness.mode === 'cloud_only' || readiness.mode === 'hybrid';
 
-  const localReady = task === 'semantic_search' || task === 'embeddings' || task === 'smart_search'
-    ? readiness.localEmbeddingAvailable || (task === 'smart_search' && readiness.localGenerationAvailable)
-    : readiness.localGenerationAvailable;
+  const localReady = (() => {
+    switch (task) {
+      case 'semantic_search':
+      case 'embeddings':
+        return readiness.localEmbeddingAvailable;
+      case 'smart_search':
+        return readiness.localEmbeddingAvailable || readiness.localGenerationAvailable;
+      case 'ocr':
+        return readiness.localOcrAvailable;
+      default:
+        return readiness.localGenerationAvailable;
+    }
+  })();
 
-  const cloudSupported = task === 'semantic_search'
-    ? readiness.provider.supportsSemanticSearch
-    : task === 'embeddings'
-      ? readiness.provider.supportsEmbeddings
-      : task === 'smart_search'
-        ? readiness.provider.supportsSemanticSearch || readiness.provider.supportsEmbeddings || readiness.cloudGenerationAvailable
-        : true;
+  const cloudSupported = (() => {
+    switch (task) {
+      case 'semantic_search':
+        return readiness.provider.supportsSemanticSearch;
+      case 'embeddings':
+        return readiness.provider.supportsEmbeddings;
+      case 'ocr':
+        return readiness.provider.supportsOcr;
+      case 'smart_search':
+        return readiness.provider.supportsSemanticSearch
+          || readiness.provider.supportsEmbeddings
+          || readiness.provider.supportsGeneration;
+      default:
+        return readiness.provider.supportsGeneration;
+    }
+  })();
 
-  const cloudReady = task === 'semantic_search'
-    ? readiness.cloudEmbeddingAvailable && readiness.provider.supportsSemanticSearch
-    : task === 'embeddings'
-      ? readiness.cloudEmbeddingAvailable && readiness.provider.supportsEmbeddings
-      : task === 'smart_search'
-        ? readiness.cloudEmbeddingAvailable || readiness.cloudGenerationAvailable
-        : readiness.cloudGenerationAvailable;
+  const cloudReady = (() => {
+    switch (task) {
+      case 'semantic_search':
+        return readiness.cloudEmbeddingAvailable && readiness.provider.supportsSemanticSearch;
+      case 'embeddings':
+        return readiness.cloudEmbeddingAvailable && readiness.provider.supportsEmbeddings;
+      case 'ocr':
+        return readiness.cloudOcrAvailable && readiness.provider.supportsOcr;
+      case 'smart_search':
+        return readiness.cloudEmbeddingAvailable || readiness.cloudGenerationAvailable;
+      default:
+        return readiness.cloudGenerationAvailable;
+    }
+  })();
 
   if (localReady) {
-    return { status: 'ready', enabled: true };
+    return {
+      status: 'ready',
+      enabled: true,
+      routeKind: resolveRouteKind(localReady, cloudReady),
+    };
   }
 
   if (sensitive && cloudReady && !readiness.canUseSensitiveCloud) {
-    return { status: 'blocked_privacy', enabled: false };
+    return {
+      status: 'blocked_privacy',
+      enabled: false,
+      routeKind: cloudAllowed && cloudSupported ? 'cloud' : 'disabled',
+    };
   }
 
   if (cloudReady) {
-    return { status: 'ready', enabled: true };
+    return { status: 'ready', enabled: true, routeKind: 'cloud' };
   }
 
   if (readiness.mode === 'no_ai') {
-    return { status: 'blocked_mode', enabled: false };
+    return { status: 'blocked_mode', enabled: false, routeKind: 'disabled' };
   }
 
   if (sensitive && cloudAllowed && !readiness.canUseSensitiveCloud && !localReady) {
-    return { status: 'blocked_privacy', enabled: false };
+    return {
+      status: 'blocked_privacy',
+      enabled: false,
+      routeKind: cloudSupported ? 'cloud' : 'disabled',
+    };
   }
 
   if (localAllowed) {
-    return { status: 'requires_setup', enabled: false };
+    return { status: 'requires_setup', enabled: false, routeKind: 'local' };
   }
 
   if (cloudAllowed) {
     return {
       status: cloudSupported ? 'requires_setup' : 'provider_limit',
       enabled: false,
+      routeKind: cloudSupported ? 'cloud' : 'disabled',
     };
   }
 
-  return { status: 'blocked_mode', enabled: false };
+  return { status: 'blocked_mode', enabled: false, routeKind: 'disabled' };
 }
 
 export function normalizeAiProvider(provider: string | null | undefined): AiProviderId {
@@ -271,8 +317,10 @@ export function getAiReadiness(
     && !safeMode
     && localRuntimeReady
     && Boolean(options?.localSetupPlan?.embedding_ready);
-  const cloudGenerationAvailable = cloudModesAllowed && cloudConfigured;
+  const localOcrAvailable = mode !== 'no_ai';
+  const cloudGenerationAvailable = cloudModesAllowed && cloudConfigured && provider.supportsGeneration;
   const cloudEmbeddingAvailable = cloudModesAllowed && cloudConfigured && provider.supportsEmbeddings;
+  const cloudOcrAvailable = cloudModesAllowed && cloudConfigured && provider.supportsOcr;
   const canUseSensitiveCloud = sensitivePolicy === 'allow_cloud';
   const routeKind = resolveRouteKind(
     localGenerationAvailable || localEmbeddingAvailable,
@@ -289,8 +337,10 @@ export function getAiReadiness(
     canValidate: provider.requiresApiKey ? Boolean(config?.api_key?.trim()) : true,
     localGenerationAvailable,
     localEmbeddingAvailable,
+    localOcrAvailable,
     cloudGenerationAvailable,
     cloudEmbeddingAvailable,
+    cloudOcrAvailable,
     canUseSensitiveCloud,
     sensitivePolicy,
     canProcessClips: false,
@@ -308,6 +358,7 @@ export function getAiReadiness(
   const smartSearch = resolveTaskStatus(readiness, 'smart_search');
   const semanticSearch = resolveTaskStatus(readiness, 'semantic_search');
   const embeddings = resolveTaskStatus(readiness, 'embeddings');
+  const ocr = resolveTaskStatus(readiness, 'ocr');
   const compose = resolveTaskStatus(readiness, 'compose');
 
   readiness.canProcessClips = clipProcessing.enabled;
@@ -316,6 +367,7 @@ export function getAiReadiness(
   readiness.canUseSemanticSearch = semanticSearch.enabled;
   readiness.canManageEmbeddings = embeddings.enabled;
   readiness.canUseComposeAi = compose.enabled;
+  readiness.canUseOcr = ocr.enabled;
   readiness.canUseAnyAi = clipProcessing.enabled
     || transforms.enabled
     || smartSearch.enabled
@@ -324,13 +376,48 @@ export function getAiReadiness(
     || compose.enabled;
   readiness.isConfigured = readiness.canUseAnyAi;
   readiness.capabilities = [
-    { id: 'clip_processing', status: clipProcessing.status, enabled: clipProcessing.enabled },
-    { id: 'ai_transforms', status: transforms.status, enabled: transforms.enabled },
-    { id: 'smart_search', status: smartSearch.status, enabled: smartSearch.enabled },
-    { id: 'semantic_search', status: semanticSearch.status, enabled: semanticSearch.enabled },
-    { id: 'embeddings', status: embeddings.status, enabled: embeddings.enabled },
-    { id: 'ocr', status: readiness.canUseOcr ? 'available' : 'blocked_mode', enabled: readiness.canUseOcr },
-    { id: 'compose', status: compose.status, enabled: compose.enabled },
+    {
+      id: 'clip_processing',
+      status: clipProcessing.status,
+      enabled: clipProcessing.enabled,
+      routeKind: clipProcessing.routeKind,
+    },
+    {
+      id: 'ai_transforms',
+      status: transforms.status,
+      enabled: transforms.enabled,
+      routeKind: transforms.routeKind,
+    },
+    {
+      id: 'smart_search',
+      status: smartSearch.status,
+      enabled: smartSearch.enabled,
+      routeKind: smartSearch.routeKind,
+    },
+    {
+      id: 'semantic_search',
+      status: semanticSearch.status,
+      enabled: semanticSearch.enabled,
+      routeKind: semanticSearch.routeKind,
+    },
+    {
+      id: 'embeddings',
+      status: embeddings.status,
+      enabled: embeddings.enabled,
+      routeKind: embeddings.routeKind,
+    },
+    {
+      id: 'ocr',
+      status: ocr.status,
+      enabled: ocr.enabled,
+      routeKind: ocr.routeKind,
+    },
+    {
+      id: 'compose',
+      status: compose.status,
+      enabled: compose.enabled,
+      routeKind: compose.routeKind,
+    },
   ];
 
   return readiness;

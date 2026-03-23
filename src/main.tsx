@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import './i18n';
+import { invoke } from '@tauri-apps/api/core';
 
 /* ── Bundled fonts (all @fontsource — no CDN, works offline) ── */
 // Sans-Serif
@@ -130,8 +130,12 @@ import '@fontsource/press-start-2p/cyrillic.css';
 import '@fontsource/press-start-2p/cyrillic-ext.css';
 import '@fontsource/share-tech-mono';
 
-import App from './App';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+
+interface BootstrapperSetup {
+  locale: string;
+  theme: string;
+}
 
 function hideSplash() {
   const splash = document.getElementById('inline-splash');
@@ -141,13 +145,41 @@ function hideSplash() {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+async function applyBootstrapperSetup() {
+  const savedTheme = localStorage.getItem('clipnova_theme') || 'dark-default';
+  const savedLocale = localStorage.getItem('clipnova_locale') || 'en';
 
-// Show window only after content has rendered (prevents empty frame flash)
-hideSplash();
-getCurrentWindow().show().catch(() => { });
+  document.documentElement.setAttribute('data-theme', savedTheme);
 
+  try {
+    const setup = await invoke<BootstrapperSetup | null>('consume_bootstrapper_setup');
+    if (!setup) {
+      await invoke('sync_extension_prefs', { themeId: savedTheme, locale: savedLocale }).catch(() => {});
+      return;
+    }
+
+    localStorage.setItem('clipnova_theme', setup.theme);
+    localStorage.setItem('clipnova_locale', setup.locale);
+    document.documentElement.setAttribute('data-theme', setup.theme);
+    await invoke('sync_extension_prefs', { themeId: setup.theme, locale: setup.locale }).catch(() => {});
+  } catch {
+    await invoke('sync_extension_prefs', { themeId: savedTheme, locale: savedLocale }).catch(() => {});
+  }
+}
+
+async function bootstrap() {
+  await applyBootstrapperSetup();
+  await import('./i18n');
+  const { default: App } = await import('./App');
+
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+
+  hideSplash();
+  getCurrentWindow().show().catch(() => {});
+}
+
+void bootstrap();

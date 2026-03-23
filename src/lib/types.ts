@@ -1,7 +1,7 @@
 export interface Clip {
   id: string;
   content: string;
-  content_type: 'text' | 'code' | 'link' | 'image' | 'file';
+  content_type: 'text' | 'code' | 'link' | 'image' | 'file' | 'files';
   content_hash: string;
   created_at: string;
   updated_at: string;
@@ -27,8 +27,15 @@ export interface Clip {
   source_file_path: string | null;
   source_file_kind: string | null;  // 'local' | 'wsl' | 'network' | 'unsaved'
   source_file_meta: string | null;  // JSON: {confidence, method}
+  source_project_name: string | null;
+  source_project_path: string | null;
   image_width?: number;
   image_height?: number;
+  // File copy metadata (content_type = 'files')
+  file_operation?: string | null;      // 'copy' | 'cut'
+  file_source_dir?: string | null;
+  file_count?: number | null;
+  move_status?: string | null;         // 'original' | 'pending' | 'source_deleted' | 'partial_move'
 }
 
 export interface SourceFileActionProbe {
@@ -45,6 +52,8 @@ export interface Note {
   content: string;
   folder: string | null;
   tags: string[];
+  privacy_flag: boolean;
+  source_clip_ids: string[];
   is_favorite: boolean;
   is_pinned: boolean;
   word_count: number;
@@ -57,6 +66,8 @@ export interface NoteVersion {
   note_id: string;
   title: string;
   content: string;
+  privacy_flag: boolean;
+  source_clip_ids: string[];
   is_auto: boolean;
   created_at: string;
 }
@@ -107,6 +118,26 @@ export interface ComposeDraftBlockSpec {
   width?: number;
   height?: number;
   pinnedClipIds?: string | null;
+}
+
+export type FileType = 'document' | 'image' | 'video' | 'audio' | 'archive' | 'code' | 'config' | 'folder' | 'other';
+export type FileOperation = 'copy' | 'cut';
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  extension: string;
+  size: number;
+  file_type: FileType;
+  modified_at: number;
+  is_directory: boolean;
+}
+
+export interface FileClipData {
+  files: FileEntry[];
+  operation: FileOperation;
+  source_dir: string;
+  total_size: number;
 }
 
 export interface ClipStats {
@@ -295,6 +326,8 @@ export interface LocalAiConfig {
   sensitive_policy: SensitiveDataPolicy;
   profile_mode: LocalAiProfileMode;
   selected_profile: LocalAiProfileId | null;
+  selected_generation_model_id: string | null;
+  selected_embedding_model_id: string | null;
   keep_embedding_warm: boolean;
   keep_generation_warm: boolean;
   enable_vision_lane: boolean;

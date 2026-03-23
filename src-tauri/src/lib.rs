@@ -3,6 +3,7 @@ mod clipboard;
 mod commands;
 mod crypto;
 pub mod database;
+mod file_copy;
 mod form_memory;
 mod hotkeys;
 mod http_bridge;
@@ -65,6 +66,20 @@ pub fn run() {
             clipboard::start_monitor(app.handle().clone(), db.clone(), ws_state.clone());
             session_lock::start_lock_listener(app.handle().clone(), db.clone());
             http_bridge::start_bridge(db.clone(), app.handle().clone());
+
+            // Background file move tracker — checks cut-file clips every 30s
+            {
+                let db_move = db.clone();
+                std::thread::spawn(move || {
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_secs(30));
+                        let updated = file_copy::check_pending_moves(&db_move);
+                        if updated > 0 {
+                            eprintln!("[file_copy] move tracker: {} clips updated", updated);
+                        }
+                    }
+                });
+            }
 
             #[cfg(desktop)]
             {
@@ -141,6 +156,51 @@ pub fn run() {
                     MacosLauncher::LaunchAgent,
                     None,
                 ))?;
+            }
+
+            // Intercept Ctrl+F on the main window to prevent the native
+            // WebView2 find bar and instead open our custom Spotlight.
+            // All other accelerator keys (F12, Ctrl+P, etc.) pass through.
+            #[cfg(target_os = "windows")]
+            {
+                let app_handle = app.handle().clone();
+                if let Some(main_win) = app.get_webview_window("main") {
+                    let _ = main_win.with_webview(move |webview| unsafe {
+                        use webview2_com::Microsoft::Web::WebView2::Win32::{
+                            ICoreWebView2AcceleratorKeyPressedEventArgs,
+                            ICoreWebView2Controller,
+                        };
+                        use webview2_com::AcceleratorKeyPressedEventHandler;
+
+                        let controller: ICoreWebView2Controller = webview.controller();
+                        let mut token: i64 = 0;
+
+                        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(
+                            move |_sender, args| {
+                                if let Some(args) = args {
+                                    let args: &ICoreWebView2AcceleratorKeyPressedEventArgs = &args;
+                                    let mut vkey: u32 = 0;
+                                    let _ = args.VirtualKey(&mut vkey);
+
+                                    // 0x46 = VK_F
+                                    // Check if Ctrl is held via GetKeyState
+                                    if vkey == 0x46 {
+                                        let ctrl_state = windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyState(0x11); // VK_CONTROL
+                                        if ctrl_state < 0 {
+                                            // Ctrl+F detected — suppress native find bar
+                                            let _ = args.SetHandled(true);
+                                            // Emit event to frontend
+                                            let _ = app_handle.emit("spotlight:open", ());
+                                        }
+                                    }
+                                }
+                                Ok(())
+                            },
+                        ));
+
+                        let _ = controller.add_AcceleratorKeyPressed(&handler, &mut token);
+                    });
+                }
             }
 
             Ok(())
@@ -249,6 +309,7 @@ pub fn run() {
             commands::verify_pin,
             commands::has_pin,
             commands::remove_pin,
+            commands::consume_bootstrapper_setup,
             commands::sync_extension_prefs,
             commands::paste_and_close,
             commands::close_quickpaste,
@@ -361,6 +422,14 @@ pub fn run() {
             commands::reveal_in_explorer,
             commands::open_source_file,
             commands::copy_source_file_path,
+            commands::dismiss_source_file,
+            commands::submit_source_file_correction,
+            commands::re_copy_files,
+            commands::approve_extension_pair,
+            commands::deny_extension_pair,
+            commands::get_file_entries,
+            commands::check_file_move_status,
+            commands::read_file_content,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

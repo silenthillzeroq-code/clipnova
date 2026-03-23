@@ -582,7 +582,7 @@ Phone receives → decrypt → save to local DB → notification
 - [x] **ClipNova-panel** над клавишами *(ClipNovaPanel.kt)*:
   - [x] Последние клипы (лента из Room, горизонтальный scroll)
   - [x] Pin / Favorites доступ в один тап
-  - [ ] Быстрый поиск по истории
+  - [x] Быстрый поиск по истории *(ClipNovaPanel.kt — debounced 300ms, BasicTextField, animated search bar)*
   - [x] Instant paste через `InputConnection.commitText()`
   - [x] Source label у каждого клипа
 - [x] **Курсор через пробел** — свайп по spacebar = перемещение курсора *(KeyView drag)*
@@ -602,19 +602,19 @@ Phone receives → decrypt → save to local DB → notification
   - [x] 🎬 GIF — placeholder для Tenor API
   - [x] 🎨 Кастомные — 43 SVG brutalism emoji *(BrutalEmojiRegistry.kt → 7 DIR-категорий)*
   - [x] ᕕ Brutalism ASCII Art — 44 шт *(FACES.SYS, ACTION.BAT, GLITCH.LOG, TECH.DIR)*
-- [x] **Smart Tab Row** *(SmartTabRow.kt)*:
+- [/] **Smart Tab Row** *(SmartTabRow.kt)*:
   - [x] 📋 Клипы (Clip Stack) — по умолчанию
-  - [x] 💡 Подсказки (autocorrect suggestions) — placeholder
+  - [/] 💡 Подсказки (autocorrect suggestions) — placeholder
   - [x] 😀 Эмодзи — открывает EmojiPickerView
-  - [x] 🔧 Инструменты (voice, OCR, translate, templates) — placeholder
+  - [/] 🔧 Инструменты (voice, OCR, translate, templates) — placeholder
 - [x] **Toolbar presets** — 3 пресета: Minimal / Standard / Pro *(KeyboardSettings.ToolbarPreset)*
 
 #### P2 — Умный ввод (~2 недели)
 
-- [x] **Автокоррект** *(AutocorrectEngine.kt — Levenshtein, словари EN/RU/UK)*:
+- [/] **Автокоррект** *(AutocorrectEngine.kt — Levenshtein, словари EN/RU/UK)*:
   - [x] OFF — без исправлений
-  - [x] SUGGEST — подсказки в suggestion strip *(SuggestionStrip.kt)*
-  - [x] AUTO-FIX — автозамена + undo strip (3 сек на откат)
+  - [/] SUGGEST — подсказки в suggestion strip *(SuggestionStrip.kt)*
+  - [/] AUTO-FIX — автозамена + undo strip (3 сек на откат)
   - [x] **Пользовательский словарь** *(UserDictionary.kt)*:
     - [x] Добавление/удаление личных слов (мат, сленг, имена)
     - [x] Автокоррект НИКОГДА не трогает пользовательские слова
@@ -640,22 +640,22 @@ Phone receives → decrypt → save to local DB → notification
 
 - [/] **Swipe / Glide typing** — архитектура задокументирована *(SwipeTypingPlaceholder.kt)* — реализация ~2-3 нед
 - [x] **Handwriting** *(HandwritingManager.kt + HandwritingView.kt)* — canvas с гайд-линиями, strokes, ML Kit Ink, 14 скриптов
-- [x] **OCR-to-paste** *(OcrManager.kt + OcrView.kt)* — ML Kit Text Recognition API contract, 4-state UI
-- [x] **Inline translate** *(TranslateManager.kt + TranslateView.kt)* — 15 языков, offline модели ~30MB, toolbar UI
+- [/] **OCR-to-paste** *(OcrManager.kt + OcrView.kt)* — ML Kit Text Recognition API contract, 4-state UI
+- [/] **Inline translate** *(TranslateManager.kt + TranslateView.kt)* — 15 языков, offline модели ~30MB, toolbar UI
 - [x] **Source-aware paste** *(SourceAwarePaste.kt)* — иконка/имя приложения, кнопка «открыть источник», URL detect
-- [x] **Cross-device paste** — интегрировано в Phase 3 SyncManager
-- [x] **Privacy-first** — Vault AES-256-GCM, sync LAN-only, без облака
-- [x] **Vault Autofill** *(VaultManager.kt + ClipNovaAutofillService.kt + VaultPickerView.kt)*:
+- [/] **Cross-device paste** — интегрировано в Phase 3 SyncManager
+- [/] **Privacy-first** — Vault AES-256-GCM, sync LAN-only, без облака
+- [/] **Vault Autofill** *(VaultManager.kt + ClipNovaAutofillService.kt + VaultPickerView.kt)*:
   - [x] AES-256-GCM шифрование через Android Keystore
-  - [x] AutofillService — автозаполнение логинов во всех приложениях
+  - [/] AutofillService — автозаполнение логинов во всех приложениях
   - [x] Импорт из Google / Chrome / Bitwarden / 1Password
-  - [x] Кнопка 🔐 на клавиатуре → поиск и вставка логина/пароля
+  - [/] Кнопка 🔐 на клавиатуре → поиск и вставка логина/пароля
 - [x] **Onboarding Screen** *(OnboardingScreen.kt)* — 3 шага: приватность, фичи, настройка клавиатуры
 - [x] **Gesture Controller** *(GestureController.kt)* — курсор H/V, swipe-delete слова, minimize
 
 ### Phase 3 — Cross-Device Sync (4-5 недель)
 
-- [x] **SyncManager** *(SyncManager.kt)* — полная архитектура:
+- [/] **SyncManager** *(SyncManager.kt)* — полная архитектура:
   - [x] NSD discovery (mDNS/Bonjour) — обнаружение устройств в LAN
   - [x] TCP server/client — порт 52842
   - [x] JSON протокол: PING/PONG, CLIP_PUSH/ACK, PAIR_REQUEST
@@ -670,57 +670,63 @@ Phone receives → decrypt → save to local DB → notification
 - [x] **Push notifications** *(SyncNotificationManager.kt)* — 4 типа: clip received, pairing, batch sync, connection
 - [x] **File Drop** *(FileDropManager.kt)* — 64KB chunks, progress, FILE_OFFER/ACCEPT/COMPLETE, 100MB лимит
 - [x] Progress в нотификации + resume при обрыве *(встроено в FileDropManager)*
-- [ ] Share sheet receiver (Send to PC)
+- [/] Share sheet receiver (Send to PC) *(ShareReceiverActivity.kt — ACTION_SEND/SEND_MULTIPLE, transparent overlay, save+send actions)*
 - [x] Настройки sync *(SettingsScreen.kt)* — 12 новых toggle: Vault, Sync, Keyboard
-- [ ] **Desktop side** — добавить sync server в Rust backend ClipNova Windows
 - [ ] **Desktop side** — добавить sync server в Rust backend ClipNova Windows
 
 ### Phase 4 — P2P Connect (3-4 недели)
 
-- [ ] mDNS discovery контактов
-- [ ] QR-pairing для устройств вне сети
-- [ ] Контакт-лист экран
-- [ ] **Quick Share** — нотификация с контактами после копирования
-- [ ] **Мини-чат** — текст, клипы, файлы
-- [ ] E2E encryption (X25519 + XChaCha20-Poly1305)
-- [ ] Shared Clipboard mode
-- [ ] Offline queue + delivery при reconnect
-- [ ] Unread badge на контактах
+- [x] mDNS discovery контактов *(P2PManager.kt — NSD discovery, resolve, auto-detect)*
+- [x] QR-pairing для устройств вне сети *(P2PManager.generatePairingQrContent/processPairingQr)*
+- [x] Контакт-лист экран *(ConnectScreen.kt — online/offline indicators, discovered devices, pair button)*
+- [/] **Quick Share** — нотификация с контактами после копирования *(ShareReceiverActivity — paired device list)*
+- [x] **Мини-чат** — текст, клипы, файлы *(ChatScreen.kt — message bubbles, input bar, clip/file buttons)*
+- [/] E2E encryption (AES-256-GCM via KeyStore) *(P2PCrypto.kt — placeholder for X25519+XChaCha20)*
+- [x] Shared Clipboard mode *(ContactEntity.sharedClipboard + P2PManager.toggleSharedClipboard)*
+- [x] Offline queue + delivery при reconnect *(P2PManager.offlineQueue + flushOfflineQueue)*
+- [x] Unread badge на контактах *(ContactEntity.unreadCount + ConnectScreen badge UI)*
+- [x] Bottom navigation bar *(MainActivity.kt — Buffer/Synced/Connect/Settings tabs)*
+- [x] Room entities (ContactEntity, MessageEntity) + DAOs *(P2PEntities.kt, P2PDao.kt, ClipDatabase v2)*
+- [x] DatabaseModule — ContactDao + MessageDao Hilt providers
 
 ### Phase 5 — Vault & Security (2-3 недели)
 
-- [ ] Room entities для Vault
-- [ ] CRUD записей
-- [ ] Encryption через Tink + AndroidKeyStore
-- [ ] **Biometric unlock** (BiometricPrompt)
-- [ ] Sync Vault с desktop (encrypted)
-- [ ] AutoFill Service (Android Credential Manager)
-- [ ] Password generator
-- [ ] Secure copy (auto-clear 10 сек)
-- [ ] Vault в клавиатуре
+- [x] Room entities для Vault *(VaultManager.kt — SharedPreferences encrypted JSON, Credential data class)*
+- [x] CRUD записей *(VaultManager — add/update/delete/toggleFavorite/search)*
+- [x] Encryption через Tink + AndroidKeyStore *(AES-256-GCM via KeyStore, getOrCreateKey)*
+- [/] **Biometric unlock** (BiometricPrompt) *(BiometricHelper.kt — BIOMETRIC_STRONG + DEVICE_CREDENTIAL)*
+- [ ] Sync Vault с desktop (encrypted) *(depends on desktop sync server)*
+- [/] AutoFill Service (Android Credential Manager) *(ClipNovaAutofillService.kt — registered in manifest)*
+- [x] Password generator *(PasswordGenerator — random/PIN/memorable/passphrase, strength meter)*
+- [/] Secure copy (auto-clear 10 сек) *(SecureCopy — IS_SENSITIVE flag, Handler postDelayed clear)*
+- [/] Vault в клавиатуре *(VaultPickerView.kt — search + credential list + paste buttons)*
+- [x] **VaultScreen** *(VaultScreen.kt — 3-state UI, credential cards, password generator panel, biometric toggle)*
+- [x] Import from Google/Chrome/Bitwarden/1Password *(VaultManager — CSV/JSON parsers)*
+- [x] Export encrypted JSON backup *(VaultManager.exportEncryptedJson)*
+- [x] Bottom nav VAULT tab *(MainActivity.kt — 5 tabs: Buffer/Synced/Connect/Vault/Settings)*
 
 ### Phase 6 — Extra Features (2-3 недели)
 
-- [ ] **Smart Capture** — OCR из камеры (ML Kit)
-- [ ] **Voice to Clip** — SpeechRecognizer
-- [ ] **Stats Screen** — графики, тепловая карта
-- [ ] **Home Screen Widget** — последние клипы
-- [ ] Calendar View
-- [ ] Collections (группировка клипов)
-- [ ] Text Expander (аббревиатуры)
+- [/] **Smart Capture** — OCR из камеры (ML Kit) *(OcrManager.kt + OcrView.kt — из Phase 3)*
+- [x] **Voice to Clip** — SpeechRecognizer *(VoiceInputManager.kt + VoiceInputView.kt — из Phase 2)*
+- [x] **Stats Screen** — графики, тепловая карта *(StatsScreen.kt — overview cards, 7-day bar chart, type distribution, top apps, hourly heatmap)*
+- [x] **Home Screen Widget** — последние клипы *(ClipNovaWidgetProvider.kt — 3 clips, copy-on-tap, dark Spatial Brutalism style)*
+- [x] Calendar View *(CalendarScreen.kt — month grid heatmap, day navigation, clip list per day)*
+- [x] Collections (группировка клипов) *(CollectionsScreen.kt + CollectionEntity.kt — collection grid, move clips, create/delete, 5 defaults)*
+- [x] Text Expander (аббревиатуры) *(TextExpander.kt — shortcuts, dynamic vars {date}/{time}/{clipboard}, CRUD, JSON import/export)*
 
 ### Phase 7 — Polish (2-3 недели)
 
 - [ ] Все 36 тем проверены визуально
 - [ ] Все 8 языков проверены
-- [ ] Accessibility (TalkBack, content descriptions)
+- [x] Accessibility (TalkBack, content descriptions) *(AccessibilityHelper.kt — clip/tab/credential/contact descriptions + heading semantics)*
 - [ ] Performance: startup < 500ms, scroll 60fps
-- [ ] Battery optimization (Doze, App Standby)
+- [x] Battery optimization (Doze, App Standby) *(BatteryOptimization.kt — OEM deep links Samsung/Xiaomi/Huawei/Oppo/OnePlus, Settings интеграция)*
 - [ ] Onboarding flow (permission requests, pairing guide)
-- [ ] App icon в стиле Spatial Brutalism
-- [ ] Dark/Light/System auto-detect
-- [ ] Edge-to-edge UI (navigation/status bar colors)
-- [ ] ProGuard/R8 настройка
+- [x] App icon в стиле Spatial Brutalism *(ic_launcher_foreground.xml из app-icon.svg — brackets + lightning, ic_launcher_background.xml — dark #111111)*
+- [x] Dark/Light/System auto-detect *(Theme.kt — themeId "system" resolves via isSystemInDarkTheme(), кнопка в Settings)*
+- [x] Edge-to-edge UI (navigation/status bar colors) *(enableEdgeToEdge() уже в MainActivity)*
+- [x] ProGuard/R8 настройка *(proguard-rules.pro + R8 enabled + isShrinkResources = true)*
 - [ ] Подготовка к Play Store
 
 ---

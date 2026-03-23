@@ -77,6 +77,7 @@ enum LocalAiBackgroundJobPayload {
     },
     EmbedClip {
         text: String,
+        privacy_sensitive: bool,
     },
 }
 
@@ -102,6 +103,7 @@ struct LocalAiBackgroundJob {
 struct LocalAiQueueFailure {
     error_type: LocalAiQueueErrorType,
     message: String,
+    retryable: bool,
 }
 
 #[derive(Debug)]
@@ -126,6 +128,13 @@ impl Default for LocalAiQueueState {
 enum LocalAiQueueCommand {
     Enqueue(LocalAiBackgroundJob),
     MarkHotPathActivity,
+    CancelJob {
+        id: String,
+        response: mpsc::Sender<Result<LocalAiQueueStatus, String>>,
+    },
+    ClearJobs {
+        response: mpsc::Sender<LocalAiQueueStatus>,
+    },
     JobFinished {
         id: String,
         result: Result<(), LocalAiQueueFailure>,
@@ -133,7 +142,6 @@ enum LocalAiQueueCommand {
 }
 
 pub struct LocalAiQueueManager {
-    app: tauri::AppHandle,
     state: Arc<Mutex<LocalAiQueueState>>,
     sender: mpsc::Sender<LocalAiQueueCommand>,
 }
@@ -150,7 +158,7 @@ impl LocalAiQueueManager {
             run_queue_loop(loop_app, loop_sender, receiver, loop_state);
         });
 
-        Self { app, state, sender }
+        Self { state, sender }
     }
 
     pub fn mark_hot_path_activity(&self) {
@@ -170,33 +178,29 @@ impl LocalAiQueueManager {
             })
     }
 
-    pub fn cancel_pending_job(&self, id: &str) -> Result<LocalAiQueueStatus, String> {
-        let status = {
-            let mut current = self
-                .state
-                .lock()
-                .map_err(|_| "Local AI queue lock poisoned".to_string())?;
-            let Some(index) = current.pending.iter().position(|job| job.id == id) else {
-                return Err("Only pending local AI jobs can be cancelled".to_string());
-            };
-            current.pending.remove(index);
-            build_queue_status(&current)
-        };
-        emit_queue_status(&self.app, &status);
-        Ok(status)
+    pub fn cancel_job(&self, id: &str) -> Result<LocalAiQueueStatus, String> {
+        let (response_tx, response_rx) = mpsc::channel();
+        self.sender
+            .send(LocalAiQueueCommand::CancelJob {
+                id: id.to_string(),
+                response: response_tx,
+            })
+            .map_err(|_| "Local AI queue worker is unavailable".to_string())?;
+        response_rx
+            .recv()
+            .map_err(|_| "Local AI queue worker did not respond".to_string())?
     }
 
-    pub fn clear_pending_jobs(&self) -> LocalAiQueueStatus {
-        let status = self
-            .state
-            .lock()
-            .map(|mut current| {
-                current.pending.clear();
-                build_queue_status(&current)
+    pub fn clear_jobs(&self) -> Result<LocalAiQueueStatus, String> {
+        let (response_tx, response_rx) = mpsc::channel();
+        self.sender
+            .send(LocalAiQueueCommand::ClearJobs {
+                response: response_tx,
             })
-            .unwrap_or_else(|_| self.snapshot());
-        emit_queue_status(&self.app, &status);
-        status
+            .map_err(|_| "Local AI queue worker is unavailable".to_string())?;
+        response_rx
+            .recv()
+            .map_err(|_| "Local AI queue worker did not respond".to_string())
     }
 
     pub fn enqueue_clip_processing(
@@ -230,7 +234,7 @@ impl LocalAiQueueManager {
             }));
     }
 
-    pub fn enqueue_clip_embedding(&self, clip_id: String, text: String) {
+    pub fn enqueue_clip_embedding(&self, clip_id: String, text: String, privacy_sensitive: bool) {
         let _ = self
             .sender
             .send(LocalAiQueueCommand::Enqueue(LocalAiBackgroundJob {
@@ -247,7 +251,10 @@ impl LocalAiQueueManager {
                 next_retry_at: None,
                 last_error_type: None,
                 last_error_message: None,
-                payload: LocalAiBackgroundJobPayload::EmbedClip { text },
+                payload: LocalAiBackgroundJobPayload::EmbedClip {
+                    text,
+                    privacy_sensitive,
+                },
             }));
     }
 }
@@ -258,6 +265,8 @@ fn run_queue_loop(
     receiver: mpsc::Receiver<LocalAiQueueCommand>,
     state: Arc<Mutex<LocalAiQueueState>>,
 ) {
+    let mut running_task: Option<(String, tauri::async_runtime::JoinHandle<()>)> = None;
+
     loop {
         match receiver.recv_timeout(QUEUE_POLL_INTERVAL) {
             Ok(LocalAiQueueCommand::Enqueue(job)) => {
@@ -308,9 +317,21 @@ fn run_queue_loop(
                     emit_queue_status(&app, &build_queue_status(&current));
                 }
             }
+            Ok(LocalAiQueueCommand::CancelJob { id, response }) => {
+                let result = cancel_job_in_queue_loop(&app, &state, &mut running_task, &id);
+                let _ = response.send(result);
+            }
+            Ok(LocalAiQueueCommand::ClearJobs { response }) => {
+                let status = clear_jobs_in_queue_loop(&app, &state, &mut running_task);
+                let _ = response.send(status);
+            }
             Ok(LocalAiQueueCommand::JobFinished { id, result }) => {
                 let mut retry_event: Option<LocalAiQueueEvent> = None;
                 let mut completion_event: Option<(&'static str, LocalAiQueueEvent)> = None;
+                let matches_running_task = running_task
+                    .as_ref()
+                    .map(|(job_id, _)| job_id == &id)
+                    .unwrap_or(false);
 
                 if let Ok(mut current) = state.lock() {
                     if current
@@ -335,7 +356,7 @@ fn run_queue_loop(
                                 ));
                             }
                             Err(failure) => {
-                                if should_retry_job(&finished, failure.error_type) {
+                                if should_retry_job(&finished, &failure) {
                                     finished.retry_count += 1;
                                     finished.next_retry_deadline =
                                         Some(Instant::now() + retry_backoff(finished.retry_count));
@@ -382,6 +403,9 @@ fn run_queue_loop(
                     }
                     emit_queue_status(&app, &build_queue_status(&current));
                 }
+                if matches_running_task {
+                    running_task = None;
+                }
 
                 if let Some(event) = retry_event {
                     let _ = app.emit("local-ai-progress", event);
@@ -394,7 +418,11 @@ fn run_queue_loop(
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
 
-        maybe_dispatch_next_job(&app, &sender, &state);
+        if running_task.is_none() {
+            if let Some(task) = maybe_dispatch_next_job(&app, &sender, &state) {
+                running_task = Some(task);
+            }
+        }
     }
 }
 
@@ -402,15 +430,15 @@ fn maybe_dispatch_next_job(
     app: &tauri::AppHandle,
     sender: &mpsc::Sender<LocalAiQueueCommand>,
     state: &Arc<Mutex<LocalAiQueueState>>,
-) {
+) -> Option<(String, tauri::async_runtime::JoinHandle<()>)> {
     let job = {
         let mut current = match state.lock() {
             Ok(guard) => guard,
-            Err(_) => return,
+            Err(_) => return None,
         };
 
         if current.running.is_some() {
-            return;
+            return None;
         }
 
         let idle_ready = current.last_hot_path_activity.elapsed() >= HOT_PATH_IDLE_DELAY;
@@ -422,7 +450,7 @@ fn maybe_dispatch_next_job(
             retry_ready && (!job.requires_idle || idle_ready)
         });
         let Some(index) = next_index else {
-            return;
+            return None;
         };
         let job = current.pending.remove(index);
         current.running = Some(job.clone());
@@ -450,13 +478,159 @@ fn maybe_dispatch_next_job(
 
     let app_handle = app.clone();
     let finish_sender = sender.clone();
-    tauri::async_runtime::spawn(async move {
+    let job_id = job.id.clone();
+    let handle = tauri::async_runtime::spawn(async move {
         let result = execute_background_job(&app_handle, &job).await;
         let _ = finish_sender.send(LocalAiQueueCommand::JobFinished {
             id: job.id.clone(),
             result,
         });
     });
+    Some((job_id, handle))
+}
+
+fn cancel_job_in_queue_loop(
+    app: &tauri::AppHandle,
+    state: &Arc<Mutex<LocalAiQueueState>>,
+    running_task: &mut Option<(String, tauri::async_runtime::JoinHandle<()>)>,
+    id: &str,
+) -> Result<LocalAiQueueStatus, String> {
+    let cancelled = {
+        let mut current = state
+            .lock()
+            .map_err(|_| "Local AI queue lock poisoned".to_string())?;
+        take_cancelled_job(&mut current, id)
+    };
+
+    let Some(job) = cancelled else {
+        return Err("Local AI queue job not found".to_string());
+    };
+
+    if matches_running_task(running_task, &job.id) {
+        abort_running_task(running_task, &job.id);
+        best_effort_cancel_runtime_job(app, &job);
+    }
+
+    let status = state
+        .lock()
+        .map(|current| build_queue_status(&current))
+        .unwrap_or_else(|_| LocalAiQueueStatus {
+            pending_count: 0,
+            idle_ready: true,
+            last_hot_path_activity_at: chrono::Utc::now().to_rfc3339(),
+            running: None,
+            pending: Vec::new(),
+        });
+    emit_queue_status(app, &status);
+
+    let queue_depth = status.pending_count + usize::from(status.running.is_some());
+    let _ = app.emit(
+        "local-ai-progress",
+        LocalAiQueueEvent {
+            id: job.id,
+            clip_id: job.clip_id,
+            kind: job.kind,
+            stage: "cancelled".to_string(),
+            queue_depth,
+            message: None,
+        },
+    );
+
+    Ok(status)
+}
+
+fn clear_jobs_in_queue_loop(
+    app: &tauri::AppHandle,
+    state: &Arc<Mutex<LocalAiQueueState>>,
+    running_task: &mut Option<(String, tauri::async_runtime::JoinHandle<()>)>,
+) -> LocalAiQueueStatus {
+    let cancelled_running = state
+        .lock()
+        .ok()
+        .and_then(|mut current| clear_queue_state(&mut current));
+
+    if let Some(job) = cancelled_running.as_ref() {
+        abort_running_task(running_task, &job.id);
+        best_effort_cancel_runtime_job(app, job);
+    }
+
+    let status = state
+        .lock()
+        .map(|current| build_queue_status(&current))
+        .unwrap_or_else(|_| LocalAiQueueStatus {
+            pending_count: 0,
+            idle_ready: true,
+            last_hot_path_activity_at: chrono::Utc::now().to_rfc3339(),
+            running: None,
+            pending: Vec::new(),
+        });
+    emit_queue_status(app, &status);
+
+    if let Some(job) = cancelled_running {
+        let _ = app.emit(
+            "local-ai-progress",
+            LocalAiQueueEvent {
+                id: job.id,
+                clip_id: job.clip_id,
+                kind: job.kind,
+                stage: "cancelled".to_string(),
+                queue_depth: status.pending_count,
+                message: None,
+            },
+        );
+    }
+
+    status
+}
+
+fn take_cancelled_job(state: &mut LocalAiQueueState, id: &str) -> Option<LocalAiBackgroundJob> {
+    if let Some(index) = state.pending.iter().position(|job| job.id == id) {
+        Some(state.pending.remove(index))
+    } else if state
+        .running
+        .as_ref()
+        .map(|job| job.id == id)
+        .unwrap_or(false)
+    {
+        state.running.take()
+    } else {
+        None
+    }
+}
+
+fn clear_queue_state(state: &mut LocalAiQueueState) -> Option<LocalAiBackgroundJob> {
+    state.pending.clear();
+    state.running.take()
+}
+
+fn matches_running_task(
+    running_task: &Option<(String, tauri::async_runtime::JoinHandle<()>)>,
+    id: &str,
+) -> bool {
+    running_task
+        .as_ref()
+        .map(|(task_id, _)| task_id == id)
+        .unwrap_or(false)
+}
+
+fn abort_running_task(
+    running_task: &mut Option<(String, tauri::async_runtime::JoinHandle<()>)>,
+    id: &str,
+) {
+    if matches_running_task(running_task, id) {
+        if let Some((_, handle)) = running_task.take() {
+            handle.abort();
+        }
+    }
+}
+
+fn best_effort_cancel_runtime_job(app: &tauri::AppHandle, job: &LocalAiBackgroundJob) {
+    let lane = match job.kind {
+        LocalAiBackgroundJobKind::ProcessClip => crate::local_ai::LocalAiLaneId::Generation,
+        LocalAiBackgroundJobKind::EmbedClip => crate::local_ai::LocalAiLaneId::Embedding,
+    };
+    let state = app.state::<Mutex<crate::local_ai_runtime::LocalAiRuntimeManager>>();
+    let _ = crate::local_ai_runtime::request_lane_job_cancel(&state, lane);
 }
 
 fn sort_pending_jobs(jobs: &mut [LocalAiBackgroundJob]) {
@@ -522,29 +696,34 @@ async fn execute_background_job(
             if clip.deleted {
                 return Ok(());
             }
+            if !clip_auto_processing_requested(&cloud_config) {
+                return Ok(());
+            }
 
             let meta = crate::local_ai_router::process_clip(
                 app,
                 content,
                 content_type,
                 &cloud_config,
-                *privacy_sensitive,
+                *privacy_sensitive || clip.privacy_flag,
             )
             .await;
-            db.update_ai_meta(
-                &job.clip_id,
-                meta.category.as_deref(),
-                meta.summary.as_deref(),
-                &meta.suggested_tags,
-            )
-            .map_err(queue_failure_from_message)?;
+            let Some((category, summary, tags)) = merge_auto_clip_meta(&clip, meta, &cloud_config)
+            else {
+                return Ok(());
+            };
+            db.update_ai_meta(&job.clip_id, category.as_deref(), summary.as_deref(), &tags)
+                .map_err(queue_failure_from_message)?;
             let updated = db
                 .get_clip_by_id(&job.clip_id)
                 .map_err(queue_failure_from_message)?;
             let _ = app.emit("clip:updated", updated);
             Ok(())
         }
-        LocalAiBackgroundJobPayload::EmbedClip { text } => {
+        LocalAiBackgroundJobPayload::EmbedClip {
+            text,
+            privacy_sensitive,
+        } => {
             let clip = db
                 .get_clip_by_id(&job.clip_id)
                 .map_err(queue_failure_from_message)?;
@@ -552,14 +731,69 @@ async fn execute_background_job(
                 return Ok(());
             }
 
-            let (embedding, model_name) =
-                crate::local_ai_router::generate_embedding(app, text, &cloud_config, false)
-                    .await
-                    .map_err(queue_failure_from_message)?;
+            let (embedding, model_name) = crate::local_ai_router::generate_embedding(
+                app,
+                text,
+                &cloud_config,
+                *privacy_sensitive || clip.privacy_flag,
+            )
+            .await
+            .map_err(queue_failure_from_route_error)?;
             db.save_embedding(&job.clip_id, &embedding, &model_name)
                 .map_err(queue_failure_from_message)?;
             Ok(())
         }
+    }
+}
+
+fn clip_auto_processing_requested(config: &ai::AiConfig) -> bool {
+    config.auto_categorize || config.auto_summary
+}
+
+fn merge_auto_clip_meta(
+    clip: &crate::database::Clip,
+    meta: ai::AiClipMeta,
+    config: &ai::AiConfig,
+) -> Option<(Option<String>, Option<String>, Vec<String>)> {
+    if !clip_auto_processing_requested(config) {
+        return None;
+    }
+
+    let next_category = if config.auto_categorize {
+        meta.category.or_else(|| clip.ai_category.clone())
+    } else {
+        clip.ai_category.clone()
+    };
+
+    let next_summary = if config.auto_summary {
+        meta.summary.or_else(|| clip.ai_summary.clone())
+    } else {
+        clip.ai_summary.clone()
+    };
+
+    let next_tags = if config.auto_categorize {
+        let mut merged_tags = clip.tags.clone();
+        for tag in meta.suggested_tags {
+            let normalized = tag.trim();
+            if normalized.is_empty() {
+                continue;
+            }
+            if !merged_tags.iter().any(|existing| existing == normalized) {
+                merged_tags.push(normalized.to_string());
+            }
+        }
+        merged_tags
+    } else {
+        clip.tags.clone()
+    };
+
+    if next_category == clip.ai_category
+        && next_summary == clip.ai_summary
+        && next_tags == clip.tags
+    {
+        None
+    } else {
+        Some((next_category, next_summary, next_tags))
     }
 }
 
@@ -579,10 +813,25 @@ fn retry_backoff(retry_count: u8) -> Duration {
 
 fn queue_failure_from_message(message: impl ToString) -> LocalAiQueueFailure {
     let message = message.to_string();
+    let error_type = classify_queue_error_type(&message);
     LocalAiQueueFailure {
-        error_type: classify_queue_error_type(&message),
+        error_type,
+        retryable: retryable_for_error_type(error_type),
         message,
     }
+}
+
+fn queue_failure_from_route_error(message: impl ToString) -> LocalAiQueueFailure {
+    let message = message.to_string();
+    if is_non_retryable_route_block(message.as_str()) {
+        return LocalAiQueueFailure {
+            error_type: LocalAiQueueErrorType::InferenceError,
+            message,
+            retryable: false,
+        };
+    }
+
+    queue_failure_from_message(message)
 }
 
 fn classify_queue_error_type(message: &str) -> LocalAiQueueErrorType {
@@ -616,11 +865,25 @@ fn classify_queue_error_type(message: &str) -> LocalAiQueueErrorType {
     }
 }
 
-fn should_retry_job(job: &LocalAiBackgroundJob, error_type: LocalAiQueueErrorType) -> bool {
+fn should_retry_job(job: &LocalAiBackgroundJob, failure: &LocalAiQueueFailure) -> bool {
     if job.retry_count >= job.max_retries {
         return false;
     }
 
+    failure.retryable
+}
+
+fn is_non_retryable_route_block(message: &str) -> bool {
+    let normalized = message.to_ascii_lowercase();
+    normalized.contains("cloud fallback is blocked")
+        || normalized.contains("blocked by privacy policy")
+        || normalized.contains("ask every time")
+        || normalized.contains("ask_every_time")
+        || normalized.contains("does not support embeddings")
+        || normalized.contains("does not support ocr")
+}
+
+fn retryable_for_error_type(error_type: LocalAiQueueErrorType) -> bool {
     matches!(
         error_type,
         LocalAiQueueErrorType::Timeout
@@ -633,11 +896,15 @@ fn should_retry_job(job: &LocalAiBackgroundJob, error_type: LocalAiQueueErrorTyp
 #[cfg(test)]
 mod tests {
     use super::{
-        build_queue_status, classify_queue_error_type, default_max_retries, retry_backoff,
-        should_retry_job, sort_pending_jobs, LocalAiBackgroundJob, LocalAiBackgroundJobKind,
+        build_queue_status, classify_queue_error_type, clear_queue_state,
+        clip_auto_processing_requested, default_max_retries, merge_auto_clip_meta,
+        queue_failure_from_route_error, retry_backoff, should_retry_job, sort_pending_jobs,
+        take_cancelled_job, LocalAiBackgroundJob, LocalAiBackgroundJobKind,
         LocalAiBackgroundJobPayload, LocalAiQueueErrorType, LocalAiQueuePriority,
         LocalAiQueueState, HOT_PATH_IDLE_DELAY,
     };
+    use crate::ai::{AiClipMeta, AiConfig, AiProvider};
+    use crate::database::Clip;
     use std::time::{Duration, Instant};
 
     fn test_job(
@@ -663,6 +930,7 @@ mod tests {
             last_error_message: None,
             payload: LocalAiBackgroundJobPayload::EmbedClip {
                 text: "sample".to_string(),
+                privacy_sensitive: false,
             },
         }
     }
@@ -741,6 +1009,197 @@ mod tests {
     }
 
     #[test]
+    fn take_cancelled_job_removes_pending_job_without_touching_running() {
+        let now = Instant::now();
+        let running_job = test_job(
+            "running",
+            "clip-1",
+            LocalAiBackgroundJobKind::ProcessClip,
+            LocalAiQueuePriority::Medium,
+            now - Duration::from_secs(4),
+        );
+        let pending_job = test_job(
+            "pending",
+            "clip-2",
+            LocalAiBackgroundJobKind::EmbedClip,
+            LocalAiQueuePriority::Low,
+            now - Duration::from_secs(3),
+        );
+        let mut state = LocalAiQueueState {
+            pending: vec![pending_job],
+            running: Some(running_job),
+            last_hot_path_activity: Instant::now(),
+            last_hot_path_activity_at: "2026-03-21T12:00:00Z".to_string(),
+        };
+
+        let cancelled = take_cancelled_job(&mut state, "pending").expect("pending job removed");
+        assert_eq!(cancelled.id, "pending");
+        assert!(state.pending.is_empty());
+        assert_eq!(
+            state.running.as_ref().map(|job| job.id.as_str()),
+            Some("running")
+        );
+    }
+
+    #[test]
+    fn take_cancelled_job_can_remove_running_job() {
+        let now = Instant::now();
+        let running_job = test_job(
+            "running",
+            "clip-1",
+            LocalAiBackgroundJobKind::ProcessClip,
+            LocalAiQueuePriority::Medium,
+            now - Duration::from_secs(4),
+        );
+        let pending_job = test_job(
+            "pending",
+            "clip-2",
+            LocalAiBackgroundJobKind::EmbedClip,
+            LocalAiQueuePriority::Low,
+            now - Duration::from_secs(3),
+        );
+        let mut state = LocalAiQueueState {
+            pending: vec![pending_job],
+            running: Some(running_job),
+            last_hot_path_activity: Instant::now(),
+            last_hot_path_activity_at: "2026-03-21T12:00:00Z".to_string(),
+        };
+
+        let cancelled = take_cancelled_job(&mut state, "running").expect("running job removed");
+        assert_eq!(cancelled.id, "running");
+        assert!(state.running.is_none());
+        assert_eq!(
+            state.pending.first().map(|job| job.id.as_str()),
+            Some("pending")
+        );
+    }
+
+    #[test]
+    fn clear_queue_state_removes_pending_and_running_jobs() {
+        let now = Instant::now();
+        let running_job = test_job(
+            "running",
+            "clip-1",
+            LocalAiBackgroundJobKind::ProcessClip,
+            LocalAiQueuePriority::Medium,
+            now - Duration::from_secs(4),
+        );
+        let pending_job = test_job(
+            "pending",
+            "clip-2",
+            LocalAiBackgroundJobKind::EmbedClip,
+            LocalAiQueuePriority::Low,
+            now - Duration::from_secs(3),
+        );
+        let mut state = LocalAiQueueState {
+            pending: vec![pending_job],
+            running: Some(running_job),
+            last_hot_path_activity: Instant::now(),
+            last_hot_path_activity_at: "2026-03-21T12:00:00Z".to_string(),
+        };
+
+        let cancelled_running = clear_queue_state(&mut state).expect("running job removed");
+        assert_eq!(cancelled_running.id, "running");
+        assert!(state.running.is_none());
+        assert!(state.pending.is_empty());
+    }
+
+    fn test_ai_config(auto_categorize: bool, auto_summary: bool) -> AiConfig {
+        AiConfig {
+            provider: AiProvider::OpenAI,
+            api_key: String::new(),
+            auto_categorize,
+            auto_summary,
+            model: None,
+            base_url: None,
+        }
+    }
+
+    fn test_clip() -> Clip {
+        Clip {
+            id: "clip-1".to_string(),
+            content: "sample".to_string(),
+            content_type: "text".to_string(),
+            content_hash: "hash".to_string(),
+            created_at: 0,
+            updated_at: 0,
+            pinned: false,
+            favorited: false,
+            privacy_flag: false,
+            deleted: false,
+            source_app: None,
+            source_url: None,
+            source_title: None,
+            ai_category: Some("Existing".to_string()),
+            ai_summary: Some("Existing summary".to_string()),
+            code_language: None,
+            file_name: None,
+            file_size: None,
+            favicon: None,
+            og_image: None,
+            og_description: None,
+            page_language: None,
+            via_extension: false,
+            tags: vec!["manual".to_string()],
+            source_file_name: None,
+            source_file_path: None,
+            source_file_kind: None,
+            source_file_meta: None,
+            source_project_name: None,
+            source_project_path: None,
+            file_operation: None,
+            file_source_dir: None,
+            file_count: None,
+            move_status: None,
+        }
+    }
+
+    #[test]
+    fn clip_auto_processing_requested_respects_ai_flags() {
+        assert!(!clip_auto_processing_requested(&test_ai_config(
+            false, false
+        )));
+        assert!(clip_auto_processing_requested(&test_ai_config(true, false)));
+        assert!(clip_auto_processing_requested(&test_ai_config(false, true)));
+    }
+
+    #[test]
+    fn merge_auto_clip_meta_preserves_manual_tags_when_auto_categorize_disabled() {
+        let clip = test_clip();
+        let meta = AiClipMeta {
+            category: Some("AI".to_string()),
+            summary: Some("AI summary".to_string()),
+            suggested_tags: vec!["generated".to_string()],
+            intent: None,
+        };
+
+        let merged = merge_auto_clip_meta(&clip, meta, &test_ai_config(false, true))
+            .expect("summary update expected");
+
+        assert_eq!(merged.0, clip.ai_category);
+        assert_eq!(merged.1, Some("AI summary".to_string()));
+        assert_eq!(merged.2, vec!["manual"]);
+    }
+
+    #[test]
+    fn merge_auto_clip_meta_merges_new_tags_without_erasing_existing_ones() {
+        let clip = test_clip();
+        let meta = AiClipMeta {
+            category: Some("AI".to_string()),
+            summary: None,
+            suggested_tags: vec!["manual".to_string(), "generated".to_string()],
+            intent: None,
+        };
+
+        let merged = merge_auto_clip_meta(&clip, meta, &test_ai_config(true, false))
+            .expect("category update expected");
+
+        assert_eq!(merged.0, Some("AI".to_string()));
+        assert_eq!(merged.1, clip.ai_summary);
+        assert_eq!(merged.2, vec!["manual", "generated"]);
+    }
+
+    #[test]
     fn queue_error_classification_detects_retryable_timeouts() {
         assert_eq!(
             classify_queue_error_type("Timed out waiting for local generation to finish"),
@@ -768,7 +1227,11 @@ mod tests {
         );
         assert!(should_retry_job(
             &job,
-            LocalAiQueueErrorType::InferenceError
+            &super::LocalAiQueueFailure {
+                error_type: LocalAiQueueErrorType::InferenceError,
+                message: "transient inference failure".to_string(),
+                retryable: true,
+            }
         ));
         assert_eq!(retry_backoff(1), Duration::from_secs(2));
         assert_eq!(retry_backoff(2), Duration::from_secs(5));
@@ -784,9 +1247,55 @@ mod tests {
             LocalAiQueuePriority::Low,
             now,
         );
-        assert!(!should_retry_job(&job, LocalAiQueueErrorType::OutOfMemory));
+        assert!(!should_retry_job(
+            &job,
+            &super::LocalAiQueueFailure {
+                error_type: LocalAiQueueErrorType::OutOfMemory,
+                message: "out of memory".to_string(),
+                retryable: false,
+            }
+        ));
         job.retry_count = job.max_retries;
-        assert!(!should_retry_job(&job, LocalAiQueueErrorType::Timeout));
+        assert!(!should_retry_job(
+            &job,
+            &super::LocalAiQueueFailure {
+                error_type: LocalAiQueueErrorType::Timeout,
+                message: "timeout".to_string(),
+                retryable: true,
+            }
+        ));
+    }
+
+    #[test]
+    fn retry_policy_blocks_non_retryable_policy_failures() {
+        let job = test_job(
+            "policy-blocked",
+            "clip-p",
+            LocalAiBackgroundJobKind::EmbedClip,
+            LocalAiQueuePriority::Low,
+            Instant::now(),
+        );
+        let failure = queue_failure_from_route_error(
+            "Local embedding is unavailable and cloud fallback is blocked",
+        );
+        assert!(!failure.retryable);
+        assert!(!should_retry_job(&job, &failure));
+    }
+
+    #[test]
+    fn retry_policy_blocks_non_retryable_provider_capability_failures() {
+        let job = test_job(
+            "provider-limit",
+            "clip-c",
+            LocalAiBackgroundJobKind::EmbedClip,
+            LocalAiQueuePriority::Low,
+            Instant::now(),
+        );
+        let failure = queue_failure_from_route_error(
+            "Configured AI provider 'Anthropic' does not support embeddings",
+        );
+        assert!(!failure.retryable);
+        assert!(!should_retry_job(&job, &failure));
     }
 
     #[test]

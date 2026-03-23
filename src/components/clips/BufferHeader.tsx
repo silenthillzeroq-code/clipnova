@@ -10,6 +10,7 @@ import {
   IconLayoutGrid,
   IconLink,
   IconList,
+  IconFolder,
 } from '../common/BrutalIcons';
 import { useAppDialogs } from '../common/AppDialogs';
 import type { SourceFileActionProbe, ViewMode } from '../../lib/types';
@@ -18,6 +19,7 @@ import {
   type SourceFileContext,
   probeSourceFileActions,
 } from '../../lib/sourceContext';
+import { useClipStore } from '../../store/clipStore';
 import './BufferHeader.css';
 
 interface BufferHeaderProps {
@@ -28,6 +30,23 @@ interface BufferHeaderProps {
   isCalendarOpen: boolean;
   sourceFileContext?: SourceFileContext | null;
   onClearSourceFileContext?: () => void;
+}
+
+/** File filter toggle — standalone mini-component using store directly */
+function FileFilterToggle() {
+  const { t } = useTranslation();
+  const filterKeys = useClipStore((s) => s.filterKeys);
+  const toggleFilterKey = useClipStore((s) => s.toggleFilterKey);
+  const isActive = filterKeys.has('files');
+  return (
+    <button
+      className={`cn-buffer-header__mode-btn${isActive ? ' cn-buffer-header__mode-btn--active' : ''}`}
+      onClick={() => toggleFilterKey('files')}
+      title={t('tooltips.file_history', 'File history')}
+    >
+      <IconFolder size={14} />
+    </button>
+  );
 }
 
 export function BufferHeader({
@@ -122,10 +141,10 @@ export function BufferHeader({
       await invoke(command, { filePath: sourceFileContext.filePath });
       setScopeMenuOpen(false);
     } catch (error) {
-      console.error(`[BufferHeader] ${command} failed:`, error);
+      console.error(`[BufferHeader] ${command} failed: `, error);
       await showAlert({
         title: t('labels.source', 'SOURCE'),
-        message: t(`messages.${failureKey}`, 'Could not complete this source file action.'),
+        message: t(`messages.${failureKey} `, 'Could not complete this source file action.'),
       });
     }
   }, [showAlert, sourceFileContext?.filePath, t]);
@@ -145,7 +164,7 @@ export function BufferHeader({
             title={sourceFileContext.filePath || sourceFileContext.fileName}
           >
             <button
-              className={`cn-buffer-header__scope-trigger${scopeMenuOpen ? ' cn-buffer-header__scope-trigger--open' : ''}`}
+              className={`cn - buffer - header__scope - trigger${scopeMenuOpen ? ' cn-buffer-header__scope-trigger--open' : ''} `}
               onClick={() => {
                 if (!canShowScopeMenu) {
                   return;
@@ -237,26 +256,28 @@ export function BufferHeader({
       </div>
       <div className="cn-buffer-header__right">
         <button
-          className={`cn-buffer-header__mode-btn${viewMode === 'matrix' ? ' cn-buffer-header__mode-btn--active' : ''}`}
+          className={`cn - buffer - header__mode - btn${viewMode === 'matrix' ? ' cn-buffer-header__mode-btn--active' : ''} `}
           onClick={() => onViewModeChange('matrix')}
           title={t('tooltips.matrix_view')}
         >
           <IconLayoutGrid size={14} />
         </button>
         <button
-          className={`cn-buffer-header__mode-btn${viewMode === 'list' ? ' cn-buffer-header__mode-btn--active' : ''}`}
+          className={`cn - buffer - header__mode - btn${viewMode === 'list' ? ' cn-buffer-header__mode-btn--active' : ''} `}
           onClick={() => onViewModeChange('list')}
           title={t('tooltips.list_view')}
         >
           <IconList size={14} />
         </button>
         <button
-          className={`cn-buffer-header__mode-btn${isCalendarOpen ? ' cn-buffer-header__mode-btn--active' : ''}`}
+          className={`cn - buffer - header__mode - btn${isCalendarOpen ? ' cn-buffer-header__mode-btn--active' : ''} `}
           onClick={onCalendarToggle}
           title={t('tooltips.calendar_view')}
         >
           <IconCalendar size={14} />
         </button>
+        <span className="cn-buffer-header__separator" />
+        <FileFilterToggle />
       </div>
     </div>
   );

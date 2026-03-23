@@ -5,7 +5,7 @@ import {
   IconCopy, IconBot, IconLink, IconPin, IconStar, IconDelete, IconSave, IconEye, IconDownload,
   IconInfo, IconBrain, IconZap, IconClose, IconGlobe,
 } from '../common/BrutalIcons';
-import type { Clip, SourceFileActionProbe, TransformInfo } from '../../lib/types';
+import type { Clip, FileClipData, SourceFileActionProbe, TransformInfo } from '../../lib/types';
 import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
@@ -23,25 +23,43 @@ import {
 import { ImageEditor } from './ImageEditor';
 import { CodeEditor } from './CodeEditor';
 import { TextEditor } from './TextEditor';
+import { FileDetailView } from './FileDetailView';
 import { SaveClipDialog } from './SaveClipDialog';
 import './ClipDetail.css';
 
 export type PaperBg = 'plain' | 'lined' | 'grid' | 'dark';
 export type FontSize = 'S' | 'M' | 'L' | 'XL';
 export type FontFamily = 'sans' | 'serif' | 'mono';
+type AiNoticeKind = 'info' | 'success' | 'error';
 
 interface ClipDetailProps {
   clip: Clip | null;
 }
 
+interface AiNoticeState {
+  kind: AiNoticeKind;
+  title: string;
+  message: string;
+}
+
+const LOCAL_AI_WARM_NOTICE_SESSION_KEY = 'clipnova-local-ai-warm-notice-shown';
+
 export function ClipDetail({ clip }: ClipDetailProps) {
   const { t } = useTranslation();
   const { showAlert, showConfirm } = useAppDialogs();
-  const { readiness: aiReadiness } = useAiReadiness({ enabled: clip !== null });
-  const canUseClipOcr = clip ? canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag }) : false;
 
   // — Image state
   const [imageSrc, setImageSrc] = useState<string | null>(null);
+
+  // — File preview state
+  const [filePreview, setFilePreview] = useState<{
+    mode: 'text' | 'image' | 'pdf' | 'unsupported' | 'too_large';
+    content?: string;
+    language?: string;
+    data?: string;
+    path?: string;
+    fileName?: string;
+  } | null>(null);
 
   // — Text editor state
   const [editContent, setEditContent] = useState('');
@@ -59,12 +77,22 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [sourceFileActions, setSourceFileActions] = useState<SourceFileActionProbe | null>(null);
   const [aiActionBusy, setAiActionBusy] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<AiNoticeState | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveFileBusy, setSaveFileBusy] = useState(false);
   const sourceRef = useRef<HTMLDivElement>(null);
   const aiMetaRef = useRef<HTMLDivElement>(null);
   const aiPanelRef = useRef<HTMLDivElement>(null);
   const relatedRef = useRef<HTMLDivElement>(null);
+  const aiNoticeTimerRef = useRef<number | null>(null);
+  const shownLocalWarmNoticeRef = useRef(false);
+  const generationPrewarmRequestedRef = useRef(false);
+  const aiDetailLevel = showAiPanel ? 'full' : 'basic';
+  const { readiness: aiReadiness } = useAiReadiness({
+    enabled: clip !== null,
+    detail: aiDetailLevel,
+  });
+  const canUseClipOcr = clip ? canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag }) : false;
 
   // — Visual presets
   const [paperBg, setPaperBg] = useState<PaperBg>('plain');
@@ -79,6 +107,46 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const setActiveClip = useClipStore((s) => s.setActiveClip);
   const loadClips = useClipStore((s) => s.loadClips);
   const loadClipsBySourceFile = useClipStore((s) => s.loadClipsBySourceFile);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      shownLocalWarmNoticeRef.current = false;
+      return;
+    }
+
+    shownLocalWarmNoticeRef.current = window.sessionStorage.getItem(LOCAL_AI_WARM_NOTICE_SESSION_KEY) === '1';
+  }, []);
+
+  const clearAiNoticeTimer = useCallback(() => {
+    if (aiNoticeTimerRef.current !== null) {
+      window.clearTimeout(aiNoticeTimerRef.current);
+      aiNoticeTimerRef.current = null;
+    }
+  }, []);
+
+  const showAiNotice = useCallback((notice: AiNoticeState | null, autoHideMs?: number) => {
+    clearAiNoticeTimer();
+    setAiNotice(notice);
+
+    if (!notice || !autoHideMs) {
+      return;
+    }
+
+    aiNoticeTimerRef.current = window.setTimeout(() => {
+      setAiNotice(null);
+      aiNoticeTimerRef.current = null;
+    }, autoHideMs);
+  }, [clearAiNoticeTimer]);
+
+  useEffect(() => () => {
+    clearAiNoticeTimer();
+  }, [clearAiNoticeTimer]);
+
+  useEffect(() => {
+    clearAiNoticeTimer();
+    setAiActionBusy(null);
+    setAiNotice(null);
+  }, [clip?.id, clearAiNoticeTimer]);
 
   // Load full-resolution image
   useEffect(() => {
@@ -169,6 +237,16 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       if (clip.content_type === 'image') {
         const base64 = await invoke<string>('get_image_original', { id: clip.id });
         await invoke('copy_image_to_clipboard', { base64Data: base64 });
+      } else if (clip.content_type === 'files') {
+        // For file clips, re-copy the files via CF_HDROP
+        try {
+          const data = JSON.parse(clip.content) as FileClipData;
+          const paths = data.files.map((f) => f.path);
+          await invoke('re_copy_files', { paths });
+        } catch {
+          // Fallback: copy the raw JSON content
+          await navigator.clipboard.writeText(clip.content);
+        }
       } else {
         await navigator.clipboard.writeText(editContent);
       }
@@ -185,7 +263,10 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       });
       setEditContent(result);
       setIsDirty(true);
-    } catch (e) { console.error('[ClipDetail] transform:', e); }
+    } catch (e) {
+      console.error('[ClipDetail] transform:', e);
+      throw e;
+    }
   }, [clip, editContent]);
 
   const handleOcr = useCallback(async () => {
@@ -193,7 +274,10 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     try {
       const text = await invoke<string>('ocr_image', { id: clip.id });
       await navigator.clipboard.writeText(text);
-    } catch (e) { console.error('[ClipDetail] OCR:', e); }
+    } catch (e) {
+      console.error('[ClipDetail] OCR:', e);
+      throw e;
+    }
   }, [aiReadiness, clip]);
 
   const handleToggleRelated = useCallback(async () => {
@@ -227,6 +311,79 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const aiTransforms = useMemo(() => splitTransforms(transforms).ai, [transforms]);
   const hasAiMeta = clip && (clip.ai_category || clip.ai_summary || clip.tags.length > 0);
   const effectiveSourceFileActions = sourceFileActions ?? fallbackSourceFileActions;
+
+  const getAiActionLabel = useCallback((actionId: string) => {
+    if (actionId === 'process') {
+      return t('actions.ai_process', 'AI ANALYZE');
+    }
+    if (actionId === 'ocr') {
+      return t('tooltips.ocr', 'OCR');
+    }
+    return aiTransforms.find((transform) => transform.id === actionId)?.name
+      ?? transforms.find((transform) => transform.id === actionId)?.name
+      ?? t('labels.ai', 'AI');
+  }, [aiTransforms, t, transforms]);
+
+  const getAiTaskRouteKind = useCallback((taskId: 'clip_processing' | 'ai_transforms' | 'ocr') => (
+    aiReadiness.capabilities.find((capability) => capability.id === taskId)?.routeKind ?? aiReadiness.routeKind
+  ), [aiReadiness.capabilities, aiReadiness.routeKind]);
+
+  const beginAiAction = useCallback((
+    actionId: string,
+    taskId: 'clip_processing' | 'ai_transforms' | 'ocr',
+  ) => {
+    const actionLabel = getAiActionLabel(actionId);
+    const routeKind = getAiTaskRouteKind(taskId);
+    const shouldShowWarmNotice = (routeKind === 'local' || routeKind === 'hybrid') && !shownLocalWarmNoticeRef.current;
+
+    if (shouldShowWarmNotice) {
+      shownLocalWarmNoticeRef.current = true;
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(LOCAL_AI_WARM_NOTICE_SESSION_KEY, '1');
+      }
+    }
+
+    showAiNotice({
+      kind: 'info',
+      title: actionLabel,
+      message: shouldShowWarmNotice
+        ? t(
+          'detail.ai_local_starting',
+          'Local AI is starting. The first run after launch can take up to a minute; later actions are much faster.',
+        )
+        : t('detail.ai_action_running', {
+          action: actionLabel,
+          defaultValue: `${actionLabel} is running...`,
+        }),
+    });
+    setAiActionBusy(actionId);
+    return actionLabel;
+  }, [getAiActionLabel, getAiTaskRouteKind, showAiNotice, t]);
+
+  useEffect(() => {
+    if (!showAiPanel || !clip || clip.content_type === 'image' || generationPrewarmRequestedRef.current) {
+      return;
+    }
+
+    const transformRoute = getAiTaskRouteKind('ai_transforms');
+    const processRoute = getAiTaskRouteKind('clip_processing');
+    const shouldPrewarm = (
+      transformRoute === 'local'
+      || transformRoute === 'hybrid'
+      || processRoute === 'local'
+      || processRoute === 'hybrid'
+    );
+
+    if (!shouldPrewarm) {
+      return;
+    }
+
+    generationPrewarmRequestedRef.current = true;
+    void invoke('local_ai_start_lane', { lane: 'generation' }).catch((error) => {
+      console.debug('[ClipDetail] local_ai_start_lane:', error);
+      generationPrewarmRequestedRef.current = false;
+    });
+  }, [clip, getAiTaskRouteKind, showAiPanel]);
 
   // Auto-detect code language when not set
   const effectiveCodeLanguage = useMemo(() => {
@@ -295,10 +452,11 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   }, []);
 
   const handleRunAiProcess = useCallback(async () => {
-    if (!clip || !canUseAiTask(aiReadiness, 'clip_processing', { sensitive: clip.privacy_flag })) return;
+    if (!clip || aiActionBusy !== null || !canUseAiTask(aiReadiness, 'clip_processing', { sensitive: clip.privacy_flag })) return;
+
+    const actionLabel = beginAiAction('process', 'clip_processing');
 
     try {
-      setAiActionBusy('process');
       await invoke('ai_process_clip', { clipId: clip.id });
       await loadClips();
       const refreshed = useClipStore.getState().clips.find((item) => item.id === clip.id);
@@ -306,36 +464,73 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         updateClipInList(refreshed);
         setActiveClip(refreshed);
       }
+      showAiNotice({
+        kind: 'success',
+        title: actionLabel,
+        message: t('detail.ai_process_completed', 'Clip updated with AI results.'),
+      }, 3200);
     } catch (error) {
       console.error('[ClipDetail] ai_process_clip:', error);
-      await showAlert({
-        title: t('labels.ai', 'AI'),
+      showAiNotice({
+        kind: 'error',
+        title: actionLabel,
         message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
-      });
+      }, 4200);
     } finally {
       setAiActionBusy(null);
     }
-  }, [aiReadiness, clip, loadClips, setActiveClip, showAlert, t, updateClipInList]);
+  }, [aiActionBusy, aiReadiness, beginAiAction, clip, loadClips, setActiveClip, showAiNotice, t, updateClipInList]);
 
   const handleRunAiTransform = useCallback(async (transformId: string) => {
-    if (!clip || !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: clip.privacy_flag })) return;
+    if (!clip || aiActionBusy !== null || !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: clip.privacy_flag })) return;
+
+    const actionLabel = beginAiAction(transformId, 'ai_transforms');
+
     try {
-      setAiActionBusy(transformId);
       await handleTransform(transformId);
+      showAiNotice({
+        kind: 'success',
+        title: actionLabel,
+        message: t('detail.ai_action_completed', {
+          action: actionLabel,
+          defaultValue: `${actionLabel} completed.`,
+        }),
+      }, 3200);
+    } catch (error) {
+      console.error('[ClipDetail] ai_transform:', error);
+      showAiNotice({
+        kind: 'error',
+        title: actionLabel,
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      }, 4200);
     } finally {
       setAiActionBusy(null);
     }
-  }, [aiReadiness, clip, handleTransform]);
+  }, [aiActionBusy, aiReadiness, beginAiAction, clip, handleTransform, showAiNotice, t]);
 
   const handleRunAiOcr = useCallback(async () => {
-    if (!canUseClipOcr) return;
+    if (aiActionBusy !== null || !canUseClipOcr) return;
+
+    const actionLabel = beginAiAction('ocr', 'ocr');
+
     try {
-      setAiActionBusy('ocr');
       await handleOcr();
+      showAiNotice({
+        kind: 'success',
+        title: actionLabel,
+        message: t('detail.ai_ocr_completed', 'Recognized text copied to the clipboard.'),
+      }, 3200);
+    } catch (error) {
+      console.error('[ClipDetail] ai_ocr:', error);
+      showAiNotice({
+        kind: 'error',
+        title: actionLabel,
+        message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
+      }, 4200);
     } finally {
       setAiActionBusy(null);
     }
-  }, [canUseClipOcr, handleOcr]);
+  }, [aiActionBusy, beginAiAction, canUseClipOcr, handleOcr, showAiNotice, t]);
 
   const handleOpenSourceUrl = useCallback(async (url: string) => {
     const shortUrl = url.length > 60 ? url.slice(0, 57) + '...' : url;
@@ -400,6 +595,8 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         return t('quickpaste.filter.image', 'IMG');
       case 'file':
         return t('quickpaste.filter.file', 'FILE');
+      case 'files':
+        return t('quickpaste.filter.files', 'FILES');
       default:
         return t('quickpaste.filter.text', 'TXT');
     }
@@ -441,6 +638,29 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       });
     }
   }, [clip?.source_file_path, showAlert, t]);
+
+  const handleDismissSourceFile = useCallback(async () => {
+    if (!clip) return;
+    try {
+      await invoke('dismiss_source_file', { clipId: clip.id });
+      // Update clip locally — clear source file fields
+      const updated = {
+        ...clip,
+        source_file_name: null,
+        source_file_path: null,
+        source_file_kind: null,
+        source_file_meta: null,
+      };
+      updateClipInList(updated);
+      setActiveClip(updated);
+    } catch (error) {
+      console.error('[ClipDetail] dismiss_source_file failed:', error);
+      await showAlert({
+        title: t('labels.source', 'SOURCE'),
+        message: t('messages.source_file_dismiss_failed', 'Could not dismiss source file.'),
+      });
+    }
+  }, [clip, setActiveClip, showAlert, t, updateClipInList]);
 
   // Empty state
   if (!clip) {
@@ -608,6 +828,20 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                           <span className="cn-detail__source-value cn-detail__source-value--mono">{sourceFileContext.filePath}</span>
                         </div>
                       )}
+                      {clip.source_project_name && (
+                        <div className="cn-detail__source-row">
+                          <span className="cn-detail__source-label">{t('labels.project', 'PROJECT:')}</span>
+                          <span className="cn-detail__source-value cn-detail__source-value--file">
+                            {clip.source_project_name}
+                          </span>
+                        </div>
+                      )}
+                      {clip.source_project_path && (
+                        <div className="cn-detail__source-row">
+                          <span className="cn-detail__source-label">{t('labels.project_path', 'PRJ PATH:')}</span>
+                          <span className="cn-detail__source-value cn-detail__source-value--mono">{clip.source_project_path}</span>
+                        </div>
+                      )}
                       <div className="cn-detail__source-file-actions">
                         <button
                           className="cn-detail__file-action-btn"
@@ -643,6 +877,13 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                             title={t('actions.open_file', 'Open File')}
                           >{t('actions.open', 'Open')}</button>
                         )}
+                        <button
+                          className="cn-detail__file-action-btn cn-detail__file-action-btn--dismiss"
+                          onClick={() => {
+                            void handleDismissSourceFile();
+                          }}
+                          title={t('actions.not_this_file', 'Not this file')}
+                        >{t('actions.not_this_file', 'Not this file')}</button>
                       </div>
                     </>
                   )}
@@ -729,7 +970,12 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               <IconCopy size={14} />
             </button>
             {clip.content_type === 'image' && canUseClipOcr && (
-              <button className="cn-detail__hdr-btn" onClick={handleOcr} title={t('tooltips.ocr')}>
+              <button
+                className="cn-detail__hdr-btn"
+                onClick={() => { void handleRunAiOcr(); }}
+                title={t('tooltips.ocr')}
+                disabled={aiActionBusy !== null}
+              >
                 <IconEye size={14} />
               </button>
             )}
@@ -776,7 +1022,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                           onClick={() => void handleRunAiProcess()}
                           disabled={!canUseAiTask(aiReadiness, 'clip_processing', { sensitive: clip.privacy_flag }) || aiActionBusy !== null}
                         >
-                          <span>{t('actions.ai_process', 'AI PROCESS')}</span>
+                          <span>{t('actions.ai_process', 'AI ANALYZE')}</span>
                           {aiActionBusy === 'process' && <span>{t('status.loading', 'LOADING...')}</span>}
                         </button>
                         {clip.content_type === 'image' && canUseClipOcr && (
@@ -942,18 +1188,20 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               ))}
             </div>
 
-            {/* Transforms */}
-            {transforms.length > 0 && (
+            {/* Non-AI transforms only — AI transforms are in the AI popup */}
+            {transforms.filter((tr) => !tr.requires_ai).length > 0 && (
               <div className="cn-detail__preset-group cn-detail__preset-group--transforms">
                 <span className="cn-detail__preset-divider" />
-                {transforms.map((tr) => (
+                {transforms.filter((tr) => !tr.requires_ai).map((tr) => (
                   <button
                     key={tr.id}
-                    className={`cn-detail__preset-btn cn-detail__preset-btn--transform${tr.requires_ai ? ' cn-detail__preset-btn--ai' : ''}`}
-                    onClick={() => handleTransform(tr.id)}
-                    title={tr.requires_ai ? '⚡ AI' : tr.name}
+                    className="cn-detail__preset-btn cn-detail__preset-btn--transform"
+                    onClick={() => {
+                      void handleTransform(tr.id).catch(() => undefined);
+                    }}
+                    title={tr.name}
+                    disabled={aiActionBusy !== null}
                   >
-                    {tr.requires_ai && <IconZap size={10} />}
                     <span>{tr.name}</span>
                   </button>
                 ))}
@@ -963,9 +1211,76 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         )}
 
         <div className={`cn-detail__editor-wrap cn-detail__paper--${paperBg}`}>
-          {clip.content_type === 'image' ? (
+          {clip.content_type === 'files' ? (
+            filePreview ? (
+              <div className="cn-file-preview">
+                <div className="cn-file-preview__header">
+                  <span className="cn-file-preview__name">{filePreview.fileName || 'File'}</span>
+                  {filePreview.path && (
+                    <span className="cn-file-preview__path" title={filePreview.path}>{filePreview.path}</span>
+                  )}
+                  <button
+                    className="cn-file-preview__close"
+                    onClick={() => setFilePreview(null)}
+                    title={t('actions.close', 'Close')}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="cn-file-preview__body">
+                  {filePreview.mode === 'text' && filePreview.content != null ? (
+                    <CodeEditor
+                      value={filePreview.content}
+                      language={filePreview.language || 'plaintext'}
+                      onChange={() => { }}
+                      onSave={() => { }}
+                    />
+                  ) : filePreview.mode === 'image' && filePreview.data ? (
+                    <img
+                      src={filePreview.data}
+                      alt={filePreview.fileName || 'Preview'}
+                      className="cn-file-preview__image"
+                    />
+                  ) : filePreview.mode === 'too_large' ? (
+                    <div className="cn-file-preview__notice">⚠ File too large to preview ({'>'}5 MB)</div>
+                  ) : (
+                    <div className="cn-file-preview__notice">📎 This file type cannot be previewed inline</div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <FileDetailView
+                content={clip.content}
+                moveStatus={clip.move_status}
+                onFileOpen={async (filePath) => {
+                  try {
+                    const result = await invoke<{
+                      mode: string;
+                      content?: string;
+                      language?: string;
+                      data?: string;
+                      path?: string;
+                      extension?: string;
+                      size?: number;
+                    }>('read_file_content', { filePath });
+                    const fileName = filePath.split(/[\\/]/).pop() || 'file';
+                    setFilePreview({
+                      mode: result.mode as 'text' | 'image' | 'pdf' | 'unsupported' | 'too_large',
+                      content: result.content,
+                      language: result.language,
+                      data: result.data,
+                      path: filePath,
+                      fileName,
+                    });
+                  } catch (e) {
+                    console.error('[ClipDetail] read_file_content:', e);
+                  }
+                }}
+              />
+            )
+          ) : clip.content_type === 'image' ? (
             imageSrc ? (
-              <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={canUseClipOcr ? handleOcr : undefined} />
+              <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={canUseClipOcr ? handleRunAiOcr : undefined} />
             ) : (
               <div className="cn-detail__loading">{t('status.loading', 'LOADING...')}</div>
             )
@@ -1000,6 +1315,17 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             void handleSaveToFile(payload);
           }}
         />
+      )}
+
+      {aiNotice && (
+        <div
+          className={`cn-detail__ai-toast cn-detail__ai-toast--${aiNotice.kind}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="cn-detail__ai-toast-title">{aiNotice.title}</span>
+          <span className="cn-detail__ai-toast-message">{aiNotice.message}</span>
+        </div>
       )}
     </div>
   );

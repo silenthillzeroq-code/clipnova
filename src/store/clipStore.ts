@@ -5,7 +5,7 @@ import type { SourceFileContext } from '../lib/sourceContext';
 import { getSourceSortValue, parseSourceSearchQuery } from '../lib/sourceSearch';
 
 export type SortKey = 'newest' | 'oldest' | 'app' | 'type' | 'source_file';
-export type FilterKey = 'all' | 'text' | 'code' | 'link' | 'image' | 'file' | 'pinned' | 'favorite';
+export type FilterKey = 'all' | 'text' | 'code' | 'link' | 'image' | 'file' | 'files' | 'pinned' | 'favorite';
 
 function clipMatchesQuery(clip: Clip, queryLower: string): boolean {
   if (!queryLower) {
@@ -13,16 +13,30 @@ function clipMatchesQuery(clip: Clip, queryLower: string): boolean {
   }
 
   const haystacks = [
-    clip.content,
+    clip.content_type === 'files' ? '' : clip.content,
     clip.tags.join(' '),
     clip.source_app ?? '',
     clip.source_title ?? '',
     clip.ai_category ?? '',
+    clip.ai_summary ?? '',
     clip.source_file_name ?? '',
     clip.source_file_path ?? '',
   ];
 
-  return haystacks.some((value) => value.toLowerCase().includes(queryLower));
+  if (haystacks.some((value) => value.toLowerCase().includes(queryLower))) {
+    return true;
+  }
+
+  // For file clips, search within the JSON-encoded file list
+  if (clip.content_type === 'files') {
+    try {
+      const data = JSON.parse(clip.content) as { files?: { name?: string; path?: string }[]; source_dir?: string };
+      if (data.source_dir?.toLowerCase().includes(queryLower)) return true;
+      if (data.files?.some((f) => f.name?.toLowerCase().includes(queryLower) || f.path?.toLowerCase().includes(queryLower))) return true;
+    } catch { /* ignore parse errors */ }
+  }
+
+  return false;
 }
 
 function buildLocalSearchResult(clips: Clip[], query: string): { clips: Clip[]; snippets: Map<string, string> } {
@@ -158,7 +172,7 @@ export const useClipStore = create<ClipStore>((set, get) => ({
       // For content_type filters, pass to backend
       const filterKey = get().filterKey;
       const contentType = options?.content_type
-        ?? (['text', 'code', 'link', 'image', 'file'].includes(filterKey) ? filterKey : null);
+        ?? (['text', 'code', 'link', 'image', 'file', 'files'].includes(filterKey) ? filterKey : null);
 
       const clips = await invoke<Clip[]>('get_clips', {
         limit: options?.limit ?? 200,
@@ -345,7 +359,7 @@ export const useClipStore = create<ClipStore>((set, get) => ({
     }
 
     // Set primary filterKey to first content_type filter for backend query
-    const contentTypes: FilterKey[] = ['text', 'code', 'link', 'image', 'file'];
+    const contentTypes: FilterKey[] = ['text', 'code', 'link', 'image', 'file', 'files'];
     const activeContentTypes = [...current].filter((k) => contentTypes.includes(k));
     const primaryFilter: FilterKey = activeContentTypes.length === 1 ? activeContentTypes[0] : 'all';
 
@@ -446,7 +460,7 @@ export const useClipStore = create<ClipStore>((set, get) => ({
     const hasAll = filterKeys.has('all');
 
     if (!hasAll) {
-      const contentTypes = ['text', 'code', 'link', 'image', 'file'];
+      const contentTypes = ['text', 'code', 'link', 'image', 'file', 'files'];
       const activeContentTypes = [...filterKeys].filter((k) => contentTypes.includes(k));
       const hasPinned = filterKeys.has('pinned');
       const hasFavorite = filterKeys.has('favorite');

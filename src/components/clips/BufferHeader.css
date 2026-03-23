@@ -245,4 +245,12 @@
     background: var(--bg-editor);
   }
 
+  .cn-buffer-header__separator {
+    display: inline-block;
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--border);
+  }
+
 }

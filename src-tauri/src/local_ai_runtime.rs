@@ -238,7 +238,7 @@ impl ManagedLane {
             )
         })? {
             WorkerEvent::Hello { .. } => {
-                let _ = self.request_status();
+                let _ = self.request_status(app);
                 Ok(())
             }
             WorkerEvent::ProtocolMismatch { msg, .. } => {
@@ -255,7 +255,8 @@ impl ManagedLane {
         }
     }
 
-    fn request_status(&mut self) -> Result<(), String> {
+    fn request_status(&mut self, app: &tauri::AppHandle) -> Result<(), String> {
+        self.ensure_started(app)?;
         self.send_command(&WorkerCommand::GetStatus)
             .map_err(|error| self.fail_current(error))?;
         match self
@@ -273,7 +274,8 @@ impl ManagedLane {
         }
     }
 
-    fn ping(&mut self) -> Result<(), String> {
+    fn ping(&mut self, app: &tauri::AppHandle) -> Result<(), String> {
+        self.ensure_started(app)?;
         self.send_command(&WorkerCommand::Ping)
             .map_err(|error| self.fail_current(error))?;
         match self
@@ -752,7 +754,7 @@ pub fn start_watchdog(app: tauri::AppHandle) {
                 let state = app.state::<Mutex<LocalAiRuntimeManager>>();
                 let ping_result = state
                     .try_lock()
-                    .map(|mut runtime| runtime.ping_lane(LocalAiLaneId::Generation));
+                    .map(|mut runtime| runtime.ping_lane(&app, LocalAiLaneId::Generation));
                 if let Ok(Err(error)) = ping_result {
                     let _ = crate::local_ai::record_runtime_crash(
                         &app,
@@ -772,7 +774,7 @@ pub fn start_watchdog(app: tauri::AppHandle) {
                 let state = app.state::<Mutex<LocalAiRuntimeManager>>();
                 let ping_result = state
                     .try_lock()
-                    .map(|mut runtime| runtime.ping_lane(LocalAiLaneId::Embedding));
+                    .map(|mut runtime| runtime.ping_lane(&app, LocalAiLaneId::Embedding));
                 if let Ok(Err(error)) = ping_result {
                     let _ = crate::local_ai::record_runtime_crash(
                         &app,
@@ -929,20 +931,25 @@ impl LocalAiRuntimeManager {
 
     pub fn request_lane_status(
         &mut self,
+        app: &tauri::AppHandle,
         lane: LocalAiLaneId,
     ) -> Result<LocalAiRuntimeStatus, String> {
         self.lane_handle(lane)
             .lock()
             .map_err(|_| "Local AI lane lock poisoned".to_string())?
-            .request_status()?;
+            .request_status(app)?;
         Ok(self.snapshot())
     }
 
-    pub fn ping_lane(&mut self, lane: LocalAiLaneId) -> Result<LocalAiRuntimeStatus, String> {
+    pub fn ping_lane(
+        &mut self,
+        app: &tauri::AppHandle,
+        lane: LocalAiLaneId,
+    ) -> Result<LocalAiRuntimeStatus, String> {
         self.lane_handle(lane)
             .lock()
             .map_err(|_| "Local AI lane lock poisoned".to_string())?
-            .ping()?;
+            .ping(app)?;
         Ok(self.snapshot())
     }
 
@@ -1009,24 +1016,6 @@ pub fn runtime_snapshot(
         .unwrap_or_else(|_| empty_runtime_status())
 }
 
-pub fn run_generation_job(
-    state: &tauri::State<'_, Mutex<LocalAiRuntimeManager>>,
-    app: &tauri::AppHandle,
-    prompt: String,
-    max_tokens: u32,
-) -> Result<String, String> {
-    let lane = {
-        let runtime = state
-            .lock()
-            .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
-        runtime.lane_handle(LocalAiLaneId::Generation)
-    };
-    let mut lane = lane
-        .lock()
-        .map_err(|_| "Local AI lane lock poisoned".to_string())?;
-    lane.generate_text(app, prompt, max_tokens)
-}
-
 fn lane_handle_from_state(
     state: &tauri::State<'_, Mutex<LocalAiRuntimeManager>>,
     lane: LocalAiLaneId,
@@ -1073,23 +1062,6 @@ pub fn run_generation_with_model(
         let _ = lane.unload_model();
     }
     Ok(output)
-}
-
-pub fn run_embedding_job(
-    state: &tauri::State<'_, Mutex<LocalAiRuntimeManager>>,
-    app: &tauri::AppHandle,
-    texts: Vec<String>,
-) -> Result<Vec<Vec<f32>>, String> {
-    let lane = {
-        let runtime = state
-            .lock()
-            .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
-        runtime.lane_handle(LocalAiLaneId::Embedding)
-    };
-    let mut lane = lane
-        .lock()
-        .map_err(|_| "Local AI lane lock poisoned".to_string())?;
-    lane.embed_texts(app, texts)
 }
 
 pub fn run_embedding_with_model(

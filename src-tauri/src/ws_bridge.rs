@@ -11,6 +11,7 @@ use tokio::sync::Mutex;
 use tokio_tungstenite::tungstenite::Message;
 
 const WS_PORT: u16 = 59210;
+const AUTH_FAILURE_LOG_WINDOW: Duration = Duration::from_secs(10);
 
 /// Metadata from extension waiting to be matched with a clip
 #[derive(Debug, Clone)]
@@ -55,6 +56,8 @@ pub struct WsBridgeState {
     auth_path: PathBuf,
     /// Count of rejected auth attempts (for UI diagnostics)
     pub auth_failures: u32,
+    auth_failure_log_window_started_at: Option<Instant>,
+    suppressed_auth_failure_logs: u32,
 }
 
 impl WsBridgeState {
@@ -75,6 +78,8 @@ impl WsBridgeState {
             auth_token,
             auth_path,
             auth_failures: 0,
+            auth_failure_log_window_started_at: None,
+            suppressed_auth_failure_logs: 0,
         }
     }
 
@@ -89,6 +94,8 @@ impl WsBridgeState {
             auth_token,
             auth_path,
             auth_failures: 0,
+            auth_failure_log_window_started_at: None,
+            suppressed_auth_failure_logs: 0,
         }
     }
 
@@ -113,6 +120,29 @@ impl WsBridgeState {
             .map(|(index, _)| index);
 
         best.and_then(|index| self.pending_meta.remove(index))
+    }
+
+    fn record_auth_failure(&mut self, reason: &str) -> Option<String> {
+        self.auth_failures += 1;
+
+        let now = Instant::now();
+        if let Some(window_started_at) = self.auth_failure_log_window_started_at {
+            if now.duration_since(window_started_at) < AUTH_FAILURE_LOG_WINDOW {
+                self.suppressed_auth_failure_logs += 1;
+                return None;
+            }
+        }
+
+        let suppressed = std::mem::take(&mut self.suppressed_auth_failure_logs);
+        self.auth_failure_log_window_started_at = Some(now);
+
+        if suppressed > 0 {
+            Some(format!(
+                "[Clipnova WS] AUTH rejected ({reason}) — {suppressed} similar attempts suppressed"
+            ))
+        } else {
+            Some(format!("[Clipnova WS] AUTH rejected ({reason})"))
+        }
     }
 
     /// Add a pending metadata entry (called from both WS handler and HTTP /save-meta)
@@ -331,8 +361,7 @@ pub fn start_ws_bridge(db: Arc<Database>, app: AppHandle) -> WsState {
 
         loop {
             match listener.accept().await {
-                Ok((stream, peer)) => {
-                    eprintln!("[Clipnova WS] New connection from {}", peer);
+                Ok((stream, _peer)) => {
                     let db = db.clone();
                     let state = state_clone.clone();
                     let app_handle = app.clone();
@@ -371,42 +400,38 @@ async fn handle_connection(
         s.auth_token.clone()
     };
 
-    let auth_ok = match tokio::time::timeout(Duration::from_secs(5), receiver.next()).await {
+    let auth_result: Result<(), &'static str> =
+        match tokio::time::timeout(Duration::from_secs(5), receiver.next()).await {
         Ok(Some(Ok(Message::Text(text)))) => {
             if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                 let msg_type = json.get("type").and_then(|v| v.as_str()).unwrap_or("");
                 let token = json.get("token").and_then(|v| v.as_str()).unwrap_or("");
                 if msg_type == "AUTH" && token == expected_token {
                     eprintln!("[Clipnova WS] AUTH accepted");
-                    true
+                    Ok(())
                 } else {
-                    eprintln!("[Clipnova WS] AUTH rejected (wrong token or type)");
-                    false
+                    Err("wrong token or type")
                 }
             } else {
-                eprintln!("[Clipnova WS] AUTH rejected (invalid JSON)");
-                false
+                Err("invalid JSON")
             }
         }
         Ok(Some(Ok(_))) => {
-            eprintln!("[Clipnova WS] AUTH rejected (non-text message)");
-            false
+            Err("non-text message")
         }
         Ok(Some(Err(e))) => {
             eprintln!("[Clipnova WS] AUTH read error: {}", e);
-            false
+            Err("read error")
         }
         Ok(None) => {
-            eprintln!("[Clipnova WS] AUTH rejected (connection closed)");
-            false
+            Err("connection closed")
         }
         Err(_) => {
-            eprintln!("[Clipnova WS] AUTH timeout (5s)");
-            false
+            Err("timeout")
         }
     };
 
-    if !auth_ok {
+    if let Err(reason) = auth_result {
         let fail_msg = serde_json::json!({ "type": "AUTH_FAILED" });
         let _ = sender
             .send(Message::Text(
@@ -414,9 +439,10 @@ async fn handle_connection(
             ))
             .await;
         let _ = sender.close().await;
-        // Track auth failures for diagnostics
         let mut s = state.lock().await;
-        s.auth_failures += 1;
+        if let Some(log_line) = s.record_auth_failure(reason) {
+            eprintln!("{log_line}");
+        }
         return Ok(());
     }
 
@@ -602,6 +628,12 @@ async fn handle_connection(
                                     source_file_path: None,
                                     source_file_kind: None,
                                     source_file_meta: None,
+                                    file_operation: None,
+                                    file_source_dir: None,
+                                    file_count: None,
+                                    source_project_name: None,
+                                    source_project_path: None,
+                                    move_status: None,
                                 };
 
                                 if let Err(e) = db.insert_clip(&clip) {
@@ -689,6 +721,12 @@ async fn handle_connection(
                                     source_file_path: None,
                                     source_file_kind: None,
                                     source_file_meta: None,
+                                    file_operation: None,
+                                    file_source_dir: None,
+                                    file_count: None,
+                                    source_project_name: None,
+                                    source_project_path: None,
+                                    move_status: None,
                                 };
 
                                 if let Err(e) = db.insert_clip(&clip) {
@@ -962,6 +1000,12 @@ mod tests {
             source_file_path: None,
             source_file_kind: None,
             source_file_meta: None,
+            source_project_name: None,
+            source_project_path: None,
+            file_operation: None,
+            file_source_dir: None,
+            file_count: None,
+            move_status: None,
         };
         overrides(&mut clip);
         clip
@@ -1064,5 +1108,27 @@ mod tests {
             matched.selected_hash.as_deref(),
             Some(expected_hash.as_str())
         );
+    }
+
+    #[test]
+    fn auth_failure_logging_is_throttled_per_window() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let mut state = WsBridgeState::new_for_test(temp_dir.path(), "token".to_string());
+
+        let first = state
+            .record_auth_failure("wrong token or type")
+            .expect("first auth failure should log");
+        assert!(first.contains("wrong token or type"));
+
+        let second = state.record_auth_failure("wrong token or type");
+        assert!(second.is_none(), "duplicate auth failures should be throttled");
+
+        state.auth_failure_log_window_started_at =
+            Some(Instant::now() - AUTH_FAILURE_LOG_WINDOW - Duration::from_secs(1));
+
+        let third = state
+            .record_auth_failure("wrong token or type")
+            .expect("new auth failure window should log again");
+        assert!(third.contains("similar attempts suppressed"));
     }
 }

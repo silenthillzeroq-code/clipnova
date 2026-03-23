@@ -1,8 +1,25 @@
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager};
+
+#[cfg(target_os = "windows")]
+use std::collections::HashSet;
+#[cfg(target_os = "windows")]
+use std::ffi::OsStr;
+#[cfg(target_os = "windows")]
+use std::os::windows::ffi::OsStrExt;
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS};
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::System::Registry::{
+    RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE,
+    KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_QWORD, REG_SZ,
+};
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
 use crate::local_ai_models::{
     LocalAiModelCatalog, LocalAiModelCatalogEntry, LocalAiModelDownloadState, LocalAiModelLane,
@@ -19,6 +36,19 @@ const SAFE_MODE_CRASH_LIMIT: usize = 5;
 const CRASH_RETENTION_HOURS: i64 = 24;
 const SETUP_ORCHESTRATION_STEP_LIMIT: usize = 8;
 const SETUP_DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_secs(120);
+const HARDWARE_FALLBACK_CACHE_TTL: Duration = Duration::from_secs(300);
+const HARDWARE_PROBE_FAILURE_LOG_TTL: Duration = Duration::from_secs(60);
+
+#[derive(Debug, Clone)]
+struct CachedHardwareProbe {
+    probe: LocalAiHardwareProbe,
+    captured_at: Instant,
+}
+
+static HARDWARE_PROBE_CACHE: Lazy<Mutex<Option<CachedHardwareProbe>>> =
+    Lazy::new(|| Mutex::new(None));
+static LAST_HARDWARE_PROBE_FAILURE_LOG: Lazy<Mutex<Option<(String, Instant)>>> =
+    Lazy::new(|| Mutex::new(None));
 
 #[cfg(target_os = "windows")]
 const WORKER_BINARY_NAME: &str = "clipnova-ai-worker.exe";
@@ -153,6 +183,8 @@ pub struct LocalAiConfig {
     pub sensitive_policy: SensitiveDataPolicy,
     pub profile_mode: LocalAiProfileMode,
     pub selected_profile: Option<LocalAiProfileId>,
+    pub selected_generation_model_id: Option<String>,
+    pub selected_embedding_model_id: Option<String>,
     pub keep_embedding_warm: bool,
     pub keep_generation_warm: bool,
     pub enable_vision_lane: bool,
@@ -167,6 +199,8 @@ impl Default for LocalAiConfig {
             sensitive_policy: SensitiveDataPolicy::NeverSend,
             profile_mode: LocalAiProfileMode::Auto,
             selected_profile: None,
+            selected_generation_model_id: None,
+            selected_embedding_model_id: None,
             keep_embedding_warm: true,
             keep_generation_warm: false,
             enable_vision_lane: false,
@@ -485,6 +519,42 @@ pub fn lane_should_stay_warm(config: &LocalAiConfig, lane: LocalAiLaneId) -> boo
     }
 }
 
+pub fn selected_model_override_for_lane(
+    config: &LocalAiConfig,
+    lane: LocalAiModelLane,
+) -> Option<&str> {
+    match lane {
+        LocalAiModelLane::Generation => config.selected_generation_model_id.as_deref(),
+        LocalAiModelLane::Embedding => config.selected_embedding_model_id.as_deref(),
+        LocalAiModelLane::Vision => None,
+    }
+    .map(str::trim)
+    .filter(|value| !value.is_empty())
+}
+
+pub fn clear_model_override(config: &mut LocalAiConfig, model_id: &str) -> bool {
+    let mut changed = false;
+    if config.selected_generation_model_id.as_deref() == Some(model_id) {
+        config.selected_generation_model_id = None;
+        changed = true;
+    }
+    if config.selected_embedding_model_id.as_deref() == Some(model_id) {
+        config.selected_embedding_model_id = None;
+        changed = true;
+    }
+    changed
+}
+
+pub fn clear_model_override_for_app(app: &tauri::AppHandle, model_id: &str) -> Result<bool, String> {
+    let storage_dir = local_ai_storage_dir(app)?;
+    let mut config = load_config(&storage_dir);
+    let changed = clear_model_override(&mut config, model_id);
+    if changed {
+        save_config(&config, &storage_dir)?;
+    }
+    Ok(changed)
+}
+
 pub fn validate_config(config: &LocalAiConfig) -> Result<(), String> {
     if config.mode == LocalAiMode::LocalOnly
         && config.sensitive_policy != SensitiveDataPolicy::NeverSend
@@ -494,6 +564,14 @@ pub fn validate_config(config: &LocalAiConfig) -> Result<(), String> {
 
     if config.profile_mode == LocalAiProfileMode::Manual && config.selected_profile.is_none() {
         return Err("Manual profile mode requires a selected profile".to_string());
+    }
+
+    if let Some(model_id) = selected_model_override_for_lane(config, LocalAiModelLane::Generation) {
+        crate::local_ai_models::validate_model_override(model_id, LocalAiModelLane::Generation)?;
+    }
+
+    if let Some(model_id) = selected_model_override_for_lane(config, LocalAiModelLane::Embedding) {
+        crate::local_ai_models::validate_model_override(model_id, LocalAiModelLane::Embedding)?;
     }
 
     Ok(())
@@ -1306,12 +1384,14 @@ pub fn get_setup_plan(
         LocalAiModelLane::Generation,
         effective_profile,
         &runtime_status,
+        selected_model_override_for_lane(&config, LocalAiModelLane::Generation),
     );
     let embedding_model = select_setup_model(
         &model_catalog.models,
         LocalAiModelLane::Embedding,
         effective_profile,
         &runtime_status,
+        selected_model_override_for_lane(&config, LocalAiModelLane::Embedding),
     );
 
     let runtime_ready = runtime
@@ -1429,7 +1509,77 @@ fn determine_setup_next_action(
     LocalAiSetupNextAction::ManualAttention
 }
 
-pub fn probe_hardware() -> Result<LocalAiHardwareProbe, String> {
+fn fallback_hardware_probe(reason: &str) -> LocalAiHardwareProbe {
+    LocalAiHardwareProbe {
+        platform: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        system_ram_mb: 0,
+        gpu_adapters: Vec::new(),
+        has_discrete_gpu: false,
+        best_backend_hint: "cpu".to_string(),
+        recommended_profile: LocalAiProfileId::CpuFirst,
+        benchmark_required: true,
+        benchmark_reason: format!(
+            "Hardware probe unavailable; continuing with safe CPU-first fallback ({})",
+            reason
+        ),
+    }
+}
+
+fn is_fallback_hardware_probe(probe: &LocalAiHardwareProbe) -> bool {
+    probe.system_ram_mb == 0
+        && probe.gpu_adapters.is_empty()
+        && !probe.has_discrete_gpu
+        && probe.best_backend_hint.eq_ignore_ascii_case("cpu")
+        && probe.recommended_profile == LocalAiProfileId::CpuFirst
+}
+
+fn can_reuse_cached_hardware_probe(entry: &CachedHardwareProbe, force_refresh: bool) -> bool {
+    if force_refresh {
+        return false;
+    }
+
+    if !is_fallback_hardware_probe(&entry.probe) {
+        return true;
+    }
+
+    entry.captured_at.elapsed() < HARDWARE_FALLBACK_CACHE_TTL
+}
+
+fn cache_hardware_probe(probe: &LocalAiHardwareProbe) {
+    if let Ok(mut guard) = HARDWARE_PROBE_CACHE.lock() {
+        *guard = Some(CachedHardwareProbe {
+            probe: probe.clone(),
+            captured_at: Instant::now(),
+        });
+    }
+}
+
+fn should_log_hardware_probe_failure(error: &str) -> bool {
+    let Ok(mut guard) = LAST_HARDWARE_PROBE_FAILURE_LOG.lock() else {
+        return true;
+    };
+
+    match guard.as_ref() {
+        Some((last_error, captured_at))
+            if last_error == error && captured_at.elapsed() < HARDWARE_PROBE_FAILURE_LOG_TTL =>
+        {
+            false
+        }
+        _ => {
+            *guard = Some((error.to_string(), Instant::now()));
+            true
+        }
+    }
+}
+
+pub fn clear_hardware_probe_cache() {
+    if let Ok(mut guard) = HARDWARE_PROBE_CACHE.lock() {
+        *guard = None;
+    }
+}
+
+fn probe_hardware_uncached() -> Result<LocalAiHardwareProbe, String> {
     let platform = std::env::consts::OS.to_string();
     let arch = std::env::consts::ARCH.to_string();
     let system_ram_mb = detect_system_ram_mb()?;
@@ -1452,6 +1602,48 @@ pub fn probe_hardware() -> Result<LocalAiHardwareProbe, String> {
         benchmark_required,
         benchmark_reason,
     })
+}
+
+pub fn probe_hardware() -> Result<LocalAiHardwareProbe, String> {
+    probe_hardware_with_options(false)
+}
+
+pub fn probe_hardware_refresh() -> Result<LocalAiHardwareProbe, String> {
+    probe_hardware_with_options(true)
+}
+
+fn probe_hardware_with_options(force_refresh: bool) -> Result<LocalAiHardwareProbe, String> {
+    let cached = HARDWARE_PROBE_CACHE
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone());
+
+    if let Some(cached_probe) = cached.as_ref() {
+        if can_reuse_cached_hardware_probe(cached_probe, force_refresh) {
+            return Ok(cached_probe.probe.clone());
+        }
+    }
+
+    let probe = match probe_hardware_uncached() {
+        Ok(probe) => probe,
+        Err(error) => {
+            if should_log_hardware_probe_failure(&error) {
+                eprintln!(
+                    "[local_ai] hardware probe failed, using safe fallback: {}",
+                    error
+                );
+            }
+            if let Some(cached_probe) = cached.as_ref() {
+                if !is_fallback_hardware_probe(&cached_probe.probe) {
+                    return Ok(cached_probe.probe.clone());
+                }
+            }
+            fallback_hardware_probe(&error)
+        }
+    };
+
+    cache_hardware_probe(&probe);
+    Ok(probe)
 }
 
 fn detect_worker(app: &tauri::AppHandle) -> LocalAiWorkerInfo {
@@ -1485,9 +1677,7 @@ fn recommended_profile(
     hardware: &LocalAiHardwareProbe,
     benchmark_cache: &LocalAiBenchmarkCache,
 ) -> LocalAiProfileId {
-    benchmark_cache
-        .recommended_profile
-        .unwrap_or(hardware.recommended_profile)
+    valid_benchmark_profile(hardware, benchmark_cache).unwrap_or(hardware.recommended_profile)
 }
 
 fn resolve_effective_profile(
@@ -1532,6 +1722,47 @@ fn runtime_score(
     score
 }
 
+fn benchmark_has_measurement_for_backend(
+    hardware: &LocalAiHardwareProbe,
+    benchmark_cache: &LocalAiBenchmarkCache,
+) -> bool {
+    match hardware.best_backend_hint.as_str() {
+        "cuda" => benchmark_cache.cuda_tps.is_some(),
+        "vulkan" => benchmark_cache.vulkan_tps.is_some(),
+        _ => benchmark_cache.cpu_tps.is_some(),
+    }
+}
+
+fn valid_benchmark_backend<'a>(
+    hardware: &LocalAiHardwareProbe,
+    benchmark_cache: &'a LocalAiBenchmarkCache,
+) -> Option<&'a str> {
+    if benchmark_cache.state != LocalAiBenchmarkState::Ready {
+        return None;
+    }
+
+    let best_backend = benchmark_cache.best_backend.as_deref()?;
+    if hardware.has_discrete_gpu
+        && best_backend.eq_ignore_ascii_case("cpu")
+        && !benchmark_has_measurement_for_backend(hardware, benchmark_cache)
+    {
+        return None;
+    }
+
+    Some(best_backend)
+}
+
+fn valid_benchmark_profile(
+    hardware: &LocalAiHardwareProbe,
+    benchmark_cache: &LocalAiBenchmarkCache,
+) -> Option<LocalAiProfileId> {
+    let profile = benchmark_cache.recommended_profile?;
+    if valid_benchmark_backend(hardware, benchmark_cache).is_none() {
+        return None;
+    }
+    Some(profile)
+}
+
 fn backend_from_hint(hint: &str) -> LocalAiRuntimeBackend {
     match hint {
         "cuda" => LocalAiRuntimeBackend::Cuda,
@@ -1546,9 +1777,7 @@ fn select_setup_runtime<'a>(
     benchmark_cache: &LocalAiBenchmarkCache,
     profile: LocalAiProfileId,
 ) -> Option<&'a LocalAiRuntimeCatalogEntry> {
-    let preferred_backend = benchmark_cache
-        .best_backend
-        .as_deref()
+    let preferred_backend = valid_benchmark_backend(hardware, benchmark_cache)
         .unwrap_or(hardware.best_backend_hint.as_str());
     let platform = hardware.platform.as_str();
     let arch = normalize_arch_label(hardware.arch.as_str());
@@ -1619,20 +1848,46 @@ fn select_setup_model(
     lane: LocalAiModelLane,
     profile_id: LocalAiProfileId,
     runtime_status: &LocalAiRuntimeStatus,
+    override_model_id: Option<&str>,
 ) -> Option<LocalAiSetupPlanModel> {
     let profile = builtin_profiles()
         .into_iter()
         .find(|candidate| candidate.id == profile_id)?;
-    let (preferred_names, required) = profile_model_names(&profile, lane.clone());
-    if preferred_names.is_empty() {
-        return None;
-    }
 
     let loaded_model_path = match lane {
         LocalAiModelLane::Generation => runtime_status.generation.loaded_model_path.as_deref(),
         LocalAiModelLane::Embedding => runtime_status.embedding.loaded_model_path.as_deref(),
         LocalAiModelLane::Vision => None,
     };
+
+    if let Some(model_id) = override_model_id {
+        let entry = models
+            .iter()
+            .find(|entry| entry.model.id == model_id && entry.model.lane == lane && !entry.revoked)?;
+        let installed_path = entry.installed_path.clone();
+        let loaded_on_lane = installed_path
+            .as_deref()
+            .zip(loaded_model_path)
+            .map(|(installed, loaded)| installed == loaded)
+            .unwrap_or(false);
+
+        return Some(LocalAiSetupPlanModel {
+            model_id: entry.model.id.clone(),
+            lane,
+            name: entry.model.name.clone(),
+            variant: entry.model.variant.clone(),
+            license_name: entry.model.license_name.clone(),
+            installed: entry.installed_path.is_some(),
+            installed_path,
+            required: true,
+            loaded_on_lane,
+        });
+    }
+
+    let (preferred_names, required) = profile_model_names(&profile, lane.clone());
+    if preferred_names.is_empty() {
+        return None;
+    }
 
     let mut candidates = models
         .iter()
@@ -1652,10 +1907,10 @@ fn select_setup_model(
     candidates.sort_by_key(|(score, entry)| (*score, entry.model.size_bytes));
     let entry = candidates.first()?.1;
     let installed_path = entry.installed_path.clone();
-    let loaded_on_lane = installed_path
-        .as_deref()
-        .zip(loaded_model_path)
-        .map(|(installed, loaded)| installed == loaded)
+        let loaded_on_lane = installed_path
+            .as_deref()
+            .zip(loaded_model_path)
+            .map(|(installed, loaded)| installed == loaded)
         .unwrap_or(false);
 
     Some(LocalAiSetupPlanModel {
@@ -1673,6 +1928,12 @@ fn select_setup_model(
 
 pub fn worker_candidate_paths(app: &tauri::AppHandle) -> Vec<PathBuf> {
     let mut paths = Vec::new();
+
+    if let Some(dev_target_dir) = option_env!("CLIPNOVA_SIDECAR_DEV_TARGET") {
+        let dev_target_dir = PathBuf::from(dev_target_dir);
+        paths.push(dev_target_dir.join("debug").join(WORKER_BINARY_NAME));
+        paths.push(dev_target_dir.join("release").join(WORKER_BINARY_NAME));
+    }
 
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(parent) = current_exe.parent() {
@@ -1891,13 +2152,17 @@ fn recommend_profile(
 fn detect_system_ram_mb() -> Result<u64, String> {
     #[cfg(target_os = "windows")]
     {
-        let script = "$ErrorActionPreference='Stop'; (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory | ConvertTo-Json -Compress";
-        let output = run_powershell(script)?;
-        let value: serde_json::Value =
-            serde_json::from_str(output.trim()).map_err(|error| error.to_string())?;
-        let bytes = value_to_u64(&value)
-            .ok_or_else(|| "Could not parse TotalPhysicalMemory".to_string())?;
-        return Ok(bytes / (1024 * 1024));
+        let mut status = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..unsafe { std::mem::zeroed() }
+        };
+
+        let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+        if ok == 0 {
+            return Err("GlobalMemoryStatusEx failed".to_string());
+        }
+
+        return Ok(status.ullTotalPhys / (1024 * 1024));
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -1909,64 +2174,75 @@ fn detect_system_ram_mb() -> Result<u64, String> {
 fn detect_gpu_adapters() -> Result<Vec<LocalAiGpuAdapter>, String> {
     #[cfg(target_os = "windows")]
     {
-        #[derive(Debug, Deserialize)]
-        #[serde(rename_all = "PascalCase")]
-        struct RawAdapter {
-            name: Option<String>,
-            adapter_ram: Option<serde_json::Value>,
-            pnp_device_id: Option<String>,
-        }
+        let root = open_registry_key(
+            HKEY_LOCAL_MACHINE,
+            r"SYSTEM\CurrentControlSet\Control\Video",
+        )?;
+        let subkeys = enum_registry_subkeys(root.raw())?;
+        let mut seen = HashSet::new();
+        let mut adapters = Vec::new();
 
-        let script = concat!(
-            "$ErrorActionPreference='Stop'; ",
-            "$gpus = Get-CimInstance Win32_VideoController | ",
-            "Select-Object Name,AdapterRAM,PNPDeviceID; ",
-            "$gpus | ConvertTo-Json -Depth 3 -Compress"
-        );
-        let output = run_powershell(script)?;
-        let trimmed = output.trim();
-        if trimmed.is_empty() || trimmed == "null" {
-            return Ok(Vec::new());
-        }
+        for subkey in subkeys {
+            let adapter_key_path =
+                format!(r"SYSTEM\CurrentControlSet\Control\Video\{}\0000", subkey);
+            let Ok(adapter_key) = open_registry_key(HKEY_LOCAL_MACHINE, &adapter_key_path) else {
+                continue;
+            };
 
-        let parsed = if trimmed.starts_with('[') {
-            serde_json::from_str::<Vec<RawAdapter>>(trimmed).map_err(|error| error.to_string())?
-        } else {
-            vec![serde_json::from_str::<RawAdapter>(trimmed).map_err(|error| error.to_string())?]
-        };
+            let name = read_registry_string(adapter_key.raw(), "DriverDesc")?
+                .or_else(|| {
+                    read_registry_string(adapter_key.raw(), "HardwareInformation.AdapterString")
+                        .ok()
+                        .flatten()
+                })
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            if name.is_empty() {
+                continue;
+            }
 
-        Ok(parsed
-            .into_iter()
-            .filter_map(|adapter| {
-                let name = adapter.name.unwrap_or_default().trim().to_string();
-                if name.is_empty() {
-                    return None;
-                }
-
-                let vendor = detect_gpu_vendor(&name, adapter.pnp_device_id.as_deref());
-                let is_integrated = is_integrated_gpu(&name, &vendor);
-                let dedicated_vram_mb = adapter
-                    .adapter_ram
-                    .as_ref()
-                    .and_then(value_to_u64)
+            let provider_name = read_registry_string(adapter_key.raw(), "ProviderName")?;
+            let pnp_device_id = read_registry_string(adapter_key.raw(), "MatchingDeviceId")?;
+            let dedicated_vram_mb =
+                read_registry_u64(adapter_key.raw(), "HardwareInformation.qwMemorySize")?
+                    .or_else(|| {
+                        read_registry_u64(adapter_key.raw(), "HardwareInformation.MemorySize")
+                            .ok()
+                            .flatten()
+                    })
                     .map(|bytes| bytes / (1024 * 1024))
                     .filter(|value| *value > 0);
-                let backend_candidates = backend_candidates_for_vendor(&vendor);
 
-                Some(LocalAiGpuAdapter {
-                    name,
-                    vendor: vendor.to_string(),
-                    dedicated_vram_mb,
-                    shared_vram_mb: None,
-                    is_integrated,
-                    is_discrete: !is_integrated,
-                    backend_candidates: backend_candidates
-                        .into_iter()
-                        .map(|value| value.to_string())
-                        .collect(),
-                })
-            })
-            .collect())
+            let vendor =
+                detect_gpu_vendor(&name, pnp_device_id.as_deref(), provider_name.as_deref());
+            let is_integrated = is_integrated_gpu(&name, &vendor);
+            let dedupe_key = format!(
+                "{}|{}|{}",
+                name,
+                vendor,
+                pnp_device_id.clone().unwrap_or_default()
+            );
+            if !seen.insert(dedupe_key) {
+                continue;
+            }
+
+            let backend_candidates = backend_candidates_for_vendor(&vendor);
+            adapters.push(LocalAiGpuAdapter {
+                name,
+                vendor: vendor.to_string(),
+                dedicated_vram_mb,
+                shared_vram_mb: None,
+                is_integrated,
+                is_discrete: !is_integrated,
+                backend_candidates: backend_candidates
+                    .into_iter()
+                    .map(|value| value.to_string())
+                    .collect(),
+            });
+        }
+
+        Ok(adapters)
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -1976,41 +2252,26 @@ fn detect_gpu_adapters() -> Result<Vec<LocalAiGpuAdapter>, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn run_powershell(script: &str) -> Result<String, String> {
-    let output = std::process::Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            script,
-        ])
-        .output()
-        .map_err(|error| error.to_string())?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            "PowerShell probe failed".to_string()
-        } else {
-            stderr
-        });
-    }
-
-    String::from_utf8(output.stdout).map_err(|error| error.to_string())
-}
-
-#[cfg(target_os = "windows")]
-fn detect_gpu_vendor(name: &str, pnp_device_id: Option<&str>) -> &'static str {
+fn detect_gpu_vendor(
+    name: &str,
+    pnp_device_id: Option<&str>,
+    provider_name: Option<&str>,
+) -> &'static str {
     let lower_name = name.to_ascii_lowercase();
     let lower_pnp = pnp_device_id.unwrap_or_default().to_ascii_lowercase();
+    let lower_provider = provider_name.unwrap_or_default().to_ascii_lowercase();
 
-    if lower_name.contains("nvidia") || lower_pnp.contains("ven_10de") {
+    if lower_name.contains("nvidia")
+        || lower_pnp.contains("ven_10de")
+        || lower_provider.contains("nvidia")
+    {
         return "nvidia";
     }
 
-    if lower_name.contains("intel") || lower_pnp.contains("ven_8086") {
+    if lower_name.contains("intel")
+        || lower_pnp.contains("ven_8086")
+        || lower_provider.contains("intel")
+    {
         return "intel";
     }
 
@@ -2018,6 +2279,8 @@ fn detect_gpu_vendor(name: &str, pnp_device_id: Option<&str>) -> &'static str {
         || lower_name.contains("radeon")
         || lower_pnp.contains("ven_1002")
         || lower_pnp.contains("ven_1022")
+        || lower_provider.contains("amd")
+        || lower_provider.contains("advanced micro devices")
     {
         return "amd";
     }
@@ -2057,12 +2320,197 @@ fn backend_candidates_for_vendor(vendor: &str) -> Vec<&'static str> {
     }
 }
 
-fn value_to_u64(value: &serde_json::Value) -> Option<u64> {
-    match value {
-        serde_json::Value::Number(number) => number.as_u64(),
-        serde_json::Value::String(text) => text.trim_matches('"').parse::<u64>().ok(),
+#[cfg(target_os = "windows")]
+struct RegistryKey(HKEY);
+
+#[cfg(target_os = "windows")]
+impl RegistryKey {
+    fn raw(&self) -> HKEY {
+        self.0
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for RegistryKey {
+    fn drop(&mut self) {
+        unsafe {
+            RegCloseKey(self.0);
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn wide_string(value: &str) -> Vec<u16> {
+    OsStr::new(value)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+#[cfg(target_os = "windows")]
+fn open_registry_key(root: HKEY, subkey: &str) -> Result<RegistryKey, String> {
+    let mut handle = std::ptr::null_mut();
+    let subkey_wide = wide_string(subkey);
+    let status = unsafe { RegOpenKeyExW(root, subkey_wide.as_ptr(), 0, KEY_READ, &mut handle) };
+    if status != 0 {
+        return Err(format!("RegOpenKeyExW({}) failed: {}", subkey, status));
+    }
+    Ok(RegistryKey(handle))
+}
+
+#[cfg(target_os = "windows")]
+fn enum_registry_subkeys(key: HKEY) -> Result<Vec<String>, String> {
+    let mut values = Vec::new();
+    let mut index = 0;
+
+    loop {
+        let mut buffer = vec![0u16; 256];
+        let mut len = (buffer.len() - 1) as u32;
+        let status = unsafe {
+            RegEnumKeyExW(
+                key,
+                index,
+                buffer.as_mut_ptr(),
+                &mut len,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+
+        if status == ERROR_NO_MORE_ITEMS {
+            break;
+        }
+        if status != 0 {
+            return Err(format!("RegEnumKeyExW failed: {}", status));
+        }
+
+        values.push(String::from_utf16_lossy(&buffer[..len as usize]));
+        index += 1;
+    }
+
+    Ok(values)
+}
+
+#[cfg(target_os = "windows")]
+fn query_registry_value(key: HKEY, name: &str) -> Result<Option<(u32, Vec<u8>)>, String> {
+    let name_wide = wide_string(name);
+    let mut value_type = 0u32;
+    let mut size = 0u32;
+    let status = unsafe {
+        RegQueryValueExW(
+            key,
+            name_wide.as_ptr(),
+            std::ptr::null_mut(),
+            &mut value_type,
+            std::ptr::null_mut(),
+            &mut size,
+        )
+    };
+
+    if status == ERROR_FILE_NOT_FOUND {
+        return Ok(None);
+    }
+    if status != 0 {
+        return Err(format!(
+            "RegQueryValueExW({}) size failed: {}",
+            name, status
+        ));
+    }
+
+    let mut data = vec![0u8; size as usize];
+    let status = unsafe {
+        RegQueryValueExW(
+            key,
+            name_wide.as_ptr(),
+            std::ptr::null_mut(),
+            &mut value_type,
+            data.as_mut_ptr(),
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return Err(format!(
+            "RegQueryValueExW({}) read failed: {}",
+            name, status
+        ));
+    }
+
+    data.truncate(size as usize);
+    Ok(Some((value_type, data)))
+}
+
+#[cfg(target_os = "windows")]
+fn decode_registry_utf16(data: &[u8]) -> Option<String> {
+    if data.len() < 2 {
+        return None;
+    }
+
+    let mut wide = Vec::with_capacity(data.len() / 2);
+    for chunk in data.chunks_exact(2) {
+        wide.push(u16::from_le_bytes([chunk[0], chunk[1]]));
+    }
+
+    while matches!(wide.last(), Some(0)) {
+        wide.pop();
+    }
+
+    if wide.is_empty() {
+        return None;
+    }
+
+    Some(String::from_utf16_lossy(&wide))
+}
+
+#[cfg(target_os = "windows")]
+fn read_registry_string(key: HKEY, name: &str) -> Result<Option<String>, String> {
+    let Some((value_type, data)) = query_registry_value(key, name)? else {
+        return Ok(None);
+    };
+
+    match value_type {
+        REG_SZ | REG_EXPAND_SZ => {
+            Ok(decode_registry_utf16(&data).map(|value| value.trim().to_string()))
+        }
+        _ => Ok(None),
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn parse_registry_u64(data: &[u8], value_type: u32) -> Option<u64> {
+    match value_type {
+        REG_QWORD if data.len() >= 8 => Some(u64::from_le_bytes([
+            data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7],
+        ])),
+        REG_DWORD if data.len() >= 4 => {
+            Some(u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as u64)
+        }
+        REG_BINARY if data.len() >= 8 => Some(u64::from_le_bytes([
+            data[0], data[1], data[2], data[3], data[4], data[5], data[6], data[7],
+        ])),
+        REG_BINARY if data.len() >= 4 => {
+            Some(u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as u64)
+        }
+        REG_SZ | REG_EXPAND_SZ => decode_registry_utf16(data).and_then(|value| {
+            let trimmed = value.trim();
+            if let Some(hex) = trimmed.strip_prefix("0x") {
+                u64::from_str_radix(hex, 16).ok()
+            } else {
+                trimmed.parse::<u64>().ok()
+            }
+        }),
         _ => None,
     }
+}
+
+#[cfg(target_os = "windows")]
+fn read_registry_u64(key: HKEY, name: &str) -> Result<Option<u64>, String> {
+    let Some((value_type, data)) = query_registry_value(key, name)? else {
+        return Ok(None);
+    };
+
+    Ok(parse_registry_u64(&data, value_type))
 }
 
 #[cfg(test)]
@@ -2085,6 +2533,8 @@ mod tests {
             sensitive_policy: SensitiveDataPolicy::AskEveryTime,
             profile_mode: LocalAiProfileMode::Manual,
             selected_profile: Some(LocalAiProfileId::Performance8Gb),
+            selected_generation_model_id: Some("qwen3_4b_instruct_2507_q4_k_m".to_string()),
+            selected_embedding_model_id: Some("nomic_embed_text_v2_moe_q4_0".to_string()),
             keep_embedding_warm: true,
             keep_generation_warm: true,
             enable_vision_lane: true,
@@ -2107,6 +2557,17 @@ mod tests {
         };
 
         assert!(validate_config(&config).is_err());
+    }
+
+    #[test]
+    fn validate_config_rejects_wrong_lane_model_override() {
+        let config = LocalAiConfig {
+            selected_generation_model_id: Some("nomic_embed_text_v2_moe_q4_0".to_string()),
+            ..LocalAiConfig::default()
+        };
+
+        let error = validate_config(&config).expect_err("generation lane should reject embedding model");
+        assert!(error.contains("does not belong to the 'generation' lane"));
     }
 
     #[test]
@@ -2337,11 +2798,80 @@ mod tests {
                 generation: default_lane_runtime_status(LocalAiLaneId::Generation),
                 embedding: default_lane_runtime_status(LocalAiLaneId::Embedding),
             },
+            None,
         )
         .expect("model");
 
         assert_eq!(model.model_id, "phi");
         assert!(model.installed);
+    }
+
+    #[test]
+    fn select_setup_model_prefers_override_model() {
+        let models = vec![
+            LocalAiModelCatalogEntry {
+                model: crate::local_ai_models::LocalAiModelRegistryEntry {
+                    id: "phi".to_string(),
+                    lane: LocalAiModelLane::Generation,
+                    name: "Phi-4-mini-instruct".to_string(),
+                    variant: "Q4".to_string(),
+                    repo_id: "phi".to_string(),
+                    file_name: "phi.gguf".to_string(),
+                    download_url: "https://example.invalid/phi.gguf".to_string(),
+                    sha256: "ghi".to_string(),
+                    size_bytes: 100,
+                    license_id: "mit".to_string(),
+                    license_name: "MIT".to_string(),
+                    min_system_ram_gb: 8,
+                    min_vram_gb: Some(4),
+                    recommended_profiles: vec![LocalAiProfileId::Dgpu4Gb],
+                },
+                state: LocalAiModelInstallState::Downloaded,
+                installed_path: Some("phi.gguf".to_string()),
+                installed_bytes: Some(100),
+                license_accepted: true,
+                revoked: false,
+            },
+            LocalAiModelCatalogEntry {
+                model: crate::local_ai_models::LocalAiModelRegistryEntry {
+                    id: "qwen".to_string(),
+                    lane: LocalAiModelLane::Generation,
+                    name: "Qwen3-4B-Instruct-2507".to_string(),
+                    variant: "Q4".to_string(),
+                    repo_id: "qwen".to_string(),
+                    file_name: "qwen.gguf".to_string(),
+                    download_url: "https://example.invalid/qwen.gguf".to_string(),
+                    sha256: "jkl".to_string(),
+                    size_bytes: 120,
+                    license_id: "apache".to_string(),
+                    license_name: "Apache-2.0".to_string(),
+                    min_system_ram_gb: 12,
+                    min_vram_gb: Some(6),
+                    recommended_profiles: vec![LocalAiProfileId::Baseline6Gb],
+                },
+                state: LocalAiModelInstallState::Downloaded,
+                installed_path: Some("qwen.gguf".to_string()),
+                installed_bytes: Some(120),
+                license_accepted: true,
+                revoked: false,
+            },
+        ];
+
+        let selected = select_setup_model(
+            &models,
+            LocalAiModelLane::Generation,
+            LocalAiProfileId::Baseline6Gb,
+            &LocalAiRuntimeStatus {
+                generation: default_lane_runtime_status(LocalAiLaneId::Generation),
+                embedding: default_lane_runtime_status(LocalAiLaneId::Embedding),
+            },
+            Some("phi"),
+        )
+        .expect("override model");
+
+        assert_eq!(selected.model_id, "phi");
+        assert!(selected.installed);
+        assert!(selected.required);
     }
 
     #[test]
@@ -2440,5 +2970,120 @@ mod tests {
             now,
             Duration::from_secs(120)
         ));
+    }
+
+    #[test]
+    fn fallback_hardware_probe_is_safe_and_cpu_first() {
+        let probe = fallback_hardware_probe("timeout");
+
+        assert_eq!(probe.best_backend_hint, "cpu");
+        assert_eq!(probe.recommended_profile, LocalAiProfileId::CpuFirst);
+        assert!(probe.benchmark_required);
+        assert!(probe.benchmark_reason.contains("timeout"));
+    }
+
+    #[test]
+    fn stale_cached_fallback_probe_is_not_reused() {
+        let cached = CachedHardwareProbe {
+            probe: fallback_hardware_probe("timeout"),
+            captured_at: Instant::now() - HARDWARE_FALLBACK_CACHE_TTL - Duration::from_secs(1),
+        };
+
+        assert!(!can_reuse_cached_hardware_probe(&cached, false));
+    }
+
+    #[test]
+    fn recent_cached_fallback_probe_is_reused_briefly() {
+        let cached = CachedHardwareProbe {
+            probe: fallback_hardware_probe("timeout"),
+            captured_at: Instant::now(),
+        };
+
+        assert!(can_reuse_cached_hardware_probe(&cached, false));
+    }
+
+    #[test]
+    fn repeated_hardware_probe_failure_logs_are_throttled() {
+        if let Ok(mut guard) = LAST_HARDWARE_PROBE_FAILURE_LOG.lock() {
+            *guard = None;
+        }
+
+        assert!(should_log_hardware_probe_failure("timeout"));
+        assert!(!should_log_hardware_probe_failure("timeout"));
+        assert!(should_log_hardware_probe_failure("different-timeout"));
+
+        if let Ok(mut guard) = LAST_HARDWARE_PROBE_FAILURE_LOG.lock() {
+            *guard = None;
+        }
+    }
+
+    #[test]
+    fn force_refresh_bypasses_even_valid_cached_probe() {
+        let cached = CachedHardwareProbe {
+            probe: LocalAiHardwareProbe {
+                platform: "windows".to_string(),
+                arch: "x86_64".to_string(),
+                system_ram_mb: 16 * 1024,
+                gpu_adapters: Vec::new(),
+                has_discrete_gpu: false,
+                best_backend_hint: "cpu".to_string(),
+                recommended_profile: LocalAiProfileId::CpuFirst,
+                benchmark_required: false,
+                benchmark_reason: "ok".to_string(),
+            },
+            captured_at: Instant::now(),
+        };
+
+        assert!(!can_reuse_cached_hardware_probe(&cached, true));
+    }
+
+    #[test]
+    fn stale_cpu_only_benchmark_does_not_override_detected_cuda_profile() {
+        let hardware = LocalAiHardwareProbe {
+            platform: "windows".to_string(),
+            arch: "x86_64".to_string(),
+            system_ram_mb: 16 * 1024,
+            gpu_adapters: vec![LocalAiGpuAdapter {
+                name: "NVIDIA GeForce GTX 1660 Ti".to_string(),
+                vendor: "nvidia".to_string(),
+                dedicated_vram_mb: Some(6 * 1024),
+                shared_vram_mb: None,
+                is_integrated: false,
+                is_discrete: true,
+                backend_candidates: vec![
+                    "cuda".to_string(),
+                    "vulkan".to_string(),
+                    "cpu".to_string(),
+                ],
+            }],
+            has_discrete_gpu: true,
+            best_backend_hint: "cuda".to_string(),
+            recommended_profile: LocalAiProfileId::Baseline6Gb,
+            benchmark_required: true,
+            benchmark_reason: "benchmark recommended".to_string(),
+        };
+        let stale_cpu_only = LocalAiBenchmarkCache {
+            state: LocalAiBenchmarkState::Ready,
+            cpu_tps: Some(11.0),
+            cuda_tps: None,
+            vulkan_tps: None,
+            best_backend: Some("cpu".to_string()),
+            recommended_profile: Some(LocalAiProfileId::CpuFirst),
+            generation_ok: Some(true),
+            ..LocalAiBenchmarkCache::default()
+        };
+
+        assert_eq!(
+            recommended_profile(&hardware, &stale_cpu_only),
+            LocalAiProfileId::Baseline6Gb
+        );
+        assert_eq!(valid_benchmark_backend(&hardware, &stale_cpu_only), None);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn parse_registry_u64_reads_qword_values() {
+        let bytes = 6_442_450_944u64.to_le_bytes();
+        assert_eq!(parse_registry_u64(&bytes, REG_QWORD), Some(6_442_450_944));
     }
 }

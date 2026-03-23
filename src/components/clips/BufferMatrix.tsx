@@ -10,6 +10,7 @@ import type { Clip, SelectionWorkflowMode, SourceFileActionProbe, ViewMode } fro
 import { CalendarView } from './CalendarView';
 import { canUseAiTask } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
+import { shouldLoadBufferAiReadiness } from '../../lib/bufferAiReadiness';
 import { getMasonryColumnCount, masonryColumns } from '../../lib/layout';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { buildFallbackSourceFileActions, buildSourceFileContext, probeSourceFileActions } from '../../lib/sourceContext';
@@ -102,13 +103,6 @@ export function BufferMatrix({
   const [ctxSourceFileActions, setCtxSourceFileActions] = useState<SourceFileActionProbe | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const groupMenuRef = useRef<HTMLDivElement>(null);
-  const shouldLoadBufferAiReadiness = selectionWorkflowKind !== null
-    || ctxMenu !== null
-    || clips.some((clip) => clip.content_type === 'image');
-  const {
-    readiness: bufferAiReadiness,
-    loading: bufferAiLoading,
-  } = useAiReadiness({ enabled: shouldLoadBufferAiReadiness });
 
   // Compose-mode multi-select
   const [selectedClipIds, setSelectedClipIds] = useState<Set<string>>(new Set());
@@ -170,6 +164,19 @@ export function BufferMatrix({
     [clips, getDisplayClips, sortKey, filterKeys, dateFrom, dateTo],
   );
   const visibleClips = useMemo(() => displayClips.slice(0, visibleCount), [displayClips, visibleCount]);
+  const shouldLoadAiReadiness = shouldLoadBufferAiReadiness({
+    selectionWorkflowKind,
+    hasContextMenu: ctxMenu !== null,
+    activeClipId,
+    clips: visibleClips,
+  });
+  const {
+    readiness: bufferAiReadiness,
+    loading: bufferAiLoading,
+  } = useAiReadiness({
+    enabled: true,
+    detail: shouldLoadAiReadiness ? 'full' : 'basic',
+  });
   const selectionHasSensitiveClips = useMemo(
     () => visibleClips.some((clip) => selectedClipIds.has(clip.id) && clip.privacy_flag),
     [selectedClipIds, visibleClips],
@@ -767,7 +774,7 @@ export function BufferMatrix({
       { id: 'workflows', label: t('actions.run_workflows', 'RUN WORKFLOWS'), icon: IconBrain },
       {
         id: 'ai',
-        label: t('actions.ai_process', 'AI PROCESS'),
+        label: t('actions.ai_process', 'AI ANALYZE'),
         icon: IconBrain,
         disabled: !ctxClipCanUseAi,
       },
@@ -826,13 +833,14 @@ export function BufferMatrix({
       case 'workflows':
         try {
           const applied = await invoke<string[]>('run_workflows_on_clip', { clipId: clip.id });
+          await useClipStore.getState().loadClips();
           await showAlert({
             title: t('actions.run_workflows', 'RUN WORKFLOWS'),
             message: applied.length > 0
               ? t('messages.workflows_applied', {
-                  count: applied.length,
-                  defaultValue: `Applied ${applied.length} workflow(s)`,
-                })
+                count: applied.length,
+                defaultValue: `Applied ${applied.length} workflow(s)`,
+              })
               : t('messages.workflows_none_applied', 'No workflows matched this clip.'),
           });
         } catch (error) {
@@ -850,13 +858,13 @@ export function BufferMatrix({
         try {
           await invoke('ai_process_clip', { clipId: clip.id });
           await showAlert({
-            title: t('actions.ai_process', 'AI PROCESS'),
+            title: t('actions.ai_process', 'AI ANALYZE'),
             message: t('messages.ai_action_done', 'AI processing finished for this clip.'),
           });
         } catch (error) {
           console.error('[BufferMatrix] ai_process_clip failed:', error);
           await showAlert({
-            title: t('actions.ai_process', 'AI PROCESS'),
+            title: t('actions.ai_process', 'AI ANALYZE'),
             message: t('messages.ai_action_failed', 'AI action failed. Check provider settings and try again.'),
           });
         }
@@ -1290,17 +1298,17 @@ export function BufferMatrix({
       )}
 
       {/* ── Context Menu ── */}
-        {selectionWorkflowKind && selectedClipIds.size > 0 && (
-          <SelectionWorkflowDialog
-            kind={selectionWorkflowKind}
-            count={selectedClipIds.size}
-            aiVisible={bufferAiReadiness.mode !== 'no_ai'}
-            aiEnabled={canUseAiTask(bufferAiReadiness, 'compose', { sensitive: selectionHasSensitiveClips })}
-            aiLoading={bufferAiLoading}
-            busyMode={selectionWorkflowBusyMode}
-            onClose={closeSelectionWorkflow}
-            onSelect={(mode) => { void handleRunSelectionWorkflow(mode); }}
-          />
+      {selectionWorkflowKind && selectedClipIds.size > 0 && (
+        <SelectionWorkflowDialog
+          kind={selectionWorkflowKind}
+          count={selectedClipIds.size}
+          aiVisible={bufferAiReadiness.mode !== 'no_ai'}
+          aiEnabled={canUseAiTask(bufferAiReadiness, 'compose', { sensitive: selectionHasSensitiveClips })}
+          aiLoading={bufferAiLoading}
+          busyMode={selectionWorkflowBusyMode}
+          onClose={closeSelectionWorkflow}
+          onSelect={(mode) => { void handleRunSelectionWorkflow(mode); }}
+        />
       )}
 
       {ctxMenu && (

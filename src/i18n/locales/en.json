@@ -106,7 +106,7 @@
     "run_workflows": "RUN WORKFLOWS",
     "add_to_compose": "ADD TO COMPOSE ({{count}})",
     "add_to_note": "ADD TO NOTE ({{count}})",
-    "ai_process": "AI PROCESS",
+    "ai_process": "AI ANALYZE",
     "apply": "APPLY",
     "create_collection": "CREATE COLLECTION",
     "hide": "HIDE",
@@ -123,14 +123,18 @@
     "open_file": "OPEN FILE",
     "reveal": "REVEAL",
     "reveal_in_explorer": "REVEAL IN EXPLORER",
-    "show_all_from_file": "SHOW ALL FROM FILE"
+    "show_all_from_file": "SHOW ALL FROM FILE",
+    "re_copy": "RE-COPY",
+    "copy_paths": "COPY PATHS",
+    "reveal_files": "REVEAL"
   },
   "clip_types": {
     "text": "TEXT",
     "code": "CODE",
     "link": "LINK",
     "image": "IMG",
-    "file": "FILE"
+    "file": "FILE",
+    "files": "FILES"
   },
   "status": {
     "sync_ok": "SYNC: OK",
@@ -296,8 +300,10 @@
         "generation_model": "GENERATION",
         "embedding_model": "EMBEDDING",
         "ocr_model": "OCR",
-        "keep_embedding_warm": "KEEP EMBEDDING LANE WARM",
-        "keep_generation_warm": "KEEP GENERATION LANE WARM",
+        "keep_embedding_warm": "KEEP LOCAL SEARCH READY",
+        "keep_embedding_warm_hint": "Uses more RAM, but semantic search and related clips respond faster after launch.",
+        "keep_generation_warm": "KEEP LOCAL WRITING READY",
+        "keep_generation_warm_hint": "Uses more RAM/VRAM, but translate, summarize, and rewrite skip the long first start.",
         "enable_vision_lane": "ENABLE VISION LANE",
         "profile_labels": {
           "cpu_first": "CPU-FIRST / IGP",
@@ -399,6 +405,9 @@
         "catalog_min_ram": "MIN RAM",
         "catalog_min_vram": "MIN VRAM",
         "catalog_use_model": "USE FOR {{lane}}",
+        "catalog_set_active": "SET ACTIVE FOR {{lane}}",
+        "catalog_replace_active": "REPLACE ACTIVE MODEL",
+        "catalog_active_badge": "ACTIVE",
         "catalog_download": "DOWNLOAD",
         "catalog_delete": "DELETE",
         "catalog_cancel": "CANCEL DOWNLOAD",
@@ -406,7 +415,9 @@
         "catalog_no_models": "No approved local models are registered yet.",
         "catalog_download_notice": "{{name}} download started.",
         "catalog_model_selected": "{{lane}} now points at {{name}}.",
+        "catalog_active_notice": "{{name}} is now active for {{lane}}.",
         "catalog_model_deleted": "{{name}} deleted.",
+        "catalog_active_deleted_notice": "{{name}} was deleted. {{lane}} falls back to the profile default.",
         "catalog_delete_confirm": "Delete {{name}} from local storage?",
         "catalog_license_confirm": "Download {{name}} under license {{license}}?",
         "catalog_revoked": "REVOKED",
@@ -799,7 +810,12 @@
       "fair": "FAIR",
       "strong": "STRONG",
       "very_strong": "VERY STRONG"
-    }
+    },
+    "lorem_type": "TYPE",
+    "lorem_paragraphs": "PARAGRAPHS",
+    "lorem_sentences": "SENTENCES",
+    "lorem_words": "WORDS",
+    "regex_test": "REGEX"
   },
   "empty_state": {
     "no_clips": "NO CLIPS YET",
@@ -1218,6 +1234,11 @@
     "ai_ready": "AI actions are ready for this clip.",
     "ai_needs_setup": "Configure AI in Settings to enable processing, smart search, and AI transforms.",
     "ai_transforms": "AI TRANSFORMS",
+    "ai_local_starting": "Local AI is starting. The first run after launch can take up to a minute; later actions are much faster.",
+    "ai_action_running": "{{action}} is running...",
+    "ai_action_completed": "{{action}} completed.",
+    "ai_process_completed": "Clip updated with AI results.",
+    "ai_ocr_completed": "Recognized text copied to the clipboard.",
     "save_clip_title": "SAVE CLIP TO FILE",
     "save_clip_text_description": "Save the current text clip as a UTF-8 text file.",
     "save_clip_code_description": "Save the current code clip with a suggested file extension.",

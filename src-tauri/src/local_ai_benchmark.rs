@@ -1,5 +1,5 @@
 use crate::local_ai::{
-    probe_hardware, resolve_effective_profile_for_app, resolve_llama_server_path,
+    probe_hardware_refresh, resolve_effective_profile_for_app, resolve_llama_server_path,
     resolve_worker_path, save_benchmark_cache, LocalAiBenchmarkCache, LocalAiBenchmarkState,
     LocalAiHardwareProbe, LocalAiLaneId, LocalAiLaneRuntimeStatus, LocalAiProfileId,
     LocalAiRuntimeStatus,
@@ -556,7 +556,7 @@ fn resolve_benchmark_plan(
     generation_model_path: Option<String>,
     embedding_model_path: Option<String>,
 ) -> Result<BenchmarkPlan, String> {
-    let hardware = probe_hardware()?;
+    let hardware = probe_hardware_refresh()?;
     let profile = resolve_effective_profile_for_app(app)?;
     let generation_model = resolve_model_path(
         app,
@@ -605,7 +605,7 @@ fn resolve_model_path(
         return Ok(Some(path));
     }
 
-    Ok(resolve_preferred_model_for_profile(app, lane, profile)?.map(|model| model.path))
+    Ok(resolve_preferred_model_for_profile(app, lane, profile, None)?.map(|model| model.path))
 }
 
 fn backend_plan(hardware: &LocalAiHardwareProbe) -> Vec<String> {

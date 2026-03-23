@@ -111,6 +111,14 @@
     grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   }
 
+  .cn-settings__choice-grid--setup-profiles {
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  }
+
+  .cn-settings__choice-grid--setup-profiles .cn-settings__choice-card {
+    min-height: 0;
+  }
+
   .cn-settings__choice-card {
     display: flex;
     flex-direction: column;
@@ -228,10 +236,11 @@
 
   .cn-settings__row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
+    flex-wrap: wrap;
   }
 
   .cn-settings__row--wrap {
@@ -604,14 +613,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    align-items: center;
+    align-items: flex-start;
+  }
+
+  .cn-settings__actions > .cn-settings__btn,
+  .cn-settings__actions > .cn-settings__badge {
+    flex: 0 0 auto;
   }
 
   .cn-settings__capability-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    align-items: start;
+    align-items: flex-start;
     min-height: 0;
     padding: 10px;
     border: 2px solid var(--border);
@@ -626,7 +640,7 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
     line-height: 1.25;
     min-width: 0;
@@ -634,11 +648,11 @@
   }
 
   .cn-settings__capability-row .cn-settings__badge {
-    flex: 0 0 auto;
-    align-self: flex-start;
-    text-align: center;
-    justify-self: start;
     max-width: 100%;
+  }
+
+  .cn-settings__capability-row .cn-settings__badge-row {
+    width: 100%;
   }
 
   .cn-settings__status-list {
@@ -926,17 +940,13 @@
   }
 
   .cn-settings__hotkey-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "main"
-      "binding"
-      "controls controls";
+    display: flex;
+    flex-direction: column;
     gap: 10px;
     padding: 10px;
     border: 2px solid var(--border);
     background: var(--bg-main);
-    align-items: start;
+    align-items: stretch;
     min-width: 0;
   }
 
@@ -950,11 +960,11 @@
   }
 
   .cn-settings__hotkey-main {
-    grid-area: main;
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
+    width: 100%;
   }
 
   .cn-settings__hotkey-label {
@@ -969,13 +979,18 @@
   }
 
   .cn-settings__hotkey-binding {
-    grid-area: binding;
     display: flex;
     flex-direction: column;
     gap: 8px;
     align-items: flex-start;
     justify-content: flex-start;
     min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .cn-settings__hotkey-binding .cn-settings__badge-row {
+    width: 100%;
   }
 
   .cn-settings__hotkey-value {
@@ -988,13 +1003,16 @@
   }
 
   .cn-settings__hotkey-controls {
-    grid-area: controls;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 6px;
     padding-top: 8px;
     border-top: 2px solid var(--border);
+  }
+
+  .cn-settings__hotkey-controls > .cn-settings__btn {
+    flex: 0 0 auto;
   }
 
   .cn-settings__hotkey-description {
@@ -1023,28 +1041,22 @@
     overflow-wrap: anywhere;
   }
 
-  @media (min-width: 1760px) {
+  @media (min-width: 2200px) {
     .cn-settings__panel-grid--two {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (min-width: 1560px) {
+  @media (min-width: 2200px) {
     .cn-settings__capability-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 1320px) {
-    .cn-settings__row {
-      flex-wrap: wrap;
-      align-items: flex-start;
-    }
-
     .cn-settings__label {
       white-space: normal;
     }
-
   }
 
 }

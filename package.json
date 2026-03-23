@@ -8,9 +8,10 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run --pool=threads --maxWorkers=1 --no-file-parallelism",
+    "test:watch": "vitest --pool=threads --maxWorkers=1 --no-file-parallelism",
+    "test:coverage": "vitest run --coverage --pool=threads --maxWorkers=1 --no-file-parallelism",
+    "test:parallel": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

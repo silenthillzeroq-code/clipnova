@@ -5,6 +5,16 @@ import { invoke } from '@tauri-apps/api/core';
 import { ClipDetail } from '../../components/clips/ClipDetail';
 import type { Clip } from '../../lib/types';
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 const clipStoreState = vi.hoisted(() => ({
   togglePin: vi.fn(),
   toggleFavorite: vi.fn(),
@@ -185,5 +195,54 @@ describe('ClipDetail', () => {
     expect(screen.getByRole('button', { name: 'actions.copy_path' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'actions.reveal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'actions.open' })).not.toBeInTheDocument();
+  });
+
+  it('guards AI transform buttons from duplicate clicks while an action is running', async () => {
+    const transformRequest = deferred<string>();
+
+    vi.mocked(invoke).mockImplementation(async (command: string) => {
+      if (command === 'load_ai_config') {
+        return {
+          provider: 'openai',
+          api_key: 'key',
+          model: 'gpt-4.1-mini',
+          base_url: null,
+          auto_categorize: false,
+          auto_summary: false,
+        };
+      }
+      if (command === 'get_local_ai_status') {
+        return null;
+      }
+      if (command === 'get_transforms') {
+        return [
+          { id: 'summarize', name: 'Summarize', description: 'Summarize this clip', requires_ai: true },
+        ];
+      }
+      if (command === 'apply_transform') {
+        return transformRequest.promise;
+      }
+      throw new Error(`Unhandled invoke: ${command}`);
+    });
+
+    render(<ClipDetail clip={makeClip()} />);
+
+    const summarizeButton = await screen.findByRole('button', { name: /Summarize/i });
+
+    fireEvent.click(summarizeButton);
+    fireEvent.click(summarizeButton);
+
+    await waitFor(() => {
+      expect(summarizeButton).toBeDisabled();
+    });
+
+    const applyTransformCalls = vi.mocked(invoke).mock.calls.filter(([command]) => command === 'apply_transform');
+    expect(applyTransformCalls).toHaveLength(1);
+
+    transformRequest.resolve('Summarized content');
+
+    await waitFor(() => {
+      expect(screen.getByText('detail.ai_action_completed')).toBeInTheDocument();
+    });
   });
 });

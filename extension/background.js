@@ -3,22 +3,71 @@
 
 const BRIDGE_URL = 'http://localhost:21547';
 const WS_URL = 'ws://localhost:59210';
+const WS_TOKEN_KEY = 'clipnova_ws_token';
+const WS_AUTH_FAILED_KEY = 'clipnova_auth_failed';
+const WS_AUTH_FAILED_TOKEN_KEY = 'clipnova_auth_failed_token';
 
 let ws = null;
 let isConnected = false;
 let authState = 'disconnected'; // disconnected | connecting | authenticating | connected | auth_failed
-let reconnectTimer = null;
-let reconnectDelay = 1000; // Start at 1s, exponential backoff up to 30s
+let reconnectDelay = 1000;
 const MAX_RECONNECT_DELAY = 30000;
 let pingInterval = null;
 const pendingFormRequests = new Map();
 const pendingFormSaves = new Map();
+let currentAuthToken = '';
+const messageQueue = []; // Buffer messages during reconnect
 
 // ──── WebSocket Connection ────
 
-function connectWS() {
+function setAuthFailedState(title) {
+    isConnected = false;
+    authState = 'auth_failed';
+    updateBadge(false);
+    chrome.action.setBadgeText({ text: '!' });
+    chrome.action.setBadgeBackgroundColor({ color: '#ff4444' });
+    chrome.action.setTitle({ title });
+}
+
+async function clearAuthFailureFlags() {
+    await chrome.storage.local.remove([WS_AUTH_FAILED_KEY, WS_AUTH_FAILED_TOKEN_KEY]);
+}
+
+async function readWsAuthState() {
+    const stored = await chrome.storage.local.get([
+        WS_TOKEN_KEY,
+        WS_AUTH_FAILED_KEY,
+        WS_AUTH_FAILED_TOKEN_KEY,
+    ]);
+    const token = (stored[WS_TOKEN_KEY] || '').trim();
+    const failed = Boolean(stored[WS_AUTH_FAILED_KEY]);
+    const failedToken = (stored[WS_AUTH_FAILED_TOKEN_KEY] || '').trim();
+    return { token, failed, failedToken };
+}
+
+async function connectWS(options = {}) {
+    const { force = false } = options;
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
         return;
+    }
+
+    const { token, failed, failedToken } = await readWsAuthState();
+    currentAuthToken = token;
+
+    if (!force) {
+        if (!token) {
+            setAuthFailedState('Clipnova - token required in extension settings');
+            return;
+        }
+
+        if (failed && failedToken && failedToken === token) {
+            setAuthFailedState('Clipnova - auth failed (update token in extension settings)');
+            return;
+        }
+    }
+
+    if (token && (!failed || failedToken !== token || force)) {
+        await clearAuthFailureFlags();
     }
 
     try {
@@ -35,9 +84,14 @@ function connectWS() {
         console.log('[Clipnova WS] Connected, sending AUTH...');
         reconnectDelay = 1000; // Reset backoff
 
-        // Send AUTH with token from storage
-        const stored = await chrome.storage.local.get('clipnova_ws_token');
-        const token = stored.clipnova_ws_token || '';
+        const { token } = await readWsAuthState();
+        currentAuthToken = token;
+        if (!token) {
+            setAuthFailedState('Clipnova - token required in extension settings');
+            ws.close();
+            return;
+        }
+
         authState = 'authenticating';
         ws.send(JSON.stringify({
             type: 'AUTH',
@@ -66,13 +120,17 @@ function connectWS() {
     ws.onclose = (event) => {
         console.log('[Clipnova WS] Disconnected:', event.code, event.reason);
         cleanup();
-        scheduleReconnect();
+        if (authState !== 'auth_failed') {
+            scheduleReconnect();
+        }
     };
 
     ws.onerror = (error) => {
         console.error('[Clipnova WS] Error:', error);
         cleanup();
-        scheduleReconnect();
+        if (authState !== 'auth_failed') {
+            scheduleReconnect();
+        }
     };
 }
 
@@ -89,14 +147,17 @@ function cleanup() {
 }
 
 function scheduleReconnect() {
-    if (reconnectTimer) return;
-    console.log(`[Clipnova WS] Reconnecting in ${reconnectDelay / 1000}s...`);
-    reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        connectWS();
-    }, reconnectDelay);
+    const delaySec = Math.max(1, Math.ceil(reconnectDelay / 1000));
+    console.log(`[Clipnova WS] Reconnecting in ${delaySec}s via alarm...`);
+    chrome.alarms.create('clipnova-reconnect', { delayInMinutes: reconnectDelay / 60000 });
     reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
 }
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === 'clipnova-reconnect') {
+        connectWS();
+    }
+});
 
 // ──── WS Message Handling ────
 
@@ -106,11 +167,10 @@ function handleWSMessage(msg) {
             console.log('[Clipnova WS] AUTH accepted, WELCOME received');
             isConnected = true;
             authState = 'connected';
+            reconnectDelay = 1000; // Reset backoff on successful auth
             updateBadge(true);
-            // Clear any previous auth failure flag
             chrome.storage.local.remove('clipnova_auth_failed');
 
-            // Now send HELLO with browser info
             const browserInfo = detectBrowser();
             sendToWS({
                 type: 'HELLO',
@@ -118,7 +178,12 @@ function handleWSMessage(msg) {
                 version: browserInfo.version,
             });
 
-            // Cache theme tokens for popup
+            // Flush queued messages
+            while (messageQueue.length > 0) {
+                const queued = messageQueue.shift();
+                sendToWS(queued);
+            }
+
             if (msg.tokens) {
                 chrome.storage.local.set({ clipnova_theme_tokens: msg.tokens });
             }
@@ -151,18 +216,13 @@ function handleWSMessage(msg) {
 
         case 'AUTH_FAILED':
             console.error('[Clipnova WS] AUTH failed — wrong token');
-            isConnected = false;
-            authState = 'auth_failed';
-            updateBadge(false);
-            chrome.action.setBadgeText({ text: '🔑' });
-            chrome.action.setTitle({ title: 'Clipnova — Auth failed (check token in Settings)' });
-            // Store auth failure flag so popup can show it
-            chrome.storage.local.set({ clipnova_auth_failed: true });
-            // Don't reconnect automatically — user needs to fix token
-            if (reconnectTimer) {
-                clearTimeout(reconnectTimer);
-                reconnectTimer = null;
-            }
+            setAuthFailedState('Clipnova - auth failed (check token in extension settings)');
+            chrome.storage.local.set({
+                [WS_AUTH_FAILED_KEY]: true,
+                [WS_AUTH_FAILED_TOKEN_KEY]: currentAuthToken,
+            });
+            // Cancel pending reconnect alarm
+            chrome.alarms.clear('clipnova-reconnect');
             break;
 
         case 'FORM_RESPONSE':
@@ -217,7 +277,13 @@ function sendToWS(message) {
         ws.send(JSON.stringify(message));
         return true;
     }
-    console.warn('[Clipnova WS] Not connected, message dropped:', message.type);
+    // Queue important messages during reconnect
+    if (message.type === 'CLIP_META' || message.type === 'FORM_SAVE') {
+        if (messageQueue.length < 50) {
+            messageQueue.push(message);
+        }
+    }
+    console.warn('[Clipnova WS] Not connected, message queued/dropped:', message.type);
     return false;
 }
 
@@ -247,6 +313,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             page_language: msg.page_language,
             selected_text: msg.selected_text,
             selected_hash: msg.selected_hash,
+            canonical_url: msg.canonical_url,
+            structured_data: msg.structured_data,
+            content_type_hint: msg.content_type_hint,
         });
         sendResponse({ ok: true });
         return false;
@@ -280,10 +349,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     // Force reconnect (after token update from popup)
     if (msg.type === 'clipnova-reconnect') {
+        void clearAuthFailureFlags();
+        chrome.alarms.clear('clipnova-reconnect');
         if (ws) {
             ws.close();
         }
-        setTimeout(connectWS, 500);
+        setTimeout(() => { void connectWS({ force: true }); }, 500);
         sendResponse({ ok: true });
         return false;
     }
@@ -432,6 +503,26 @@ function detectBrowser() {
     return { name: 'Unknown', version: '0' };
 }
 
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes[WS_TOKEN_KEY]) {
+        return;
+    }
+
+    const nextToken = (changes[WS_TOKEN_KEY].newValue || '').trim();
+    const prevToken = (changes[WS_TOKEN_KEY].oldValue || '').trim();
+    currentAuthToken = nextToken;
+
+    if (nextToken === prevToken) {
+        return;
+    }
+
+    void clearAuthFailureFlags();
+    if (ws) {
+        ws.close();
+    }
+    setTimeout(() => { void connectWS({ force: Boolean(nextToken) }); }, 250);
+});
+
 // ──── Startup ────
 
-connectWS();
+void connectWS();

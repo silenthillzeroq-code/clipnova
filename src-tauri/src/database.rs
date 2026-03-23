@@ -33,6 +33,27 @@ pub struct Clip {
     pub source_file_path: Option<String>,
     pub source_file_kind: Option<String>,
     pub source_file_meta: Option<String>,
+    pub source_project_name: Option<String>,
+    pub source_project_path: Option<String>,
+    // File copy metadata (content_type = 'files')
+    pub file_operation: Option<String>,
+    pub file_source_dir: Option<String>,
+    pub file_count: Option<i32>,
+    pub move_status: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileEntryRow {
+    pub id: i64,
+    pub clip_id: String,
+    pub name: String,
+    pub path: String,
+    pub current_path: Option<String>,
+    pub extension: String,
+    pub size: i64,
+    pub file_type: String,
+    pub is_directory: bool,
+    pub modified_at: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -176,6 +197,8 @@ impl Database {
                 content TEXT NOT NULL DEFAULT '',
                 folder TEXT NOT NULL DEFAULT '',
                 tags TEXT NOT NULL DEFAULT '[]',
+                privacy_flag INTEGER DEFAULT 0,
+                source_clip_ids TEXT NOT NULL DEFAULT '[]',
                 is_favorite INTEGER DEFAULT 0,
                 is_pinned INTEGER DEFAULT 0,
                 word_count INTEGER DEFAULT 0,
@@ -192,6 +215,8 @@ impl Database {
                 note_id TEXT NOT NULL,
                 content TEXT NOT NULL,
                 title TEXT NOT NULL DEFAULT '',
+                privacy_flag INTEGER DEFAULT 0,
+                source_clip_ids TEXT NOT NULL DEFAULT '[]',
                 is_auto INTEGER DEFAULT 0,
                 created_at INTEGER NOT NULL,
                 FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
@@ -286,8 +311,85 @@ impl Database {
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_path TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_kind TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_file_meta TEXT", []);
+        // Migration: project-level source detection columns
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_project_name TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN source_project_path TEXT", []);
         let _ = conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_clips_source_file_name ON clips(source_file_name)",
+            [],
+        );
+
+        // Migration: file copy history columns
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN file_operation TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN file_source_dir TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN file_count INTEGER", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN move_status TEXT", []);
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_clips_move_status ON clips(move_status)",
+            [],
+        );
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_clips_file_operation ON clips(file_operation)",
+            [],
+        );
+
+        // File entries table — per-file metadata for file copy clips
+        conn.execute_batch("
+            CREATE TABLE IF NOT EXISTS file_entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                clip_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                path TEXT NOT NULL,
+                current_path TEXT,
+                extension TEXT NOT NULL DEFAULT '',
+                size INTEGER NOT NULL DEFAULT 0,
+                file_type TEXT NOT NULL DEFAULT 'other',
+                is_directory INTEGER DEFAULT 0,
+                modified_at INTEGER DEFAULT 0,
+                FOREIGN KEY (clip_id) REFERENCES clips(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_file_entries_clip ON file_entries(clip_id);
+            CREATE INDEX IF NOT EXISTS idx_file_entries_name ON file_entries(name);
+            CREATE INDEX IF NOT EXISTS idx_file_entries_path ON file_entries(path);
+        ").map_err(|e| e.to_string())?;
+
+        // Source corrections table — user feedback on wrong source file detection
+        conn.execute_batch("
+            CREATE TABLE IF NOT EXISTS source_corrections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                clip_id TEXT NOT NULL,
+                wrong_name TEXT,
+                wrong_path TEXT,
+                correct_name TEXT,
+                correct_path TEXT,
+                app_name TEXT,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY (clip_id) REFERENCES clips(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_source_corrections_clip ON source_corrections(clip_id);
+            CREATE INDEX IF NOT EXISTS idx_source_corrections_app ON source_corrections(app_name);
+        ").map_err(|e| e.to_string())?;
+
+        let _ = conn.execute(
+            "ALTER TABLE notes ADD COLUMN privacy_flag INTEGER DEFAULT 0",
+            [],
+        );
+        let _ = conn.execute(
+            "ALTER TABLE notes ADD COLUMN source_clip_ids TEXT NOT NULL DEFAULT '[]'",
+            [],
+        );
+        let _ = conn.execute(
+            "ALTER TABLE note_versions ADD COLUMN privacy_flag INTEGER DEFAULT 0",
+            [],
+        );
+        let _ = conn.execute(
+            "ALTER TABLE note_versions ADD COLUMN source_clip_ids TEXT NOT NULL DEFAULT '[]'",
+            [],
+        );
+        let _ = conn.execute(
+            "UPDATE notes
+             SET privacy_flag = 1
+             WHERE privacy_flag = 0 AND tags LIKE '%__clipnova_private_source%'",
             [],
         );
         let _ = conn.execute("DROP TABLE IF EXISTS compose_connections", []);
@@ -422,13 +524,15 @@ impl Database {
     }
 
     /// Standard column list for all clip SELECT queries.
-    /// MUST match the order in row_to_clip. 28 columns total.
+    /// MUST match the order in row_to_clip. 34 columns total.
     const CLIP_COLUMNS: &'static str =
         "id, content, content_type, content_hash, created_at, updated_at, \
          pinned, favorited, privacy_flag, deleted, source_app, source_url, \
          source_title, ai_category, ai_summary, code_language, file_name, \
          file_size, favicon, og_image, og_description, page_language, via_extension, tags, \
-         source_file_name, source_file_path, source_file_kind, source_file_meta";
+         source_file_name, source_file_path, source_file_kind, source_file_meta, \
+         source_project_name, source_project_path, \
+         file_operation, file_source_dir, file_count, move_status";
 
     fn row_to_clip(row: &rusqlite::Row<'_>) -> rusqlite::Result<Clip> {
         let tags_str: String = row.get(23)?;
@@ -463,6 +567,12 @@ impl Database {
             source_file_path: row.get(25)?,
             source_file_kind: row.get(26)?,
             source_file_meta: row.get(27)?,
+            source_project_name: row.get(28)?,
+            source_project_path: row.get(29)?,
+            file_operation: row.get(30)?,
+            file_source_dir: row.get(31)?,
+            file_count: row.get(32)?,
+            move_status: row.get(33)?,
         })
     }
 
@@ -476,8 +586,10 @@ impl Database {
               favorited, privacy_flag, deleted, source_app, source_url, source_title,
               ai_category, ai_summary, code_language, file_name, file_size,
               favicon, og_image, og_description, page_language, via_extension, tags,
-              source_file_name, source_file_path, source_file_kind, source_file_meta)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)",
+              source_file_name, source_file_path, source_file_kind, source_file_meta,
+              source_project_name, source_project_path,
+              file_operation, file_source_dir, file_count, move_status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)",
             params![
                 clip.id, clip.content, clip.content_type, clip.content_hash,
                 clip.created_at, clip.updated_at,
@@ -490,9 +602,124 @@ impl Database {
                 clip.via_extension as i32,
                 tags_json,
                 clip.source_file_name, clip.source_file_path, clip.source_file_kind, clip.source_file_meta,
+                clip.source_project_name, clip.source_project_path,
+                clip.file_operation, clip.file_source_dir, clip.file_count, clip.move_status,
             ],
         ).map_err(|e| e.to_string())?;
 
+        Ok(())
+    }
+
+    /// Insert file entries for a file copy clip.
+    pub fn insert_file_entries(
+        &self,
+        clip_id: &str,
+        entries: &[crate::file_copy::FileEntry],
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "INSERT INTO file_entries (clip_id, name, path, extension, size, file_type, is_directory, modified_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            )
+            .map_err(|e| e.to_string())?;
+
+        for entry in entries {
+            let file_type_str = serde_json::to_value(&entry.file_type)
+                .ok()
+                .and_then(|v| v.as_str().map(|s| s.to_string()))
+                .unwrap_or_else(|| "other".to_string());
+            stmt.execute(params![
+                clip_id,
+                entry.name,
+                entry.path,
+                entry.extension,
+                entry.size as i64,
+                file_type_str,
+                entry.is_directory as i32,
+                entry.modified_at,
+            ])
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Get file entries for a clip.
+    pub fn get_file_entries(&self, clip_id: &str) -> Result<Vec<FileEntryRow>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, clip_id, name, path, current_path, extension, size, file_type, is_directory, modified_at
+                 FROM file_entries WHERE clip_id = ?1 ORDER BY id",
+            )
+            .map_err(|e| e.to_string())?;
+
+        let rows = stmt
+            .query_map(params![clip_id], |row| {
+                Ok(FileEntryRow {
+                    id: row.get(0)?,
+                    clip_id: row.get(1)?,
+                    name: row.get(2)?,
+                    path: row.get(3)?,
+                    current_path: row.get(4)?,
+                    extension: row.get(5)?,
+                    size: row.get(6)?,
+                    file_type: row.get(7)?,
+                    is_directory: row.get::<_, i32>(8)? != 0,
+                    modified_at: row.get(9)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Get file clips with pending move status (for background checker).
+    pub fn get_pending_move_clips(&self) -> Result<Vec<Clip>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {} FROM clips WHERE move_status = 'pending' AND deleted = 0 ORDER BY updated_at DESC LIMIT 100",
+                Self::CLIP_COLUMNS,
+            ))
+            .map_err(|e| e.to_string())?;
+
+        let rows = stmt
+            .query_map([], Self::row_to_clip)
+            .map_err(|e| e.to_string())?;
+
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    /// Update move status of a file clip and optionally set current_path on file entries.
+    pub fn update_file_move_status(
+        &self,
+        clip_id: &str,
+        status: &str,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE clips SET move_status = ?1, updated_at = ?2 WHERE id = ?3",
+            params![status, chrono::Utc::now().timestamp_millis(), clip_id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Update current_path for a specific file entry after move detection.
+    pub fn update_file_entry_current_path(
+        &self,
+        entry_id: i64,
+        current_path: &str,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE file_entries SET current_path = ?1 WHERE id = ?2",
+            params![current_path, entry_id],
+        )
+        .map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -1282,6 +1509,62 @@ impl Database {
         Ok(())
     }
 
+    /// Insert a source file correction from user feedback
+    pub fn insert_source_correction(
+        &self,
+        clip_id: &str,
+        wrong_name: Option<&str>,
+        wrong_path: Option<&str>,
+        correct_name: Option<&str>,
+        correct_path: Option<&str>,
+        app_name: Option<&str>,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO source_corrections (clip_id, wrong_name, wrong_path, correct_name, correct_path, app_name, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            rusqlite::params![
+                clip_id,
+                wrong_name,
+                wrong_path,
+                correct_name,
+                correct_path,
+                app_name,
+                chrono::Utc::now().timestamp_millis(),
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// Count corrections for a given app (used for auto-confidence lowering)
+    pub fn get_correction_count_for_app(&self, app_name: &str) -> Result<i64, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT COUNT(*) FROM source_corrections WHERE app_name = ?1",
+            [app_name],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    /// Dismiss source file from a clip (user says "not this file")
+    pub fn dismiss_source_file(&self, clip_id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE clips SET
+             source_file_name = NULL,
+             source_file_path = NULL,
+             source_file_kind = NULL,
+             source_file_meta = NULL,
+             updated_at = ?1
+             WHERE id = ?2",
+            rusqlite::params![chrono::Utc::now().timestamp_millis(), clip_id],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
     /// Count clips from a specific domain
     pub fn count_clips_by_domain(&self, domain: &str) -> Result<i64, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
@@ -1755,8 +2038,8 @@ impl Database {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
-            "INSERT INTO notes (id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at)
-             VALUES (?1, ?2, '', ?3, '[]', 0, 0, 0, ?4, ?4)",
+            "INSERT INTO notes (id, title, content, folder, tags, privacy_flag, source_clip_ids, is_favorite, is_pinned, word_count, created_at, updated_at)
+             VALUES (?1, ?2, '', ?3, '[]', 0, '[]', 0, 0, 0, ?4, ?4)",
             params![id, title, folder, now],
         ).map_err(|e| e.to_string())?;
         Ok(Note {
@@ -1765,6 +2048,8 @@ impl Database {
             content: String::new(),
             folder: folder.to_string(),
             tags: vec![],
+            privacy_flag: false,
+            source_clip_ids: vec![],
             is_favorite: false,
             is_pinned: false,
             word_count: 0,
@@ -1776,7 +2061,7 @@ impl Database {
     pub fn get_note(&self, id: &str) -> Result<Note, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.query_row(
-            "SELECT id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at
+            "SELECT id, title, content, folder, tags, privacy_flag, source_clip_ids, is_favorite, is_pinned, word_count, created_at, updated_at
              FROM notes WHERE id = ?1",
             params![id],
             Self::row_to_note,
@@ -1788,7 +2073,7 @@ impl Database {
         let mut notes = Vec::new();
         if let Some(f) = folder {
             let mut stmt = conn.prepare(
-                "SELECT id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at
+                "SELECT id, title, content, folder, tags, privacy_flag, source_clip_ids, is_favorite, is_pinned, word_count, created_at, updated_at
                  FROM notes WHERE folder = ?1 ORDER BY is_pinned DESC, updated_at DESC"
             ).map_err(|e| e.to_string())?;
             let rows = stmt
@@ -1801,7 +2086,7 @@ impl Database {
             }
         } else {
             let mut stmt = conn.prepare(
-                "SELECT id, title, content, folder, tags, is_favorite, is_pinned, word_count, created_at, updated_at
+                "SELECT id, title, content, folder, tags, privacy_flag, source_clip_ids, is_favorite, is_pinned, word_count, created_at, updated_at
                  FROM notes ORDER BY is_pinned DESC, updated_at DESC"
             ).map_err(|e| e.to_string())?;
             let rows = stmt
@@ -1821,17 +2106,59 @@ impl Database {
         id: &str,
         title: &str,
         content: &str,
-        tags: &[String],
-    ) -> Result<(), String> {
+        tags: Option<&[String]>,
+        privacy_flag: Option<bool>,
+        source_clip_ids: Option<&[String]>,
+    ) -> Result<Note, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
         let word_count = content.split_whitespace().count() as i64;
-        let tags_json = serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string());
+        let (current_tags, current_privacy_flag, current_source_clip_ids) = conn
+            .query_row(
+                "SELECT tags, privacy_flag, source_clip_ids FROM notes WHERE id = ?1",
+                params![id],
+                |row| {
+                    let tags_json: String = row.get(0)?;
+                    let privacy_flag = row.get::<_, i32>(1)? != 0;
+                    let source_clip_ids_json: String = row.get(2)?;
+                    Ok((
+                        Self::parse_note_tags(&tags_json),
+                        privacy_flag,
+                        Self::parse_source_clip_ids(&source_clip_ids_json),
+                    ))
+                },
+            )
+            .map_err(|e| format!("Note not found: {}", e))?;
+
+        let final_tags = tags.map(Self::normalize_note_tags).unwrap_or(current_tags);
+        let final_privacy_flag = privacy_flag.unwrap_or(current_privacy_flag);
+        let final_source_clip_ids = source_clip_ids
+            .map(Self::normalize_source_clip_ids)
+            .unwrap_or(current_source_clip_ids);
+        let tags_json = serde_json::to_string(&final_tags).unwrap_or_else(|_| "[]".to_string());
+        let source_clip_ids_json =
+            serde_json::to_string(&final_source_clip_ids).unwrap_or_else(|_| "[]".to_string());
         conn.execute(
-            "UPDATE notes SET title = ?1, content = ?2, tags = ?3, word_count = ?4, updated_at = ?5 WHERE id = ?6",
-            params![title, content, tags_json, word_count, now, id],
+            "UPDATE notes
+             SET title = ?1, content = ?2, tags = ?3, privacy_flag = ?4, source_clip_ids = ?5, word_count = ?6, updated_at = ?7
+             WHERE id = ?8",
+            params![
+                title,
+                content,
+                tags_json,
+                final_privacy_flag as i32,
+                source_clip_ids_json,
+                word_count,
+                now,
+                id
+            ],
         ).map_err(|e| e.to_string())?;
-        Ok(())
+        conn.query_row(
+            "SELECT id, title, content, folder, tags, privacy_flag, source_clip_ids, is_favorite, is_pinned, word_count, created_at, updated_at
+             FROM notes WHERE id = ?1",
+            params![id],
+            Self::row_to_note,
+        ).map_err(|e| format!("Note not found after update: {}", e))
     }
 
     pub fn delete_note(&self, id: &str) -> Result<(), String> {
@@ -1887,15 +2214,29 @@ impl Database {
         note_id: &str,
         title: &str,
         content: &str,
+        privacy_flag: bool,
+        source_clip_ids: &[String],
         is_auto: bool,
         max_versions: i64,
     ) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let now = chrono::Utc::now().timestamp_millis();
+        let source_clip_ids_json =
+            serde_json::to_string(&Self::normalize_source_clip_ids(source_clip_ids))
+                .unwrap_or_else(|_| "[]".to_string());
         conn.execute(
-            "INSERT INTO note_versions (id, note_id, content, title, is_auto, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![version_id, note_id, content, title, is_auto as i32, now],
+            "INSERT INTO note_versions (id, note_id, content, title, privacy_flag, source_clip_ids, is_auto, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                version_id,
+                note_id,
+                content,
+                title,
+                privacy_flag as i32,
+                source_clip_ids_json,
+                is_auto as i32,
+                now
+            ],
         )
         .map_err(|e| e.to_string())?;
 
@@ -1914,21 +2255,12 @@ impl Database {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, note_id, content, title, is_auto, created_at
+                "SELECT id, note_id, content, title, privacy_flag, source_clip_ids, is_auto, created_at
              FROM note_versions WHERE note_id = ?1 ORDER BY created_at DESC",
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
-            .query_map(params![note_id], |row| {
-                Ok(NoteVersion {
-                    id: row.get(0)?,
-                    note_id: row.get(1)?,
-                    content: row.get(2)?,
-                    title: row.get(3)?,
-                    is_auto: row.get::<_, i32>(4)? != 0,
-                    created_at: row.get(5)?,
-                })
-            })
+            .query_map(params![note_id], Self::row_to_note_version)
             .map_err(|e| e.to_string())?;
         let mut versions = Vec::new();
         for row in rows {
@@ -1942,38 +2274,84 @@ impl Database {
     pub fn get_note_version(&self, version_id: &str) -> Result<NoteVersion, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.query_row(
-            "SELECT id, note_id, content, title, is_auto, created_at
+            "SELECT id, note_id, content, title, privacy_flag, source_clip_ids, is_auto, created_at
              FROM note_versions WHERE id = ?1",
             params![version_id],
-            |row| {
-                Ok(NoteVersion {
-                    id: row.get(0)?,
-                    note_id: row.get(1)?,
-                    content: row.get(2)?,
-                    title: row.get(3)?,
-                    is_auto: row.get::<_, i32>(4)? != 0,
-                    created_at: row.get(5)?,
-                })
-            },
+            Self::row_to_note_version,
         )
         .map_err(|e| format!("Version not found: {}", e))
     }
 
     fn row_to_note(row: &rusqlite::Row<'_>) -> rusqlite::Result<Note> {
         let tags_str: String = row.get(4)?;
-        let tags: Vec<String> = serde_json::from_str(&tags_str).unwrap_or_default();
+        let tags = Self::parse_note_tags(&tags_str);
+        let privacy_flag =
+            row.get::<_, i32>(5)? != 0 || tags_str.contains("__clipnova_private_source");
+        let source_clip_ids_str: String = row.get(6)?;
+        let source_clip_ids = Self::parse_source_clip_ids(&source_clip_ids_str);
         Ok(Note {
             id: row.get(0)?,
             title: row.get(1)?,
             content: row.get(2)?,
             folder: row.get(3)?,
             tags,
-            is_favorite: row.get::<_, i32>(5)? != 0,
-            is_pinned: row.get::<_, i32>(6)? != 0,
-            word_count: row.get(7)?,
-            created_at: row.get(8)?,
-            updated_at: row.get(9)?,
+            privacy_flag,
+            source_clip_ids,
+            is_favorite: row.get::<_, i32>(7)? != 0,
+            is_pinned: row.get::<_, i32>(8)? != 0,
+            word_count: row.get(9)?,
+            created_at: row.get(10)?,
+            updated_at: row.get(11)?,
         })
+    }
+
+    fn row_to_note_version(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteVersion> {
+        let source_clip_ids_str: String = row.get(5)?;
+        Ok(NoteVersion {
+            id: row.get(0)?,
+            note_id: row.get(1)?,
+            content: row.get(2)?,
+            title: row.get(3)?,
+            privacy_flag: row.get::<_, i32>(4)? != 0,
+            source_clip_ids: Self::parse_source_clip_ids(&source_clip_ids_str),
+            is_auto: row.get::<_, i32>(6)? != 0,
+            created_at: row.get(7)?,
+        })
+    }
+
+    fn parse_note_tags(tags_json: &str) -> Vec<String> {
+        let parsed: Vec<String> = serde_json::from_str(tags_json).unwrap_or_default();
+        Self::normalize_note_tags(&parsed)
+    }
+
+    fn normalize_note_tags(tags: &[String]) -> Vec<String> {
+        tags.iter()
+            .filter_map(|tag| {
+                let trimmed = tag.trim();
+                if trimmed.is_empty() || trimmed == "__clipnova_private_source" {
+                    None
+                } else {
+                    Some(trimmed.to_string())
+                }
+            })
+            .collect()
+    }
+
+    fn parse_source_clip_ids(source_clip_ids_json: &str) -> Vec<String> {
+        let parsed: Vec<String> = serde_json::from_str(source_clip_ids_json).unwrap_or_default();
+        Self::normalize_source_clip_ids(&parsed)
+    }
+
+    fn normalize_source_clip_ids(source_clip_ids: &[String]) -> Vec<String> {
+        let mut normalized = Vec::new();
+        for clip_id in source_clip_ids {
+            let trimmed = clip_id.trim();
+            if trimmed.is_empty() || normalized.iter().any(|existing| existing == trimmed) {
+                continue;
+            }
+            normalized.push(trimmed.to_string());
+        }
+        normalized
     }
 
     // ──── Clipnova Compose ────
@@ -2522,6 +2900,8 @@ pub struct Note {
     pub content: String,
     pub folder: String,
     pub tags: Vec<String>,
+    pub privacy_flag: bool,
+    pub source_clip_ids: Vec<String>,
     pub is_favorite: bool,
     pub is_pinned: bool,
     pub word_count: i64,
@@ -2535,6 +2915,8 @@ pub struct NoteVersion {
     pub note_id: String,
     pub content: String,
     pub title: String,
+    pub privacy_flag: bool,
+    pub source_clip_ids: Vec<String>,
     pub is_auto: bool,
     pub created_at: i64,
 }
@@ -2836,6 +3218,12 @@ mod tests {
             source_file_path: None,
             source_file_kind: None,
             source_file_meta: None,
+            source_project_name: None,
+            source_project_path: None,
+            file_operation: None,
+            file_source_dir: None,
+            file_count: None,
+            move_status: None,
         }
     }
 
@@ -3710,6 +4098,77 @@ mod tests {
         assert_eq!(clip.ai_category, Some("technology".to_string()));
         assert_eq!(clip.ai_summary, Some("A clip about AI".to_string()));
         assert_eq!(clip.tags, vec!["ai", "tech"]);
+    }
+
+    #[test]
+    fn update_note_preserves_existing_privacy_provenance_when_optional_fields_are_omitted() {
+        let db = temp_db();
+        db.create_note("note-privacy", "Private note", "")
+            .expect("create note");
+        let tags = vec!["work".to_string()];
+        let source_clip_ids = vec!["clip-1".to_string(), "clip-2".to_string()];
+        let updated = db
+            .update_note(
+                "note-privacy",
+                "Private note",
+                "<p>secret</p>",
+                Some(&tags),
+                Some(true),
+                Some(&source_clip_ids),
+            )
+            .expect("initial update");
+        assert!(updated.privacy_flag);
+        assert_eq!(updated.source_clip_ids, source_clip_ids);
+
+        let preserved = db
+            .update_note(
+                "note-privacy",
+                "Edited title",
+                "<p>edited</p>",
+                Some(&tags),
+                None,
+                None,
+            )
+            .expect("preserving update");
+
+        assert!(preserved.privacy_flag);
+        assert_eq!(preserved.source_clip_ids, vec!["clip-1", "clip-2"]);
+    }
+
+    #[test]
+    fn save_note_version_persists_privacy_provenance() {
+        let db = temp_db();
+        db.create_note("note-versioned", "Versioned", "")
+            .expect("create note");
+        let updated = db
+            .update_note(
+                "note-versioned",
+                "Versioned",
+                "<p>secret</p>",
+                Some(&["tag".to_string()]),
+                Some(true),
+                Some(&["clip-1".to_string()]),
+            )
+            .expect("update note");
+        assert!(updated.privacy_flag);
+
+        db.save_note_version(
+            "version-privacy",
+            "note-versioned",
+            &updated.title,
+            &updated.content,
+            updated.privacy_flag,
+            &updated.source_clip_ids,
+            false,
+            50,
+        )
+        .expect("save version");
+
+        let version = db
+            .get_note_version("version-privacy")
+            .expect("get note version");
+        assert!(version.privacy_flag);
+        assert_eq!(version.source_clip_ids, vec!["clip-1"]);
     }
 
     // ─── Source URL Update ───

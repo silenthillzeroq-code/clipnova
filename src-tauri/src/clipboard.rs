@@ -605,6 +605,37 @@ fn spawn_pending_meta_attach(
     });
 }
 
+fn background_ai_route_available(
+    app: &AppHandle,
+    ai_config: &ai::AiConfig,
+    kind: crate::commands::AiAvailabilityTaskKind,
+    privacy_sensitive: bool,
+) -> bool {
+    let Some(runtime) =
+        app.try_state::<std::sync::Mutex<crate::local_ai_runtime::LocalAiRuntimeManager>>()
+    else {
+        return false;
+    };
+    let Some(models) =
+        app.try_state::<std::sync::Mutex<crate::local_ai_models::LocalAiModelManager>>()
+    else {
+        return false;
+    };
+    let Some(runtimes) = app.try_state::<std::sync::Mutex<crate::local_ai_runtime_packages::LocalAiRuntimePackageManager>>() else {
+        return false;
+    };
+
+    crate::commands::any_ai_route_available(
+        app,
+        ai_config,
+        kind,
+        privacy_sensitive,
+        &runtime,
+        &models,
+        &runtimes,
+    )
+}
+
 /// Save image data as files: original (full-res) + thumbnail (400px max)
 /// Returns "file://{clip_id}" as the content string for the DB
 fn save_image_to_files(
@@ -681,6 +712,111 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 continue;
             }
 
+            // === FILE COPY CHECK (CF_HDROP) ===
+            if let Some(file_data) = crate::file_copy::try_capture_file_copy() {
+                let hash = crate::file_copy::build_file_clip_content_hash(&file_data);
+                if hash != last_hash {
+                    last_hash = hash.clone();
+
+                    match db.has_hash(&hash) {
+                        Ok(true) => {
+                            if let Ok(Some(bumped)) = db.bump_clip_to_top(&hash) {
+                                let _ = app.emit("clip:updated", &bumped);
+                            }
+                        }
+                        Err(e) => {
+                            eprintln!("[Clipnova] DB hash check error (files): {}", e);
+                        }
+                        _ => {
+                            let process_name =
+                                get_foreground_process_name().unwrap_or_default();
+                            let now = chrono::Utc::now().timestamp_millis();
+                            let summary = crate::file_copy::build_file_summary(&file_data);
+                            let total_size_str =
+                                crate::file_copy::format_file_size(file_data.total_size);
+                            let content =
+                                serde_json::to_string(&file_data).unwrap_or_default();
+
+                            let op_str = serde_json::to_value(&file_data.operation)
+                                .ok()
+                                .and_then(|v| v.as_str().map(|s| s.to_string()))
+                                .unwrap_or_else(|| "copy".to_string());
+                            let move_st = if op_str == "cut" {
+                                "pending"
+                            } else {
+                                "original"
+                            };
+                            // Concatenate all file names for FTS
+                            let all_names: String = file_data
+                                .files
+                                .iter()
+                                .map(|f| f.name.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ");
+
+                            let clip = Clip {
+                                id: uuid::Uuid::new_v4().to_string(),
+                                content,
+                                content_type: "files".to_string(),
+                                content_hash: hash,
+                                created_at: now,
+                                updated_at: now,
+                                pinned: false,
+                                favorited: false,
+                                privacy_flag: false,
+                                deleted: false,
+                                source_app: if process_name.is_empty() {
+                                    Some("Explorer".to_string())
+                                } else {
+                                    Some(process_name)
+                                },
+                                source_url: None,
+                                source_title: None,
+                                ai_category: Some("files".to_string()),
+                                ai_summary: Some(summary),
+                                code_language: None,
+                                file_name: Some(all_names),
+                                file_size: Some(total_size_str),
+                                favicon: None,
+                                og_image: None,
+                                og_description: None,
+                                page_language: None,
+                                via_extension: false,
+                                tags: vec!["file".to_string()],
+                                source_file_name: None,
+                                source_file_path: None,
+                                source_file_kind: None,
+                                source_file_meta: None,
+                                source_project_name: None,
+                                source_project_path: None,
+                                file_operation: Some(op_str),
+                                file_source_dir: Some(file_data.source_dir.clone()),
+                                file_count: Some(file_data.files.len() as i32),
+                                move_status: Some(move_st.to_string()),
+                            };
+
+                            if let Err(e) = db.insert_clip(&clip) {
+                                eprintln!("[Clipnova] DB insert file clip error: {}", e);
+                            } else {
+                                // Insert per-file entries into file_entries table
+                                if let Err(e) =
+                                    db.insert_file_entries(&clip.id, &file_data.files)
+                                {
+                                    eprintln!(
+                                        "[Clipnova] DB insert file_entries error: {}",
+                                        e
+                                    );
+                                }
+                                if let Err(e) = app.emit("clip:new", &clip) {
+                                    eprintln!("[Clipnova] Emit error: {}", e);
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
             // === IMAGE CHECK ===
             // Only get process info AFTER we detect a change (saves CPU on every idle poll)
             if let Ok(image_data) = clipboard.get_image() {
@@ -747,6 +883,12 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 source_file_path: None,
                                 source_file_kind: None,
                                 source_file_meta: None,
+                                source_project_name: None,
+                                source_project_path: None,
+                                file_operation: None,
+                                file_source_dir: None,
+                                file_count: None,
+                                move_status: None,
                             };
 
                             if let Err(e) = db.insert_clip(&clip) {
@@ -849,6 +991,26 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     None => (None, None, None, None),
                 };
 
+                // ── P2: Recent Documents Resolver ──
+                // If we have a filename but no path, try to resolve from recent docs
+                let sf_path = if sf_path.is_none() {
+                    if let Some(ref name) = sf_name {
+                        source_file::resolve_full_path_from_recent(name, &process_name)
+                    } else {
+                        None
+                    }
+                } else {
+                    sf_path
+                };
+
+                // ── Project Detection ──
+                let project = source_file::detect_project_from_title(&window_title, &process_name);
+                let project_info = sf_path
+                    .as_deref()
+                    .and_then(source_file::resolve_project_root);
+                let sp_name = project.or_else(|| project_info.as_ref().and_then(|p| p.project_name.clone()));
+                let sp_path = project_info.and_then(|p| p.project_path);
+
                 let clip = Clip {
                     id: uuid::Uuid::new_v4().to_string(),
                     content: trimmed.to_string(),
@@ -878,6 +1040,12 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     source_file_path: sf_path,
                     source_file_kind: sf_kind,
                     source_file_meta: sf_meta,
+                    source_project_name: sp_name,
+                    source_project_path: sp_path,
+                    file_operation: None,
+                    file_source_dir: None,
+                    file_count: None,
+                    move_status: None,
                 };
 
                 // Insert into DB
@@ -952,25 +1120,48 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 spawn_pending_meta_attach(&app, &db, &ws_state, &clip);
 
                 if let Some(queue) = app.try_state::<crate::local_ai_queue::LocalAiQueueManager>() {
-                    queue.enqueue_clip_processing(
-                        clip.id.clone(),
-                        clip.content.clone(),
-                        clip.content_type.clone(),
-                        clip.privacy_flag,
-                    );
-                }
+                    let maybe_ai_config = app
+                        .path()
+                        .app_data_dir()
+                        .ok()
+                        .map(|dir| ai::load_config(&dir));
 
-                // Auto-embed in background for semantic search (fire-and-forget)
-                if clip.content_type != "image" && clip.content.len() >= 10 {
-                    if let Some(queue) =
-                        app.try_state::<crate::local_ai_queue::LocalAiQueueManager>()
-                    {
-                        let text = if clip.content.len() > 2000 {
-                            clip.content[..2000].to_string()
-                        } else {
-                            clip.content.clone()
-                        };
-                        queue.enqueue_clip_embedding(clip.id.clone(), text);
+                    if let Some(ai_config) = maybe_ai_config.as_ref() {
+                        let auto_clip_processing_enabled = (ai_config.auto_categorize
+                            || ai_config.auto_summary)
+                            && background_ai_route_available(
+                                &app,
+                                ai_config,
+                                crate::commands::AiAvailabilityTaskKind::Generation,
+                                clip.privacy_flag,
+                            );
+
+                        if auto_clip_processing_enabled {
+                            queue.enqueue_clip_processing(
+                                clip.id.clone(),
+                                clip.content.clone(),
+                                clip.content_type.clone(),
+                                clip.privacy_flag,
+                            );
+                        }
+
+                        // Auto-embed in background for semantic search (fire-and-forget)
+                        if clip.content_type != "image"
+                            && clip.content.len() >= 10
+                            && background_ai_route_available(
+                                &app,
+                                ai_config,
+                                crate::commands::AiAvailabilityTaskKind::Embedding,
+                                clip.privacy_flag,
+                            )
+                        {
+                            let text = if clip.content.len() > 2000 {
+                                clip.content[..2000].to_string()
+                            } else {
+                                clip.content.clone()
+                            };
+                            queue.enqueue_clip_embedding(clip.id.clone(), text, clip.privacy_flag);
+                        }
                     }
                 }
             }

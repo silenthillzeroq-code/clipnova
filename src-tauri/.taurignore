@@ -1,0 +1,3 @@
+sidecar/clipnova-ai-worker/target
+sidecar/clipnova-ai-worker/target/**
+binaries/clipnova-ai-worker*

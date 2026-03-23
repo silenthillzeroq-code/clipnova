@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { getAiReadiness, splitTransforms } from '../../lib/aiCapabilities';
-import type { AiConfig, TransformInfo } from '../../lib/types';
+import type { AiConfig, TransformInfo, LocalAiSetupPlan } from '../../lib/types';
 
 function makeConfig(overrides: Partial<AiConfig> = {}): AiConfig {
   return {
@@ -40,6 +40,38 @@ describe('aiCapabilities', () => {
     expect(readiness.isConfigured).toBe(false);
     expect(readiness.canUseSmartSearch).toBe(false);
     expect(readiness.capabilities.find((item) => item.id === 'clip_processing')?.status).toBe('requires_setup');
+  });
+
+  it('keeps OCR available through local fallback even in cloud-only mode', () => {
+    const readiness = getAiReadiness(makeConfig({ provider: 'anthropic', api_key: '' }), {
+      localConfig: {
+        mode: 'cloud_only',
+      },
+    });
+
+    expect(readiness.canUseOcr).toBe(true);
+    expect(readiness.capabilities.find((item) => item.id === 'ocr')?.status).toBe('ready');
+    expect(readiness.capabilities.find((item) => item.id === 'ocr')?.routeKind).toBe('local');
+  });
+
+  it('treats semantic search as ready when local embedding setup is complete', () => {
+    const setupPlan: Partial<LocalAiSetupPlan> = {
+      runtime_ready: true,
+      embedding_ready: true,
+      generation_ready: false,
+    };
+    const readiness = getAiReadiness(makeConfig({ provider: 'anthropic', api_key: '' }), {
+      localConfig: {
+        mode: 'local_only',
+        safe_mode: false,
+      },
+      localSetupPlan: setupPlan,
+    });
+
+    expect(readiness.canUseSemanticSearch).toBe(true);
+    expect(readiness.capabilities.find((item) => item.id === 'semantic_search')?.status).toBe('ready');
+    expect(readiness.capabilities.find((item) => item.id === 'embeddings')?.status).toBe('ready');
+    expect(readiness.capabilities.find((item) => item.id === 'semantic_search')?.routeKind).toBe('local');
   });
 
   it('splits standard and AI transforms', () => {

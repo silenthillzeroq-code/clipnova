@@ -25,26 +25,26 @@ interface ToolDef {
 
 const TOOLS: ToolDef[] = [
   // ⚡ Generate
-  { id: 'uuid',      icon: IconFingerprint,      category: 'generate' },
-  { id: 'password',  icon: IconKey,          category: 'generate' },
-  { id: 'lorem',     icon: IconTextInput,   category: 'generate' },
-  { id: 'date',      icon: IconCalendar,      category: 'generate' },
+  { id: 'uuid', icon: IconFingerprint, category: 'generate' },
+  { id: 'password', icon: IconKey, category: 'generate' },
+  { id: 'lorem', icon: IconTextInput, category: 'generate' },
+  { id: 'date', icon: IconCalendar, category: 'generate' },
   // 🔄 Convert
-  { id: 'units',      icon: IconSwap,   category: 'convert' },
-  { id: 'timestamp',  icon: IconClock,            category: 'convert' },
-  { id: 'base64',     icon: IconArrowUpDown,      category: 'convert' },
-  { id: 'url_encode', icon: IconGlobe2,           category: 'convert' },
-  { id: 'translit',   icon: IconTranslate,        category: 'convert' },
-  { id: 'case',       icon: IconType,         category: 'convert' },
+  { id: 'units', icon: IconSwap, category: 'convert' },
+  { id: 'timestamp', icon: IconClock, category: 'convert' },
+  { id: 'base64', icon: IconArrowUpDown, category: 'convert' },
+  { id: 'url_encode', icon: IconGlobe2, category: 'convert' },
+  { id: 'translit', icon: IconTranslate, category: 'convert' },
+  { id: 'case', icon: IconType, category: 'convert' },
   // 🔧 Dev
-  { id: 'calc',       icon: IconCalc,       category: 'dev' },
-  { id: 'json_fmt',   icon: IconBraces,           category: 'dev' },
-  { id: 'hash',       icon: IconHash,             category: 'dev' },
-  { id: 'regex_test', icon: IconRegex,            category: 'dev' },
+  { id: 'calc', icon: IconCalc, category: 'dev' },
+  { id: 'json_fmt', icon: IconBraces, category: 'dev' },
+  { id: 'hash', icon: IconHash, category: 'dev' },
+  { id: 'regex_test', icon: IconRegex, category: 'dev' },
   // 📝 Text
-  { id: 'counter',    icon: IconAlignLeft,        category: 'text' },
-  { id: 'color',      icon: IconPalette,          category: 'text' },
-  { id: 'date_calc',  icon: IconCalendar,     category: 'text' },
+  { id: 'counter', icon: IconAlignLeft, category: 'text' },
+  { id: 'color', icon: IconPalette, category: 'dev' },
+  { id: 'date_calc', icon: IconCalendar, category: 'convert' },
 ];
 
 const CATEGORIES = [

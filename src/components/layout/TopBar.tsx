@@ -8,6 +8,7 @@ import {
   IconChevronLeft, IconChevronRight,
 } from '../common/BrutalIcons';
 import type { SectionId } from '../../lib/types';
+import { isFindShortcut } from '../../lib/spotlightHotkey';
 import { useClipStore, type SortKey, type FilterKey } from '../../store/clipStore';
 import './TopBar.css';
 
@@ -223,17 +224,19 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
 
   // Ctrl+F interceptor — open Spotlight search overlay
   useEffect(() => {
+    if (onOpenSpotlight) {
+      return undefined;
+    }
+
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (onOpenSpotlight) {
-          onOpenSpotlight();
-        } else {
-          setSearchOpen(true);
-          setTimeout(() => searchRef.current?.focus(), 50);
-        }
+      if (!isFindShortcut(e)) {
+        return;
       }
+
+      e.preventDefault();
+      e.stopPropagation();
+      setSearchOpen(true);
+      setTimeout(() => searchRef.current?.focus(), 50);
     };
     document.addEventListener('keydown', handler, true);
     return () => document.removeEventListener('keydown', handler, true);

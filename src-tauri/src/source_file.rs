@@ -62,6 +62,13 @@ pub struct SourceFileInfo {
     pub meta: SourceFileMeta,
 }
 
+/// Project-level detection result
+#[derive(Debug, Clone)]
+pub struct SourceProjectInfo {
+    pub project_name: Option<String>,
+    pub project_path: Option<String>,
+}
+
 // ── Rules ──
 
 #[derive(Debug, Clone, Deserialize)]
@@ -115,10 +122,11 @@ fn default_rules() -> SourceRulesConfig {
                 capture_group: 1,
                 result_type: "filepath".into(),
             },
-            // Windows Notepad: "file.txt - Notepad" or "*file.txt - Notepad"
+            // Windows Notepad: "file.txt - Notepad" or "*file.txt - Notepad" or "●file.txt - Notepad"
+            // Win11 Notepad uses ● (U+25CF) for modified indicator; localized names vary
             SourceRule {
                 process: "notepad.exe".into(),
-                pattern: r"^\*?(.+?) - (?:Notepad|Блокнот|Editor)".into(),
+                pattern: r"^[\*\u{25CF}]?\s*(.+?)\s+-\s+(?:Notepad|Блокнот|Editor|Редактор|メモ帳|记事本|記事本|Bloc de notas|Bloc-notes)".into(),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
@@ -240,6 +248,35 @@ fn default_rules() -> SourceRulesConfig {
 
 // ── Detection ──
 
+/// Strip invisible Unicode characters that Windows apps (especially Win11 UWP apps)
+/// inject into window titles: LTR/RTL marks, zero-width spaces/joiners, BOM, etc.
+fn sanitize_window_title(title: &str) -> String {
+    title
+        .chars()
+        .filter(|c| {
+            !matches!(
+                *c,
+                '\u{200E}' // LTR mark
+                | '\u{200F}' // RTL mark
+                | '\u{200B}' // zero-width space
+                | '\u{200C}' // zero-width non-joiner
+                | '\u{200D}' // zero-width joiner
+                | '\u{FEFF}' // BOM / zero-width no-break space
+                | '\u{2060}' // word joiner
+                | '\u{2028}' // line separator
+                | '\u{2029}' // paragraph separator
+                | '\u{00AD}' // soft hyphen
+                | '\u{034F}' // combining grapheme joiner
+                | '\u{061C}' // Arabic letter mark
+                | '\u{2061}' // function application
+                | '\u{2062}' // invisible times
+                | '\u{2063}' // invisible separator
+                | '\u{2064}' // invisible plus
+            )
+        })
+        .collect()
+}
+
 /// Main detection entry point. Synchronous, <1ms.
 pub fn detect_source_file(
     window_title: &str,
@@ -257,7 +294,11 @@ pub fn detect_source_file(
         return None;
     }
 
-    if let Some(info) = detect_special_source_file_from_title(window_title, &proc_lower) {
+    // Sanitize title: strip invisible Unicode marks that Win11 apps inject
+    let clean_title = sanitize_window_title(window_title);
+    let title_ref = clean_title.as_str();
+
+    if let Some(info) = detect_special_source_file_from_title(title_ref, &proc_lower) {
         return Some(info);
     }
 
@@ -265,16 +306,34 @@ pub fn detect_source_file(
         return Some(info);
     }
 
-    if window_title.is_empty() {
+    if title_ref.is_empty() {
         return None;
     }
 
-    detect_source_file_from_title_candidate(
-        window_title,
+    let result = detect_source_file_from_title_candidate(
+        title_ref,
         &proc_lower,
         rules,
         DetectionMethod::TitleParse,
-    )
+    );
+
+    if result.is_none() && !proc_lower.is_empty() {
+        eprintln!(
+            "[SourceFile] No match for process={} title={:?} (raw={:?})",
+            proc_lower,
+            title_ref,
+            window_title
+                .chars()
+                .map(|c| if c.is_control() || matches!(c, '\u{200E}'..='\u{200F}' | '\u{200B}'..='\u{200D}' | '\u{FEFF}') {
+                    format!("<U+{:04X}>", c as u32)
+                } else {
+                    c.to_string()
+                })
+                .collect::<String>()
+        );
+    }
+
+    result
 }
 
 pub fn should_schedule_uia_fallback(process_name: &str, current: Option<&SourceFileInfo>) -> bool {
@@ -1548,6 +1607,384 @@ fn classify_path(path: &str) -> SourceFileKind {
     }
 }
 
+// ── Project Detection ──
+
+/// Project-marker files/dirs that identify a project root
+const PROJECT_MARKERS: &[&str] = &[
+    ".git",
+    "Cargo.toml",
+    "package.json",
+    "go.mod",
+    "pyproject.toml",
+    "setup.py",
+    "pom.xml",
+    "build.gradle",
+    "CMakeLists.txt",
+    ".obsidian",
+];
+
+/// File-extension markers for solution/workspace files
+const PROJECT_SOLUTION_MARKERS: &[&str] = &[".sln", ".code-workspace"];
+
+/// Extract project name from window title.
+/// VS Code: "file.rs — clipnova — Visual Studio Code" → "clipnova"
+/// JetBrains: "file.ts — my-project — WebStorm" → "my-project"
+pub fn detect_project_from_title(
+    window_title: &str,
+    process_name: &str,
+) -> Option<String> {
+    if window_title.is_empty() || process_name.is_empty() {
+        return None;
+    }
+
+    let proc_lower = process_name.to_lowercase();
+    let clean_title = sanitize_window_title(window_title);
+
+    // Only extract project from editors that use "file — project — App" format
+    let is_multi_segment_editor = matches!(
+        proc_lower.as_str(),
+        "code.exe"
+            | "code - insiders.exe"
+            | "cursor.exe"
+            | "windsurf.exe"
+            | "vscodium.exe"
+            | "idea64.exe"
+            | "webstorm64.exe"
+            | "pycharm64.exe"
+            | "clion64.exe"
+            | "goland64.exe"
+            | "rider64.exe"
+            | "rubymine64.exe"
+            | "phpstorm64.exe"
+            | "datagrip64.exe"
+            | "androidstudio64.exe"
+            | "rustrover64.exe"
+            | "sublime_text.exe"
+            | "zed.exe"
+    );
+
+    if !is_multi_segment_editor {
+        return None;
+    }
+
+    // Split by em-dash " — " or regular dash " - "
+    let parts: Vec<&str> = if clean_title.contains(" — ") {
+        clean_title.split(" — ").collect()
+    } else if clean_title.contains(" - ") {
+        clean_title.split(" - ").collect()
+    } else {
+        return None;
+    };
+
+    // Need at least 3 segments: file — project — App
+    if parts.len() < 3 {
+        return None;
+    }
+
+    // Project is the second segment (index 1)
+    let project = parts[1].trim();
+    if project.is_empty() {
+        return None;
+    }
+
+    Some(project.to_string())
+}
+
+/// Resolve project root by walking up from a file path,
+/// looking for project marker files/directories.
+pub fn resolve_project_root(file_path: &str) -> Option<SourceProjectInfo> {
+    let path = std::path::Path::new(file_path);
+    let mut current = path.parent()?;
+
+    // Walk up max 20 levels to avoid scanning the entire filesystem
+    for _ in 0..20 {
+        // Check for directory markers (.git, node_modules parent, etc.)
+        for marker in PROJECT_MARKERS {
+            if current.join(marker).exists() {
+                let project_name = current
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string());
+                return Some(SourceProjectInfo {
+                    project_name,
+                    project_path: Some(current.to_string_lossy().to_string()),
+                });
+            }
+        }
+
+        // Check for solution file markers
+        if let Ok(entries) = std::fs::read_dir(current) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name_str = name.to_string_lossy();
+                if PROJECT_SOLUTION_MARKERS
+                    .iter()
+                    .any(|ext| name_str.ends_with(ext))
+                {
+                    let project_name = current
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string());
+                    return Some(SourceProjectInfo {
+                        project_name,
+                        project_path: Some(current.to_string_lossy().to_string()),
+                    });
+                }
+            }
+        }
+
+        current = current.parent()?;
+    }
+
+    None
+}
+
+// ── P2: Recent Documents Resolver ──
+
+/// Resolve a filename to a full path by checking recent documents.
+/// Checks: Windows Shell Recent (lnk), VS Code storage.json, JetBrains recentProjects.xml.
+/// Returns the first match found.
+pub fn resolve_full_path_from_recent(file_name: &str, _process_name: &str) -> Option<String> {
+    if file_name.is_empty() {
+        return None;
+    }
+
+    // 1. Windows Shell Recent folder — .lnk shortcut files
+    if let Some(path) = resolve_from_windows_recent(file_name) {
+        return Some(path);
+    }
+
+    // 2. VS Code recent files (storage.json)
+    if let Some(path) = resolve_from_vscode_recent(file_name) {
+        return Some(path);
+    }
+
+    // 3. JetBrains recent projects
+    if let Some(path) = resolve_from_jetbrains_recent(file_name) {
+        return Some(path);
+    }
+
+    None
+}
+
+/// Check Windows Shell Recent folder for .lnk files matching the filename.
+/// The Recent folder contains shortcuts to recently opened files.
+fn resolve_from_windows_recent(file_name: &str) -> Option<String> {
+    let recent_dir = dirs::data_dir()?.join("Microsoft\\Windows\\Recent");
+    if !recent_dir.is_dir() {
+        return None;
+    }
+
+    let target_lnk = format!("{}.lnk", file_name);
+    let target_lower = target_lnk.to_lowercase();
+
+    let entries = std::fs::read_dir(&recent_dir).ok()?;
+    for entry in entries.flatten() {
+        let entry_name = entry.file_name();
+        let name_str = entry_name.to_string_lossy().to_lowercase();
+
+        if name_str == target_lower {
+            // Parse .lnk file to extract target path
+            if let Some(target) = parse_lnk_target(&entry.path()) {
+                let target_path = std::path::Path::new(&target);
+                if target_path.exists() {
+                    return Some(target);
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Parse a Windows .lnk shortcut file to extract the target path.
+/// Uses a minimal binary parser for the Shell Link Binary format.
+fn parse_lnk_target(lnk_path: &std::path::Path) -> Option<String> {
+    let data = std::fs::read(lnk_path).ok()?;
+    if data.len() < 76 {
+        return None;
+    }
+
+    // Validate header magic: 4C 00 00 00
+    if data[0..4] != [0x4C, 0x00, 0x00, 0x00] {
+        return None;
+    }
+
+    // LinkFlags at offset 0x14 (4 bytes, little-endian)
+    let flags = u32::from_le_bytes([data[0x14], data[0x15], data[0x16], data[0x17]]);
+    let has_link_target_id_list = flags & 0x01 != 0;
+    let has_link_info = flags & 0x02 != 0;
+
+    let mut offset: usize = 0x4C; // End of ShellLinkHeader
+
+    // Skip LinkTargetIDList if present
+    if has_link_target_id_list {
+        if offset + 2 > data.len() {
+            return None;
+        }
+        let id_list_size = u16::from_le_bytes([data[offset], data[offset + 1]]) as usize;
+        offset += 2 + id_list_size;
+    }
+
+    // Parse LinkInfo to get LocalBasePath
+    if has_link_info {
+        if offset + 12 > data.len() {
+            return None;
+        }
+        let link_info_size =
+            u32::from_le_bytes([data[offset], data[offset + 1], data[offset + 2], data[offset + 3]])
+                as usize;
+        if link_info_size < 12 || offset + link_info_size > data.len() {
+            return None;
+        }
+
+        // LinkInfoFlags at offset+8
+        let info_flags = u32::from_le_bytes([
+            data[offset + 8],
+            data[offset + 9],
+            data[offset + 10],
+            data[offset + 11],
+        ]);
+        let volume_id_and_local_base_path = info_flags & 0x01 != 0;
+
+        if volume_id_and_local_base_path {
+            // LocalBasePathOffset at offset+16
+            if offset + 20 > data.len() {
+                return None;
+            }
+            let local_base_path_offset = u32::from_le_bytes([
+                data[offset + 16],
+                data[offset + 17],
+                data[offset + 18],
+                data[offset + 19],
+            ]) as usize;
+
+            let abs_path_start = offset + local_base_path_offset;
+            if abs_path_start < data.len() {
+                // Read null-terminated string
+                let path_bytes: Vec<u8> = data[abs_path_start..]
+                    .iter()
+                    .copied()
+                    .take_while(|&b| b != 0)
+                    .collect();
+                if !path_bytes.is_empty() {
+                    return String::from_utf8(path_bytes).ok();
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Check VS Code's recently opened files.
+/// Reads %APPDATA%/Code/User/globalStorage/state.vscdb or storage.json
+fn resolve_from_vscode_recent(file_name: &str) -> Option<String> {
+    let appdata = dirs::config_dir()?;
+    let file_name_lower = file_name.to_lowercase();
+
+    // Try storage.json first (older VS Code)
+    let storage_path = appdata.join("Code/User/globalStorage/storage.json");
+    if storage_path.exists() {
+        if let Ok(content) = std::fs::read_to_string(&storage_path) {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
+                // Check openedPathsList.entries
+                if let Some(entries) = json
+                    .get("openedPathsList")
+                    .and_then(|v| v.get("entries"))
+                    .and_then(|v| v.as_array())
+                {
+                    for entry in entries {
+                        if let Some(folder_uri) = entry.get("folderUri").and_then(|v| v.as_str()) {
+                            // folder_uri is like "file:///c%3A/path/to/project"
+                            if let Some(folder_path) = decode_vscode_uri(folder_uri) {
+                                let candidate = std::path::Path::new(&folder_path).join(file_name);
+                                if candidate.exists() {
+                                    return Some(candidate.to_string_lossy().to_string());
+                                }
+                            }
+                        }
+                        if let Some(file_uri) = entry.get("fileUri").and_then(|v| v.as_str()) {
+                            if let Some(file_path) = decode_vscode_uri(file_uri) {
+                                if file_path.to_lowercase().ends_with(&file_name_lower) {
+                                    let p = std::path::Path::new(&file_path);
+                                    if p.exists() {
+                                        return Some(file_path);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
+/// Decode a VS Code file URI (e.g., "file:///c%3A/path") to a normal path
+fn decode_vscode_uri(uri: &str) -> Option<String> {
+    let path = uri.strip_prefix("file:///")?;
+    let decoded = path.replace("%3A", ":").replace("%20", " ").replace('/', "\\");
+    Some(decoded)
+}
+
+/// Check JetBrains recent projects/files.
+/// Reads recentProjects.xml from various JetBrains config dirs.
+fn resolve_from_jetbrains_recent(file_name: &str) -> Option<String> {
+    let appdata = dirs::config_dir()?.join("JetBrains");
+    if !appdata.is_dir() {
+        return None;
+    }
+
+    // Scan all JetBrains product directories (IntelliJIdea2024.1, WebStorm2024.1, etc.)
+    let product_dirs = std::fs::read_dir(&appdata).ok()?;
+    for product_dir in product_dirs.flatten() {
+        if !product_dir.file_type().ok()?.is_dir() {
+            continue;
+        }
+
+        let recent_xml = product_dir.path().join("options/recentProjects.xml");
+        if !recent_xml.exists() {
+            continue;
+        }
+
+        if let Ok(content) = std::fs::read_to_string(&recent_xml) {
+            // Simple text search for project paths in the XML
+            // Format: <entry key="$USER_HOME$/path/to/project">
+            // or: <entry key="C:/path/to/project">
+            for line in content.lines() {
+                if let Some(start) = line.find("key=\"") {
+                    let rest = &line[start + 5..];
+                    if let Some(end) = rest.find('"') {
+                        let project_path = &rest[..end];
+                        // Expand $USER_HOME$
+                        let expanded = if project_path.starts_with("$USER_HOME$") {
+                            if let Some(home) = dirs::home_dir() {
+                                project_path.replace(
+                                    "$USER_HOME$",
+                                    &home.to_string_lossy(),
+                                )
+                            } else {
+                                continue;
+                            }
+                        } else {
+                            project_path.to_string()
+                        };
+
+                        let normalized = expanded.replace('/', "\\");
+                        let candidate = std::path::Path::new(&normalized).join(file_name);
+                        if candidate.exists() {
+                            return Some(candidate.to_string_lossy().to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1601,6 +2038,37 @@ mod tests {
     fn test_notepad_simple() {
         let r = detect_source_file("readme.txt - Notepad", "notepad.exe", &rules());
         assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("readme.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_russian_locale() {
+        let r = detect_source_file("1 - Блокнот", "Notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect file from Russian Notepad title");
+        assert_eq!(r.unwrap().file_name, Some("1".into()));
+    }
+
+    #[test]
+    fn test_notepad_win11_ltr_mark() {
+        // Win11 Notepad injects U+200E (LTR mark) before the dash
+        let r = detect_source_file("readme.txt \u{200E}- Notepad", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should handle LTR mark in Win11 Notepad title");
+        assert_eq!(r.unwrap().file_name, Some("readme.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_win11_ltr_mark_russian() {
+        // Win11 Notepad with Russian locale and LTR mark
+        let r = detect_source_file("test.txt \u{200E}- Блокнот", "Notepad.exe", &rules());
+        assert!(r.is_some(), "Should handle LTR mark in Russian Win11 Notepad");
+        assert_eq!(r.unwrap().file_name, Some("test.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_win11_modified_indicator() {
+        // Win11 Notepad uses ● before filename for modified files
+        let r = detect_source_file("●readme.txt - Notepad", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should handle ● modified indicator");
         assert_eq!(r.unwrap().file_name, Some("readme.txt".into()));
     }
 
@@ -2089,5 +2557,107 @@ EndHTML:00000160
         raw.extend_from_slice(source.as_bytes());
         raw.push(0);
         raw
+    }
+
+    // ── Project Detection Tests ──
+
+    #[test]
+    fn test_detect_project_vscode() {
+        let result = detect_project_from_title(
+            "source_file.rs — clipnova — Visual Studio Code",
+            "Code.exe",
+        );
+        assert_eq!(result, Some("clipnova".to_string()));
+    }
+
+    #[test]
+    fn test_detect_project_jetbrains() {
+        let result = detect_project_from_title(
+            "main.kt — my-project — WebStorm",
+            "webstorm64.exe",
+        );
+        assert_eq!(result, Some("my-project".to_string()));
+    }
+
+    #[test]
+    fn test_detect_project_vscode_dash() {
+        let result = detect_project_from_title(
+            "index.ts - my-app - Visual Studio Code",
+            "Code.exe",
+        );
+        assert_eq!(result, Some("my-app".to_string()));
+    }
+
+    #[test]
+    fn test_detect_project_non_editor() {
+        let result = detect_project_from_title(
+            "readme.txt - Notepad",
+            "notepad.exe",
+        );
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_detect_project_two_segments_only() {
+        // Only 2 segments: file — App (no project)
+        let result = detect_project_from_title(
+            "file.rs — Visual Studio Code",
+            "Code.exe",
+        );
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_resolve_project_root_clipnova() {
+        // This test uses the actual Clipnova project structure.
+        // src-tauri/ has its own Cargo.toml, so it's the nearest project root.
+        let result = resolve_project_root(r"E:\Clipnova\src-tauri\src\source_file.rs");
+        assert!(result.is_some(), "Should find project root for Clipnova");
+        let info = result.unwrap();
+        assert_eq!(info.project_name, Some("src-tauri".to_string()));
+        assert!(info.project_path.is_some());
+    }
+
+    // ── P2: Recent Documents Resolver Tests ──
+
+    #[test]
+    fn test_decode_vscode_uri() {
+        let result = decode_vscode_uri("file:///c%3A/Users/dev/project");
+        assert_eq!(result, Some("c:\\Users\\dev\\project".to_string()));
+    }
+
+    #[test]
+    fn test_decode_vscode_uri_with_spaces() {
+        let result = decode_vscode_uri("file:///c%3A/My%20Documents/project");
+        assert_eq!(result, Some("c:\\My Documents\\project".to_string()));
+    }
+
+    #[test]
+    fn test_decode_vscode_uri_not_file() {
+        let result = decode_vscode_uri("https://example.com");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_resolve_full_path_empty_name() {
+        let result = resolve_full_path_from_recent("", "code.exe");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_parse_lnk_rejects_small_file() {
+        let result = parse_lnk_target(std::path::Path::new("nonexistent.lnk"));
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_parse_lnk_rejects_invalid_magic() {
+        // Create a temp file with wrong magic bytes
+        let tmp = std::env::temp_dir().join("test_bad_magic.lnk");
+        let data = vec![0u8; 100];
+        std::fs::write(&tmp, &data).unwrap();
+        let result = parse_lnk_target(&tmp);
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(result, None);
     }
 }

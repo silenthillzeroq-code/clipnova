@@ -4,8 +4,23 @@
 use crate::database::Database;
 use std::io::Cursor;
 use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use once_cell::sync::Lazy;
 
 const BRIDGE_PORT: u16 = 21547;
+
+// ── Pairing State ──
+
+#[derive(Clone)]
+struct PairRequest {
+    created_at: i64,
+    approved: bool,
+    token: Option<String>,
+}
+
+static PENDING_PAIRS: Lazy<Mutex<HashMap<String, PairRequest>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 
 /// Start the HTTP bridge server in a background thread
 pub fn start_bridge(db: Arc<Database>, app_handle: tauri::AppHandle) {
@@ -92,12 +107,15 @@ fn handle_request(
 
             match db.get_clips(limit, 0, None) {
                 Ok(clips) => {
+                    // Filter out privacy-flagged clips (vault data, etc.)
+                    let safe_clips: Vec<_> = clips.into_iter()
+                        .filter(|c| !c.privacy_flag)
+                        .collect();
                     // Return lightweight clip data (truncate large content)
-                    let items: Vec<serde_json::Value> = clips
+                    let items: Vec<serde_json::Value> = safe_clips
                         .iter()
                         .map(|c| {
                             let preview = if c.content_type == "image" {
-                                // Don't send full base64 images
                                 format!("[Image {}]", c.id.chars().take(8).collect::<String>())
                             } else if c.content.len() > 300 {
                                 format!(
@@ -139,14 +157,20 @@ fn handle_request(
             }
         }
 
-        // Get full clip by ID
-        ("GET", path) if path.starts_with("/clip/") => {
+        // Get full clip by ID (redact private clips)
+        ("GET", path) if path.starts_with("/clip/") && !path.ends_with("/pin") => {
             let id = &path[6..];
             match db.get_clip_by_id(id) {
-                Ok(clip) => (
-                    200,
-                    serde_json::to_string(&clip).unwrap_or("{}".to_string()),
-                ),
+                Ok(clip) => {
+                    if clip.privacy_flag {
+                        (403, r#"{"error":"access denied"}"#.to_string())
+                    } else {
+                        (
+                            200,
+                            serde_json::to_string(&clip).unwrap_or("{}".to_string()),
+                        )
+                    }
+                }
                 Err(e) => (404, format!(r#"{{"error":"{}"}}"#, e)),
             }
         }
@@ -442,6 +466,12 @@ fn handle_request(
                         source_file_path: None,
                         source_file_kind: None,
                         source_file_meta: None,
+                        source_project_name: None,
+                        source_project_path: None,
+                        file_operation: None,
+                        file_source_dir: None,
+                        file_count: None,
+                        move_status: None,
                     };
 
                     match db.insert_clip(&new_clip) {
@@ -494,18 +524,178 @@ fn handle_request(
             }
         }
 
+        // ── Pairing ──
+
+        // Extension requests pairing
+        ("POST", "/pair") => {
+            let browser_info = match read_request_body(request) {
+                Ok(body) => serde_json::from_str::<serde_json::Value>(&body)
+                    .ok()
+                    .and_then(|j| j["browser"].as_str().map(|s| s.to_string()))
+                    .unwrap_or("Unknown browser".to_string()),
+                Err(_) => "Unknown browser".to_string(),
+            };
+
+            let request_id = uuid::Uuid::new_v4().to_string();
+            let pair = PairRequest {
+                created_at: chrono::Utc::now().timestamp_millis(),
+                approved: false,
+                token: None,
+            };
+
+            if let Ok(mut pairs) = PENDING_PAIRS.lock() {
+                // Clean up old requests (> 5 minutes)
+                let now = chrono::Utc::now().timestamp_millis();
+                pairs.retain(|_, p| now - p.created_at < 300_000);
+                pairs.insert(request_id.clone(), pair);
+            }
+
+            // Emit event to frontend to show approval dialog
+            use tauri::Emitter;
+            let _ = app_handle.emit("extension:pair-request", serde_json::json!({
+                "request_id": request_id,
+                "browser": browser_info,
+            }));
+
+            eprintln!("[Clipnova Bridge] 🔑 Pair request from {}", browser_info);
+            (200, format!(r#"{{"request_id":"{}","status":"pending"}}"#, request_id))
+        }
+
+        // Extension polls for pairing result
+        ("GET", path) if path.starts_with("/pair/") => {
+            let request_id = &path[6..];
+            let result = PENDING_PAIRS.lock().ok()
+                .and_then(|pairs| pairs.get(request_id).cloned());
+
+            match result {
+                Some(pair) if pair.approved => {
+                    // Remove the pair request after approval is consumed
+                    if let Ok(mut pairs) = PENDING_PAIRS.lock() {
+                        pairs.remove(request_id);
+                    }
+                    let token = pair.token.unwrap_or_default();
+                    (200, format!(r#"{{"status":"approved","token":"{}"}}"#, token))
+                }
+                Some(_) => (200, r#"{"status":"pending"}"#.to_string()),
+                None => (404, r#"{"error":"unknown request"}"#.to_string()),
+            }
+        }
+
+        // Receive screenshot from extension
+        ("POST", "/screenshot") => {
+            match read_request_body_large(request, 10 * 1024 * 1024) {
+                Ok(body_str) => match serde_json::from_str::<serde_json::Value>(&body_str) {
+                    Ok(json) => {
+                        let image_b64 = json["image"].as_str().unwrap_or("");
+                        let url = json["url"].as_str();
+                        let title = json["title"].as_str();
+
+                        if image_b64.is_empty() {
+                            return (400, r#"{"error":"image is required"}"#.to_string());
+                        }
+
+                        let content = format!("data:image/png;base64,{}", image_b64);
+                        let id = uuid::Uuid::new_v4().to_string();
+                        let hash = {
+                            use sha2::Digest;
+                            let mut hasher = sha2::Sha256::new();
+                            hasher.update(image_b64.as_bytes());
+                            hex::encode(hasher.finalize())
+                        };
+
+                        let new_clip = crate::database::Clip {
+                            id: id.clone(),
+                            content,
+                            content_type: "image".to_string(),
+                            content_hash: hash,
+                            created_at: chrono::Utc::now().timestamp_millis(),
+                            updated_at: chrono::Utc::now().timestamp_millis(),
+                            pinned: false,
+                            favorited: false,
+                            privacy_flag: false,
+                            deleted: false,
+                            source_app: Some("Browser Extension".to_string()),
+                            source_url: url.map(|s| s.to_string()),
+                            source_title: title.map(|s| s.to_string()),
+                            ai_category: None,
+                            ai_summary: None,
+                            code_language: None,
+                            file_name: None,
+                            file_size: None,
+                            favicon: None,
+                            og_image: None,
+                            og_description: None,
+                            page_language: None,
+                            via_extension: true,
+                            tags: vec![],
+                            source_file_name: None,
+                            source_file_path: None,
+                            source_file_kind: None,
+                            source_file_meta: None,
+                            source_project_name: None,
+                            source_project_path: None,
+                            file_operation: None,
+                            file_source_dir: None,
+                            file_count: None,
+                            move_status: None,
+                        };
+
+                        match db.insert_clip(&new_clip) {
+                            Ok(_) => {
+                                use tauri::Emitter;
+                                let _ = app_handle.emit(
+                                    "clip:saved-from-extension",
+                                    serde_json::json!({ "clip_id": id }),
+                                );
+                                eprintln!("[Clipnova] 📸 Screenshot saved as clip {}", id);
+                                (200, format!(r#"{{"ok":true,"clip_id":"{}"}}"#, id))
+                            }
+                            Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+                        }
+                    }
+                    Err(e) => (400, format!(r#"{{"error":"Invalid JSON: {}"}}"#, e)),
+                },
+                Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+            }
+        }
+
         _ => (404, r#"{"error":"not found"}"#.to_string()),
     }
 }
 
 fn read_request_body(request: &mut tiny_http::Request) -> Result<String, String> {
+    read_request_body_large(request, 1024 * 1024)
+}
+
+fn read_request_body_large(request: &mut tiny_http::Request, max_size: usize) -> Result<String, String> {
     let content_length = request.body_length().unwrap_or(0);
-    if content_length > 1024 * 1024 {
+    if content_length > max_size {
         return Err("Body too large".to_string());
     }
-    // We need to read from the reader
     let mut buf = Vec::with_capacity(content_length.min(65536));
     let reader = request.as_reader();
     std::io::Read::read_to_end(reader, &mut buf).map_err(|e| e.to_string())?;
     String::from_utf8(buf).map_err(|e| e.to_string())
+}
+
+/// Approve a pending pair request. Called from Tauri command when user clicks "Allow".
+pub fn approve_pair(request_id: &str, token: &str) -> bool {
+    if let Ok(mut pairs) = PENDING_PAIRS.lock() {
+        if let Some(pair) = pairs.get_mut(request_id) {
+            pair.approved = true;
+            pair.token = Some(token.to_string());
+            eprintln!("[Clipnova Bridge] ✅ Pair request {} approved", request_id);
+            return true;
+        }
+    }
+    false
+}
+
+/// Deny/remove a pending pair request.
+pub fn deny_pair(request_id: &str) -> bool {
+    if let Ok(mut pairs) = PENDING_PAIRS.lock() {
+        pairs.remove(request_id).is_some()
+    } else {
+        false
+    }
 }

@@ -41,25 +41,104 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
         }
 
         "lorem" => {
-            let sentences = inp.parse::<usize>().unwrap_or(3).min(10).max(1);
-            let paragraphs = [
-                "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-                "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
-                "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
-                "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
-                "Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra.",
-                "Aliquam erat volutpat. Donec eu libero sit amet quam egestas semper. Aenean ultricies mi vitae est.",
-                "Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas.",
-                "Fusce risus nisl, viverra et, tempor et, pretium in, sapien. Donec venenatis vulputate lorem.",
-                "Morbi nec metus. Phasellus blandit leo ut odio. Maecenas ullamcorper, dui et placerat feugiat.",
-                "Nam pretium turpis et arcu. Duis arcu tortor, suscipit eget, imperdiet nec, imperdiet iaculis.",
+            use rand::seq::SliceRandom;
+            use rand::Rng;
+
+            const SENTENCES: &[&str] = &[
+                "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+                "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+                "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.",
+                "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.",
+                "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.",
+                "Curabitur pretium tincidunt lacus, nulla gravida orci a odio.",
+                "Aliquam erat volutpat, donec eu libero sit amet quam egestas semper.",
+                "Pellentesque habitant morbi tristique senectus et netus et malesuada fames.",
+                "Fusce risus nisl, viverra et tempor et pretium in sapien.",
+                "Morbi nec metus, phasellus blandit leo ut odio.",
+                "Nam pretium turpis et arcu, duis arcu tortor suscipit eget.",
+                "Nulla facilisi, etiam imperdiet nec imperdiet iaculis ipsum.",
+                "Aenean ultricies mi vitae est, mauris placerat eleifend leo.",
+                "Donec venenatis vulputate lorem, morbi leo risus porta ac.",
+                "Vestibulum ante ipsum primis in faucibus orci luctus et ultrices.",
+                "Praesent blandit laoreet nibh, fusce convallis metus id felis.",
+                "Integer tincidunt, cras dapibus vivamus elementum semper nisi.",
+                "Maecenas tempus tellus eget condimentum rhoncus sem quam semper.",
+                "Nullam dictum felis eu pede mollis pretium, integer tincidunt.",
+                "Phasellus viverra nulla ut metus varius laoreet quisque rutrum.",
             ];
-            Ok(paragraphs
-                .iter()
-                .take(sentences)
-                .copied()
-                .collect::<Vec<_>>()
-                .join("\n\n"))
+
+            let s = inp.trim();
+            let (count, mode) = if s.contains(':') {
+                let parts: Vec<&str> = s.splitn(2, ':').collect();
+                let c = parts[0].parse::<usize>().unwrap_or(3);
+                let m = parts.get(1).copied().unwrap_or("paragraphs");
+                (c, m)
+            } else {
+                (3, "paragraphs")
+            };
+
+            let mut rng = rand::thread_rng();
+
+            match mode {
+                "words" => {
+                    let count = count.min(200).max(1);
+                    let all_words: Vec<&str> = SENTENCES.iter()
+                        .flat_map(|s| s.split_whitespace())
+                        .collect();
+                    let mut selected = Vec::with_capacity(count);
+                    for _ in 0..count {
+                        if let Some(w) = all_words.choose(&mut rng) {
+                            selected.push(*w);
+                        }
+                    }
+                    // Capitalize first word, end with period
+                    if let Some(first) = selected.first_mut() {
+                        let mut c = first.chars();
+                        let cap = match c.next() {
+                            Some(f) => f.to_uppercase().to_string() + c.as_str(),
+                            None => String::new(),
+                        };
+                        *first = Box::leak(cap.into_boxed_str());
+                    }
+                    let mut text = selected.join(" ");
+                    // Remove trailing punctuation and add period
+                    text = text.trim_end_matches(|c: char| c == '.' || c == ',').to_string();
+                    text.push('.');
+                    Ok(text)
+                }
+                "sentences" => {
+                    let count = count.min(20).max(1);
+                    let mut pool: Vec<&&str> = SENTENCES.iter().collect();
+                    let mut result = Vec::with_capacity(count);
+                    for _ in 0..count {
+                        if pool.is_empty() {
+                            pool = SENTENCES.iter().collect();
+                        }
+                        let idx = rng.gen_range(0..pool.len());
+                        result.push(*pool.remove(idx));
+                    }
+                    Ok(result.join(" "))
+                }
+                _ => {
+                    // paragraphs mode (default)
+                    let count = count.min(10).max(1);
+                    let mut paragraphs = Vec::with_capacity(count);
+                    for _ in 0..count {
+                        let para_len = rng.gen_range(3..=6);
+                        let mut pool: Vec<&&str> = SENTENCES.iter().collect();
+                        let mut para_sentences = Vec::with_capacity(para_len);
+                        for _ in 0..para_len {
+                            if pool.is_empty() {
+                                pool = SENTENCES.iter().collect();
+                            }
+                            let idx = rng.gen_range(0..pool.len());
+                            para_sentences.push(*pool.remove(idx));
+                        }
+                        paragraphs.push(para_sentences.join(" "));
+                    }
+                    Ok(paragraphs.join("\n\n"))
+                }
+            }
         }
 
         "color" => {
@@ -733,31 +812,46 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
                 return Err("Format: /regex/ text  OR  regex|||text".to_string());
             };
 
-            let mut matches = Vec::new();
-            let mut start = 0;
-            while let Some(pos) = text[start..].find(&pattern) {
-                let abs_pos = start + pos;
-                matches.push((abs_pos, abs_pos + pattern.len()));
-                start = abs_pos + pattern.len().max(1);
-            }
+            let re = regex::Regex::new(&pattern)
+                .map_err(|e| format!("Invalid regex: {}", e))?;
 
-            if matches.is_empty() {
+            let captures: Vec<_> = re.find_iter(&text).collect();
+
+            if captures.is_empty() {
                 Ok(format!(
                     "Pattern: {}\nText: {}\n\n❌ No matches found",
                     pattern, text
                 ))
             } else {
                 let mut result =
-                    format!("Pattern: {}\n✅ {} match(es)\n\n", pattern, matches.len());
-                for (i, (s, e)) in matches.iter().enumerate() {
+                    format!("Pattern: {}\n✅ {} match(es)\n\n", pattern, captures.len());
+                for (i, m) in captures.iter().enumerate() {
                     result.push_str(&format!(
                         "  #{}: pos {}-{} → \"{}\"\n",
                         i + 1,
-                        s,
-                        e,
-                        &text[*s..*e]
+                        m.start(),
+                        m.end(),
+                        m.as_str()
                     ));
                 }
+
+                // Show capture groups if the pattern has any
+                if re.captures_len() > 1 {
+                    result.push_str("\nCapture groups:\n");
+                    for (i, cap) in re.captures_iter(&text).enumerate() {
+                        result.push_str(&format!("  Match #{}:\n", i + 1));
+                        for g in 1..cap.len() {
+                            if let Some(m) = cap.get(g) {
+                                result.push_str(&format!(
+                                    "    Group {}: \"{}\"\n",
+                                    g,
+                                    m.as_str()
+                                ));
+                            }
+                        }
+                    }
+                }
+
                 Ok(result)
             }
         }

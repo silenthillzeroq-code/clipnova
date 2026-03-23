@@ -7,11 +7,12 @@
         "tabs",
         "storage",
         "contextMenus",
-        "clipboardRead"
+        "clipboardRead",
+        "alarms",
+        "activeTab"
     ],
     "host_permissions": [
-        "http://localhost:21547/*",
-        "<all_urls>"
+        "http://localhost:21547/*"
     ],
     "action": {
         "default_popup": "popup.html",

@@ -307,7 +307,66 @@ function collectPageMeta() {
         og_image: getMetaContent('og:image'),
         og_description: getMetaContent('og:description') || getMetaNameContent('description'),
         page_language: getPageLanguage(),
+        canonical_url: getCanonicalUrl(),
+        structured_data: getStructuredData(),
+        content_type_hint: getContentTypeHint(),
     };
+}
+
+function getCanonicalUrl() {
+    const canonical = document.querySelector('link[rel="canonical"]');
+    return canonical?.href || null;
+}
+
+function getStructuredData() {
+    try {
+        const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+        for (const script of scripts) {
+            const data = JSON.parse(script.textContent);
+            const item = Array.isArray(data) ? data[0] : data;
+            if (!item) continue;
+            const result = {};
+            if (item['@type']) result.type = String(item['@type']);
+            if (item.name) result.name = String(item.name).slice(0, 120);
+            if (item.author) {
+                const author = typeof item.author === 'string'
+                    ? item.author
+                    : item.author?.name || '';
+                if (author) result.author = String(author).slice(0, 80);
+            }
+            if (item.publisher?.name) result.publisher = String(item.publisher.name).slice(0, 80);
+            if (item.datePublished) result.datePublished = String(item.datePublished).slice(0, 30);
+            if (Object.keys(result).length > 0) return result;
+        }
+    } catch { /* ignore parse errors */ }
+    // Fallback: try meta tags
+    const siteName = getMetaContent('og:site_name');
+    const author = getMetaNameContent('author');
+    if (siteName || author) {
+        const result = {};
+        if (siteName) result.publisher = siteName;
+        if (author) result.author = author;
+        return result;
+    }
+    return null;
+}
+
+function getContentTypeHint() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    try {
+        const range = sel.getRangeAt(0);
+        const container = range.commonAncestorContainer;
+        const el = container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement;
+        if (!el) return null;
+        const closest = el.closest('pre, code, .highlight, .code-block, [class*="code"]');
+        if (closest) return 'code';
+        if (el.closest('table, [role="grid"]')) return 'table';
+        if (el.closest('li, ul, ol, [role="list"]')) return 'list';
+        if (el.closest('h1, h2, h3, h4, h5, h6, [role="heading"]')) return 'heading';
+        if (el.closest('blockquote, [role="blockquote"]')) return 'quote';
+    } catch { /* ignore */ }
+    return null;
 }
 
 function normalizeCopiedText(value) {

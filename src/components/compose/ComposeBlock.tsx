@@ -16,9 +16,11 @@ import {
   buildComposeListRows,
   getDefaultComposeBlockWidth,
 } from '../../lib/composeListLayout';
+import { isComposeBlockPrivacySensitive } from '../../lib/privacySignals';
 import type { ComposeBlock as ComposeBlockType } from '../../lib/types';
 import { COMPOSE_BLOCK_AI_ACTIONS } from '../../lib/composeAiActions';
 import { useComposeStore } from '../../store/composeStore';
+import { useClipStore } from '../../store/clipStore';
 import { BlockEditor } from './BlockEditor';
 import { CodeHighlight } from './CodeHighlight';
 import './ComposeBlock.css';
@@ -54,6 +56,7 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
   const blocks = useComposeStore((s) => s.blocks);
   const pushUndo = useComposeStore((s) => s.pushUndo);
   const aiReadiness = useComposeStore((s) => s.aiReadiness);
+  const clips = useClipStore((s) => s.clips);
 
   const blockRef = useRef<HTMLDivElement>(null);
 
@@ -70,7 +73,12 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
 
   const isSelected = selectedBlockId === block.id;
   const TypeIcon = TYPE_ICONS[block.block_type] || IconType;
-  const canUseComposeAi = canUseAiTask(aiReadiness, 'compose');
+  const blockIsPrivacySensitive = isComposeBlockPrivacySensitive(
+    block.source_clip_id,
+    block.pinned_clip_ids,
+    clips,
+  );
+  const canUseComposeAi = canUseAiTask(aiReadiness, 'compose', { sensitive: blockIsPrivacySensitive });
 
   // Listen for expand trigger from keyboard shortcut (Enter key)
   const expandBlockId = useComposeStore((s) => s.expandBlockId);
@@ -307,7 +315,11 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
                   if (!block.content) return;
                   setAiLoading(true);
                   try {
-                    const result = await invoke<string>('compose_ai_transform', { action: action.id, content: block.content });
+                    const result = await invoke<string>('compose_ai_transform', {
+                      action: action.id,
+                      content: block.content,
+                      privacySensitive: blockIsPrivacySensitive,
+                    });
                     updateBlock({ ...block, content: result });
                   } catch (e) {
                     console.error('[ComposeBlock] AI transform failed:', e);

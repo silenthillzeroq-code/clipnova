@@ -12,6 +12,7 @@ import { useAppDialogs } from '../common/AppDialogs';
 import { canUseAiTask, getAiTaskStatus } from '../../lib/aiCapabilities';
 import { loadAiReadinessSnapshot } from '../../lib/aiReadiness';
 import { localAiModeDescriptionKey, localAiPolicyDescriptionKey } from '../../lib/localAi';
+import { isFindShortcut, shouldRouteCtrlFToSpotlight } from '../../lib/spotlightHotkey';
 import {
   buildPlainSelectionNoteHtml,
   buildSelectionSourceText,
@@ -145,6 +146,7 @@ export function Layout() {
         );
 
         cleanups.push(
+
           await listen('clips-cleared', () => {
             setActiveClip(null);
             void loadClips();
@@ -154,6 +156,14 @@ export function Layout() {
         cleanups.push(
           await listen<VaultDetectedPasswordPayload>('vault:password-detected', (event) => {
             setPendingVaultPrompt(event.payload);
+          }),
+        );
+
+        // Rust-side AcceleratorKeyPressed handler emits this when
+        // Ctrl+F is intercepted at the WebView2 level.
+        cleanups.push(
+          await listen('spotlight:open', () => {
+            setIsSpotlightOpen(true);
           }),
         );
       } catch (error) {
@@ -228,6 +238,22 @@ export function Layout() {
     setActiveClip(clip);
   }, [setActiveClip]);
 
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (!isFindShortcut(event) || !shouldRouteCtrlFToSpotlight(activeSection)) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation?.();
+      setIsSpotlightOpen(true);
+    };
+
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  }, [activeSection]);
+
   // ── Create Note from selected clips ────────
   const createNote = useNoteStore((s) => s.createNote);
   const selectNote = useNoteStore((s) => s.selectNote);
@@ -244,7 +270,7 @@ export function Layout() {
 
   const ensureSelectionAiReady = useCallback(async (selected: Clip[]) => {
     try {
-      const snapshot = await loadAiReadinessSnapshot();
+      const snapshot = await loadAiReadinessSnapshot('full');
       const sensitive = selected.some((clip) => clip.privacy_flag);
       const status = getAiTaskStatus(snapshot.readiness, 'compose', { sensitive });
       if (!canUseAiTask(snapshot.readiness, 'compose', { sensitive })) {
@@ -270,7 +296,15 @@ export function Layout() {
     }
   }, [showAlert, t]);
 
-  const createSelectionNote = useCallback(async (title: string, content: string) => {
+  const createSelectionNote = useCallback(async (
+    title: string,
+    content: string,
+    options?: {
+      tags?: string[] | null;
+      privacyFlag?: boolean;
+      sourceClipIds?: string[] | null;
+    },
+  ) => {
     await createNote(title);
     const newNote = useNoteStore.getState().activeNote;
     if (!newNote) {
@@ -281,7 +315,9 @@ export function Layout() {
       id: newNote.id,
       title,
       content,
-      tags: null,
+      tags: options?.tags ?? null,
+      privacyFlag: options?.privacyFlag ?? null,
+      sourceClipIds: options?.sourceClipIds ?? null,
     });
     await selectNote(newNote.id);
     setActiveSection('notes');
@@ -290,7 +326,12 @@ export function Layout() {
 
   const createSelectionComposeDocument = useCallback(async (
     title: string,
-    drafts: Array<{ blockType: string; content: string; sourceClipId?: string | null }>,
+    drafts: Array<{
+      blockType: string;
+      content: string;
+      sourceClipId?: string | null;
+      pinnedClipIds?: string | null;
+    }>,
   ) => {
     const doc = await createComposeDocument(title);
     if (!doc) {
@@ -303,6 +344,7 @@ export function Layout() {
           blockType: draft.blockType,
           content: draft.content,
           sourceClipId: draft.sourceClipId ?? null,
+          pinnedClipIds: draft.pinnedClipIds ?? null,
         },
       ]);
     }
@@ -321,30 +363,33 @@ export function Layout() {
 
     const title = mode === 'plain'
       ? t('notes.from_clips_title', {
-          count: selected.length,
-          defaultValue: `Note from ${selected.length} clips`,
-        })
+        count: selected.length,
+        defaultValue: `Note from ${selected.length} clips`,
+      })
       : mode === 'summary'
         ? t('notes.from_clips_summary_title', {
-            count: selected.length,
-            defaultValue: `AI summary from ${selected.length} clips`,
-          })
+          count: selected.length,
+          defaultValue: `AI summary from ${selected.length} clips`,
+        })
         : mode === 'structure'
           ? t('notes.from_clips_structure_title', {
-              count: selected.length,
-              defaultValue: `Structured note from ${selected.length} clips`,
-            })
+            count: selected.length,
+            defaultValue: `Structured note from ${selected.length} clips`,
+          })
           : t('notes.from_clips_report_title', {
-              count: selected.length,
-              defaultValue: `Report from ${selected.length} clips`,
-            });
+            count: selected.length,
+            defaultValue: `Report from ${selected.length} clips`,
+          });
 
     try {
       if (mode === 'plain') {
         const content = buildPlainSelectionNoteHtml(selected, {
           imagePlaceholder: (clip) => t('notes.image_clip_placeholder', { id: clip.id.slice(0, 8) }),
         });
-        return await createSelectionNote(title, content);
+        return await createSelectionNote(title, content, {
+          privacyFlag: selected.some((clip) => clip.privacy_flag),
+          sourceClipIds: selected.map((clip) => clip.id),
+        });
       }
 
       const readiness = await ensureSelectionAiReady(selected);
@@ -364,7 +409,10 @@ export function Layout() {
         });
         return false;
       }
-      return await createSelectionNote(title, renderAiTextToNoteHtml(transformed));
+      return await createSelectionNote(title, renderAiTextToNoteHtml(transformed), {
+        privacyFlag: selected.some((clip) => clip.privacy_flag),
+        sourceClipIds: selected.map((clip) => clip.id),
+      });
     } catch (error) {
       console.error('[Layout] createNoteFromClips failed:', error);
       await showAlert({
@@ -385,23 +433,23 @@ export function Layout() {
 
     const title = mode === 'plain'
       ? t('compose.from_clips_title', {
-          count: selected.length,
-          defaultValue: `Compose from ${selected.length} clips`,
-        })
+        count: selected.length,
+        defaultValue: `Compose from ${selected.length} clips`,
+      })
       : mode === 'summary'
         ? t('compose.from_clips_summary_title', {
-            count: selected.length,
-            defaultValue: `AI summary from ${selected.length} clips`,
-          })
+          count: selected.length,
+          defaultValue: `AI summary from ${selected.length} clips`,
+        })
         : mode === 'structure'
           ? t('compose.from_clips_structure_title', {
-              count: selected.length,
-              defaultValue: `Structured compose from ${selected.length} clips`,
-            })
+            count: selected.length,
+            defaultValue: `Structured compose from ${selected.length} clips`,
+          })
           : t('compose.from_clips_report_title', {
-              count: selected.length,
-              defaultValue: `Report from ${selected.length} clips`,
-            });
+            count: selected.length,
+            defaultValue: `Report from ${selected.length} clips`,
+          });
 
     try {
       if (mode === 'plain') {
@@ -434,12 +482,24 @@ export function Layout() {
       const normalizedDrafts = drafts.length > 0
         ? drafts
         : [{ blockType: 'text', content: transformed.trim() }];
+      const selectionPinnedIds = JSON.stringify(selected.map((clip) => clip.id));
 
-      if (normalizedDrafts[0].blockType !== 'heading') {
-        normalizedDrafts.unshift({ blockType: 'heading', content: `# ${title}` });
+      const provenanceDrafts = normalizedDrafts.map((draft) => ({
+        ...draft,
+        sourceClipId: selected.length === 1 ? selected[0].id : null,
+        pinnedClipIds: selectionPinnedIds,
+      }));
+
+      if (provenanceDrafts[0].blockType !== 'heading') {
+        provenanceDrafts.unshift({
+          blockType: 'heading',
+          content: `# ${title}`,
+          sourceClipId: selected.length === 1 ? selected[0].id : null,
+          pinnedClipIds: selectionPinnedIds,
+        });
       }
 
-      return await createSelectionComposeDocument(title, normalizedDrafts);
+      return await createSelectionComposeDocument(title, provenanceDrafts);
     } catch (error) {
       console.error('[Layout] createComposeFromClips failed:', error);
       await showAlert({
@@ -548,7 +608,7 @@ export function Layout() {
                   onClick={() => handlePanelClick('left')}
                   style={{ height: '100%' }}
                 >
-                <BufferMatrix
+                  <BufferMatrix
                     clips={clips}
                     activeClipId={activeClip?.id ?? null}
                     onClipClick={handleClipClick}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { IconCopy, IconPin, IconDelete, IconGlobe, IconEye } from '../common/BrutalIcons';
 import { highlightToHtml } from '../../lib/syntaxHighlight';
-import type { Clip } from '../../lib/types';
+import type { Clip, FileClipData } from '../../lib/types';
 import { getEstimatedHeight } from '../../lib/layout';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { canShowSourceFileChip } from '../../lib/sourceContext';
@@ -42,6 +42,54 @@ interface ClipCardProps {
   onCopy?: (clip: Clip) => void;
   onSourceFileClick?: (clip: Clip) => void;
   onContextMenu?: (e: React.MouseEvent, clip: Clip) => void;
+}
+
+/* ── File type → emoji icon mapping ── */
+const FILE_TYPE_ICONS: Record<string, string> = {
+  document: '📄', image: '🖼️', video: '🎬', audio: '🎵',
+  archive: '📦', code: '💻', config: '⚙️', folder: '📁', other: '📎',
+};
+
+function formatSize(bytes: number): string {
+  if (bytes === 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = bytes;
+  let idx = 0;
+  while (size >= 1024 && idx < units.length - 1) { size /= 1024; idx++; }
+  return idx === 0 ? `${bytes} B` : `${size.toFixed(1)} ${units[idx]}`;
+}
+
+/** Compact file clip preview for card view */
+function FileClipPreview({ content }: { content: string }) {
+  const data = useMemo(() => {
+    try { return JSON.parse(content) as FileClipData; } catch { return null; }
+  }, [content]);
+
+  if (!data || !data.files?.length) return <span className="cn-clip-content__loading">—</span>;
+
+  const opLabel = data.operation === 'cut' ? '✂ Cut' : '📋 Copied';
+  const totalSize = formatSize(data.total_size);
+  const shown = data.files.slice(0, 4);
+  const more = data.files.length - shown.length;
+
+  return (
+    <div className="cn-file-preview">
+      <div className="cn-file-preview__header">
+        <span className="cn-file-preview__op">{opLabel}</span>
+        <span className="cn-file-preview__meta">{data.files.length} {data.files.length === 1 ? 'file' : 'files'} · {totalSize}</span>
+      </div>
+      <div className="cn-file-preview__list">
+        {shown.map((f, i) => (
+          <div key={i} className="cn-file-preview__item">
+            <span className="cn-file-preview__icon">{FILE_TYPE_ICONS[f.file_type] || '📎'}</span>
+            <span className="cn-file-preview__name" title={f.path}>{f.name}</span>
+            <span className="cn-file-preview__size">{formatSize(f.size)}</span>
+          </div>
+        ))}
+        {more > 0 && <div className="cn-file-preview__more">+{more} more</div>}
+      </div>
+    </div>
+  );
 }
 
 export function ClipCard({
@@ -161,6 +209,8 @@ export function ClipCard({
         return t('clip_types.image', 'IMG');
       case 'file':
         return t('clip_types.file', 'FILE');
+      case 'files':
+        return t('clip_types.files', 'FILES');
       default:
         return t('clip_types.text', 'TEXT');
     }
@@ -216,6 +266,7 @@ export function ClipCard({
   const contentClass = useMemo(() => {
     if (clip.content_type === 'image') return 'cn-clip-content cn-clip-content--image';
     if (clip.content_type === 'code') return 'cn-clip-content cn-clip-content--code';
+    if (clip.content_type === 'files') return 'cn-clip-content cn-clip-content--files';
     if (clip.content_type === 'text' && clip.content.length > 80) return 'cn-clip-content cn-clip-content--long-text';
     return 'cn-clip-content';
   }, [clip.content_type, clip.content.length]);
@@ -340,7 +391,9 @@ export function ClipCard({
         </div>
 
         <div className={contentClass}>
-          {clip.content_type === 'image' ? (
+          {clip.content_type === 'files' ? (
+            <FileClipPreview content={clip.content} />
+          ) : clip.content_type === 'image' ? (
             thumbSrc ? (
               <img loading="lazy" src={thumbSrc} alt="" />
             ) : (

@@ -577,4 +577,83 @@
     }
   }
 
+  /* ── File Clip Preview ────────────────────────── */
+
+  .cn-clip-content--files {
+    padding: 4px 8px;
+    white-space: normal;
+    word-break: normal;
+  }
+
+  .cn-file-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cn-file-preview__header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .cn-file-preview__op {
+    color: var(--accent-3, var(--text-main));
+  }
+
+  .cn-file-preview__meta {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .cn-file-preview__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .cn-file-preview__item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-data);
+    font-size: var(--fs-ui);
+    line-height: 1.4;
+    min-width: 0;
+  }
+
+  .cn-file-preview__icon {
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .cn-file-preview__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    color: var(--text-main);
+  }
+
+  .cn-file-preview__size {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: var(--fs-micro);
+    margin-left: auto;
+  }
+
+  .cn-file-preview__more {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    font-style: italic;
+    padding-left: 16px;
+  }
+
 }

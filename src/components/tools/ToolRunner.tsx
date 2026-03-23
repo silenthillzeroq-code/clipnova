@@ -117,9 +117,16 @@ export function ToolRunner({ toolId, onResult }: ToolRunnerProps) {
   }
 
   /* ═══════════════════════════════════════════
+     LOREM
+  ═══════════════════════════════════════════ */
+  if (toolId === 'lorem') {
+    return <LoremTool run={run} />;
+  }
+
+  /* ═══════════════════════════════════════════
      All other tools — enhanced generic with clip paste
   ═══════════════════════════════════════════ */
-  const NO_INPUT: ToolId[] = ['date', 'lorem'];
+  const NO_INPUT: ToolId[] = ['date'];
   const needsInput = !NO_INPUT.includes(toolId);
   const isAutoRun = ['calc', 'counter', 'case', 'hash', 'translit'].includes(toolId);
 
@@ -407,6 +414,84 @@ function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<
               const value = rest.join(':').trim();
               return <OutRow key={i} label={label.trim()} value={value} />;
             })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
+   LOREM TOOL — type selector, count slider
+═══════════════════════════════════════════════ */
+function LoremTool({ run }: { run: (id: string, inp?: string | null) => Promise<string> }) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<'paragraphs' | 'sentences' | 'words'>('paragraphs');
+  const [count, setCount] = useState(3);
+  const [result, setResult] = useState('');
+
+  const maxCount = mode === 'words' ? 100 : mode === 'sentences' ? 20 : 10;
+  const minCount = mode === 'words' ? 5 : 1;
+
+  const generate = useCallback(async () => {
+    const r = await run('lorem', `${count}:${mode}`);
+    setResult(r);
+  }, [count, mode, run]);
+
+  // Adjust count when mode changes
+  useEffect(() => {
+    if (mode === 'words' && count < 5) setCount(10);
+    if (mode === 'paragraphs' && count > 10) setCount(3);
+    if (mode === 'sentences' && count > 20) setCount(5);
+  }, [mode, count]);
+
+  return (
+    <div className="cn-tools-runner">
+      <div className="cn-tools-runner__header">
+        <span className="cn-tools-runner__title">{t('tools.lorem', 'LOREM')}</span>
+        <div className="cn-tools-runner__spacer" />
+      </div>
+      <div className="cn-tools-runner__body">
+        <div className="cn-tr__controls">
+          {/* Mode selector */}
+          <div className="cn-tr__control-row">
+            <span className="cn-tr__control-label">{t('tools.lorem_type', 'TYPE')}</span>
+            <div className="cn-tr__toggle-group">
+              {(['paragraphs', 'sentences', 'words'] as const).map((m) => (
+                <button
+                  key={m}
+                  className={`cn-tr__toggle${mode === m ? ' cn-tr__toggle--on' : ''}`}
+                  onClick={() => setMode(m)}
+                >
+                  {t(`tools.lorem_${m}`, m.toUpperCase())}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Count slider */}
+          <div className="cn-tr__control-row">
+            <span className="cn-tr__control-label">{t('tools.count', 'COUNT')}</span>
+            <input
+              type="range" min={minCount} max={maxCount} value={count}
+              onChange={(e) => setCount(Number(e.target.value))}
+              className="cn-tr__slider"
+            />
+            <span className="cn-tr__control-value">{count}</span>
+          </div>
+          <button className="cn-tr__btn cn-tr__btn--primary cn-tr__btn--wide" onClick={generate}>
+            <IconRefresh size={12} />
+            <span>{t('actions.generate', 'GENERATE')}</span>
+          </button>
+        </div>
+        {result && (
+          <div className="cn-tr__output-area">
+            <div className="cn-tr__output-header">
+              <span>{t('tools.output', 'OUTPUT')}</span>
+              <button className="cn-tr__copy-btn" onClick={() => copyText(result)} title={t('tooltips.copy_all')}>
+                <IconCopy size={11} />
+              </button>
+            </div>
+            <div className="cn-tr__output">{result}</div>
           </div>
         )}
       </div>

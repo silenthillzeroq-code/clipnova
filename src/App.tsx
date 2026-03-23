@@ -9,6 +9,7 @@ import { AppDialogsProvider } from './components/common/AppDialogs';
 import { DragGhost } from './components/common/DragGhost';
 import { WelcomeScreen } from './components/common/WelcomeScreen';
 import { ContextualTip } from './components/common/ContextualTip';
+import { ExtensionPairDialog } from './components/common/ExtensionPairDialog';
 import i18n from './i18n';
 
 export default function App() {
@@ -23,29 +24,10 @@ export default function App() {
       i18n.changeLanguage(savedLocale);
     }
 
-    // Check for Bootstrapper Setup Config via Recent Clips
-    const checkBootstrapperConfig = async () => {
-      try {
-        const clips: any[] = await invoke('get_clips', { limit: 5 });
-        const setupClip = clips.find(c => c.content?.startsWith('CLIPNOVA_SETUP:'));
-        if (setupClip) {
-          const parts = setupClip.content.split(':');
-          if (parts.length === 3) {
-            const [, locale, theme] = parts;
-            localStorage.setItem('clipnova_locale', locale);
-            localStorage.setItem('clipnova_theme', theme);
-            i18n.changeLanguage(locale);
-            document.documentElement.setAttribute('data-theme', theme);
-
-            // Clean up the setup clip so the user doesn't see it
-            await invoke('delete_clip', { id: setupClip.id });
-          }
-        }
-      } catch (err) {
-        console.error("Setup check failed", err);
-      }
-    };
-    checkBootstrapperConfig();
+    invoke('sync_extension_prefs', {
+      themeId: savedTheme,
+      locale: savedLocale || i18n.language || 'en',
+    }).catch(() => { });
 
     // Re-sync theme + locale whenever this window becomes visible
     // (QuickPaste is a separate Tauri window that may miss changes)
@@ -109,6 +91,7 @@ export default function App() {
         <Layout />
         <DragGhost />
         <ContextualTip />
+        <ExtensionPairDialog />
       </div>
     </AppDialogsProvider>
   );

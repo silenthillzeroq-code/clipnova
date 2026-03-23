@@ -268,6 +268,9 @@ export function NoteEditor() {
   const [currentFontSize, setCurrentFontSize] = useState('');
   const [aiBusyAction, setAiBusyAction] = useState<string | null>(null);
   const [spellErrors, setSpellErrors] = useState<SpellError[]>([]);
+  const { readiness: aiReadiness } = useAiReadiness({
+    detail: showAiMenu ? 'full' : 'basic',
+  });
   const [spellLang, setSpellLang] = useState<SpellLang | null>(null);
   const [spellScope, setSpellScope] = useState<NoteTextScopeKind | null>(null);
   const [isCheckingSpelling, setIsCheckingSpelling] = useState(false);
@@ -509,7 +512,7 @@ export function NoteEditor() {
     autoSaveTimer.current = setTimeout(async () => {
       setAutoSaveStatus('saving');
       try {
-        await updateNote(activeNote.id, title, htmlContent);
+        await updateNote(activeNote.id, title, htmlContent, activeNote.tags);
         await saveVersion(activeNote.id, title, htmlContent, true);
         setAutoSaveStatus('saved');
       } catch { setAutoSaveStatus('idle'); }
@@ -525,7 +528,7 @@ export function NoteEditor() {
     if (!activeNote || !editor) return;
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     const content = editor.getHTML();
-    updateNote(activeNote.id, title, content);
+    updateNote(activeNote.id, title, content, activeNote.tags);
     saveVersion(activeNote.id, title, content, false);
     setAutoSaveStatus('saved');
   }, [activeNote, editor, title, updateNote, saveVersion]);
@@ -542,6 +545,7 @@ export function NoteEditor() {
       && noteAiSelection
       && noteAiSelection.from !== noteAiSelection.to,
   );
+  const noteIsPrivacySensitive = Boolean(activeNote?.privacy_flag);
 
   const noteAiSourceText = editor
     ? (
@@ -552,7 +556,7 @@ export function NoteEditor() {
     : '';
 
   const handleRunAiAction = useCallback(async (action: (typeof NOTE_AI_ACTIONS)[number]['id']) => {
-    if (!editor || !canUseAiTask(aiReadiness, 'compose')) return;
+    if (!editor || !canUseAiTask(aiReadiness, 'compose', { sensitive: noteIsPrivacySensitive })) return;
     const selection = editor.state.selection;
     const hasSelection = selection.from !== selection.to;
     const sourceText = (
@@ -571,7 +575,11 @@ export function NoteEditor() {
 
     try {
       setAiBusyAction(action);
-      const result = await invoke<string>('compose_ai_transform', { action, content: sourceText });
+      const result = await invoke<string>('compose_ai_transform', {
+        action,
+        content: sourceText,
+        privacySensitive: noteIsPrivacySensitive,
+      });
 
       if (hasSelection) {
         editor
@@ -600,7 +608,7 @@ export function NoteEditor() {
     } finally {
       setAiBusyAction(null);
     }
-  }, [aiReadiness, editor, showAlert, t]);
+  }, [aiReadiness, editor, noteIsPrivacySensitive, showAlert, t]);
 
   const formatVersionTimestamp = useCallback((value: string) => {
     try {
@@ -663,20 +671,20 @@ export function NoteEditor() {
   const handleExit = useCallback(() => {
     if (activeNote && editor) {
       if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      updateNote(activeNote.id, title, editor.getHTML());
+      updateNote(activeNote.id, title, editor.getHTML(), activeNote.tags);
     }
     deselectNote();
   }, [activeNote, editor, title, updateNote, deselectNote]);
 
   const handleSwitchNote = useCallback((id: string) => {
-    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML());
+    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML(), activeNote.tags);
     selectNote(id);
     setShowNotesList(false);
     setShowVersions(false);
   }, [activeNote, editor, title, updateNote, selectNote]);
 
   const handleCreateNew = useCallback(() => {
-    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML());
+    if (activeNote && editor) updateNote(activeNote.id, title, editor.getHTML(), activeNote.tags);
     createNote(t('notes.untitled', 'UNTITLED'));
     setShowNotesList(false);
     setShowVersions(false);
@@ -1642,4 +1650,3 @@ export function NoteEditor() {
     </div>
   );
 }
-  const { readiness: aiReadiness } = useAiReadiness();

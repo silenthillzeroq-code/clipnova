@@ -199,7 +199,7 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
 
   loadAiAvailability: async () => {
     try {
-      const snapshot = await loadAiReadinessSnapshot();
+      const snapshot = await loadAiReadinessSnapshot('full');
       set({ aiReadiness: snapshot.readiness });
     } catch (error) {
       console.error('[composeStore] loadAiAvailability failed:', error);

@@ -1,0 +1,123 @@
+.cn-pair-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: cn-pair-fadein 0.15s ease;
+}
+
+@keyframes cn-pair-fadein {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.cn-pair-dialog__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+}
+
+.cn-pair-dialog__panel {
+    position: relative;
+    z-index: 1;
+    background: var(--bg-panel, #1c242d);
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    padding: 24px 28px;
+    max-width: 380px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    animation: cn-pair-slideup 0.2s ease;
+}
+
+@keyframes cn-pair-slideup {
+    from {
+        transform: translateY(12px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.cn-pair-dialog__icon {
+    font-size: 32px;
+    margin-bottom: 2px;
+}
+
+.cn-pair-dialog__title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-main, #d7e2ec);
+}
+
+.cn-pair-dialog__message {
+    font-size: 13px;
+    color: var(--text-main, #d7e2ec);
+    line-height: 1.5;
+}
+
+.cn-pair-dialog__message strong {
+    color: var(--accent-1, #8fb7da);
+}
+
+.cn-pair-dialog__hint {
+    font-size: 11px;
+    color: var(--text-muted, #94a7b8);
+    line-height: 1.5;
+    max-width: 320px;
+}
+
+.cn-pair-dialog__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    width: 100%;
+}
+
+.cn-pair-dialog__btn {
+    flex: 1;
+    appearance: none;
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    background: transparent;
+    color: var(--text-main, #d7e2ec);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 10px 16px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.cn-pair-dialog__btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.cn-pair-dialog__btn--primary {
+    background: var(--accent-1, #8fb7da);
+    color: var(--bg-main, #0f1a22);
+    border-color: transparent;
+}
+
+.cn-pair-dialog__btn--primary:hover {
+    opacity: 0.9;
+    border-color: transparent;
+}

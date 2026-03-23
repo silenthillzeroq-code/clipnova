@@ -80,6 +80,10 @@ fn test_clip(id: &str, content: &str) -> Clip {
         source_file_path: None,
         source_file_kind: None,
         source_file_meta: None,
+        file_operation: None,
+        file_source_dir: None,
+        file_count: None,
+        move_status: None,
     }
 }
 

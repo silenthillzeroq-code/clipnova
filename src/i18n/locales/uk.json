@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "РЕДАКТОР",
@@ -8,7 +8,8 @@
     "stats": "СТАТИСТИКА",
     "search": "ПОШУК",
     "collections": "КОЛЕКЦІЇ",
-    "vault": "СХОВИЩЕ"
+    "vault": "СХОВИЩЕ",
+    "files": "ФАЙЛИ"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -1934,5 +1935,52 @@
     "field_count": "{{count}} полів",
     "form_saved": "Форму збережено",
     "filled": "Заповнено {{count}} полів"
-  }
+  },
+  "filebrowser": {
+    "back": "Назад",
+    "forward": "Вперед",
+    "home": "Додому",
+    "loading": "Завантаження...",
+    "empty": "Порожня папка",
+    "folder": "Папка",
+    "readonly": "Лише читання",
+    "symlink": "Посилання",
+    "open": "Відкрити",
+    "open_with": "Відкрити за допомогою...",
+    "copy_path": "Копіювати шлях",
+    "recopy": "Копіювати знову",
+    "reveal": "Показати",
+    "items_count": "{{count}} елементів",
+    "quick_access": "ШВИДКИЙ ДОСТУП",
+    "drives": "ДИСКИ",
+    "dir_desktop": "Робочий стіл",
+    "dir_documents": "Документи",
+    "dir_downloads": "Завантаження",
+    "dir_pictures": "Зображення",
+    "dir_music": "Музика",
+    "dir_videos": "Відео",
+    "copy_name": "Копіювати ім'я",
+    "copy_file": "Копіювати файл",
+    "sort_name": "Ім'я",
+    "sort_size": "Розмір",
+    "sort_date": "Дата",
+    "sort_type": "Тип",
+    "preview": "Перегляд",
+    "preview_unsupported": "Перегляд недоступний",
+    "preview_too_large": "Файл занадто великий",
+    "show_clips": "Показати кліпи ({{count}})",
+    "delete": "Видалити",
+    "ai_summary": "ШІ"
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

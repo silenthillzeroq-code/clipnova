@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "编排",
@@ -8,7 +8,8 @@
     "stats": "统计",
     "search": "搜索",
     "collections": "集合",
-    "vault": "保险库"
+    "vault": "保险库",
+    "files": "文件管理"
   },
   "selection": {
     "selected": "已选择",
@@ -1932,5 +1933,52 @@
     "field_count": "{{count}} 个字段",
     "form_saved": "иЎЁеЌ•е·Ідїќе­",
     "filled": "已填写 {{count}} 个字段"
-  }
+  },
+  "filebrowser": {
+    "back": "后退",
+    "forward": "前进",
+    "home": "主目录",
+    "loading": "加载中...",
+    "empty": "空文件夹",
+    "folder": "文件夹",
+    "readonly": "只读",
+    "symlink": "链接",
+    "open": "打开",
+    "open_with": "打开方式...",
+    "copy_path": "复制路径",
+    "recopy": "重新复制",
+    "reveal": "显示",
+    "items_count": "{{count}} 个项目",
+    "quick_access": "快速访问",
+    "drives": "驱动器",
+    "dir_desktop": "桌面",
+    "dir_documents": "文档",
+    "dir_downloads": "下载",
+    "dir_pictures": "图片",
+    "dir_music": "音乐",
+    "dir_videos": "视频",
+    "copy_name": "复制名称",
+    "copy_file": "复制文件",
+    "sort_name": "名称",
+    "sort_size": "大小",
+    "sort_date": "日期",
+    "sort_type": "类型",
+    "preview": "预览",
+    "preview_unsupported": "无法预览此文件",
+    "preview_too_large": "文件太大无法预览",
+    "show_clips": "显示剪贴 ({{count}})",
+    "delete": "删除",
+    "ai_summary": "AI"
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

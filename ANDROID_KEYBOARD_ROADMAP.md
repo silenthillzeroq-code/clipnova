@@ -133,7 +133,7 @@ Exit criteria:
 
 ## Phase 1 - Typing Core Becomes Trustworthy
 
-- [/] Better touch accuracy through adaptive disambiguation
+- [/] Better touch accuracy through adaptive disambiguation, vertical fat-finger bias, context-aware same-row hitbox expansion, and early per-user touch-profile learning
 - [/] Better non-word autocorrect without manual tapping
 - [/] Punctuation hygiene for `ru / en / uk`
 - [/] Current-word resync after backspace and mid-word edits
@@ -155,10 +155,15 @@ Exit criteria:
 - [/] Repeat delete on held backspace
 - [/] Finalize standard mobile layouts for `ru / en / uk`
 - [/] Finish symbol decks so they feel canonical and predictable
+- [/] Compact split-mode panel shell keeps the keyboard visible and usable while `Clips / Emoji / Templates / Vault / Tools / Suggestions` stay open above it
 - [ ] Key height / one-hand / compact modes feel production-ready
 - [/] Better visual centering of glyphs and secondary hints
+- [/] Dedicated number row now remaps duplicate top-row digit hints into symbol hints on the letter layer
+- [/] Secondary hints now keep their lower-row coverage, but use a lighter accent-led hierarchy so the keyboard stays readable without stripping useful symbols
 - [ ] Trackpad-style space hold
 - [/] Better haptics / press feedback tuning where supported
+- [/] Unified key gesture pipeline for fast typing reliability and fewer missed taps
+- [/] Preview feedback no longer waits on delayed popup teardown and is now cleaned up inside the same pointer pipeline as the key press
 
 Exit criteria:
 
@@ -207,6 +212,7 @@ Exit criteria:
 - [/] Swipe between emoji categories / neighboring tabs
 - [/] Basic custom emoji rendering and fallback behavior
 - [/] Quick language cycle plus pinned language shortcuts
+- [/] Docked emoji mode now keeps recent/fallback emoji available for repeated insertions without forcing the full picker open every time
 - [ ] Emoji scroll and picker motion feel fully smooth
 - [ ] Remove broken emoji assets / unsupported glyph cases completely
 - [ ] Better recent / favorite emoji behavior
@@ -237,8 +243,8 @@ Exit criteria:
 
 ## Phase 7 - Smart Assistance And Personalization
 
-- [ ] Per-user touch offset adaptation
-- [ ] Frequency-based personal lexicon growth
+- [/] Per-user touch offset adaptation
+- [/] Frequency-based personal lexicon growth
 - [ ] Better phrase and next-word suggestions
 - [ ] Pending auto-space and reversible smart completion
 - [ ] Soft next-letter assistance without moving keys aggressively
@@ -271,6 +277,8 @@ Done / Active:
 - [/] stronger typo recovery exists
 - [/] punctuation hygiene exists
 - [/] merged-word splitting now handles stronger 2-word and 3-word phrase cases
+- [/] merged-word recovery now also supports one high-confidence rescued segment inside a split phrase, so fast-typed compounds do not have to be perfect to recover
+- [/] merged-word and compound phrase suggestions can now surface directly in the normal suggestion strip before the word is committed
 - [/] short-word guards and related-locale protection now block reckless auto-fixes
 - [/] auto-learn now resists promoting single suspicious typos into trusted words
 - [/] SymSpell-like delete-key retrieval and a richer offline `ru / en / uk` lexicon are now integrated
@@ -278,6 +286,12 @@ Done / Active:
 - [/] language-rule buckets now recover broader typo families like `тся / тса`, English doubled-letter slips, and Ukrainian `і / и` confusion without adding heavy models
 - [/] pending auto-space is now wired into the live typing flow with rollback when the next letter continues the same word
 - [/] user-selected autocorrect mode now survives IME reopen instead of being overwritten by context defaults on every start
+- [/] `KeyView` now uses a single direct tap pipeline for normal keys plus a dedicated drag-aware path only for `space / backspace`, reducing gesture contention in the hot path
+- [/] normal-key tap handling now tolerates short upward drift and clears preview synchronously so fast rolling taps into the row above can still register
+- [/] merged-word splitting is now allowed in `SEARCH` contexts too, instead of being disabled exactly where users often test fast phrases like `какдела`
+- [/] adaptive touch now treats cross-row corrections much more conservatively and only allows them near real row edges
+- [/] secondary hint chips now visually separate thin symbols from the main glyph instead of letting them blend into the key label
+- [/] lower letter rows can now hide visual hint noise while still keeping long-press actions available
 
 Still needed:
 
@@ -296,12 +310,15 @@ Done / Active:
 
 - [/] icon-first strip exists
 - [/] same-icon tap can close an open section
+- [/] panel tabs now feed a shared compact split-shell instead of pushing the IME toward full-screen height
+- [/] panel shell now has explicit `hidden / docked / expanded` behavior, clip-search input is routed by the IME service instead of a panel-local field state, and `Clips / Emoji` now keep useful docked strips instead of collapsing into a dead summary box
 
 Still needed:
 
 - [ ] final icon set and spacing polish
 - [ ] better active state contrast across all themes
 - [ ] overflow / more-menu strategy if the strip grows
+- [ ] device-validate hidden/docked/expanded shell behavior so tab presses, back, clip search, host typing handoff, and docked-strip actions feel like one coherent mechanism
 
 ## 3. Clipboard
 
@@ -319,6 +336,8 @@ Done / Active:
 - [/] image clips now surface field-compatibility feedback instead of failing silently
 - [/] source-aware detail/cards now surface stronger metadata cues
 - [/] search now has fast suggestion chips plus stronger empty-state guidance
+- [/] selected clips now support real paste variants like `RAW / LINE / QUOTE / BLOCK` with live preview plus direct `SEND` for text clips
+- [/] docked clipboard mode now keeps recent/live clips directly tappable while the deck stays usable, and clip selection survives the jump from docked strip back into the expanded detail panel
 
 Still needed:
 
@@ -327,6 +346,8 @@ Still needed:
 - [ ] faster search validation and broader error-state coverage
 - [ ] image-first handling
 - [ ] stronger device validation for sensitive-field behavior
+- [ ] field-aware smart paste defaults instead of manual variant selection only
+- [ ] long-press quick actions on docked clip cells
 
 ## 4. Suggestions And Autocorrect
 
@@ -475,13 +496,21 @@ Write new ideas here first before they become active work.
 - [ ] Soft next-letter assistance through hitbox bias and subtle visual lift, without moving keys aggressively.
 - [ ] Trackpad-style cursor control on space hold.
 - [ ] Better clipboard-driven quick replies and smart paste actions.
+- [ ] Long-press smart-paste menu on clip cards for plain text, quoted paste, digits-only extraction, and other safe transforms.
 - [ ] Typed template fields: date, time, clipboard, choice, toggle, generated values.
+- [ ] Snippet aliases / trigger expansions like `/mail` or `!em` that resolve instantly on space.
 - [ ] Custom emoji as rich content where host apps support it.
 - [ ] Better per-app tool ordering on the top strip.
+- [ ] Shift-plus-space selection mode so the space trackpad can expand a text selection instead of only moving the caret.
+- [ ] Swipe-delete scrub on Backspace with progressive word deletion before release.
+- [ ] Two-finger undo / redo gestures kept outside the hot path and guarded by clear thresholds.
 - [ ] Device-tiered smart stack: low / mid / high behavior profiles.
 - [ ] SymSpell-like compound correction layer for split / merged words.
 - [ ] Small on-device language model only for reranking and next-word prediction.
 - [ ] Offline voice input behind a dedicated icon, never in the hot path.
+- [ ] Terminal-shell polish: blinking block cursor, live telemetry text, and calm section headers that can idle without stealing focus.
+- [ ] Key ghosting and spring-based key return so brutalist keycaps feel mechanical without making the deck sluggish.
+- [ ] Optional mechanical key sounds plus differentiated haptic profiles for letters, Enter, Backspace, and section opens.
 
 ### Deferred / Parked Ideas
 
@@ -495,9 +524,9 @@ Write new ideas here first before they become active work.
 
 If priorities do not change, the next keyboard batches should be:
 
-1. Autocorrect device validation and remaining confidence tuning around merged-word splits, pending auto-space, the language-rule layer, and the restored mode-persistence flow.
-2. Root-level key preview overlay and final haptic comfort pass, replacing the reverted in-key bubble experiment.
-3. Clipboard section device validation and image-first handling.
-4. Template section completion and final send UX.
-5. Emoji / language motion polish.
-6. Pending auto-space and smarter writing assistance.
+1. Device-validate the new explicit `hidden / docked / expanded` shell model so clip search, same-tab presses, back behavior, and host-typing handoff all feel like one mechanism.
+2. Device-validate the unified key gesture pipeline under fast typing and tune any remaining missed-tap edge cases, especially lower-row to upper-row rolling taps and any repeatable wrong-letter substitutions.
+3. Autocorrect device validation and remaining confidence tuning around merged-word splits, pending auto-space, the language-rule layer, and the restored mode-persistence flow, with special attention to `SEARCH` fields.
+4. Clipboard section device validation, image-first handling, and smarter long-press paste actions.
+5. Template section completion, trigger aliases, and final send UX.
+6. Emoji / language motion polish.

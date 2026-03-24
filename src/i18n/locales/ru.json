@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "РЕДАКТОР",
@@ -8,7 +8,8 @@
     "stats": "СТАТИСТИКА",
     "search": "ПОИСК",
     "collections": "КОЛЛЕКЦИИ",
-    "vault": "ХРАНИЛИЩЕ"
+    "vault": "ХРАНИЛИЩЕ",
+    "files": "ФАЙЛЫ"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -1934,5 +1935,52 @@
     "field_count": "{{count}} полей",
     "form_saved": "Форма сохранена",
     "filled": "Заполнено {{count}} полей"
-  }
+  },
+  "filebrowser": {
+    "back": "Назад",
+    "forward": "Вперёд",
+    "home": "Домой",
+    "loading": "Загрузка...",
+    "empty": "Пустая папка",
+    "folder": "Папка",
+    "readonly": "Только чтение",
+    "symlink": "Ссылка",
+    "open": "Открыть",
+    "open_with": "Открыть с помощью...",
+    "copy_path": "Копировать путь",
+    "recopy": "Копировать снова",
+    "reveal": "Показать",
+    "items_count": "{{count}} элементов",
+    "quick_access": "БЫСТРЫЙ ДОСТУП",
+    "drives": "ДИСКИ",
+    "dir_desktop": "Рабочий стол",
+    "dir_documents": "Документы",
+    "dir_downloads": "Загрузки",
+    "dir_pictures": "Изображения",
+    "dir_music": "Музыка",
+    "dir_videos": "Видео",
+    "copy_name": "Копировать имя",
+    "copy_file": "Копировать файл",
+    "sort_name": "Имя",
+    "sort_size": "Размер",
+    "sort_date": "Дата",
+    "sort_type": "Тип",
+    "preview": "Просмотр",
+    "preview_unsupported": "Просмотр недоступен",
+    "preview_too_large": "Файл слишком большой",
+    "show_clips": "Показать клипы ({{count}})",
+    "delete": "Удалить",
+    "ai_summary": "ИИ"
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

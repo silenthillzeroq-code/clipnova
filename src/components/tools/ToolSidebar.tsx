@@ -5,6 +5,7 @@ import {
   IconFingerprint, IconKey, IconTextInput, IconCalc, IconPalette, IconSwap,
   IconCalendar, IconClock, IconHash, IconAlignLeft, IconType, IconGlobe2,
   IconTranslate, IconBraces, IconSearch, IconRegex, IconZap, IconArrowUpDown,
+  IconCode,
 } from '../common/BrutalIcons';
 import './ToolSidebar.css';
 
@@ -48,11 +49,11 @@ const TOOLS: ToolDef[] = [
 ];
 
 const CATEGORIES = [
-  { key: 'all', label: 'ALL' },
-  { key: 'generate', label: '⚡' },
-  { key: 'convert', label: '🔄' },
-  { key: 'dev', label: '🔧' },
-  { key: 'text', label: '📝' },
+  { key: 'all', label: 'ALL', icon: null },
+  { key: 'generate', label: 'Generate', icon: IconZap },
+  { key: 'convert', label: 'Convert', icon: IconSwap },
+  { key: 'dev', label: 'Developer', icon: IconCode },
+  { key: 'text', label: 'Text', icon: IconAlignLeft },
 ] as const;
 
 interface ToolSidebarProps {
@@ -110,16 +111,19 @@ export function ToolSidebar({ activeTool, onSelectTool }: ToolSidebarProps) {
 
       {/* Category tabs */}
       <div className="cn-tool-sidebar__cats">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat.key}
-            className={`cn-tool-sidebar__cat${category === cat.key ? ' cn-tool-sidebar__cat--active' : ''}`}
-            onClick={() => setCategory(cat.key)}
-            title={getCategoryTitle(cat.key)}
-          >
-            {cat.key === 'all' ? t('quickpaste.filter.all', 'ALL') : cat.label}
-          </button>
-        ))}
+        {CATEGORIES.map((cat) => {
+          const CatIcon = cat.icon;
+          return (
+            <button
+              key={cat.key}
+              className={`cn-tool-sidebar__cat${category === cat.key ? ' cn-tool-sidebar__cat--active' : ''}`}
+              onClick={() => setCategory(cat.key)}
+              title={getCategoryTitle(cat.key)}
+            >
+              {CatIcon ? <CatIcon size={14} /> : t('quickpaste.filter.all', 'ALL')}
+            </button>
+          );
+        })}
       </div>
 
       {/* Tool list */}

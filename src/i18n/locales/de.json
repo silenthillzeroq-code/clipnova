@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "KOMPONIEREN",
@@ -8,7 +8,8 @@
     "stats": "STATISTIKEN",
     "search": "SUCHE",
     "collections": "SAMMLUNGEN",
-    "vault": "TRESOR"
+    "vault": "TRESOR",
+    "files": "DATEIEN"
   },
   "selection": {
     "selected": "ausgewählt",
@@ -1932,5 +1933,52 @@
     "field_count": "{{count}} Felder",
     "form_saved": "Formular gespeichert",
     "filled": "{{count}} Felder ausgefüllt"
-  }
+  },
+  "filebrowser": {
+    "back": "Zurück",
+    "forward": "Vor",
+    "home": "Start",
+    "loading": "Wird geladen...",
+    "empty": "Leerer Ordner",
+    "folder": "Ordner",
+    "readonly": "Schreibgeschützt",
+    "symlink": "Verknüpfung",
+    "open": "Öffnen",
+    "open_with": "Öffnen mit...",
+    "copy_path": "Pfad kopieren",
+    "recopy": "Erneut kopieren",
+    "reveal": "Anzeigen",
+    "items_count": "{{count}} Elemente",
+    "quick_access": "SCHNELLZUGRIFF",
+    "drives": "LAUFWERKE",
+    "dir_desktop": "Desktop",
+    "dir_documents": "Dokumente",
+    "dir_downloads": "Downloads",
+    "dir_pictures": "Bilder",
+    "dir_music": "Musik",
+    "dir_videos": "Videos",
+    "copy_name": "Name kopieren",
+    "copy_file": "Datei kopieren",
+    "sort_name": "Name",
+    "sort_size": "Größe",
+    "sort_date": "Datum",
+    "sort_type": "Typ",
+    "preview": "Vorschau",
+    "preview_unsupported": "Vorschau nicht verfügbar",
+    "preview_too_large": "Datei zu groß für Vorschau",
+    "show_clips": "Clips anzeigen ({{count}})",
+    "delete": "Löschen",
+    "ai_summary": "KI"
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

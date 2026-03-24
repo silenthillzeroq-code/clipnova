@@ -55,6 +55,12 @@ const LazyCollectionsView = lazy(() =>
 const LazyVaultView = lazy(() =>
   import('../vault/VaultView').then((module) => ({ default: module.VaultView })),
 );
+const LazyFileBrowser = lazy(() =>
+  import('../filebrowser/FileBrowser').then((module) => ({ default: module.FileBrowser })),
+);
+const LazyWebViewer = lazy(() =>
+  import('../webviewer/WebViewer').then((module) => ({ default: module.WebViewer })),
+);
 const LazySpotlightSearch = lazy(() =>
   import('../clips/SpotlightSearch').then((module) => ({ default: module.SpotlightSearch })),
 );
@@ -85,6 +91,8 @@ export function Layout() {
   const [pendingVaultPrompt, setPendingVaultPrompt] = useState<VaultDetectedPasswordPayload | null>(null);
   const [pendingVaultCapture, setPendingVaultCapture] = useState<VaultDetectedPasswordPayload | null>(null);
   const [settingsTabTarget, setSettingsTabTarget] = useState<SettingsTabId | null>(null);
+  const [fileBrowserTarget, setFileBrowserTarget] = useState<string | null>(null);
+  const [webViewerUrl, setWebViewerUrl] = useState<string | null>(null);
 
   const clips = useClipStore((s) => s.clips);
   const activeClip = useClipStore((s) => s.activeClip);
@@ -137,7 +145,21 @@ export function Layout() {
               return;
             }
 
-            if (target === 'settings' || target === 'notes' || target === 'compose' || target === 'tools' || target === 'stats' || target === 'collections' || target === 'vault') {
+            if (target.startsWith('files:')) {
+              const filePath = target.slice('files:'.length);
+              setFileBrowserTarget(filePath);
+              setActiveSection('files');
+              return;
+            }
+
+            if (target.startsWith('webviewer:')) {
+              const url = target.slice('webviewer:'.length);
+              setWebViewerUrl(url);
+              setActiveSection('webviewer');
+              return;
+            }
+
+            if (target === 'settings' || target === 'notes' || target === 'compose' || target === 'tools' || target === 'stats' || target === 'collections' || target === 'vault' || target === 'files') {
               setIsSpotlightOpen(false);
               setSettingsTabTarget(null);
               setActiveSection(target);
@@ -578,6 +600,25 @@ export function Layout() {
         <LazyVaultView
           pendingCapture={pendingVaultCapture}
           onPendingCaptureHandled={() => setPendingVaultCapture(null)}
+        />
+      );
+    }
+    if (activeSection === 'files') {
+      return (
+        <LazyFileBrowser
+          navigateToPath={fileBrowserTarget}
+          onNavigateHandled={() => setFileBrowserTarget(null)}
+        />
+      );
+    }
+    if (activeSection === 'webviewer' && webViewerUrl) {
+      return (
+        <LazyWebViewer
+          url={webViewerUrl}
+          onClose={() => {
+            setWebViewerUrl(null);
+            setActiveSection(null);
+          }}
         />
       );
     }

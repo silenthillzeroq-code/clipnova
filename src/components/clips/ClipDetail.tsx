@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import {
   IconCopy, IconBot, IconLink, IconPin, IconStar, IconDelete, IconSave, IconEye, IconDownload,
   IconInfo, IconBrain, IconZap, IconClose, IconGlobe,
@@ -9,7 +10,6 @@ import type { Clip, FileClipData, SourceFileActionProbe, TransformInfo } from '.
 import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
-import { openExternalUrl } from '../../lib/openExternal';
 import { useClipStore } from '../../store/clipStore';
 import { useAppDialogs } from '../common/AppDialogs';
 import { detectCodeLanguage } from '../../lib/syntaxHighlight';
@@ -533,29 +533,9 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   }, [aiActionBusy, beginAiAction, canUseClipOcr, handleOcr, showAiNotice, t]);
 
   const handleOpenSourceUrl = useCallback(async (url: string) => {
-    const shortUrl = url.length > 60 ? url.slice(0, 57) + '...' : url;
-    const shouldOpen = await showConfirm({
-      title: t('actions.open', 'OPEN'),
-      message: t('dialogs.open_in_browser', {
-        url: shortUrl,
-        defaultValue: `Open in browser?\n\n${shortUrl}`,
-      }),
-      confirmLabel: t('actions.open', 'OPEN'),
-      cancelLabel: t('actions.cancel', 'CANCEL'),
-    });
-    if (!shouldOpen) return;
-
-    const opened = await openExternalUrl(url);
-    if (!opened) {
-      await showAlert({
-        title: t('actions.open', 'OPEN'),
-        message: t('messages.could_not_open_url', {
-          url: shortUrl,
-          defaultValue: `Could not open:\n\n${shortUrl}`,
-        }),
-      });
-    }
-  }, [showAlert, showConfirm, t]);
+    void emit('app:open-target', `webviewer:${url}`);
+    setShowSource(false);
+  }, []);
 
   useEffect(() => {
     if (!showSource || !sourceFileContext) {
@@ -711,7 +691,10 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                 className="cn-detail__source-chip cn-detail__source-chip--file cn-detail__source-chip--interactive"
                 title={clip.source_file_path || clip.source_file_name || ''}
                 onClick={() => {
-                  void handleSourceFileScope();
+                  const filePath = clip.source_file_path || clip.source_file_name || '';
+                  if (filePath) {
+                    void emit('app:open-target', `files:${filePath}`);
+                  }
                 }}
               >
                 {t('labels.file', 'FILE:')} {clip.source_file_name}
@@ -784,6 +767,20 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                         }}
                         title={clip.source_url}
                       >{clip.source_url}</span>
+                    </div>
+                  )}
+                  {clip.source_url && (
+                    <div className="cn-detail__source-row">
+                      <button
+                        type="button"
+                        className="cn-detail__webviewer-btn"
+                        onClick={() => {
+                          void emit('app:open-target', `webviewer:${clip.source_url}`);
+                          setShowSource(false);
+                        }}
+                      >
+                        🌐 {t('webviewer.view_in_webviewer', 'View in WebViewer')}
+                      </button>
                     </div>
                   )}
                   {clip.og_description && (

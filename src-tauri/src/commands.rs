@@ -14,6 +14,8 @@ pub(crate) type LocalAiBenchmark<'a> =
 
 pub mod screen;
 pub mod tools;
+pub mod file_browser;
+pub mod web_viewer;
 
 fn compute_local_ai_setup_plan(
     app: &tauri::AppHandle,

@@ -1,0 +1,257 @@
+/* ── WebViewer ──────────────────────────────────────────── */
+
+.cn-wv {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--surface-1);
+    overflow: hidden;
+}
+
+/* ── Toolbar ───────────────────────────────────────────── */
+
+.cn-wv-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-1);
+    background: var(--surface-2, var(--surface-1));
+    flex-shrink: 0;
+}
+
+.cn-wv-toolbar__nav {
+    display: flex;
+    gap: 2px;
+}
+
+.cn-wv-toolbar__btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-2);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: all 0.15s;
+}
+
+.cn-wv-toolbar__btn:hover {
+    border-color: var(--border-1);
+    color: var(--text-1);
+    background: var(--surface-3, var(--surface-2));
+}
+
+.cn-wv-toolbar__btn--close {
+    color: var(--error, #ff4444);
+    font-weight: 700;
+}
+
+.cn-wv-toolbar__btn--close:hover {
+    background: var(--error, #ff4444);
+    color: var(--bg-panel, #000);
+}
+
+.cn-wv-toolbar__address {
+    flex: 1;
+    display: flex;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cn-wv-toolbar__input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    background: var(--surface-1);
+    border: 1px solid var(--border-1);
+    color: var(--text-1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    outline: none;
+}
+
+.cn-wv-toolbar__input:focus {
+    border-color: var(--accent-1);
+}
+
+.cn-wv-toolbar__go {
+    width: 32px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-1);
+    border: 1px solid var(--accent-1);
+    color: var(--bg-panel, #000);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s;
+}
+
+.cn-wv-toolbar__go:hover {
+    opacity: 0.85;
+}
+
+/* ── Content area (webview sits on top of this) ────────── */
+
+.cn-wv__content {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    background: var(--surface-1);
+}
+
+.cn-wv__error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    z-index: 10;
+    background: var(--surface-1);
+}
+
+.cn-wv__error-title {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--error, #ff4444);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.cn-wv__error-msg {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-2);
+    text-align: center;
+    max-width: 400px;
+    word-break: break-word;
+}
+
+.cn-wv__error-btn {
+    padding: 6px 16px;
+    background: none;
+    border: 1px solid var(--accent-1);
+    color: var(--accent-1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.cn-wv__error-btn:hover {
+    background: var(--accent-1);
+    color: var(--bg-panel, #000);
+}
+
+/* ── Mode Bar ──────────────────────────────────────────── */
+
+.cn-wv-modebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-top: 1px solid var(--border-1);
+    background: var(--surface-2, var(--surface-1));
+    flex-shrink: 0;
+}
+
+.cn-wv-modebar__modes {
+    display: flex;
+    gap: 2px;
+}
+
+.cn-wv-modebar__controls {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.cn-wv-modebar__ctrl-btn {
+    height: 24px;
+    min-width: 24px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.cn-wv-modebar__ctrl-btn:hover {
+    border-color: var(--border-1);
+    color: var(--text-1);
+    background: var(--surface-3, var(--surface-2));
+}
+
+.cn-wv-modebar__ctrl-btn--zoom-label {
+    font-size: 9px;
+    min-width: 36px;
+    color: var(--accent-1);
+}
+
+.cn-wv-modebar__btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.cn-wv-modebar__btn:hover {
+    border-color: var(--border-1);
+    color: var(--text-1);
+}
+
+.cn-wv-modebar__btn--active {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+    background: rgba(0, 255, 136, 0.05);
+}
+
+.cn-wv-modebar__glyph {
+    font-size: 12px;
+}
+
+.cn-wv-modebar__label {
+    font-size: 10px;
+}
+
+.cn-wv-modebar__source {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text-3, var(--text-2));
+    opacity: 0.7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+}

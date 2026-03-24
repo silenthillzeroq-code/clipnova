@@ -486,6 +486,37 @@
     text-decoration: underline;
   }
 
+  .cn-detail__webviewer-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 5px 8px;
+    background: var(--bg-editor);
+    color: var(--text-main);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-detail__webviewer-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
   /* ── OG Image Preview ── */
 
   .cn-detail__og-preview {

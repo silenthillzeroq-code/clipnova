@@ -425,7 +425,7 @@ function ColorTool({ run }: { run: (id: string, inp?: string | null) => Promise<
    LOREM TOOL — type selector, count slider
 ═══════════════════════════════════════════════ */
 function LoremTool({ run }: { run: (id: string, inp?: string | null) => Promise<string> }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<'paragraphs' | 'sentences' | 'words'>('paragraphs');
   const [count, setCount] = useState(3);
   const [result, setResult] = useState('');
@@ -434,9 +434,10 @@ function LoremTool({ run }: { run: (id: string, inp?: string | null) => Promise<
   const minCount = mode === 'words' ? 5 : 1;
 
   const generate = useCallback(async () => {
-    const r = await run('lorem', `${count}:${mode}`);
+    const lang = (i18n.language || 'en').split('-')[0];
+    const r = await run('lorem', `${count}:${mode}:${lang}`);
     setResult(r);
-  }, [count, mode, run]);
+  }, [count, mode, run, i18n.language]);
 
   // Adjust count when mode changes
   useEffect(() => {

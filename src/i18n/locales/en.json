@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "COMPOSE",
@@ -8,7 +8,44 @@
     "stats": "STATS",
     "search": "SEARCH",
     "collections": "COLLECTIONS",
-    "vault": "VAULT"
+    "vault": "VAULT",
+    "files": "FILES"
+  },
+  "filebrowser": {
+    "back": "Back",
+    "forward": "Forward",
+    "home": "Home",
+    "loading": "Loading...",
+    "empty": "Empty folder",
+    "folder": "Folder",
+    "readonly": "Read-only",
+    "symlink": "Symlink",
+    "open": "Open",
+    "open_with": "Open With...",
+    "copy_path": "Copy Path",
+    "recopy": "Re-Copy",
+    "reveal": "Reveal",
+    "items_count": "{{count}} items",
+    "quick_access": "QUICK ACCESS",
+    "drives": "DRIVES",
+    "dir_desktop": "Desktop",
+    "dir_documents": "Documents",
+    "dir_downloads": "Downloads",
+    "dir_pictures": "Pictures",
+    "dir_music": "Music",
+    "dir_videos": "Videos",
+    "copy_name": "Copy Name",
+    "copy_file": "Copy File",
+    "sort_name": "Name",
+    "sort_size": "Size",
+    "sort_date": "Date",
+    "sort_type": "Type",
+    "preview": "Preview",
+    "preview_unsupported": "Preview not available",
+    "preview_too_large": "File too large for preview",
+    "show_clips": "Show Clips ({{count}})",
+    "delete": "Delete",
+    "ai_summary": "AI"
   },
   "selection": {
     "selected": "selected",
@@ -1932,5 +1969,16 @@
     "field_count": "{{count}} fields",
     "form_saved": "Form saved",
     "filled": "Filled {{count}} fields"
-  }
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

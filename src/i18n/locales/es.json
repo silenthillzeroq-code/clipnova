@@ -1,4 +1,4 @@
-{
+﻿{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "COMPONER",
@@ -8,7 +8,8 @@
     "stats": "ESTADÍSTICAS",
     "search": "BUSCAR",
     "collections": "COLECCIONES",
-    "vault": "BÓVEDA"
+    "vault": "BÓVEDA",
+    "files": "ARCHIVOS"
   },
   "selection": {
     "selected": "seleccionado",
@@ -1932,5 +1933,52 @@
     "field_count": "{{count}} campos",
     "form_saved": "Formulario guardado",
     "filled": "{{count}} campos rellenados"
-  }
+  },
+  "filebrowser": {
+    "back": "Atrás",
+    "forward": "Adelante",
+    "home": "Inicio",
+    "loading": "Cargando...",
+    "empty": "Carpeta vacía",
+    "folder": "Carpeta",
+    "readonly": "Solo lectura",
+    "symlink": "Enlace",
+    "open": "Abrir",
+    "open_with": "Abrir con...",
+    "copy_path": "Copiar ruta",
+    "recopy": "Re-copiar",
+    "reveal": "Revelar",
+    "items_count": "{{count}} elementos",
+    "quick_access": "ACCESO RÁPIDO",
+    "drives": "UNIDADES",
+    "dir_desktop": "Escritorio",
+    "dir_documents": "Documentos",
+    "dir_downloads": "Descargas",
+    "dir_pictures": "Imágenes",
+    "dir_music": "Música",
+    "dir_videos": "Vídeos",
+    "copy_name": "Copiar nombre",
+    "copy_file": "Copiar archivo",
+    "sort_name": "Nombre",
+    "sort_size": "Tamaño",
+    "sort_date": "Fecha",
+    "sort_type": "Tipo",
+    "preview": "Vista previa",
+    "preview_unsupported": "Vista previa no disponible",
+    "preview_too_large": "Archivo demasiado grande",
+    "show_clips": "Mostrar clips ({{count}})",
+    "delete": "Eliminar",
+    "ai_summary": "IA"
+  },
+  "webviewer.back": "Back",
+  "webviewer.forward": "Forward",
+  "webviewer.reload": "Reload",
+  "webviewer.address": "Enter URL...",
+  "webviewer.go": "Go",
+  "webviewer.close": "Close",
+  "webviewer.original": "Original",
+  "webviewer.dark": "Dark",
+  "webviewer.themed": "Themed",
+  "webviewer.reader": "Reader",
+  "webviewer.view_in_webviewer": "View in WebViewer"
 }

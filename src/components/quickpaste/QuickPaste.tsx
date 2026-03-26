@@ -12,7 +12,7 @@ import {
   IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck, IconBrain,
 } from '../common/BrutalIcons';
 import type { Clip, Snippet, TransformInfo } from '../../lib/types';
-import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
+import { canUseAiTask, getFeatureStatus, navigateToAiSetup, splitTransforms } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
@@ -1292,9 +1292,20 @@ export function QuickPaste() {
               <span className="qp__transform-badge">
                 {t(transformMode === 'ai' ? 'quickpaste.transform.ai_mode' : 'quickpaste.transform.all_mode')}
               </span>
-              <span className={`qp__transform-badge${aiReadiness.canUseAnyAi ? '' : ' qp__transform-badge--danger'}`}>
-                {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
-              </span>
+              {(() => {
+                const fs = getFeatureStatus(aiReadiness, 'ai_transforms');
+                const actionable = !fs.available && fs.actionRoute;
+                return (
+                  <span
+                    className={`qp__transform-badge${aiReadiness.canUseAnyAi ? '' : ' qp__transform-badge--danger'}${actionable ? ' qp__transform-badge--actionable' : ''}`}
+                    title={fs.actionKey ? t(fs.actionKey) : undefined}
+                    onClick={actionable ? navigateToAiSetup : undefined}
+                    style={actionable ? { cursor: 'pointer', textDecoration: 'underline' } : undefined}
+                  >
+                    {fs.badge} {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
+                  </span>
+                );
+              })()}
             </div>
             <div className="qp__transform-list">
               {transformMode === 'ai' && !canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: transformClip?.privacy_flag }) && (

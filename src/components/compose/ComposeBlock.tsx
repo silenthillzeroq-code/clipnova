@@ -11,7 +11,8 @@ import {
 } from '../common/BrutalIcons';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { canUseAiTask } from '../../lib/aiCapabilities';
+import { canUseAiTask, getFeatureStatus, navigateToAiSetup } from '../../lib/aiCapabilities';
+import { useAiSessionStats } from '../../store/aiSessionStats';
 import {
   buildComposeListRows,
   getDefaultComposeBlockWidth,
@@ -303,8 +304,13 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         {aiReadiness.mode !== 'no_ai' ? (
           <>
             <div className="cn-compose-block-menu__divider" />
-            <span className="cn-compose-block-menu__section-label">
-              <IconSparkles size={10} /> {t('labels.ai', 'AI')}
+            <span
+              className={`cn-compose-block-menu__section-label${!canUseComposeAi ? ' cn-compose-block-menu__section-label--actionable' : ''}`}
+              title={!canUseComposeAi && getFeatureStatus(aiReadiness, 'compose').actionKey ? t(getFeatureStatus(aiReadiness, 'compose').actionKey!) : undefined}
+              onClick={!canUseComposeAi ? navigateToAiSetup : undefined}
+              style={!canUseComposeAi ? { cursor: 'pointer', textDecoration: 'underline' } : undefined}
+            >
+              <IconSparkles size={10} /> {getFeatureStatus(aiReadiness, 'compose').badge} {t('labels.ai', 'AI')}
             </span>
             {COMPOSE_BLOCK_AI_ACTIONS.map((action) => (
               <button
@@ -321,6 +327,7 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
                       privacySensitive: blockIsPrivacySensitive,
                     });
                     updateBlock({ ...block, content: result });
+                    useAiSessionStats.getState().recordAction(aiReadiness.routeKind, blockIsPrivacySensitive);
                   } catch (e) {
                     console.error('[ComposeBlock] AI transform failed:', e);
                   }
@@ -350,6 +357,7 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
                       privacySensitive: blockIsPrivacySensitive,
                     });
                     updateBlock({ ...block, content: result });
+                    useAiSessionStats.getState().recordAction(aiReadiness.routeKind, blockIsPrivacySensitive);
                   } catch (e) {
                     console.error('[ComposeBlock] AI translate failed:', e);
                   }

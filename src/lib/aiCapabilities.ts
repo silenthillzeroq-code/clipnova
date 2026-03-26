@@ -16,15 +16,21 @@ export type AiCapabilityId =
   | 'semantic_search'
   | 'embeddings'
   | 'ocr'
-  | 'compose';
+  | 'compose'
+  | 'vault_ai'
+  | 'form_memory_ai';
 export type AiRouteKind = 'disabled' | 'local' | 'cloud' | 'hybrid';
 export type AiCapabilityStatus =
   | 'ready'
   | 'requires_setup'
+  | 'needs_model'
+  | 'needs_api'
   | 'provider_limit'
   | 'available'
   | 'blocked_mode'
-  | 'blocked_privacy';
+  | 'blocked_privacy'
+  | 'unavailable_error'
+  | 'throttled';
 
 export interface AiProviderProfile {
   id: AiProviderId;
@@ -73,7 +79,29 @@ export interface AiReadiness {
   canManageEmbeddings: boolean;
   canUseComposeAi: boolean;
   canUseOcr: boolean;
+  canUseVaultAi: boolean;
+  canUseFormMemoryAi: boolean;
   capabilities: AiCapabilityState[];
+}
+
+export type FeatureStatusId =
+  | 'available_local'
+  | 'available_cloud'
+  | 'available_hybrid'
+  | 'needs_model'
+  | 'needs_api'
+  | 'blocked_privacy'
+  | 'blocked_mode'
+  | 'unavailable_error'
+  | 'throttled';
+
+export interface FeatureStatus {
+  id: FeatureStatusId;
+  available: boolean;
+  badge: string;
+  labelKey: string;
+  actionKey: string | null;
+  actionRoute: string | null;
 }
 
 export interface AiTaskOptions {
@@ -255,8 +283,12 @@ function resolveTaskStatus(
     };
   }
 
-  if (localAllowed) {
-    return { status: 'requires_setup', enabled: false, routeKind: 'local' };
+  if (localAllowed && !localReady) {
+    return { status: 'needs_model', enabled: false, routeKind: 'local' };
+  }
+
+  if (cloudAllowed && cloudSupported && !readiness.cloudConfigured) {
+    return { status: 'needs_api', enabled: false, routeKind: 'cloud' };
   }
 
   if (cloudAllowed) {
@@ -350,6 +382,8 @@ export function getAiReadiness(
     canManageEmbeddings: false,
     canUseComposeAi: false,
     canUseOcr: mode !== 'no_ai',
+    canUseVaultAi: false,
+    canUseFormMemoryAi: false,
     capabilities: [],
   };
 
@@ -360,6 +394,8 @@ export function getAiReadiness(
   const embeddings = resolveTaskStatus(readiness, 'embeddings');
   const ocr = resolveTaskStatus(readiness, 'ocr');
   const compose = resolveTaskStatus(readiness, 'compose');
+  const vaultAi = resolveTaskStatus(readiness, 'vault_ai', { sensitive: true });
+  const formMemoryAi = resolveTaskStatus(readiness, 'form_memory_ai', { sensitive: true });
 
   readiness.canProcessClips = clipProcessing.enabled;
   readiness.canUseAiTransforms = transforms.enabled;
@@ -368,6 +404,8 @@ export function getAiReadiness(
   readiness.canManageEmbeddings = embeddings.enabled;
   readiness.canUseComposeAi = compose.enabled;
   readiness.canUseOcr = ocr.enabled;
+  readiness.canUseVaultAi = vaultAi.enabled;
+  readiness.canUseFormMemoryAi = formMemoryAi.enabled;
   readiness.canUseAnyAi = clipProcessing.enabled
     || transforms.enabled
     || smartSearch.enabled
@@ -418,6 +456,18 @@ export function getAiReadiness(
       enabled: compose.enabled,
       routeKind: compose.routeKind,
     },
+    {
+      id: 'vault_ai',
+      status: vaultAi.status,
+      enabled: vaultAi.enabled,
+      routeKind: vaultAi.routeKind,
+    },
+    {
+      id: 'form_memory_ai',
+      status: formMemoryAi.status,
+      enabled: formMemoryAi.enabled,
+      routeKind: formMemoryAi.routeKind,
+    },
   ];
 
   return readiness;
@@ -456,3 +506,86 @@ export function splitTransforms(transforms: TransformInfo[]): {
 
   return { ai, standard };
 }
+
+/* ── Feature Status helpers (spec §6) ──────────────────── */
+
+const FEATURE_STATUS_MAP: Record<AiCapabilityStatus, (routeKind: AiRouteKind) => FeatureStatus> = {
+  ready: (routeKind) => {
+    if (routeKind === 'local') {
+      return { id: 'available_local', available: true, badge: '⚡', labelKey: 'ai.status.available_local', actionKey: null, actionRoute: null };
+    }
+    if (routeKind === 'cloud') {
+      return { id: 'available_cloud', available: true, badge: '☁️', labelKey: 'ai.status.available_cloud', actionKey: null, actionRoute: null };
+    }
+    return { id: 'available_hybrid', available: true, badge: '⚡☁️', labelKey: 'ai.status.available_hybrid', actionKey: null, actionRoute: null };
+  },
+  available: (routeKind) => {
+    if (routeKind === 'local') {
+      return { id: 'available_local', available: true, badge: '⚡', labelKey: 'ai.status.available_local', actionKey: null, actionRoute: null };
+    }
+    return { id: 'available_cloud', available: true, badge: '☁️', labelKey: 'ai.status.available_cloud', actionKey: null, actionRoute: null };
+  },
+  requires_setup: () => ({
+    id: 'needs_model', available: false, badge: '📥', labelKey: 'ai.status.needs_model', actionKey: 'ai.status.action_download', actionRoute: '/settings/ai',
+  }),
+  needs_model: () => ({
+    id: 'needs_model', available: false, badge: '📥', labelKey: 'ai.status.needs_model', actionKey: 'ai.status.action_download', actionRoute: '/settings/ai',
+  }),
+  needs_api: () => ({
+    id: 'needs_api', available: false, badge: '🔑', labelKey: 'ai.status.needs_api', actionKey: 'ai.status.action_add_key', actionRoute: '/settings/ai',
+  }),
+  provider_limit: () => ({
+    id: 'needs_api', available: false, badge: '🔑', labelKey: 'ai.status.provider_limit', actionKey: 'ai.status.action_change_provider', actionRoute: '/settings/ai',
+  }),
+  blocked_mode: () => ({
+    id: 'blocked_mode', available: false, badge: '', labelKey: 'ai.status.blocked_mode', actionKey: null, actionRoute: null,
+  }),
+  blocked_privacy: () => ({
+    id: 'blocked_privacy', available: false, badge: '🔒', labelKey: 'ai.status.blocked_privacy', actionKey: 'ai.status.action_change_policy', actionRoute: '/settings/ai',
+  }),
+  unavailable_error: () => ({
+    id: 'unavailable_error', available: false, badge: '⚠️', labelKey: 'ai.status.unavailable_error', actionKey: null, actionRoute: null,
+  }),
+  throttled: () => ({
+    id: 'throttled', available: false, badge: '⏳', labelKey: 'ai.status.throttled', actionKey: null, actionRoute: null,
+  }),
+};
+
+export function getFeatureStatus(
+  readiness: AiReadiness,
+  task: AiCapabilityId,
+  options?: AiTaskOptions,
+): FeatureStatus {
+  const resolution = resolveTaskStatus(readiness, task, options);
+  return FEATURE_STATUS_MAP[resolution.status](resolution.routeKind);
+}
+
+export const AI_CAPABILITY_LABELS: Record<AiCapabilityId, string> = {
+  clip_processing: 'CLIP PROCESSING',
+  ai_transforms: 'AI TRANSFORMS',
+  smart_search: 'SMART SEARCH',
+  semantic_search: 'SEMANTIC SEARCH',
+  embeddings: 'EMBEDDINGS',
+  ocr: 'OCR',
+  compose: 'COMPOSE AI',
+  vault_ai: 'VAULT AI',
+  form_memory_ai: 'FORM MEMORY AI',
+};
+
+/**
+ * Navigate to Settings → AI tab.
+ * Works from the main window (dispatches a custom event) and from
+ * secondary windows (QuickPaste/TrayHub) via `show_main_window_target` IPC.
+ */
+export function navigateToAiSetup(): void {
+  // eslint-disable-next-line @typescript-eslint/no-floating-promises
+  import('@tauri-apps/api/core').then(({ invoke }) => {
+    invoke('show_main_window_target', { target: 'settings' }).catch(() => {
+      // If IPC fails (e.g. in main window), just dispatch custom event
+      window.dispatchEvent(
+        new CustomEvent('clipnova:navigate', { detail: { section: 'settings', tab: 'ai' } }),
+      );
+    });
+  });
+}
+

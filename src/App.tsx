@@ -10,10 +10,12 @@ import { DragGhost } from './components/common/DragGhost';
 import { WelcomeScreen } from './components/common/WelcomeScreen';
 import { ContextualTip } from './components/common/ContextualTip';
 import { ExtensionPairDialog } from './components/common/ExtensionPairDialog';
+import { AiWelcomeWizard } from './components/settings/AiWelcomeWizard';
 import i18n from './i18n';
 
 export default function App() {
   const [windowLabel, setWindowLabel] = useState<string | null>(null);
+  const [showAiWizard, setShowAiWizard] = useState(false);
 
   useEffect(() => {
     // Apply saved theme + locale on mount
@@ -61,6 +63,13 @@ export default function App() {
     };
   }, []);
 
+  // Auto-show AI wizard on first launch (main window only)
+  useEffect(() => {
+    if (windowLabel === 'main' && !localStorage.getItem('clipnova_ai_wizard_completed')) {
+      setShowAiWizard(true);
+    }
+  }, [windowLabel]);
+
   // Wait for window detection
   if (windowLabel === null) return null;
 
@@ -92,6 +101,12 @@ export default function App() {
         <DragGhost />
         <ContextualTip />
         <ExtensionPairDialog />
+        {showAiWizard && (
+          <AiWelcomeWizard
+            onComplete={() => setShowAiWizard(false)}
+            onSkip={() => setShowAiWizard(false)}
+          />
+        )}
       </div>
     </AppDialogsProvider>
   );

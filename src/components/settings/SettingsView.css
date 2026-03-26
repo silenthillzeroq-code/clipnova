@@ -609,6 +609,38 @@
     gap: 8px;
   }
 
+  .cn-settings__capability-group-title {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 1px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 8px 0 2px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2px;
+  }
+
+  .cn-settings__capability-group-title:first-child {
+    padding-top: 0;
+  }
+
+  .cn-settings__session-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+    margin-top: 8px;
+  }
+
+  .cn-settings__session-stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   .cn-settings__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1098,6 +1130,75 @@
     .cn-settings__label {
       white-space: normal;
     }
+  }
+
+  /* ── Accordion sections ────────────────────── */
+
+  .cn-settings__accordion {
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .cn-settings__accordion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--t-snap);
+  }
+
+  .cn-settings__accordion-header:hover {
+    background: var(--bg-editor);
+  }
+
+  .cn-settings__accordion-title {
+    font-family: var(--font-condensed);
+    font-weight: 900;
+    font-size: var(--fs-label);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    color: var(--text-muted);
+  }
+
+  .cn-settings__accordion--open>.cn-settings__accordion-header .cn-settings__accordion-title {
+    color: var(--text-main);
+  }
+
+  .cn-settings__accordion-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .cn-settings__accordion-chevron {
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: transform var(--t-snap);
+  }
+
+  .cn-settings__accordion--open>.cn-settings__accordion-header .cn-settings__accordion-chevron {
+    transform: rotate(180deg);
+  }
+
+  .cn-settings__accordion-body {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 10px 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .cn-settings__accordion--open>.cn-settings__accordion-body {
+    display: flex;
+  }
+
+  .cn-settings__accordion-body> :first-child {
+    margin-top: 10px;
   }
 
 }

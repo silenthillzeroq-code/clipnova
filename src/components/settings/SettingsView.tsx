@@ -34,7 +34,9 @@ import type {
   UpdateOverview,
   UpdatePackageInspection,
 } from '../../lib/types';
-import { getAiReadiness } from '../../lib/aiCapabilities';
+import { getAiReadiness, getFeatureStatus } from '../../lib/aiCapabilities';
+import { useAiSessionStats } from '../../store/aiSessionStats';
+import { AiWelcomeWizard } from './AiWelcomeWizard';
 import { notifyAiConfigChanged } from '../../lib/aiReadiness';
 import {
   effectiveSensitivePolicy,
@@ -206,7 +208,35 @@ const AI_CAPABILITY_FALLBACK_LABELS = {
   embeddings: 'EMBEDDINGS',
   ocr: 'OCR',
   compose: 'AI IN COMPOSE',
+  vault_ai: 'VAULT AI',
+  form_memory_ai: 'FORM MEMORY AI',
 } as const;
+
+function SessionStatsCounter() {
+  const { t } = useTranslation();
+  const { localTasks, cloudTasks, sensitiveTasks } = useAiSessionStats();
+  const total = localTasks + cloudTasks;
+
+  if (total === 0) {
+    return (
+      <div className="cn-settings__session-stats">
+        <span className="cn-settings__capability-group-title">{t('ai.session.title', 'THIS SESSION')}</span>
+        <span className="cn-settings__hint">{t('ai.session.no_actions', 'No AI actions yet')}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cn-settings__session-stats">
+      <span className="cn-settings__capability-group-title">{t('ai.session.title', 'THIS SESSION')}</span>
+      <div className="cn-settings__session-stats-row">
+        {localTasks > 0 && <span className="cn-settings__badge cn-settings__badge--ok">⚡ {t('ai.session.local_tasks', { count: localTasks, defaultValue: `${localTasks} local` })}</span>}
+        {cloudTasks > 0 && <span className="cn-settings__badge">☁️ {t('ai.session.cloud_tasks', { count: cloudTasks, defaultValue: `${cloudTasks} cloud` })}</span>}
+        {sensitiveTasks > 0 && <span className="cn-settings__badge cn-settings__badge--ok">🔒 {t('ai.session.sensitive_tasks', { count: sensitiveTasks, defaultValue: `${sensitiveTasks} sensitive` })}</span>}
+      </div>
+    </div>
+  );
+}
 
 function localAiSummaryFallback(key: string): string {
   switch (key) {
@@ -322,7 +352,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const [expandedCatalogCards, setExpandedCatalogCards] = useState<Set<string>>(new Set());
   const [localAiNotice, setLocalAiNotice] = useState('');
   const [localAiError, setLocalAiError] = useState('');
-  const [localAiShowAdvanced, setLocalAiShowAdvanced] = useState(false);
+  const [localAiOpenSections, setLocalAiOpenSections] = useState<Set<string>>(() => new Set(['mode', 'status', 'setup', 'models', 'cloud']));
   const [localAiModelPaths, setLocalAiModelPaths] = useState<Record<LocalAiLaneId, string>>(EMPTY_LOCAL_AI_MODEL_PATHS);
   const [localAiGenerationPrompt, setLocalAiGenerationPrompt] = useState('');
   const [localAiEmbeddingInput, setLocalAiEmbeddingInput] = useState('');
@@ -331,6 +361,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const [localAiBusyLane, setLocalAiBusyLane] = useState<LocalAiLaneId | null>(null);
   const [isLocalAiGenerationRunning, setIsLocalAiGenerationRunning] = useState(false);
   const [isLocalAiEmbeddingRunning, setIsLocalAiEmbeddingRunning] = useState(false);
+  const [showAiWizard, setShowAiWizard] = useState(false);
 
   // Security state
   const [hasPin, setHasPin] = useState(false);
@@ -508,11 +539,8 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   }, [refreshLocalAiCatalog, refreshLocalAiRuntimeCatalog]);
 
   const refreshLocalAiAdvancedCatalogs = useCallback(async () => {
-    if (!localAiShowAdvanced) {
-      return;
-    }
     await refreshLocalAiSetupCatalogs();
-  }, [localAiShowAdvanced, refreshLocalAiSetupCatalogs]);
+  }, [refreshLocalAiSetupCatalogs]);
 
   const handleRefreshLocalAiDiagnostics = useCallback(async () => {
     setLocalAiNotice('');
@@ -733,7 +761,6 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   }, [
     activeTab,
     localAiConfig.mode,
-    localAiShowAdvanced,
     refreshLocalAiAdvancedCatalogs,
     refreshLocalAiCatalog,
     refreshLocalAiBenchmarkStatus,
@@ -1148,34 +1175,30 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const localAiDownloadBusyNotice = localAiRuntimeDownloadBusy
     ? t('settings.ai.local.setup_notice_runtime_download_in_progress')
     : t('settings.ai.local.setup_notice_model_download_in_progress');
-  const localAiShowQueue =
-    localAiShowAdvanced || Boolean(localAiQueueStatus?.running || localAiQueueStatus?.pending_count);
-  const localAiAdvancedLabel = translateOrFallback(
-    'settings.ai.local.advanced_controls',
-    localAiShowAdvanced ? 'HIDE ADVANCED CONTROLS' : 'SHOW ADVANCED CONTROLS',
-  );
+  const localAiShowQueue = localAiOpenSections.has('diagnostics') || Boolean(localAiQueueStatus?.running || localAiQueueStatus?.pending_count);
 
-  useEffect(() => {
-    if (!localAiUsesLocalRuntime && localAiShowAdvanced) {
-      setLocalAiShowAdvanced(false);
-    }
-  }, [localAiShowAdvanced, localAiUsesLocalRuntime]);
+  const toggleAiSection = useCallback((sectionId: string) => {
+    setLocalAiOpenSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) {
+        next.delete(sectionId);
+      } else {
+        next.add(sectionId);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (
       activeTab !== 'ai'
       || !localAiUsesLocalRuntime
-      || (!localAiShowAdvanced && !localAiSetupNeedsInstall && !localAiSetupSessionActive && !localAiAnyDownloadBusy)
     ) {
       return;
     }
     void refreshLocalAiSetupCatalogs();
   }, [
     activeTab,
-    localAiAnyDownloadBusy,
-    localAiSetupNeedsInstall,
-    localAiSetupSessionActive,
-    localAiShowAdvanced,
     localAiUsesLocalRuntime,
     refreshLocalAiSetupCatalogs,
   ]);
@@ -2443,24 +2466,27 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
   const renderAi = () => (
     <>
-      <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.title')}</div>
-          <div className="cn-settings__group-title cn-settings__group-title--subtle">
-            {t('settings.ai.local.mode')}
+      {/* ── 1. AI MODE ───────────────────────────── */}
+      <div className={`cn-settings__accordion${localAiOpenSections.has('mode') ? ' cn-settings__accordion--open' : ''}`}>
+        <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('mode')}>
+          <span className="cn-settings__accordion-title">{t('settings.ai.local.title')}</span>
+          <div className="cn-settings__accordion-right">
+            <span className="cn-settings__badge cn-settings__badge--subtle">{localAiModeLabel(localAiConfig.mode)}</span>
+            <span className="cn-settings__accordion-chevron">▼</span>
           </div>
+        </div>
+        <div className="cn-settings__accordion-body">
           <div className="cn-settings__choice-grid">
             {LOCAL_AI_MODES.map((mode) => (
               <button
                 key={mode}
                 className={`cn-settings__choice-card${localAiConfig.mode === mode ? ' cn-settings__choice-card--active' : ''}`}
                 onClick={() => {
-                  const nextConfig: LocalAiConfig = {
+                  applyLocalAiConfigUpdate({
                     ...localAiConfig,
                     mode,
                     sensitive_policy: mode === 'local_only' ? 'never_send' : localAiConfig.sensitive_policy,
-                  };
-                  applyLocalAiConfigUpdate(nextConfig);
+                  });
                   setLocalAiNotice('');
                   setLocalAiError('');
                 }}
@@ -2470,23 +2496,16 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
               </button>
             ))}
           </div>
-
           {shouldShowSensitivePolicy(localAiConfig) ? (
             <>
-              <div className="cn-settings__group-title cn-settings__group-title--subtle">
-                {t('settings.ai.local.sensitive_policy')}
-              </div>
+              <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.sensitive_policy')}</div>
               <div className="cn-settings__choice-grid">
                 {LOCAL_AI_POLICIES.map((policy) => (
                   <button
                     key={policy}
                     className={`cn-settings__choice-card${localAiEffectivePolicy === policy ? ' cn-settings__choice-card--active' : ''}`}
                     onClick={() => {
-                      const nextConfig: LocalAiConfig = {
-                        ...localAiConfig,
-                        sensitive_policy: policy,
-                      };
-                      applyLocalAiConfigUpdate(nextConfig);
+                      applyLocalAiConfigUpdate({ ...localAiConfig, sensitive_policy: policy });
                       setLocalAiNotice('');
                       setLocalAiError('');
                     }}
@@ -2501,35 +2520,158 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             <span className="cn-settings__hint">{localAiPolicyDescription(localAiEffectivePolicy)}</span>
           )}
         </div>
+      </div>
 
-        {(localAiNotice || localAiError || localAiActiveDownloadSummary) ? (
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
-            {localAiNotice ? (
-              <span className="cn-settings__badge">{localAiNotice}</span>
+      {/* ── 2. STATUS ────────────────────────────── */}
+      <div className={`cn-settings__accordion${localAiOpenSections.has('status') ? ' cn-settings__accordion--open' : ''}`}>
+        <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('status')}>
+          <span className="cn-settings__accordion-title">{t('settings.ai.status')}</span>
+          <div className="cn-settings__accordion-right">
+            <span className={`cn-settings__badge${aiReadiness.canUseAnyAi ? ' cn-settings__badge--ok' : aiReadiness.mode === 'no_ai' ? ' cn-settings__badge--subtle' : ' cn-settings__badge--danger'}`}>
+              {aiPrimaryStatusText}
+            </span>
+            <span className="cn-settings__accordion-chevron">▼</span>
+          </div>
+        </div>
+        <div className="cn-settings__accordion-body">
+          <div className="cn-settings__badge-row">
+            <span className="cn-settings__badge">{localAiModeLabel(aiReadiness.mode)}</span>
+            <span className="cn-settings__badge cn-settings__badge--subtle">
+              {t(`settings.ai.route_labels.${aiReadiness.routeKind}`, { defaultValue: aiReadiness.routeKind.toUpperCase() })}
+            </span>
+            {aiReadiness.mode !== 'local_only' ? (
+              <span className="cn-settings__badge">
+                {aiProviderLabels[aiReadiness.provider.id as keyof typeof aiProviderLabels] ?? aiReadiness.provider.label}
+              </span>
             ) : null}
-            {localAiError ? (
-              <span className="cn-settings__badge cn-settings__badge--danger">{localAiError}</span>
+            {shouldShowSensitivePolicy(localAiConfig) ? (
+              <span className="cn-settings__badge cn-settings__badge--subtle">
+                {localAiPolicyLabel(aiReadiness.sensitivePolicy)}
+              </span>
             ) : null}
+          </div>
+          <span className="cn-settings__hint cn-settings__hint--settings-summary">{aiSummaryText}</span>
+          {aiNotice && (
+            <span className={`cn-settings__badge${aiNotice === 'embeddings_failed' ? ' cn-settings__badge--danger' : ''}`}>
+              {t(`settings.ai.${aiNotice}`)}
+            </span>
+          )}
+          {localAiNotice ? <span className="cn-settings__badge">{localAiNotice}</span> : null}
+          {localAiError ? <span className="cn-settings__badge cn-settings__badge--danger">{localAiError}</span> : null}
+          <div className="cn-settings__capability-list">
+            {(() => {
+              const localCaps = aiReadiness.capabilities.filter((c) => c.enabled && (c.routeKind === 'local' || c.routeKind === 'hybrid'));
+              const cloudCaps = aiReadiness.capabilities.filter((c) => c.enabled && c.routeKind === 'cloud');
+              const unavailCaps = aiReadiness.capabilities.filter((c) => !c.enabled);
+
+              const renderCapRow = (cap: typeof aiReadiness.capabilities[number]) => {
+                const fs = getFeatureStatus(aiReadiness, cap.id);
+                return (
+                  <div key={cap.id} className="cn-settings__capability-row">
+                    <div className="cn-settings__stack">
+                      <span className="cn-settings__capability-label">
+                        {fs.badge ? `${fs.badge} ` : ''}
+                        {t(`settings.ai.capability_labels.${cap.id}`, {
+                          defaultValue: AI_CAPABILITY_FALLBACK_LABELS[cap.id as keyof typeof AI_CAPABILITY_FALLBACK_LABELS]
+                            ?? cap.id.replace(/_/g, ' ').toUpperCase(),
+                        })}
+                      </span>
+                      <span className="cn-settings__hint">
+                        {t(fs.labelKey, {
+                          defaultValue: cap.enabled
+                            ? t(`settings.ai.route_labels.${cap.routeKind}`, { defaultValue: cap.routeKind.toUpperCase() })
+                            : localAiSetupActionHint ?? translateOrFallback(aiStatusKey, 'NEEDS SETUP'),
+                        })}
+                      </span>
+                    </div>
+                    <div className="cn-settings__badge-row">
+                      <span className={`cn-settings__badge${cap.status === 'ready' || cap.status === 'available' ? ' cn-settings__badge--ok' : cap.status === 'blocked_mode' ? ' cn-settings__badge--subtle' : ' cn-settings__badge--danger'}`}>
+                        {t(`settings.ai.capability_${cap.status}`, { defaultValue: cap.status.replace(/_/g, ' ').toUpperCase() })}
+                      </span>
+                    </div>
+                  </div>
+                );
+              };
+
+              return (
+                <>
+                  {localCaps.length > 0 && (
+                    <>
+                      <div className="cn-settings__capability-group-title">{t('ai.live_map.local_title', 'LOCAL')}</div>
+                      {localCaps.map(renderCapRow)}
+                    </>
+                  )}
+                  {cloudCaps.length > 0 && (
+                    <>
+                      <div className="cn-settings__capability-group-title">{t('ai.live_map.cloud_title', 'CLOUD')}</div>
+                      {cloudCaps.map(renderCapRow)}
+                    </>
+                  )}
+                  {unavailCaps.length > 0 && (
+                    <>
+                      <div className="cn-settings__capability-group-title">{t('ai.live_map.unavailable_title', 'UNAVAILABLE')}</div>
+                      {unavailCaps.map(renderCapRow)}
+                    </>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+          <SessionStatsCounter />
+          <div className="cn-settings__actions" style={{ marginTop: '8px' }}>
+            <button className="cn-settings__btn" onClick={() => setShowAiWizard(true)}>
+              {t('ai.wizard.title', 'AI SETUP')}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 3. LOCAL AI SETUP ────────────────────── */}
+      {localAiUsesLocalRuntime ? (
+        <div className={`cn-settings__accordion${localAiOpenSections.has('setup') ? ' cn-settings__accordion--open' : ''}`}>
+          <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('setup')}>
+            <span className="cn-settings__accordion-title">{t('settings.ai.local.setup_title')}</span>
+            <div className="cn-settings__accordion-right">
+              <span className={`cn-settings__badge${localAiSetupPlan?.ready_for_local_tasks ? ' cn-settings__badge--ok' : ''}`}>
+                {t(localAiSetupPlan?.ready_for_local_tasks ? 'settings.ai.local.setup_ready' : 'settings.ai.local.setup_not_ready')}
+              </span>
+              <span className="cn-settings__accordion-chevron">▼</span>
+            </div>
+          </div>
+          <div className="cn-settings__accordion-body">
+            {localAiStatus?.config.safe_mode ? (
+              <div className="cn-settings__row cn-settings__row--wrap">
+                <div className="cn-settings__stack">
+                  <span className="cn-settings__label">{t('settings.ai.local.safe_mode_title')}</span>
+                  <span className="cn-settings__hint cn-settings__hint--settings-summary">
+                    {t('settings.ai.local.safe_mode_desc', { count: localAiStatus.config.crash_count_24h })}
+                  </span>
+                </div>
+                <div className="cn-settings__badge-row">
+                  <span className="cn-settings__badge cn-settings__badge--danger">
+                    {t('settings.ai.local.safe_mode_crash_count', { count: localAiStatus.config.crash_count_24h })}
+                  </span>
+                  <button className="cn-settings__btn" onClick={() => void handleResetLocalAiSafeMode()}>
+                    <span>{t('settings.ai.local.safe_mode_reset')}</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             {localAiActiveDownloadSummary ? (
               <>
                 <div className="cn-settings__badge-row">
                   <span className="cn-settings__badge">
-                    {localAiActiveDownloadSummary.kind === 'runtime'
-                      ? t('settings.ai.local.runtime')
-                      : t('settings.ai.local.catalog_lane')}: {localAiActiveDownloadSummary.label}
+                    {localAiActiveDownloadSummary.kind === 'runtime' ? t('settings.ai.local.runtime') : t('settings.ai.local.catalog_lane')}: {localAiActiveDownloadSummary.label}
                   </span>
                   <span className="cn-settings__badge cn-settings__badge--subtle">
                     {localAiActiveDownloadSummary.progress !== null && localAiActiveDownloadSummary.progress !== undefined
-                      ? `${Math.round(localAiActiveDownloadSummary.progress * 100)}%`
-                      : t('status.loading')}
+                      ? `${Math.round(localAiActiveDownloadSummary.progress * 100)}%` : t('status.loading')}
                   </span>
                 </div>
                 <span className="cn-settings__hint cn-settings__hint--settings-summary">
                   {t('settings.ai.local.catalog_progress')}: {formatStorageBytes(localAiActiveDownloadSummary.receivedBytes)}
-                  {localAiActiveDownloadSummary.totalBytes
-                    ? ` / ${formatStorageBytes(localAiActiveDownloadSummary.totalBytes)}`
-                    : ''}
+                  {localAiActiveDownloadSummary.totalBytes ? ` / ${formatStorageBytes(localAiActiveDownloadSummary.totalBytes)}` : ''}
                 </span>
                 {localAiActiveDownloadSummary.speedBytesPerSec ? (
                   <span className="cn-settings__hint cn-settings__hint--settings-summary">
@@ -2549,427 +2691,425 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                 </div>
               </>
             ) : null}
-          </div>
-        ) : null}
 
-        {localAiUsesLocalRuntime && localAiStatus?.config.safe_mode ? (
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__row cn-settings__row--wrap">
-              <div className="cn-settings__stack">
-                <span className="cn-settings__label">{t('settings.ai.local.safe_mode_title')}</span>
-                <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                  {t('settings.ai.local.safe_mode_desc', {
-                    count: localAiStatus.config.crash_count_24h,
-                  })}
-                </span>
-              </div>
-              <div className="cn-settings__badge-row">
-                <span className="cn-settings__badge cn-settings__badge--danger">
-                  {t('settings.ai.local.safe_mode_crash_count', {
-                    count: localAiStatus.config.crash_count_24h,
-                  })}
-                </span>
-                <button className="cn-settings__btn" onClick={() => void handleResetLocalAiSafeMode()}>
-                  <span>{t('settings.ai.local.safe_mode_reset')}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {localAiUsesLocalRuntime && localAiSetupPlan ? (
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__group-title">{t('settings.ai.local.setup_title')}</div>
-            <span className="cn-settings__hint cn-settings__hint--settings-summary">
-              {localAiSetupNeedsInstall
-                ? t('settings.ai.local.setup_desc')
-                : localAiSetupNeedsCalibration
-                  ? localAiSetupPlan.benchmark_reason
-                  : aiSummaryText}
-            </span>
-            <div className="cn-settings__badge-row">
-              <span className={`cn-settings__badge${localAiSetupPlan.ready_for_local_tasks ? ' cn-settings__badge--ok' : ''}`}>
-                {t(localAiSetupPlan.ready_for_local_tasks ? 'settings.ai.local.setup_ready' : 'settings.ai.local.setup_not_ready')}
-              </span>
-              <span className="cn-settings__badge">
-                {localAiProfileLabel(localAiSetupPlan.effective_profile)}
-              </span>
-              <span className="cn-settings__badge cn-settings__badge--subtle">
-                {t(localAiBenchmarkStateKey(localAiSetupPlan.benchmark_state))}
-              </span>
-              {localAiSetupSession && localAiSetupSession.state !== 'idle' ? (
-                <span className={`cn-settings__badge${localAiSetupSession.state === 'completed' ? ' cn-settings__badge--ok' : localAiSetupSession.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-                  {t(`settings.ai.local.setup_orchestration_state.${localAiSetupSession.state}`)}
-                </span>
-              ) : null}
-              {localAiSetupPlan.blocked_by_safe_mode ? (
-                <span className="cn-settings__badge cn-settings__badge--danger">
-                  {t('settings.ai.local.safe_mode_title')}
-                </span>
-              ) : null}
-            </div>
-            <div className="cn-settings__status-list">
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.recommended_profile')}</span>
-                <span className="cn-settings__value">{localAiProfileLabel(localAiRecommendedProfileId)}</span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.selected_profile')}</span>
-                <span className="cn-settings__value">{localAiProfileLabel(localAiSelectedProfileId)}</span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.runtime')}</span>
-                <span className="cn-settings__value">
-                  {localAiSetupPlan.runtime?.label ?? t('settings.ai.local.setup_missing')}
-                </span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.generation_model')}</span>
-                <span className="cn-settings__value">
-                  {localAiSetupPlan.generation_model?.name ?? '-'}
-                </span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.embedding_model')}</span>
-                <span className="cn-settings__value">
-                  {localAiSetupPlan.embedding_model?.name ?? '-'}
-                </span>
-              </div>
-              {localAiSetupDownloadItems.length ? (
-                <div className="cn-settings__status-row">
-                  <span className="cn-settings__label">{t('settings.ai.local.catalog_size')}</span>
-                  <span className="cn-settings__value">
-                    {formatStorageBytes(localAiSetupDownloadBytes)} ({localAiSetupDownloadItems.length})
-                  </span>
-                </div>
-              ) : null}
-            </div>
-            {localAiGuidedProfiles.length ? (
-              <>
-                <div className="cn-settings__group-title cn-settings__group-title--subtle">
-                  {t('settings.ai.local.profile')}
-                </div>
-                <div className="cn-settings__choice-grid cn-settings__choice-grid--setup-profiles">
-                  {localAiGuidedProfiles.map((profile) => {
-                    const isActive = localAiSelectedProfileId === profile.id;
-                    const isRecommended = localAiRecommendedProfileId === profile.id;
-                    return (
-                      <button
-                        key={profile.id}
-                        className={`cn-settings__choice-card${isActive ? ' cn-settings__choice-card--active' : ''}`}
-                        onClick={() => applyLocalAiConfigUpdate({
-                          ...localAiConfig,
-                          profile_mode: 'manual',
-                          selected_profile: profile.id,
-                        })}
-                      >
-                        <span className="cn-settings__choice-name">
-                          {localAiProfileLabel(profile.id)}
-                        </span>
-                        <span className="cn-settings__hint">{localAiProfileDescription(profile.id)}</span>
-                        <div className="cn-settings__badge-row">
-                          <span className="cn-settings__badge">{profile.min_system_ram_gb} GB RAM</span>
-                          {profile.recommended_vram_gb ? (
-                            <span className="cn-settings__badge">{profile.recommended_vram_gb}+ GB VRAM</span>
-                          ) : (
-                            <span className="cn-settings__badge">CPU</span>
-                          )}
-                          {isRecommended ? (
-                            <span className="cn-settings__badge cn-settings__badge--ok">
-                              {t('settings.ai.local.recommended_badge')}
-                            </span>
-                          ) : null}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : null}
-            {localAiSetupDownloadItems.length ? (
-              <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                {localAiSetupDownloadItems.map((item) => item.label).join(' / ')}
-              </span>
-            ) : null}
-            <div className="cn-settings__badge-row">
-              <span className={`cn-settings__badge${localAiBenchmarkStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-                {t(localAiBenchmarkRunStateKey(localAiBenchmarkStatus.state))}
-              </span>
-              {localAiBenchmarkBackendLabel ? (
-                <span className="cn-settings__badge">{localAiBenchmarkBackendLabel}</span>
-              ) : null}
-              {localAiBenchmarkProgress ? (
-                <span className="cn-settings__badge cn-settings__badge--subtle">{localAiBenchmarkProgress}</span>
-              ) : null}
-            </div>
-            <div className="cn-settings__row cn-settings__row--wrap">
-              <div className="cn-settings__stack">
-                <span className="cn-settings__label">{t('settings.ai.local.setup_next_step')}</span>
-                <span className="cn-settings__hint">
-                  {localAiSetupActionLabel(localAiSetupCurrentAction)}
-                </span>
-                {localAiSetupSession?.message ? (
-                  <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                    {localAiSetupSession.message}
-                  </span>
-                ) : null}
-                {localAiSetupSession?.last_error ? (
-                  <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                    {localAiSetupSession.last_error}
-                  </span>
-                ) : null}
-              </div>
-              <div className="cn-settings__actions">
-                <button className="cn-settings__btn" onClick={() => void handleRefreshLocalAiDiagnostics()}>
-                  <IconRefresh size={12} />
-                  <span>{t('actions.refresh')}</span>
-                </button>
-                {localAiSetupSessionActive ? (
-                  <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiSetup()}>
-                    <span>{t('actions.cancel')}</span>
-                  </button>
-                ) : null}
-                {!localAiSetupSessionActive && localAiSetupNeedsInstall && (localAiSetupCanAdvance || localAiSetupSessionCanResume) ? (
-                  <button className="cn-settings__btn" onClick={() => void handleAdvanceLocalAiSetup()}>
-                    <span>{localAiSetupActionLabel(localAiSetupCurrentAction)}</span>
-                  </button>
-                ) : null}
-                {!localAiSetupNeedsInstall && localAiBenchmarkRunning ? (
-                  <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiBenchmark()}>
-                    <span>{t('settings.ai.local.cancel_benchmark')}</span>
-                  </button>
-                ) : null}
-                {!localAiSetupNeedsInstall && !localAiBenchmarkRunning && localAiSetupNeedsCalibration ? (
-                  <button className="cn-settings__btn" onClick={() => void handleRunLocalAiBenchmark()}>
-                    <span>{t('settings.ai.local.run_benchmark')}</span>
-                  </button>
-                ) : null}
-                <button
-                  className={`cn-settings__btn${localAiShowAdvanced ? ' cn-settings__btn--active' : ''}`}
-                  onClick={() => setLocalAiShowAdvanced((value) => !value)}
-                >
-                  <span>{localAiAdvancedLabel}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {localAiUsesLocalRuntime && localAiShowAdvanced ? (
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
-            <div className="cn-settings__badge-row">
-              <span className="cn-settings__badge">
-                {t(localAiEngineStatusKey(localAiStatus?.worker.status ?? 'missing'))}
-              </span>
-              <span className="cn-settings__badge">
-                {localAiPreferredBackendLabel}
-              </span>
-              {localAiStatus?.config.crash_count_24h ? (
-                <span className={`cn-settings__badge${localAiStatus.config.safe_mode ? ' cn-settings__badge--danger' : ''}`}>
-                  {t('settings.ai.local.safe_mode_crash_count', {
-                    count: localAiStatus.config.crash_count_24h,
-                  })}
-                </span>
-              ) : null}
-              <span className={`cn-settings__badge${hasBenchmarkResult(localAiStatus?.benchmark_cache ?? {
-                state: 'not_run',
-                cpu_tps: null,
-                vulkan_tps: null,
-                cuda_tps: null,
-                best_backend: null,
-                recommended_profile: null,
-                generation_ok: null,
-                vision_ok: null,
-                timestamp: null,
-                note: null,
-              }) ? '' : ' cn-settings__badge--danger'}`}>
-                {t(localAiBenchmarkStateKey(localAiStatus?.benchmark_cache.state ?? 'not_run'))}
-              </span>
-            </div>
-            {localAiStatus ? (
+            {localAiSetupPlan ? (
               <>
                 <div className="cn-settings__status-list">
-                  <div className="cn-settings__status-row">
-                    <span className="cn-settings__label">{t('settings.ai.local.system_ram')}</span>
-                    <span className="cn-settings__value">{Math.max(1, Math.round(localAiStatus.hardware.system_ram_mb / 1024))} GB</span>
-                  </div>
-                  <div className="cn-settings__status-row">
-                    <span className="cn-settings__label">{t('settings.ai.local.recommended_profile')}</span>
-                    <span className="cn-settings__value">{localAiProfileLabel(localAiStatus.hardware.recommended_profile)}</span>
-                  </div>
                   <div className="cn-settings__status-row">
                     <span className="cn-settings__label">{t('settings.ai.local.selected_profile')}</span>
                     <span className="cn-settings__value">{localAiProfileLabel(localAiSelectedProfileId)}</span>
                   </div>
-                  {localAiStatus.worker.worker_path ? (
-                    <div className="cn-settings__status-row">
-                      <span className="cn-settings__label">{t('settings.ai.local.worker_path')}</span>
-                      <span className="cn-settings__value cn-settings__value--mono">{localAiStatus.worker.worker_path}</span>
-                    </div>
-                  ) : null}
                   <div className="cn-settings__status-row">
-                    <span className="cn-settings__label">{t('settings.ai.local.runtime_path')}</span>
-                    <span className="cn-settings__value cn-settings__value--mono">
-                      {localAiStatus.worker.runtime_path ?? t('settings.ai.local.runtime_missing')}
-                    </span>
+                    <span className="cn-settings__label">{t('settings.ai.local.runtime')}</span>
+                    <span className="cn-settings__value">{localAiSetupPlan.runtime?.label ?? t('settings.ai.local.setup_missing')}</span>
+                  </div>
+                  <div className="cn-settings__status-row">
+                    <span className="cn-settings__label">{t('settings.ai.local.generation_model')}</span>
+                    <span className="cn-settings__value">{localAiSetupPlan.generation_model?.name ?? '-'}</span>
+                  </div>
+                  <div className="cn-settings__status-row">
+                    <span className="cn-settings__label">{t('settings.ai.local.embedding_model')}</span>
+                    <span className="cn-settings__value">{localAiSetupPlan.embedding_model?.name ?? '-'}</span>
                   </div>
                 </div>
-                <span className="cn-settings__hint cn-settings__hint--settings-summary">
-                  {localAiStatus.hardware.benchmark_reason}
-                </span>
-                <div className="cn-settings__device-list">
-                  {LOCAL_AI_LANES.map((lane) => {
-                    const laneStatus = localAiStatus.runtime[lane];
-                    const lanePath = localAiModelPaths[lane];
-                    const isLaneBusy = localAiBusyLane === lane;
-                    const laneHasProcess = laneStatus.pid !== null;
-                    const laneCanPing =
-                      laneHasProcess
-                      || laneStatus.state === 'starting'
-                      || laneStatus.state === 'ready';
-                    const laneCanStart =
-                      !laneHasProcess
-                      && laneStatus.state !== 'starting'
-                      && laneStatus.state !== 'ready';
-                    const laneCanStop =
-                      laneHasProcess
-                      || laneStatus.state === 'starting'
-                      || laneStatus.current_job_id !== null;
-                    return (
-                      <div key={lane} className="cn-settings__device-item cn-settings__lane-card">
+
+                {localAiGuidedProfiles.length ? (
+                  <>
+                    <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.profile')}</div>
+                    <div className="cn-settings__choice-grid cn-settings__choice-grid--setup-profiles">
+                      {localAiGuidedProfiles.map((profile) => {
+                        const isActive = localAiSelectedProfileId === profile.id;
+                        const isRecommended = localAiRecommendedProfileId === profile.id;
+                        return (
+                          <button key={profile.id} className={`cn-settings__choice-card${isActive ? ' cn-settings__choice-card--active' : ''}`}
+                            onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, profile_mode: 'manual', selected_profile: profile.id })}>
+                            <span className="cn-settings__choice-name">{localAiProfileLabel(profile.id)}</span>
+                            <span className="cn-settings__hint">{localAiProfileDescription(profile.id)}</span>
+                            <div className="cn-settings__badge-row">
+                              <span className="cn-settings__badge">{profile.min_system_ram_gb} GB RAM</span>
+                              {profile.recommended_vram_gb
+                                ? <span className="cn-settings__badge">{profile.recommended_vram_gb}+ GB VRAM</span>
+                                : <span className="cn-settings__badge">CPU</span>}
+                              {isRecommended ? <span className="cn-settings__badge cn-settings__badge--ok">{t('settings.ai.local.recommended_badge')}</span> : null}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : null}
+
+                <div className="cn-settings__row cn-settings__row--wrap">
+                  <div className="cn-settings__stack">
+                    <span className="cn-settings__label">{t('settings.ai.local.setup_next_step')}</span>
+                    <span className="cn-settings__hint">{localAiSetupActionLabel(localAiSetupCurrentAction)}</span>
+                    {localAiSetupSession?.message ? <span className="cn-settings__hint cn-settings__hint--settings-summary">{localAiSetupSession.message}</span> : null}
+                    {localAiSetupSession?.last_error ? <span className="cn-settings__hint cn-settings__hint--settings-summary">{localAiSetupSession.last_error}</span> : null}
+                  </div>
+                  <div className="cn-settings__actions">
+                    <button className="cn-settings__btn" onClick={() => void handleRefreshLocalAiDiagnostics()}>
+                      <IconRefresh size={12} /><span>{t('actions.refresh')}</span>
+                    </button>
+                    {localAiSetupSessionActive ? (
+                      <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiSetup()}>
+                        <span>{t('actions.cancel')}</span>
+                      </button>
+                    ) : null}
+                    {!localAiSetupSessionActive && localAiSetupNeedsInstall && (localAiSetupCanAdvance || localAiSetupSessionCanResume) ? (
+                      <button className="cn-settings__btn" onClick={() => void handleAdvanceLocalAiSetup()}>
+                        <span>{localAiSetupActionLabel(localAiSetupCurrentAction)}</span>
+                      </button>
+                    ) : null}
+                    {!localAiSetupNeedsInstall && localAiBenchmarkRunning ? (
+                      <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiBenchmark()}>
+                        <span>{t('settings.ai.local.cancel_benchmark')}</span>
+                      </button>
+                    ) : null}
+                    {!localAiSetupNeedsInstall && !localAiBenchmarkRunning && localAiSetupNeedsCalibration ? (
+                      <button className="cn-settings__btn" onClick={() => void handleRunLocalAiBenchmark()}>
+                        <span>{t('settings.ai.local.run_benchmark')}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <span className="cn-settings__hint">{aiSummaryText}</span>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── 4. MODELS ────────────────────────────── */}
+      {localAiUsesLocalRuntime ? (
+        <div className={`cn-settings__accordion${localAiOpenSections.has('models') ? ' cn-settings__accordion--open' : ''}`}>
+          <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('models')}>
+            <span className="cn-settings__accordion-title">{t('settings.ai.local.model_catalog_title')}</span>
+            <div className="cn-settings__accordion-right">
+              <span className="cn-settings__badge cn-settings__badge--subtle">
+                {localAiCatalog?.models.filter((m) => m.installed_path).length ?? 0} / {localAiCatalog?.models.length ?? 0}
+              </span>
+              <span className="cn-settings__accordion-chevron">▼</span>
+            </div>
+          </div>
+          <div className="cn-settings__accordion-body">
+            <span className="cn-settings__hint cn-settings__hint--settings-summary">{t('settings.ai.local.model_catalog_desc')}</span>
+            {localAiCatalog?.download.error ? (
+              <span className="cn-settings__badge cn-settings__badge--danger">{localAiCatalog.download.error}</span>
+            ) : null}
+            {localAiCatalog?.models.length ? (
+              <div className="cn-settings__catalog-list">
+                {localAiCatalog.models.map((model) => {
+                  const isDownloading = localAiCatalog.download.model_id === model.id && ['downloading', 'verifying'].includes(localAiCatalog.download.state);
+                  const canUseInstalled = Boolean(model.installed_path && model.lane !== 'vision');
+                  const activeLaneModelId = model.lane === 'vision' ? null : localAiActiveModelIds[model.lane];
+                  const isActiveModel = activeLaneModelId === model.id;
+                  const hasLaneOverride = model.lane === 'vision' ? false
+                    : (model.lane === 'generation' ? Boolean(localAiConfig.selected_generation_model_id) : Boolean(localAiConfig.selected_embedding_model_id));
+                  const laneHasDifferentActiveModel = Boolean(activeLaneModelId && activeLaneModelId !== model.id);
+                  const isExpanded = expandedCatalogCards.has(model.id) || isDownloading;
+                  const toggleExpand = () => {
+                    setExpandedCatalogCards((prev) => { const next = new Set(prev); if (next.has(model.id)) { next.delete(model.id); } else { next.add(model.id); } return next; });
+                  };
+                  return (
+                    <div key={model.id} className={`cn-settings__catalog-card${isExpanded ? ' cn-settings__catalog-card--open' : ''}`}>
+                      <div className="cn-settings__catalog-card-header" onClick={toggleExpand}>
                         <div className="cn-settings__row cn-settings__row--wrap">
-                          <span className="cn-settings__label">
-                            {t(localAiLaneLabelKey(lane), { defaultValue: lane.toUpperCase() })}
-                          </span>
+                          <span className="cn-settings__choice-name">{model.name}</span>
+                          <span className="cn-settings__hint">{model.variant}</span>
+                          <span className="cn-settings__hint">{formatStorageBytes(model.size_bytes)}</span>
+                        </div>
+                        <div className="cn-settings__badge-row">
+                          <span className={`cn-settings__badge${model.state === 'revoked' ? ' cn-settings__badge--danger' : ''}`}>{t(localAiModelStateKey(model.state))}</span>
+                          {isActiveModel ? <span className="cn-settings__badge cn-settings__badge--ok">{t('settings.ai.local.catalog_active_badge')}</span> : null}
+                          {isDownloading ? <span className="cn-settings__badge">{Math.round((localAiCatalog.download.progress ?? 0) * 100)}%</span> : null}
+                        </div>
+                        <span className="cn-settings__catalog-card-chevron">{isExpanded ? '▲' : '▼'}</span>
+                      </div>
+                      {isExpanded ? (
+                        <div className="cn-settings__catalog-card-body">
                           <div className="cn-settings__badge-row">
-                            <span className={`cn-settings__badge${laneStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-                              {t(localAiRuntimeStateKey(laneStatus.state), { defaultValue: laneStatus.state.toUpperCase() })}
+                            <span className="cn-settings__badge">{t('settings.ai.local.catalog_lane')}: {localAiModelLaneLabel(model.lane)}</span>
+                            {model.mmproj_file_name ? <span className="cn-settings__badge cn-settings__badge--ok">+ OCR / Vision</span> : null}
+                            <span className="cn-settings__badge">{t('settings.ai.local.catalog_license')}: {model.license_name}</span>
+                            <span className="cn-settings__badge">{t('settings.ai.local.catalog_min_ram')}: {model.min_system_ram_gb} GB</span>
+                            {model.min_vram_gb ? <span className="cn-settings__badge">{t('settings.ai.local.catalog_min_vram')}: {model.min_vram_gb}+ GB</span> : null}
+                          </div>
+                          <div className="cn-settings__badge-row">
+                            {model.recommended_profiles.map((profileId) => (
+                              <span key={`${model.id}-${profileId}`} className="cn-settings__badge cn-settings__badge--subtle">{localAiProfileLabel(profileId)}</span>
+                            ))}
+                          </div>
+                          {model.installed_path ? (
+                            <div className="cn-settings__status-list"><div className="cn-settings__status-row">
+                              <span className="cn-settings__label">{t('settings.ai.local.loaded_model_path')}</span>
+                              <span className="cn-settings__value cn-settings__value--mono">{model.installed_path}</span>
+                            </div></div>
+                          ) : null}
+                          {isDownloading ? (
+                            <span className="cn-settings__hint">
+                              {t('settings.ai.local.catalog_progress')}: {formatStorageBytes(localAiCatalog.download.received_bytes)}
+                              {localAiCatalog.download.total_bytes ? ` / ${formatStorageBytes(localAiCatalog.download.total_bytes)}` : ''}
                             </span>
-                            {laneStatus.backend ? (
-                              <span className="cn-settings__badge">{laneStatus.backend.toUpperCase()}</span>
+                          ) : null}
+                          <div className="cn-settings__actions">
+                            {!isDownloading && model.state === 'not_downloaded' ? (
+                              <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiModel(model)} disabled={localAiAnyDownloadBusy}>
+                                <span>{t('settings.ai.local.catalog_download')}</span>
+                              </button>
                             ) : null}
-                            {laneStatus.model_loaded ? (
-                              <span className="cn-settings__badge">{t('settings.ai.local.model_loaded')}</span>
+                            {isDownloading ? (
+                              <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiDownload()}>
+                                <span>{t('settings.ai.local.catalog_cancel')}</span>
+                              </button>
+                            ) : null}
+                            {canUseInstalled && !isActiveModel ? (
+                              <button className="cn-settings__btn" onClick={() => void handleUseInstalledLocalAiModel(model)}>
+                                <span>{t(hasLaneOverride || laneHasDifferentActiveModel ? 'settings.ai.local.catalog_replace_active' : 'settings.ai.local.catalog_set_active', { lane: localAiModelLaneLabel(model.lane) })}</span>
+                              </button>
+                            ) : null}
+                            {model.installed_path ? (
+                              <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleDeleteLocalAiModel(model)}>
+                                <span>{t('settings.ai.local.catalog_delete')}</span>
+                              </button>
                             ) : null}
                           </div>
                         </div>
-                        <div className="cn-settings__group">
-                          <span className="cn-settings__label">{t('settings.ai.local.model_path')}</span>
-                          <div className="cn-settings__model-actions">
-                            <input
-                              className="cn-settings__input cn-settings__input--mono"
-                              value={lanePath}
-                              onChange={(event) =>
-                                setLocalAiModelPaths((prev) => ({
-                                  ...prev,
-                                  [lane]: event.target.value,
-                                }))
-                              }
-                              placeholder={t('settings.ai.local.model_path_placeholder')}
-                            />
-                            <button
-                              className="cn-settings__btn"
-                              onClick={() => handlePickLocalAiModel(lane)}
-                              disabled={isLaneBusy}
-                            >
-                              <span>{t('settings.ai.local.browse_model')}</span>
-                            </button>
-                            <button
-                              className="cn-settings__btn"
-                              onClick={() => void handleLoadLocalAiModel(lane)}
-                              disabled={isLaneBusy}
-                            >
-                              <span>{t('settings.ai.local.load_model')}</span>
-                            </button>
-                            <button
-                              className="cn-settings__btn"
-                              onClick={() => void handleUnloadLocalAiModel(lane)}
-                              disabled={isLaneBusy || !laneStatus.model_loaded}
-                            >
-                              <span>{t('settings.ai.local.unload_model')}</span>
-                            </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="cn-settings__hint">{t('settings.ai.local.catalog_no_models')}</span>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── 5. CLOUD AI ──────────────────────────── */}
+      {localAiUsesCloud ? (
+        <div className={`cn-settings__accordion${localAiOpenSections.has('cloud') ? ' cn-settings__accordion--open' : ''}`}>
+          <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('cloud')}>
+            <span className="cn-settings__accordion-title">{t('settings.ai.cloud_title')}</span>
+            <div className="cn-settings__accordion-right">
+              <span className="cn-settings__badge cn-settings__badge--subtle">
+                {aiProviderLabels[aiProvider as keyof typeof aiProviderLabels] ?? aiProvider.toUpperCase()}
+              </span>
+              <span className="cn-settings__accordion-chevron">▼</span>
+            </div>
+          </div>
+          <div className="cn-settings__accordion-body">
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.provider')}</span>
+              <select className="cn-settings__select" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
+                {AI_PROVIDERS.map((p) => (
+                  <option key={p} value={p}>{aiProviderLabels[p as keyof typeof aiProviderLabels] ?? p.toUpperCase()}</option>
+                ))}
+              </select>
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.api_key')}</span>
+              <input className="cn-settings__input" type="password" value={aiApiKey} onChange={(e) => setAiApiKey(e.target.value)} />
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.model')}</span>
+              <input className="cn-settings__input" value={aiModel} onChange={(e) => setAiModel(e.target.value)} />
+            </div>
+            {aiProvider === 'ollama' && (
+              <div className="cn-settings__row">
+                <span className="cn-settings__label">{t('settings.ai.base_url')}</span>
+                <input className="cn-settings__input" value={aiBaseUrl} onChange={(e) => setAiBaseUrl(e.target.value)} />
+              </div>
+            )}
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.auto_categorize')}</span>
+              <button className={`cn-settings__toggle${aiAutoCategorize ? ' cn-settings__toggle--on' : ''}`} onClick={() => setAiAutoCategorize((v) => !v)}>
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.auto_summary')}</span>
+              <button className={`cn-settings__toggle${aiAutoSummary ? ' cn-settings__toggle--on' : ''}`} onClick={() => setAiAutoSummary((v) => !v)}>
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__actions">
+              <button className="cn-settings__btn" onClick={handleValidateAiKey} disabled={!aiReadiness.canValidate}>
+                <IconShield size={12} /><span>{t('settings.ai.validate')}</span>
+              </button>
+              <button className="cn-settings__btn" onClick={handleEmbedClips} disabled={!aiReadiness.canManageEmbeddings || isEmbeddingClips}>
+                <span>{t(isEmbeddingClips ? 'settings.ai.embeddings_running' : 'settings.ai.embed_clips')}</span>
+              </button>
+              <button className="cn-settings__btn" onClick={handleSaveAi}><span>{t('settings.ai.save')}</span></button>
+            </div>
+            {aiKeyValid !== null && (
+              <span className={`cn-settings__badge${aiKeyValid ? '' : ' cn-settings__badge--danger'}`}>
+                {aiKeyValid ? t('settings.ai.valid') : t('settings.ai.invalid')}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── 6. FINE-TUNING ───────────────────────── */}
+      {localAiUsesLocalRuntime ? (
+        <div className={`cn-settings__accordion${localAiOpenSections.has('tuning') ? ' cn-settings__accordion--open' : ''}`}>
+          <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('tuning')}>
+            <span className="cn-settings__accordion-title">{translateOrFallback('settings.ai.local.inference_title', 'FINE-TUNING')}</span>
+            <span className="cn-settings__accordion-chevron">▼</span>
+          </div>
+          <div className="cn-settings__accordion-body">
+            <div className="cn-settings__status-list">
+              <div className="cn-settings__status-row">
+                <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_context', 'Context Size')}</span>
+                <select className="cn-settings__select" value={localAiConfig.context_size ?? ''} onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; applyLocalAiConfigUpdate({ ...localAiConfig, context_size: v }); }}>
+                  <option value="">{translateOrFallback('settings.ai.local.inference_auto', 'Auto (4096)')}</option>
+                  <option value="2048">2 048</option><option value="4096">4 096</option><option value="8192">8 192</option><option value="16384">16 384</option><option value="32768">32 768</option>
+                </select>
+              </div>
+              <div className="cn-settings__status-row">
+                <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_gpu_layers', 'GPU Layers')}</span>
+                <select className="cn-settings__select" value={localAiConfig.gpu_layers ?? ''} onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; applyLocalAiConfigUpdate({ ...localAiConfig, gpu_layers: v }); }}>
+                  <option value="">{translateOrFallback('settings.ai.local.inference_auto_gpu', 'Auto (all)')}</option>
+                  <option value="0">0 (CPU)</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="40">40</option><option value="999">999 (max)</option>
+                </select>
+              </div>
+              <div className="cn-settings__status-row">
+                <span className="cn-settings__label">Flash Attention</span>
+                <button className={`cn-settings__btn cn-settings__btn--sm${localAiConfig.flash_attention !== false ? ' cn-settings__btn--active' : ''}`}
+                  onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, flash_attention: localAiConfig.flash_attention === false ? null : false })}>
+                  <span>{localAiConfig.flash_attention !== false ? 'ON' : 'OFF'}</span>
+                </button>
+              </div>
+              <div className="cn-settings__status-row">
+                <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_cache_k', 'KV Cache K')}</span>
+                <select className="cn-settings__select" value={localAiConfig.cache_type_k ?? ''} onChange={(e) => applyLocalAiConfigUpdate({ ...localAiConfig, cache_type_k: e.target.value || null })}>
+                  <option value="">f16 (default)</option><option value="q8_0">q8_0</option><option value="q4_0">q4_0</option>
+                </select>
+              </div>
+              <div className="cn-settings__status-row">
+                <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_cache_v', 'KV Cache V')}</span>
+                <select className="cn-settings__select" value={localAiConfig.cache_type_v ?? ''} onChange={(e) => applyLocalAiConfigUpdate({ ...localAiConfig, cache_type_v: e.target.value || null })}>
+                  <option value="">f16 (default)</option><option value="q8_0">q8_0</option><option value="q4_0">q4_0</option>
+                </select>
+              </div>
+            </div>
+            <div className="cn-settings__row">
+              <div className="cn-settings__stack">
+                <span className="cn-settings__label">{t('settings.ai.local.keep_embedding_warm')}</span>
+                <span className="cn-settings__hint cn-settings__hint--micro">{t('settings.ai.local.keep_embedding_warm_hint')}</span>
+              </div>
+              <button className={`cn-settings__toggle${localAiConfig.keep_embedding_warm ? ' cn-settings__toggle--on' : ''}`}
+                onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, keep_embedding_warm: !localAiConfig.keep_embedding_warm })}>
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__row">
+              <div className="cn-settings__stack">
+                <span className="cn-settings__label">{t('settings.ai.local.keep_generation_warm')}</span>
+                <span className="cn-settings__hint cn-settings__hint--micro">{t('settings.ai.local.keep_generation_warm_hint')}</span>
+              </div>
+              <button className={`cn-settings__toggle${localAiConfig.keep_generation_warm ? ' cn-settings__toggle--on' : ''}`}
+                onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, keep_generation_warm: !localAiConfig.keep_generation_warm })}>
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.ai.local.enable_vision_lane')}</span>
+              <button className={`cn-settings__toggle${localAiConfig.enable_vision_lane ? ' cn-settings__toggle--on' : ''}`}
+                onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, enable_vision_lane: !localAiConfig.enable_vision_lane })}>
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__actions">
+              <button className={`cn-settings__btn${localAiConfig.profile_mode === 'auto' ? ' cn-settings__btn--active' : ''}`}
+                onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, profile_mode: 'auto', selected_profile: null })}>
+                <span>{t('settings.ai.local.auto_profile')}</span>
+              </button>
+              <button className={`cn-settings__btn${localAiConfig.profile_mode === 'manual' ? ' cn-settings__btn--active' : ''}`}
+                onClick={() => applyLocalAiConfigUpdate({ ...localAiConfig, profile_mode: 'manual', selected_profile: localAiConfig.selected_profile ?? localAiStatus?.hardware.recommended_profile ?? 'baseline_6gb' })}>
+                <span>{t('settings.ai.local.manual_profile')}</span>
+              </button>
+              <button className="cn-settings__btn" onClick={handleClearLocalAiBenchmark}><span>{t('settings.ai.local.clear_benchmark')}</span></button>
+              <button className="cn-settings__btn" onClick={handleSaveLocalAi}><span>{t('settings.ai.local.save')}</span></button>
+            </div>
+            {localAiRuntimeCatalog?.runtimes.length ? (
+              <>
+                <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.runtime_catalog_title')}</div>
+                <div className="cn-settings__catalog-grid">
+                  {localAiRuntimeCatalog.runtimes.map((runtime) => {
+                    const totalRuntimeBytes = runtime.archives.reduce((sum, a) => sum + a.size_bytes, 0);
+                    const isDownloading = localAiRuntimeCatalog.download.runtime_id === runtime.id && ['downloading', 'verifying', 'extracting'].includes(localAiRuntimeCatalog.download.state);
+                    return (
+                      <div key={runtime.id} className="cn-settings__catalog-card">
+                        <div className="cn-settings__row cn-settings__row--wrap" style={{ padding: '8px 10px' }}>
+                          <div className="cn-settings__stack">
+                            <span className="cn-settings__choice-name">{runtime.label}</span>
+                            <span className="cn-settings__hint">{runtime.description}</span>
+                          </div>
+                          <div className="cn-settings__badge-row">
+                            <span className={`cn-settings__badge${runtime.active ? ' cn-settings__badge--ok' : ''}`}>{t(localAiRuntimeInstallStateKey(runtime.state))}</span>
+                            <span className="cn-settings__badge">{t(localAiRuntimeBackendKey(runtime.backend))}</span>
+                            {runtime.active ? <span className="cn-settings__badge cn-settings__badge--ok">{t('settings.ai.local.runtime_active_badge')}</span> : null}
                           </div>
                         </div>
-                        <div className="cn-settings__actions">
-                          <button
-                            className="cn-settings__btn"
-                            onClick={() => handleLocalAiLaneAction(lane, 'start')}
-                            disabled={isLaneBusy || !laneCanStart}
-                          >
-                            <span>{t('settings.ai.local.start_lane')}</span>
-                          </button>
-                          <button
-                            className="cn-settings__btn"
-                            onClick={() => handleLocalAiLaneAction(lane, 'ping')}
-                            disabled={isLaneBusy || !laneCanPing}
-                          >
-                            <span>{t('settings.ai.local.ping_lane')}</span>
-                          </button>
-                          <button
-                            className="cn-settings__btn"
-                            onClick={() => handleLocalAiLaneAction(lane, 'stop')}
-                            disabled={isLaneBusy || !laneCanStop}
-                          >
-                            <span>{t('settings.ai.local.stop_lane')}</span>
-                          </button>
-                          {laneStatus.current_job_id ? (
-                            <button
-                              className="cn-settings__btn cn-settings__btn--danger"
-                              onClick={() => void handleCancelLocalAiLaneJob(lane)}
-                              disabled={isLaneBusy}
-                            >
-                              <span>{t('settings.ai.local.cancel_job')}</span>
+                        <div className="cn-settings__badge-row" style={{ padding: '0 10px 8px' }}>
+                          <span className="cn-settings__badge">{t('settings.ai.local.catalog_size')}: {formatStorageBytes(totalRuntimeBytes)}</span>
+                        </div>
+                        <div className="cn-settings__actions" style={{ padding: '0 10px 8px' }}>
+                          {!isDownloading && runtime.state === 'not_installed' ? (
+                            <button className="cn-settings__btn" onClick={() => void handleDownloadLocalAiRuntime(runtime)} disabled={localAiAnyDownloadBusy}>
+                              <span>{t('settings.ai.local.catalog_download')}</span>
                             </button>
                           ) : null}
-                        </div>
-                        <div className="cn-settings__status-list">
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.pid')}</span>
-                            <span className="cn-settings__value">{laneStatus.pid ?? '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.protocol_version')}</span>
-                            <span className="cn-settings__value">{laneStatus.protocol_version ?? '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.worker_version')}</span>
-                            <span className="cn-settings__value cn-settings__value--mono">{laneStatus.worker_version ?? '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.capabilities')}</span>
-                            <span className="cn-settings__value">{laneStatus.capabilities.join(', ') || '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.backends')}</span>
-                            <span className="cn-settings__value">{laneStatus.backends.join(', ') || '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.loaded_model_path')}</span>
-                            <span className="cn-settings__value cn-settings__value--mono">
-                              {laneStatus.loaded_model_path ?? '-'}
-                            </span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.current_job')}</span>
-                            <span className="cn-settings__value cn-settings__value--mono">{laneStatus.current_job_id ?? '-'}</span>
-                          </div>
-                          <div className="cn-settings__status-row">
-                            <span className="cn-settings__label">{t('settings.ai.local.memory_usage')}</span>
-                            <span className="cn-settings__value">
-                              {laneStatus.memory_mb ? `${Math.max(1, Math.round(laneStatus.memory_mb / 1024))} GB` : '-'}
-                            </span>
-                          </div>
-                          {laneStatus.last_error ? (
-                            <div className="cn-settings__status-row">
-                              <span className="cn-settings__label">{t('settings.ai.local.last_error')}</span>
-                              <span className="cn-settings__value cn-settings__value--mono">{laneStatus.last_error}</span>
-                            </div>
+                          {isDownloading ? (
+                            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiRuntimeDownload()}>
+                              <span>{t('settings.ai.local.catalog_cancel')}</span>
+                            </button>
+                          ) : null}
+                          {runtime.installed && !runtime.active ? (
+                            <button className="cn-settings__btn" onClick={() => void handleActivateLocalAiRuntime(runtime)}>
+                              <span>{t('settings.ai.local.runtime_activate')}</span>
+                            </button>
+                          ) : null}
+                          {runtime.installed ? (
+                            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleDeleteLocalAiRuntime(runtime)}>
+                              <span>{t('settings.ai.local.catalog_delete')}</span>
+                            </button>
                           ) : null}
                         </div>
                       </div>
                     );
                   })}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── 7. DIAGNOSTICS ───────────────────────── */}
+      {localAiUsesLocalRuntime ? (
+        <div className={`cn-settings__accordion${localAiOpenSections.has('diagnostics') ? ' cn-settings__accordion--open' : ''}`}>
+          <div className="cn-settings__accordion-header" onClick={() => toggleAiSection('diagnostics')}>
+            <span className="cn-settings__accordion-title">{translateOrFallback('settings.ai.local.diagnostics_title', 'DIAGNOSTICS')}</span>
+            <span className="cn-settings__accordion-chevron">▼</span>
+          </div>
+          <div className="cn-settings__accordion-body">
+            {localAiStatus ? (
+              <>
+                <div className="cn-settings__badge-row">
+                  <span className="cn-settings__badge">{t(localAiEngineStatusKey(localAiStatus.worker.status ?? 'missing'))}</span>
+                  <span className="cn-settings__badge">{localAiPreferredBackendLabel}</span>
+                  {localAiStatus.config.crash_count_24h ? (
+                    <span className={`cn-settings__badge${localAiStatus.config.safe_mode ? ' cn-settings__badge--danger' : ''}`}>
+                      {t('settings.ai.local.safe_mode_crash_count', { count: localAiStatus.config.crash_count_24h })}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="cn-settings__status-list">
+                  <div className="cn-settings__status-row"><span className="cn-settings__label">{t('settings.ai.local.system_ram')}</span><span className="cn-settings__value">{Math.max(1, Math.round(localAiStatus.hardware.system_ram_mb / 1024))} GB</span></div>
                 </div>
                 {localAiStatus.hardware.gpu_adapters.length > 0 ? (
                   <div className="cn-settings__device-list">
@@ -2979,14 +3119,8 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                           <span className="cn-settings__label">{adapter.name}</span>
                           <div className="cn-settings__badge-row">
                             <span className="cn-settings__badge">{adapter.vendor.toUpperCase()}</span>
-                            {adapter.dedicated_vram_mb ? (
-                              <span className="cn-settings__badge">
-                                {Math.max(1, Math.round(adapter.dedicated_vram_mb / 1024))} GB VRAM
-                              </span>
-                            ) : null}
-                            <span className="cn-settings__badge">
-                              {adapter.backend_candidates.join(' / ').toUpperCase()}
-                            </span>
+                            {adapter.dedicated_vram_mb ? <span className="cn-settings__badge">{Math.max(1, Math.round(adapter.dedicated_vram_mb / 1024))} GB VRAM</span> : null}
+                            <span className="cn-settings__badge">{adapter.backend_candidates.join(' / ').toUpperCase()}</span>
                           </div>
                         </div>
                       </div>
@@ -2995,1042 +3129,112 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                 ) : (
                   <span className="cn-settings__hint">{t('settings.ai.local.no_gpu')}</span>
                 )}
+                <div className="cn-settings__device-list">
+                  {LOCAL_AI_LANES.map((lane) => {
+                    const laneStatus = localAiStatus.runtime[lane];
+                    const lanePath = localAiModelPaths[lane];
+                    const isLaneBusy = localAiBusyLane === lane;
+                    const laneHasProcess = laneStatus.pid !== null;
+                    const laneCanPing = laneHasProcess || laneStatus.state === 'starting' || laneStatus.state === 'ready';
+                    const laneCanStart = !laneHasProcess && laneStatus.state !== 'starting' && laneStatus.state !== 'ready';
+                    const laneCanStop = laneHasProcess || laneStatus.state === 'starting' || laneStatus.current_job_id !== null;
+                    return (
+                      <div key={lane} className="cn-settings__device-item cn-settings__lane-card">
+                        <div className="cn-settings__row cn-settings__row--wrap">
+                          <span className="cn-settings__label">{t(localAiLaneLabelKey(lane), { defaultValue: lane.toUpperCase() })}</span>
+                          <div className="cn-settings__badge-row">
+                            <span className={`cn-settings__badge${laneStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>{t(localAiRuntimeStateKey(laneStatus.state), { defaultValue: laneStatus.state.toUpperCase() })}</span>
+                            {laneStatus.backend ? <span className="cn-settings__badge">{laneStatus.backend.toUpperCase()}</span> : null}
+                            {laneStatus.model_loaded ? <span className="cn-settings__badge">{t('settings.ai.local.model_loaded')}</span> : null}
+                          </div>
+                        </div>
+                        <div className="cn-settings__group">
+                          <span className="cn-settings__label">{t('settings.ai.local.model_path')}</span>
+                          <div className="cn-settings__model-actions">
+                            <input className="cn-settings__input cn-settings__input--mono" value={lanePath} onChange={(event) => setLocalAiModelPaths((prev) => ({ ...prev, [lane]: event.target.value }))} placeholder={t('settings.ai.local.model_path_placeholder')} />
+                            <button className="cn-settings__btn" onClick={() => handlePickLocalAiModel(lane)} disabled={isLaneBusy}><span>{t('settings.ai.local.browse_model')}</span></button>
+                            <button className="cn-settings__btn" onClick={() => void handleLoadLocalAiModel(lane)} disabled={isLaneBusy}><span>{t('settings.ai.local.load_model')}</span></button>
+                            <button className="cn-settings__btn" onClick={() => void handleUnloadLocalAiModel(lane)} disabled={isLaneBusy || !laneStatus.model_loaded}><span>{t('settings.ai.local.unload_model')}</span></button>
+                          </div>
+                        </div>
+                        <div className="cn-settings__actions">
+                          <button className="cn-settings__btn" onClick={() => handleLocalAiLaneAction(lane, 'start')} disabled={isLaneBusy || !laneCanStart}><span>{t('settings.ai.local.start_lane')}</span></button>
+                          <button className="cn-settings__btn" onClick={() => handleLocalAiLaneAction(lane, 'ping')} disabled={isLaneBusy || !laneCanPing}><span>{t('settings.ai.local.ping_lane')}</span></button>
+                          <button className="cn-settings__btn" onClick={() => handleLocalAiLaneAction(lane, 'stop')} disabled={isLaneBusy || !laneCanStop}><span>{t('settings.ai.local.stop_lane')}</span></button>
+                          {laneStatus.current_job_id ? (
+                            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiLaneJob(lane)} disabled={isLaneBusy}><span>{t('settings.ai.local.cancel_job')}</span></button>
+                          ) : null}
+                        </div>
+                        <div className="cn-settings__status-list">
+                          <div className="cn-settings__status-row"><span className="cn-settings__label">{t('settings.ai.local.pid')}</span><span className="cn-settings__value">{laneStatus.pid ?? '-'}</span></div>
+                          <div className="cn-settings__status-row"><span className="cn-settings__label">{t('settings.ai.local.memory_usage')}</span><span className="cn-settings__value">{laneStatus.memory_mb ? `${Math.max(1, Math.round(laneStatus.memory_mb / 1024))} GB` : '-'}</span></div>
+                          {laneStatus.last_error ? (
+                            <div className="cn-settings__status-row"><span className="cn-settings__label">{t('settings.ai.local.last_error')}</span><span className="cn-settings__value cn-settings__value--mono">{laneStatus.last_error}</span></div>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </>
             ) : (
               <span className="cn-settings__hint">{t('status.loading')}</span>
             )}
-          </div>
-        ) : null}
-      </div>
-
-      {localAiUsesLocalRuntime && localAiShowQueue ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.queue_title')}</div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">
-            {t('settings.ai.local.queue_desc')}
-          </span>
-          <div className="cn-settings__badge-row">
-            <span className="cn-settings__badge">
-              {t('settings.ai.local.queue_pending')}: {localAiQueueStatus?.pending_count ?? 0}
-            </span>
-            <span className={`cn-settings__badge${localAiQueueStatus?.idle_ready ? ' cn-settings__badge--ok' : ''}`}>
-              {t(localAiQueueStatus?.idle_ready ? 'settings.ai.local.queue_idle_ready' : 'settings.ai.local.queue_waiting_for_idle')}
-            </span>
-            <span className="cn-settings__badge cn-settings__badge--subtle">
-              {localAiQueueStatus?.running
-                ? t('settings.ai.local.current_job')
-                : t('settings.ai.local.queue_running_none')}
-            </span>
-          </div>
-          {localAiQueueStatus?.running ? (
-            <div className="cn-settings__device-item cn-settings__queue-item">
-              <div className="cn-settings__row cn-settings__row--wrap">
-                <span className="cn-settings__choice-name">
-                  {localAiQueueJobKindLabel(localAiQueueStatus.running.kind)}
-                </span>
+            {localAiShowQueue ? (
+              <>
+                <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.queue_title')}</div>
                 <div className="cn-settings__badge-row">
-                  <span className="cn-settings__badge">
-                    {t(localAiQueuePriorityKey(localAiQueueStatus.running.priority))}
-                  </span>
-                  <span className="cn-settings__badge cn-settings__badge--ok">
-                    {t('settings.ai.local.current_job')}
-                  </span>
-                  {localAiQueueStatus.running.retry_count > 0 ? (
-                    <span className="cn-settings__badge cn-settings__badge--subtle">
-                      {t('settings.ai.local.queue_attempt', {
-                        current: localAiQueueStatus.running.retry_count,
-                        total: localAiQueueStatus.running.max_retries,
-                      })}
-                    </span>
-                  ) : null}
-                  {localAiQueueStatus.running.last_error_type ? (
-                    <span className="cn-settings__badge cn-settings__badge--danger">
-                      {localAiQueueErrorTypeLabel(localAiQueueStatus.running.last_error_type)}
-                    </span>
-                  ) : null}
+                  <span className="cn-settings__badge">{t('settings.ai.local.queue_pending')}: {localAiQueueStatus?.pending_count ?? 0}</span>
+                  <span className={`cn-settings__badge${localAiQueueStatus?.idle_ready ? ' cn-settings__badge--ok' : ''}`}>{t(localAiQueueStatus?.idle_ready ? 'settings.ai.local.queue_idle_ready' : 'settings.ai.local.queue_waiting_for_idle')}</span>
                 </div>
-              </div>
-              <span className="cn-settings__value cn-settings__value--mono">{localAiQueueStatus.running.clip_id}</span>
-              {(localAiQueueStatus.running.next_retry_at || localAiQueueStatus.running.last_error_message) ? (
-                <div className="cn-settings__queue-meta">
-                  {localAiQueueStatus.running.next_retry_at ? (
-                    <span className="cn-settings__queue-caption">
-                      {t('settings.ai.local.queue_next_retry')}: {formatLocalAiTimestamp(localAiQueueStatus.running.next_retry_at)}
-                    </span>
-                  ) : null}
-                  {localAiQueueStatus.running.last_error_message ? (
-                    <span className="cn-settings__queue-caption cn-settings__hint--mono">
-                      {t('settings.ai.local.queue_last_error')}: {localAiQueueStatus.running.last_error_message}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="cn-settings__actions">
-                <button
-                  className="cn-settings__btn cn-settings__btn--danger"
-                  onClick={() => void handleCancelLocalAiQueueJob(localAiQueueStatus.running!.id)}
-                >
-                  <span>{t('actions.cancel')}</span>
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {localAiQueuePreview.length ? (
-            <div className="cn-settings__device-list">
-              {localAiQueuePreview.map((job) => (
-                <div key={job.id} className="cn-settings__device-item cn-settings__queue-item">
-                  <div className="cn-settings__row cn-settings__row--wrap">
-                    <span className="cn-settings__choice-name">{localAiQueueJobKindLabel(job.kind)}</span>
-                    <div className="cn-settings__badge-row">
-                      <span className="cn-settings__badge">{t(localAiQueuePriorityKey(job.priority))}</span>
-                      {job.retry_count > 0 ? (
-                        <span className="cn-settings__badge cn-settings__badge--subtle">
-                          {t('settings.ai.local.queue_attempt', {
-                            current: job.retry_count,
-                            total: job.max_retries,
-                          })}
-                        </span>
-                      ) : null}
-                      {job.last_error_type ? (
-                        <span className="cn-settings__badge cn-settings__badge--danger">
-                          {localAiQueueErrorTypeLabel(job.last_error_type)}
-                        </span>
-                      ) : null}
-                      {job.next_retry_at ? (
-                        <span className="cn-settings__badge cn-settings__badge--subtle">
-                          {t('settings.ai.local.queue_next_retry')}: {formatLocalAiTimestamp(job.next_retry_at)}
-                        </span>
-                      ) : null}
-                      {job.requires_idle && !localAiQueueStatus?.idle_ready && !job.next_retry_at ? (
-                        <span className="cn-settings__badge cn-settings__badge--subtle">
-                          {t('settings.ai.local.queue_waiting_for_idle')}
-                        </span>
-                      ) : null}
+                {localAiQueueStatus?.running ? (
+                  <div className="cn-settings__device-item cn-settings__queue-item">
+                    <div className="cn-settings__row cn-settings__row--wrap">
+                      <span className="cn-settings__choice-name">{localAiQueueJobKindLabel(localAiQueueStatus.running.kind)}</span>
+                      <div className="cn-settings__badge-row">
+                        <span className="cn-settings__badge">{t(localAiQueuePriorityKey(localAiQueueStatus.running.priority))}</span>
+                        <span className="cn-settings__badge cn-settings__badge--ok">{t('settings.ai.local.current_job')}</span>
+                      </div>
+                    </div>
+                    <span className="cn-settings__value cn-settings__value--mono">{localAiQueueStatus.running.clip_id}</span>
+                    <div className="cn-settings__actions">
+                      <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiQueueJob(localAiQueueStatus.running!.id)}><span>{t('actions.cancel')}</span></button>
                     </div>
                   </div>
-                  <span className="cn-settings__value cn-settings__value--mono">{job.clip_id}</span>
-                  {job.last_error_message ? (
-                    <span className="cn-settings__queue-caption cn-settings__hint--mono">
-                      {t('settings.ai.local.queue_last_error')}: {job.last_error_message}
-                    </span>
-                  ) : null}
+                ) : null}
+                {(localAiQueueStatus?.running || localAiQueueStatus?.pending_count) ? (
                   <div className="cn-settings__actions">
-                    <button
-                      className="cn-settings__btn cn-settings__btn--danger"
-                      onClick={() => void handleCancelLocalAiQueueJob(job.id)}
-                    >
-                      <span>{t('actions.cancel')}</span>
+                    <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleClearLocalAiQueue()}>
+                      <span>{localAiQueueStatus?.running ? t('actions.clear') : t('settings.ai.local.queue_clear_pending')}</span>
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <span className="cn-settings__hint">{t('settings.ai.local.queue_empty')}</span>
-          )}
-          {(localAiQueueStatus?.running || localAiQueueStatus?.pending_count) ? (
-            <div className="cn-settings__actions">
-              <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleClearLocalAiQueue()}>
-                <span>{localAiQueueStatus?.running ? t('actions.clear') : t('settings.ai.local.queue_clear_pending')}</span>
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.profile')}</div>
-          <div className="cn-settings__actions">
-            <button
-              className={`cn-settings__btn${localAiConfig.profile_mode === 'auto' ? ' cn-settings__btn--active' : ''}`}
-              onClick={() => applyLocalAiConfigUpdate({
-                ...localAiConfig,
-                profile_mode: 'auto',
-                selected_profile: null,
-              })}
-            >
-              <span>{t('settings.ai.local.auto_profile')}</span>
-            </button>
-            <button
-              className={`cn-settings__btn${localAiConfig.profile_mode === 'manual' ? ' cn-settings__btn--active' : ''}`}
-              onClick={() => applyLocalAiConfigUpdate({
-                ...localAiConfig,
-                profile_mode: 'manual',
-                selected_profile: localAiConfig.selected_profile ?? localAiStatus?.hardware.recommended_profile ?? 'baseline_6gb',
-              })}
-            >
-              <span>{t('settings.ai.local.manual_profile')}</span>
-            </button>
-            <button className="cn-settings__btn" onClick={handleClearLocalAiBenchmark}>
-              <span>{t('settings.ai.local.clear_benchmark')}</span>
-            </button>
-            <button className="cn-settings__btn" onClick={handleSaveLocalAi}>
-              <span>{t('settings.ai.local.save')}</span>
-            </button>
-          </div>
-          {localAiNotice ? <span className="cn-settings__badge">{localAiNotice}</span> : null}
-          {localAiError ? <span className="cn-settings__badge cn-settings__badge--danger">{localAiError}</span> : null}
-          <div className="cn-settings__badge-row">
-            <span className={`cn-settings__badge${localAiBenchmarkStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-              {t(localAiBenchmarkRunStateKey(localAiBenchmarkStatus.state))}
-            </span>
-            {localAiBenchmarkBackendLabel ? (
-              <span className="cn-settings__badge">{localAiBenchmarkBackendLabel}</span>
-            ) : null}
-            {localAiBenchmarkProgress ? (
-              <span className="cn-settings__badge cn-settings__badge--subtle">{localAiBenchmarkProgress}</span>
-            ) : null}
-            {localAiBenchmarkStatus.completed_backends.length ? (
-              <span className="cn-settings__badge cn-settings__badge--subtle">
-                {localAiBenchmarkStatus.completed_backends.join(' / ').toUpperCase()}
-              </span>
-            ) : null}
-          </div>
-          {localAiBenchmarkStatus.state !== 'idle' ? (
-            <div className="cn-settings__status-list">
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.benchmark_phase_label')}</span>
-                <span className="cn-settings__value">{t(localAiBenchmarkPhaseKey(localAiBenchmarkStatus.phase))}</span>
-              </div>
-              {localAiBenchmarkStatus.generation_model_path ? (
-                <div className="cn-settings__status-row">
-                  <span className="cn-settings__label">{t('settings.ai.local.generation_model')}</span>
-                  <span className="cn-settings__value cn-settings__value--mono">{localAiBenchmarkStatus.generation_model_path}</span>
-                </div>
-              ) : null}
-              {localAiBenchmarkStatus.embedding_model_path ? (
-                <div className="cn-settings__status-row">
-                  <span className="cn-settings__label">{t('settings.ai.local.embedding_model')}</span>
-                  <span className="cn-settings__value cn-settings__value--mono">{localAiBenchmarkStatus.embedding_model_path}</span>
-                </div>
-              ) : null}
-              {localAiBenchmarkStatus.error ? (
-                <div className="cn-settings__status-row">
-                  <span className="cn-settings__label">{t('settings.ai.local.last_error')}</span>
-                  <span className="cn-settings__value cn-settings__value--mono">{localAiBenchmarkStatus.error}</span>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="cn-settings__choice-grid cn-settings__choice-grid--profiles">
-            {localAiStatus?.profiles.map((profile) => {
-              const isActive = localAiSelectedProfileId === profile.id;
-              const isRecommended = localAiStatus.hardware.recommended_profile === profile.id;
-              return (
-                <button
-                  key={profile.id}
-                  className={`cn-settings__choice-card${isActive ? ' cn-settings__choice-card--active' : ''}`}
-                  onClick={() => applyLocalAiConfigUpdate({
-                    ...localAiConfig,
-                    profile_mode: 'manual',
-                    selected_profile: profile.id,
-                  })}
-                >
-                  <span className="cn-settings__choice-name">
-                    {localAiProfileLabel(profile.id)}
-                  </span>
-                  <span className="cn-settings__hint">{localAiProfileDescription(profile.id)}</span>
-                  <div className="cn-settings__badge-row">
-                    <span className="cn-settings__badge">{profile.min_system_ram_gb} GB RAM</span>
-                    {profile.recommended_vram_gb ? (
-                      <span className="cn-settings__badge">{profile.recommended_vram_gb}+ GB VRAM</span>
-                    ) : (
-                      <span className="cn-settings__badge">CPU</span>
-                    )}
-                    {isRecommended ? (
-                      <span className="cn-settings__badge">{t('settings.ai.local.recommended_badge')}</span>
-                    ) : null}
-                  </div>
-                  <div className="cn-settings__stack">
-                    <span className="cn-settings__hint">
-                      {t('settings.ai.local.generation_model')}: {profile.generation_default_model ?? '-'}
-                    </span>
-                    <span className="cn-settings__hint">
-                      {t('settings.ai.local.embedding_model')}: {profile.embedding_default_model}
-                    </span>
-                    {profile.ocr_default_model ? (
-                      <span className="cn-settings__hint">
-                        {t('settings.ai.local.ocr_model')}: {profile.ocr_default_model}
-                      </span>
-                    ) : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          {localAiSelectedProfile ? (
-            <div className="cn-settings__status-list">
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.generation_model')}</span>
-                <span className="cn-settings__value">{localAiSelectedProfile.generation_default_model ?? '-'}</span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.embedding_model')}</span>
-                <span className="cn-settings__value">{localAiSelectedProfile.embedding_default_model}</span>
-              </div>
-              <div className="cn-settings__status-row">
-                <span className="cn-settings__label">{t('settings.ai.local.ocr_model')}</span>
-                <span className="cn-settings__value">{localAiSelectedProfile.ocr_default_model ?? '-'}</span>
-              </div>
-            </div>
-          ) : null}
-          <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
-            <div className="cn-settings__row">
-              <div className="cn-settings__stack">
-                <span className="cn-settings__label">{t('settings.ai.local.keep_embedding_warm')}</span>
-                <span className="cn-settings__hint cn-settings__hint--micro">
-                  {t('settings.ai.local.keep_embedding_warm_hint')}
-                </span>
-              </div>
-              <button
-                className={`cn-settings__toggle${localAiConfig.keep_embedding_warm ? ' cn-settings__toggle--on' : ''}`}
-                onClick={() => applyLocalAiConfigUpdate({
-                  ...localAiConfig,
-                  keep_embedding_warm: !localAiConfig.keep_embedding_warm,
-                })}
-              >
-                <div className="cn-settings__toggle-dot" />
-              </button>
-            </div>
-            <div className="cn-settings__row">
-              <div className="cn-settings__stack">
-                <span className="cn-settings__label">{t('settings.ai.local.keep_generation_warm')}</span>
-                <span className="cn-settings__hint cn-settings__hint--micro">
-                  {t('settings.ai.local.keep_generation_warm_hint')}
-                </span>
-              </div>
-              <button
-                className={`cn-settings__toggle${localAiConfig.keep_generation_warm ? ' cn-settings__toggle--on' : ''}`}
-                onClick={() => applyLocalAiConfigUpdate({
-                  ...localAiConfig,
-                  keep_generation_warm: !localAiConfig.keep_generation_warm,
-                })}
-              >
-                <div className="cn-settings__toggle-dot" />
-              </button>
-            </div>
-            <div className="cn-settings__row">
-              <span className="cn-settings__label">{t('settings.ai.local.enable_vision_lane')}</span>
-              <button
-                className={`cn-settings__toggle${localAiConfig.enable_vision_lane ? ' cn-settings__toggle--on' : ''}`}
-                onClick={() => applyLocalAiConfigUpdate({
-                  ...localAiConfig,
-                  enable_vision_lane: !localAiConfig.enable_vision_lane,
-                })}
-              >
-                <div className="cn-settings__toggle-dot" />
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime && !localAiSetupPlan ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.runtime')}</div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">
-            {aiSummaryText}
-          </span>
-          <div className="cn-settings__status-list">
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.selected_profile')}</span>
-              <span className="cn-settings__value">{localAiProfileLabel(localAiSelectedProfileId)}</span>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.runtime')}</span>
-              <span className="cn-settings__value">
-                {localAiStatus?.worker.runtime_path ? t('settings.ai.local.setup_ready') : t('settings.ai.local.setup_missing')}
-              </span>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.catalog_size')}</span>
-              <span className="cn-settings__value">
-                {localAiSetupDownloadItems.length
-                  ? `${formatStorageBytes(localAiSetupDownloadBytes)} (${localAiSetupDownloadItems.length})`
-                  : '-'}
-              </span>
-            </div>
-          </div>
-          <div className="cn-settings__badge-row">
-            <span className={`cn-settings__badge${localAiBenchmarkStatus.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-              {t(localAiBenchmarkRunStateKey(localAiBenchmarkStatus.state))}
-            </span>
-            {localAiBenchmarkBackendLabel ? (
-              <span className="cn-settings__badge">{localAiBenchmarkBackendLabel}</span>
-            ) : null}
-            {localAiBenchmarkProgress ? (
-              <span className="cn-settings__badge cn-settings__badge--subtle">{localAiBenchmarkProgress}</span>
-            ) : null}
-          </div>
-          <div className="cn-settings__actions">
-            <button className="cn-settings__btn" onClick={() => void handleRefreshLocalAiDiagnostics()}>
-              <IconRefresh size={12} />
-              <span>{t('actions.refresh')}</span>
-            </button>
-            <button
-              className="cn-settings__btn"
-              onClick={() => void handleRunLocalAiBenchmark()}
-              disabled={localAiBenchmarkRunning}
-            >
-              <span>{t('settings.ai.local.run_benchmark')}</span>
-            </button>
-            <button
-              className="cn-settings__btn cn-settings__btn--danger"
-              onClick={() => void handleCancelLocalAiBenchmark()}
-              disabled={!localAiBenchmarkRunning}
-            >
-              <span>{t('settings.ai.local.cancel_benchmark')}</span>
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.runtime_catalog_title')}</div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">
-            {t('settings.ai.local.runtime_catalog_desc')}
-          </span>
-          <div className="cn-settings__status-list">
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.catalog_storage')}</span>
-              <span className="cn-settings__value cn-settings__value--mono">
-                {localAiRuntimeCatalog?.storage_dir ?? '-'}
-              </span>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.runtime_path')}</span>
-              <span className="cn-settings__value cn-settings__value--mono">
-                {localAiRuntimeCatalog?.active_server_path ?? t('settings.ai.local.runtime_missing')}
-              </span>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.catalog_progress')}</span>
-              <div className="cn-settings__badge-row">
-                <span className={`cn-settings__badge${localAiRuntimeCatalog?.download.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-                  {t(localAiRuntimeDownloadStateKey(localAiRuntimeCatalog?.download.state ?? 'idle'))}
-                </span>
-                {localAiRuntimeCatalog?.download.runtime_id ? (
-                  <span className="cn-settings__badge cn-settings__badge--subtle">
-                    {localAiRuntimeCatalog.download.runtime_id}
-                  </span>
                 ) : null}
-                {localAiRuntimeCatalog?.download.archive_id ? (
-                  <span className="cn-settings__badge cn-settings__badge--subtle">
-                    {localAiRuntimeCatalog.download.archive_id}
-                  </span>
-                ) : null}
-                {localAiRuntimeCatalog?.download.progress !== null && localAiRuntimeCatalog?.download.progress !== undefined ? (
-                  <span className="cn-settings__badge">
-                    {Math.round(localAiRuntimeCatalog.download.progress * 100)}%
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          {localAiRuntimeCatalog?.download.error ? (
-            <span className="cn-settings__badge cn-settings__badge--danger">
-              {localAiRuntimeCatalog.download.error}
-            </span>
-          ) : null}
-          {localAiRuntimeCatalog?.runtimes.length ? (
-            <div className="cn-settings__catalog-grid">
-              {localAiRuntimeCatalog.runtimes.map((runtime) => {
-                const totalRuntimeBytes = runtime.archives.reduce((sum, archive) => sum + archive.size_bytes, 0);
-                const isDownloading = localAiRuntimeCatalog.download.runtime_id === runtime.id
-                  && ['downloading', 'verifying', 'extracting'].includes(localAiRuntimeCatalog.download.state);
-                return (
-                  <div key={runtime.id} className="cn-settings__catalog-card">
-                    <div className="cn-settings__row cn-settings__row--wrap">
-                      <div className="cn-settings__stack">
-                        <span className="cn-settings__choice-name">{runtime.label}</span>
-                        <span className="cn-settings__hint">{runtime.description}</span>
-                      </div>
-                      <div className="cn-settings__badge-row">
-                        <span className={`cn-settings__badge${runtime.active ? ' cn-settings__badge--ok' : ''}`}>
-                          {t(localAiRuntimeInstallStateKey(runtime.state))}
-                        </span>
-                        <span className="cn-settings__badge">
-                          {t(localAiRuntimeBackendKey(runtime.backend))}
-                        </span>
-                        {runtime.active ? (
-                          <span className="cn-settings__badge cn-settings__badge--ok">
-                            {t('settings.ai.local.runtime_active_badge')}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="cn-settings__badge-row">
-                      <span className="cn-settings__badge">
-                        {t('settings.ai.local.catalog_size')}: {formatStorageBytes(totalRuntimeBytes)}
-                      </span>
-                      <span className="cn-settings__badge">
-                        {t('settings.ai.local.catalog_min_ram')}: {runtime.min_system_ram_gb} GB
-                      </span>
-                      {runtime.min_vram_gb ? (
-                        <span className="cn-settings__badge">
-                          {t('settings.ai.local.catalog_min_vram')}: {runtime.min_vram_gb}+ GB
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="cn-settings__badge-row">
-                      {runtime.recommended_profiles.map((profileId) => (
-                        <span key={`${runtime.id}-${profileId}`} className="cn-settings__badge cn-settings__badge--subtle">
-                          {localAiProfileLabel(profileId)}
-                        </span>
-                      ))}
-                    </div>
-                    {runtime.server_path ? (
-                      <div className="cn-settings__status-list">
-                        <div className="cn-settings__status-row">
-                          <span className="cn-settings__label">{t('settings.ai.local.runtime_path')}</span>
-                          <span className="cn-settings__value cn-settings__value--mono">{runtime.server_path}</span>
-                        </div>
-                      </div>
-                    ) : null}
-                    {isDownloading ? (
-                      <span className="cn-settings__hint">
-                        {t('settings.ai.local.catalog_progress')}: {formatStorageBytes(localAiRuntimeCatalog.download.received_bytes)}
-                        {localAiRuntimeCatalog.download.total_bytes ? ` / ${formatStorageBytes(localAiRuntimeCatalog.download.total_bytes)}` : ''}
-                      </span>
-                    ) : null}
-                    <div className="cn-settings__actions">
-                      {!isDownloading && runtime.state === 'not_installed' ? (
-                        <button
-                          className="cn-settings__btn"
-                          onClick={() => void handleDownloadLocalAiRuntime(runtime)}
-                          disabled={localAiAnyDownloadBusy}
-                        >
-                          <span>{t('settings.ai.local.catalog_download')}</span>
-                        </button>
-                      ) : null}
-                      {isDownloading ? (
-                        <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiRuntimeDownload()}>
-                          <span>{t('settings.ai.local.catalog_cancel')}</span>
-                        </button>
-                      ) : null}
-                      {runtime.installed && !runtime.active ? (
-                        <button className="cn-settings__btn" onClick={() => void handleActivateLocalAiRuntime(runtime)}>
-                          <span>{t('settings.ai.local.runtime_activate')}</span>
-                        </button>
-                      ) : null}
-                      {runtime.installed ? (
-                        <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleDeleteLocalAiRuntime(runtime)}>
-                          <span>{t('settings.ai.local.catalog_delete')}</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="cn-settings__hint">{t('settings.ai.local.catalog_no_models')}</span>
-          )}
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.local.model_catalog_title')}</div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">
-            {t('settings.ai.local.model_catalog_desc')}
-          </span>
-          <div className="cn-settings__status-list">
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.catalog_storage')}</span>
-              <span className="cn-settings__value cn-settings__value--mono">
-                {localAiCatalog?.storage_dir ?? '-'}
-              </span>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{t('settings.ai.local.catalog_progress')}</span>
-              <div className="cn-settings__badge-row">
-                <span className={`cn-settings__badge${localAiCatalog?.download.state === 'error' ? ' cn-settings__badge--danger' : ''}`}>
-                  {t(localAiDownloadStateKey(localAiCatalog?.download.state ?? 'idle'))}
-                </span>
-                {localAiCatalog?.download.model_id ? (
-                  <span className="cn-settings__badge cn-settings__badge--subtle">
-                    {localAiCatalog.download.model_id}
-                  </span>
-                ) : null}
-                {localAiCatalog?.download.progress !== null && localAiCatalog?.download.progress !== undefined ? (
-                  <span className="cn-settings__badge">
-                    {Math.round(localAiCatalog.download.progress * 100)}%
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </div>
-          {localAiCatalog?.download.error ? (
-            <span className="cn-settings__badge cn-settings__badge--danger">
-              {localAiCatalog.download.error}
-            </span>
-          ) : null}
-          {localAiCatalog?.models.length ? (
-            <div className="cn-settings__catalog-list">
-              {localAiCatalog.models.map((model) => {
-                const isDownloading = localAiCatalog.download.model_id === model.id
-                  && ['downloading', 'verifying'].includes(localAiCatalog.download.state);
-                const canUseInstalled = Boolean(model.installed_path && model.lane !== 'vision');
-                const activeLaneModelId = model.lane === 'vision' ? null : localAiActiveModelIds[model.lane];
-                const isActiveModel = activeLaneModelId === model.id;
-                const hasLaneOverride = model.lane === 'vision'
-                  ? false
-                  : (model.lane === 'generation'
-                    ? Boolean(localAiConfig.selected_generation_model_id)
-                    : Boolean(localAiConfig.selected_embedding_model_id));
-                const laneHasDifferentActiveModel = Boolean(activeLaneModelId && activeLaneModelId !== model.id);
-                const isExpanded = expandedCatalogCards.has(model.id) || isDownloading;
-                const toggleExpand = () => {
-                  setExpandedCatalogCards((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(model.id)) {
-                      next.delete(model.id);
-                    } else {
-                      next.add(model.id);
-                    }
-                    return next;
-                  });
-                };
-                return (
-                  <div key={model.id} className={`cn-settings__catalog-card${isExpanded ? ' cn-settings__catalog-card--open' : ''}`}>
-                    <div className="cn-settings__catalog-card-header" onClick={toggleExpand}>
-                      <div className="cn-settings__row cn-settings__row--wrap">
-                        <span className="cn-settings__choice-name">{model.name}</span>
-                        <span className="cn-settings__hint">{model.variant}</span>
-                        <span className="cn-settings__hint">{formatStorageBytes(model.size_bytes)}</span>
-                      </div>
-                      <div className="cn-settings__badge-row">
-                        <span className={`cn-settings__badge${model.state === 'revoked' ? ' cn-settings__badge--danger' : ''}`}>
-                          {t(localAiModelStateKey(model.state))}
-                        </span>
-                        {isActiveModel ? (
-                          <span className="cn-settings__badge cn-settings__badge--ok">
-                            {t('settings.ai.local.catalog_active_badge')}
-                          </span>
-                        ) : null}
-                        {isDownloading ? (
-                          <span className="cn-settings__badge">
-                            {Math.round((localAiCatalog.download.progress ?? 0) * 100)}%
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="cn-settings__catalog-card-chevron">{isExpanded ? '▲' : '▼'}</span>
-                    </div>
-                    {isExpanded ? (
-                      <div className="cn-settings__catalog-card-body">
-                        <div className="cn-settings__badge-row">
-                          <span className="cn-settings__badge">
-                            {t('settings.ai.local.catalog_lane')}: {localAiModelLaneLabel(model.lane)}
-                          </span>
-                          {model.mmproj_file_name ? (
-                            <span className="cn-settings__badge cn-settings__badge--ok">
-                              + OCR / Vision
-                            </span>
-                          ) : null}
-                          <span className="cn-settings__badge">
-                            {t('settings.ai.local.catalog_license')}: {model.license_name}
-                          </span>
-                          <span className="cn-settings__badge">
-                            {t('settings.ai.local.catalog_min_ram')}: {model.min_system_ram_gb} GB
-                          </span>
-                          {model.min_vram_gb ? (
-                            <span className="cn-settings__badge">
-                              {t('settings.ai.local.catalog_min_vram')}: {model.min_vram_gb}+ GB
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="cn-settings__badge-row">
-                          {model.recommended_profiles.map((profileId) => (
-                            <span key={`${model.id}-${profileId}`} className="cn-settings__badge cn-settings__badge--subtle">
-                              {localAiProfileLabel(profileId)}
-                            </span>
-                          ))}
-                        </div>
-                        {model.installed_path ? (
-                          <div className="cn-settings__status-list">
-                            <div className="cn-settings__status-row">
-                              <span className="cn-settings__label">{t('settings.ai.local.loaded_model_path')}</span>
-                              <span className="cn-settings__value cn-settings__value--mono">{model.installed_path}</span>
-                            </div>
-                          </div>
-                        ) : null}
-                        {isDownloading ? (
-                          <span className="cn-settings__hint">
-                            {t('settings.ai.local.catalog_progress')}: {formatStorageBytes(localAiCatalog.download.received_bytes)}
-                            {localAiCatalog.download.total_bytes ? ` / ${formatStorageBytes(localAiCatalog.download.total_bytes)}` : ''}
-                          </span>
-                        ) : null}
-                        <div className="cn-settings__actions">
-                          {!isDownloading && model.state === 'not_downloaded' ? (
-                            <button
-                              className="cn-settings__btn"
-                              onClick={() => void handleDownloadLocalAiModel(model)}
-                              disabled={localAiAnyDownloadBusy}
-                            >
-                              <span>{t('settings.ai.local.catalog_download')}</span>
-                            </button>
-                          ) : null}
-                          {isDownloading ? (
-                            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleCancelLocalAiDownload()}>
-                              <span>{t('settings.ai.local.catalog_cancel')}</span>
-                            </button>
-                          ) : null}
-                          {canUseInstalled && !isActiveModel ? (
-                            <button className="cn-settings__btn" onClick={() => void handleUseInstalledLocalAiModel(model)}>
-                              <span>
-                                {t(
-                                  hasLaneOverride || laneHasDifferentActiveModel
-                                    ? 'settings.ai.local.catalog_replace_active'
-                                    : 'settings.ai.local.catalog_set_active',
-                                  { lane: localAiModelLaneLabel(model.lane) },
-                                )}
-                              </span>
-                            </button>
-                          ) : null}
-                          {model.installed_path ? (
-                            <button className="cn-settings__btn cn-settings__btn--danger" onClick={() => void handleDeleteLocalAiModel(model)}>
-                              <span>{t('settings.ai.local.catalog_delete')}</span>
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="cn-settings__hint">{t('settings.ai.local.catalog_no_models')}</span>
-          )}
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{translateOrFallback('settings.ai.local.inference_title', 'RECOMMENDED SETTINGS')}</div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">
-            {translateOrFallback('settings.ai.local.inference_desc', 'Fine-tune inference parameters for your hardware. Defaults work well for 6 GB VRAM.')}
-          </span>
-          <div className="cn-settings__status-list">
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_context', 'Context Size')}</span>
-              <select
-                className="cn-settings__select"
-                value={localAiConfig.context_size ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value ? Number(event.target.value) : null;
-                  applyLocalAiConfigUpdate({ ...localAiConfig, context_size: value });
-                }}
-              >
-                <option value="">{translateOrFallback('settings.ai.local.inference_auto', 'Auto (4096)')}</option>
-                <option value="2048">2 048</option>
-                <option value="4096">4 096</option>
-                <option value="8192">8 192</option>
-                <option value="16384">16 384</option>
-                <option value="32768">32 768</option>
-              </select>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_gpu_layers', 'GPU Layers')}</span>
-              <select
-                className="cn-settings__select"
-                value={localAiConfig.gpu_layers ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value ? Number(event.target.value) : null;
-                  applyLocalAiConfigUpdate({ ...localAiConfig, gpu_layers: value });
-                }}
-              >
-                <option value="">{translateOrFallback('settings.ai.local.inference_auto_gpu', 'Auto (all)')}</option>
-                <option value="0">0 (CPU)</option>
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="30">30</option>
-                <option value="40">40</option>
-                <option value="999">999 (max)</option>
-              </select>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">Flash Attention</span>
-              <button
-                className={`cn-settings__btn cn-settings__btn--sm${localAiConfig.flash_attention !== false ? ' cn-settings__btn--active' : ''}`}
-                onClick={() => applyLocalAiConfigUpdate({
-                  ...localAiConfig,
-                  flash_attention: localAiConfig.flash_attention === false ? null : false,
-                })}
-              >
-                <span>{localAiConfig.flash_attention !== false ? 'ON' : 'OFF'}</span>
-              </button>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_cache_k', 'KV Cache K')}</span>
-              <select
-                className="cn-settings__select"
-                value={localAiConfig.cache_type_k ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value || null;
-                  applyLocalAiConfigUpdate({ ...localAiConfig, cache_type_k: value });
-                }}
-              >
-                <option value="">f16 (default)</option>
-                <option value="q8_0">q8_0</option>
-                <option value="q4_0">q4_0</option>
-              </select>
-            </div>
-            <div className="cn-settings__status-row">
-              <span className="cn-settings__label">{translateOrFallback('settings.ai.local.inference_cache_v', 'KV Cache V')}</span>
-              <select
-                className="cn-settings__select"
-                value={localAiConfig.cache_type_v ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value || null;
-                  applyLocalAiConfigUpdate({ ...localAiConfig, cache_type_v: value });
-                }}
-              >
-                <option value="">f16 (default)</option>
-                <option value="q8_0">q8_0</option>
-                <option value="q4_0">q4_0</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {localAiUsesLocalRuntime && localAiShowAdvanced ? (
-        <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__group-title">{t('settings.ai.local.generation_smoke')}</div>
-            <span className="cn-settings__hint">
-              {t('settings.ai.local.test_prompt')}
-            </span>
-            <textarea
-              className="cn-settings__textarea"
-              value={localAiGenerationPrompt}
-              onChange={(event) => setLocalAiGenerationPrompt(event.target.value)}
-              placeholder={t('settings.ai.local.test_prompt_default')}
-            />
-            <div className="cn-settings__actions">
-              <button
-                className="cn-settings__btn"
-                onClick={() => void handleRunLocalAiGenerationTest()}
-                disabled={isLocalAiGenerationRunning || !localAiSetupPlan?.generation_ready}
-              >
-                <span>{t('settings.ai.local.run_generation_test')}</span>
-              </button>
-            </div>
-            <div className="cn-settings__group-title cn-settings__group-title--subtle">
-              {t('settings.ai.local.generation_result')}
-            </div>
-            <pre className="cn-settings__output">
-              {localAiGenerationOutput || t('settings.ai.local.output_empty')}
-            </pre>
-          </div>
-
-          <div className="cn-settings__group cn-settings__group--panel">
-            <div className="cn-settings__group-title">{t('settings.ai.local.embedding_smoke')}</div>
-            <span className="cn-settings__hint">
-              {t('settings.ai.local.test_input')}
-            </span>
-            <textarea
-              className="cn-settings__textarea"
-              value={localAiEmbeddingInput}
-              onChange={(event) => setLocalAiEmbeddingInput(event.target.value)}
-              placeholder={t('settings.ai.local.test_input_default')}
-            />
-            <div className="cn-settings__actions">
-              <button
-                className="cn-settings__btn"
-                onClick={() => void handleRunLocalAiEmbeddingTest()}
-                disabled={isLocalAiEmbeddingRunning || !localAiSetupPlan?.embedding_ready}
-              >
-                <span>{t('settings.ai.local.run_embedding_test')}</span>
-              </button>
-            </div>
-            <div className="cn-settings__group-title cn-settings__group-title--subtle">
-              {t('settings.ai.local.embedding_result')}
-            </div>
-            <pre className="cn-settings__output">
-              {localAiEmbeddingOutput || t('settings.ai.local.output_empty')}
-            </pre>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.status')}</div>
-          <div className="cn-settings__badge-row">
-            <span className="cn-settings__badge">
-              {localAiModeLabel(aiReadiness.mode)}
-            </span>
-            <span className="cn-settings__badge cn-settings__badge--subtle">
-              {t(`settings.ai.route_labels.${aiReadiness.routeKind}`, {
-                defaultValue: aiReadiness.routeKind.toUpperCase(),
-              })}
-            </span>
-            {aiReadiness.mode !== 'local_only' ? (
-              <span className="cn-settings__badge">
-                {aiProviderLabels[aiReadiness.provider.id as keyof typeof aiProviderLabels] ?? aiReadiness.provider.label}
-              </span>
+              </>
             ) : null}
-            {shouldShowSensitivePolicy(localAiConfig) ? (
-              <span className="cn-settings__badge cn-settings__badge--subtle">
-                {localAiPolicyLabel(aiReadiness.sensitivePolicy)}
-              </span>
-            ) : null}
-            <span className={`cn-settings__badge${aiReadiness.canUseAnyAi
-              ? ' cn-settings__badge--ok'
-              : aiReadiness.mode === 'no_ai'
-                ? ' cn-settings__badge--subtle'
-                : ' cn-settings__badge--danger'}`}>
-              {aiPrimaryStatusText}
-            </span>
-          </div>
-          <span className="cn-settings__hint cn-settings__hint--settings-summary">{aiSummaryText}</span>
-          {aiNotice && (
-            <span className={`cn-settings__badge${aiNotice === 'embeddings_failed' ? ' cn-settings__badge--danger' : ''}`}>
-              {t(`settings.ai.${aiNotice}`)}
-            </span>
-          )}
-        </div>
-
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.capabilities')}</div>
-          <div className="cn-settings__capability-list">
-            {aiReadiness.capabilities.map((capability) => (
-              <div key={capability.id} className="cn-settings__capability-row">
-                <div className="cn-settings__stack">
-                  <span className="cn-settings__capability-label">
-                    {t(`settings.ai.capability_labels.${capability.id}`, {
-                      defaultValue: AI_CAPABILITY_FALLBACK_LABELS[capability.id as keyof typeof AI_CAPABILITY_FALLBACK_LABELS]
-                        ?? capability.id.replace(/_/g, ' ').toUpperCase(),
-                    })}
-                  </span>
-                  <span className="cn-settings__hint">
-                    {capability.enabled
-                      ? t(`settings.ai.route_labels.${capability.routeKind}`, {
-                        defaultValue: capability.routeKind.toUpperCase(),
-                      })
-                      : localAiSetupActionHint ?? translateOrFallback(aiStatusKey, 'NEEDS SETUP')}
-                  </span>
+            <div className="cn-settings__panel-grid cn-settings__panel-grid--two">
+              <div className="cn-settings__group">
+                <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.generation_smoke')}</div>
+                <textarea className="cn-settings__textarea" value={localAiGenerationPrompt} onChange={(e) => setLocalAiGenerationPrompt(e.target.value)} placeholder={t('settings.ai.local.test_prompt_default')} />
+                <div className="cn-settings__actions">
+                  <button className="cn-settings__btn" onClick={() => void handleRunLocalAiGenerationTest()} disabled={isLocalAiGenerationRunning || !localAiSetupPlan?.generation_ready}><span>{t('settings.ai.local.run_generation_test')}</span></button>
                 </div>
-                <div className="cn-settings__badge-row">
-                  <span
-                    className={`cn-settings__badge${capability.status === 'ready' || capability.status === 'available'
-                      ? ' cn-settings__badge--ok'
-                      : capability.status === 'blocked_mode'
-                        ? ' cn-settings__badge--subtle'
-                        : ' cn-settings__badge--danger'
-                      }`}
-                  >
-                    {t(`settings.ai.capability_${capability.status}`, {
-                      defaultValue: capability.status.replace(/_/g, ' ').toUpperCase(),
-                    })}
-                  </span>
-                </div>
+                <pre className="cn-settings__output">{localAiGenerationOutput || t('settings.ai.local.output_empty')}</pre>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {localAiUsesCloud ? (
-        <div className="cn-settings__group cn-settings__group--panel">
-          <div className="cn-settings__group-title">{t('settings.ai.cloud_title')}</div>
-          <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.provider')}</span>
-            <select
-              className="cn-settings__select"
-              value={aiProvider}
-              onChange={(e) => setAiProvider(e.target.value)}
-            >
-              {AI_PROVIDERS.map((p) => (
-                <option key={p} value={p}>
-                  {aiProviderLabels[p as keyof typeof aiProviderLabels] ?? p.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.api_key')}</span>
-            <input
-              className="cn-settings__input"
-              type="password"
-              value={aiApiKey}
-              onChange={(e) => setAiApiKey(e.target.value)}
-            />
-          </div>
-          <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.model')}</span>
-            <input
-              className="cn-settings__input"
-              value={aiModel}
-              onChange={(e) => setAiModel(e.target.value)}
-            />
-          </div>
-          {aiProvider === 'ollama' && (
-            <div className="cn-settings__row">
-              <span className="cn-settings__label">{t('settings.ai.base_url')}</span>
-              <input
-                className="cn-settings__input"
-                value={aiBaseUrl}
-                onChange={(e) => setAiBaseUrl(e.target.value)}
-              />
+              <div className="cn-settings__group">
+                <div className="cn-settings__group-title cn-settings__group-title--subtle">{t('settings.ai.local.embedding_smoke')}</div>
+                <textarea className="cn-settings__textarea" value={localAiEmbeddingInput} onChange={(e) => setLocalAiEmbeddingInput(e.target.value)} placeholder={t('settings.ai.local.test_input_default')} />
+                <div className="cn-settings__actions">
+                  <button className="cn-settings__btn" onClick={() => void handleRunLocalAiEmbeddingTest()} disabled={isLocalAiEmbeddingRunning || !localAiSetupPlan?.embedding_ready}><span>{t('settings.ai.local.run_embedding_test')}</span></button>
+                </div>
+                <pre className="cn-settings__output">{localAiEmbeddingOutput || t('settings.ai.local.output_empty')}</pre>
+              </div>
             </div>
-          )}
-          <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.auto_categorize')}</span>
-            <button
-              className={`cn-settings__toggle${aiAutoCategorize ? ' cn-settings__toggle--on' : ''}`}
-              onClick={() => setAiAutoCategorize((v) => !v)}
-            >
-              <div className="cn-settings__toggle-dot" />
-            </button>
-          </div>
-          <div className="cn-settings__row">
-            <span className="cn-settings__label">{t('settings.ai.auto_summary')}</span>
-            <button
-              className={`cn-settings__toggle${aiAutoSummary ? ' cn-settings__toggle--on' : ''}`}
-              onClick={() => setAiAutoSummary((v) => !v)}
-            >
-              <div className="cn-settings__toggle-dot" />
-            </button>
-          </div>
-          <div className="cn-settings__row">
-            <div className="cn-settings__actions">
-              <button
-                className="cn-settings__btn"
-                onClick={handleValidateAiKey}
-                disabled={!aiReadiness.canValidate}
-              >
-                <IconShield size={12} />
-                <span>{t('settings.ai.validate')}</span>
-              </button>
-              <button
-                className="cn-settings__btn"
-                onClick={handleEmbedClips}
-                disabled={!aiReadiness.canManageEmbeddings || isEmbeddingClips}
-              >
-                <span>{t(isEmbeddingClips ? 'settings.ai.embeddings_running' : 'settings.ai.embed_clips')}</span>
-              </button>
-              <button className="cn-settings__btn" onClick={handleSaveAi}>
-                <span>{t('settings.ai.save')}</span>
-              </button>
-            </div>
-          </div>
-          <div className="cn-settings__row cn-settings__row--wrap">
-            {aiKeyValid !== null && (
-              <span className={`cn-settings__badge${aiKeyValid ? '' : ' cn-settings__badge--danger'}`}>
-                {aiKeyValid ? t('settings.ai.valid') : t('settings.ai.invalid')}
-              </span>
-            )}
           </div>
         </div>
       ) : null}
     </>
   );
+
 
   const renderSecurity = () => (
     <>
@@ -5033,6 +4237,27 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       <div className="cn-settings__content">
         {TAB_RENDERERS[activeTab]()}
       </div>
+      {showAiWizard && (
+        <AiWelcomeWizard
+          onComplete={() => {
+            setShowAiWizard(false);
+            notifyAiConfigChanged();
+            // Reload AI config
+            invoke<AiConfig>('load_ai_config').then((cfg) => {
+              setAiProvider(cfg.provider);
+              setAiApiKey(cfg.api_key);
+              setAiModel(cfg.model ?? '');
+              setAiBaseUrl(cfg.base_url ?? '');
+              setAiAutoCategorize(cfg.auto_categorize);
+              setAiAutoSummary(cfg.auto_summary);
+            }).catch(() => { });
+            invoke('load_local_ai_config').then((cfg) => {
+              setLocalAiConfig(cfg as LocalAiConfig);
+            }).catch(() => { });
+          }}
+          onSkip={() => setShowAiWizard(false)}
+        />
+      )}
     </div>
   );
 }

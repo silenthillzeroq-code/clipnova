@@ -7,11 +7,12 @@ import {
   IconInfo, IconBrain, IconZap, IconClose, IconGlobe,
 } from '../common/BrutalIcons';
 import type { Clip, FileClipData, SourceFileActionProbe, TransformInfo } from '../../lib/types';
-import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
+import { canUseAiTask, getFeatureStatus, navigateToAiSetup, splitTransforms } from '../../lib/aiCapabilities';
 import { TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
 import { useClipStore } from '../../store/clipStore';
+import { useAiSessionStats } from '../../store/aiSessionStats';
 import { useAppDialogs } from '../common/AppDialogs';
 import { detectCodeLanguage } from '../../lib/syntaxHighlight';
 import { buildSaveClipPlan, saveClipToFile, type SaveClipFormatOption } from '../../lib/saveClip';
@@ -327,6 +328,13 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     aiReadiness.capabilities.find((capability) => capability.id === taskId)?.routeKind ?? aiReadiness.routeKind
   ), [aiReadiness.capabilities, aiReadiness.routeKind]);
 
+  const recordAction = useAiSessionStats((s) => s.recordAction);
+
+  const routeBadgeText = useCallback((routeKind: string, sensitive: boolean) => {
+    if (sensitive) return t('ai.route_badge.sensitive', '🔒 Processed locally (sensitive)');
+    return t(`ai.route_badge.${routeKind}`, routeKind === 'cloud' ? '☁️ Sent to cloud' : '⚡ Processed locally');
+  }, [t]);
+
   const beginAiAction = useCallback((
     actionId: string,
     taskId: 'clip_processing' | 'ai_transforms' | 'ocr',
@@ -463,10 +471,12 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         updateClipInList(refreshed);
         setActiveClip(refreshed);
       }
+      const routeKind = getAiTaskRouteKind('clip_processing');
+      recordAction(routeKind, !!clip.privacy_flag);
       showAiNotice({
         kind: 'success',
         title: actionLabel,
-        message: t('detail.ai_process_completed', 'Clip updated with AI results.'),
+        message: `${routeBadgeText(routeKind, !!clip.privacy_flag)} · ${t('detail.ai_process_completed', 'Clip updated with AI results.')}`,
       }, 3200);
     } catch (error) {
       console.error('[ClipDetail] ai_process_clip:', error);
@@ -487,13 +497,15 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
     try {
       await handleTransform(transformId);
+      const routeKind = getAiTaskRouteKind('ai_transforms');
+      recordAction(routeKind, !!clip.privacy_flag);
       showAiNotice({
         kind: 'success',
         title: actionLabel,
-        message: t('detail.ai_action_completed', {
+        message: `${routeBadgeText(routeKind, !!clip.privacy_flag)} · ${t('detail.ai_action_completed', {
           action: actionLabel,
           defaultValue: `${actionLabel} completed.`,
-        }),
+        })}`,
       }, 3200);
     } catch (error) {
       console.error('[ClipDetail] ai_transform:', error);
@@ -536,12 +548,14 @@ export function ClipDetail({ clip }: ClipDetailProps) {
         }
       }
 
+      const routeKind = getAiTaskRouteKind('ocr');
+      recordAction(routeKind, false);
       showAiNotice({
         kind: 'success',
         title: actionLabel,
-        message: copiedToClipboard
+        message: `${routeBadgeText(routeKind, false)} · ${copiedToClipboard
           ? t('detail.ai_ocr_completed', 'Recognized text copied to the clipboard.')
-          : t('detail.ai_ocr_completed_editor', 'Recognized text placed in the editor (clipboard was unavailable).'),
+          : t('detail.ai_ocr_completed_editor', 'Recognized text placed in the editor (clipboard was unavailable).')}`,
       }, 3200);
     } catch (error) {
       console.error('[ClipDetail] ai_ocr:', error);
@@ -1035,10 +1049,23 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                         </button>
                       </div>
                       <div className="cn-detail__ai-status">
-                        <span className="cn-detail__ai-provider">{t(localAiModeLabelKey(aiReadiness.mode))}</span>
-                        <span className={`cn-detail__ai-badge${aiReadiness.canUseAnyAi ? '' : ' cn-detail__ai-badge--danger'}`}>
-                          {t(aiReadiness.canUseAnyAi ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
+                        <span className="cn-detail__ai-provider">
+                          {getFeatureStatus(aiReadiness, 'clip_processing').badge} {t(localAiModeLabelKey(aiReadiness.mode))}
                         </span>
+                        {(() => {
+                          const fs = getFeatureStatus(aiReadiness, 'clip_processing');
+                          const actionable = !fs.available && fs.actionRoute;
+                          return (
+                            <span
+                              className={`cn-detail__ai-badge${aiReadiness.canUseAnyAi ? '' : ' cn-detail__ai-badge--danger'}${actionable ? ' cn-detail__ai-badge--actionable' : ''}`}
+                              title={fs.actionKey ? t(fs.actionKey) : undefined}
+                              onClick={actionable ? navigateToAiSetup : undefined}
+                              style={actionable ? { cursor: 'pointer' } : undefined}
+                            >
+                              {t(aiReadiness.canUseAnyAi ? 'settings.ai.status_ready' : 'settings.ai.status_needs_setup')}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="cn-detail__ai-summary">
                         {t(

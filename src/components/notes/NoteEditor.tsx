@@ -41,7 +41,8 @@ import { useNoteStore } from '../../store/noteStore';
 import { useClipStore } from '../../store/clipStore';
 import { useDragClipStore } from '../../store/dragClipStore';
 import { useAppDialogs } from '../common/AppDialogs';
-import { canUseAiTask } from '../../lib/aiCapabilities';
+import { canUseAiTask, getFeatureStatus, navigateToAiSetup } from '../../lib/aiCapabilities';
+import { useAiSessionStats } from '../../store/aiSessionStats';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
 import { NOTE_AI_ACTIONS, TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
@@ -606,6 +607,10 @@ export function NoteEditor() {
           .run();
       }
 
+      useAiSessionStats.getState().recordAction(
+        aiReadiness.routeKind,
+        noteIsPrivacySensitive,
+      );
       setShowAiMenu(false);
     } catch (error) {
       console.error('[NoteEditor] compose_ai_transform failed:', error);
@@ -1128,9 +1133,20 @@ export function NoteEditor() {
                   <div className="cn-note-editor__ai-menu" style={aiMenuStyle}>
                     <div className="cn-note-editor__ai-header">
                       <span>{t('labels.ai', 'AI')}</span>
-                      <span className={`cn-note-editor__ai-badge${aiReadiness.canUseAnyAi ? '' : ' cn-note-editor__ai-badge--danger'}`}>
-                        {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
-                      </span>
+                      {(() => {
+                        const fs = getFeatureStatus(aiReadiness, 'compose');
+                        const actionable = !fs.available && fs.actionRoute;
+                        return (
+                          <span
+                            className={`cn-note-editor__ai-badge${aiReadiness.canUseAnyAi ? '' : ' cn-note-editor__ai-badge--danger'}${actionable ? ' cn-note-editor__ai-badge--actionable' : ''}`}
+                            title={fs.actionKey ? t(fs.actionKey) : undefined}
+                            onClick={actionable ? navigateToAiSetup : undefined}
+                            style={actionable ? { cursor: 'pointer', textDecoration: 'underline' } : undefined}
+                          >
+                            {fs.badge} {t(aiReadiness.canUseAnyAi ? localAiModeLabelKey(aiReadiness.mode) : 'settings.ai.status_needs_setup')}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div className="cn-note-editor__ai-note">
                       {t(

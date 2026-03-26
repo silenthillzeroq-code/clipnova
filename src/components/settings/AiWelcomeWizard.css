@@ -1,0 +1,324 @@
+/* AiWelcomeWizard.css — Full-screen AI setup wizard overlay */
+
+.cn-ai-wizard {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+}
+
+.cn-ai-wizard__panel {
+    display: flex;
+    flex-direction: column;
+    width: 520px;
+    max-width: 96vw;
+    max-height: 90vh;
+    background: var(--bg-main);
+    border: 2px solid var(--border);
+    overflow: hidden;
+}
+
+.cn-ai-wizard__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 2px solid var(--border);
+}
+
+.cn-ai-wizard__title {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) + 2px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.cn-ai-wizard__step-indicator {
+    font-family: var(--font-data);
+    font-size: calc(var(--fs-ui) - 2px);
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+}
+
+.cn-ai-wizard__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.cn-ai-wizard__subtitle {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.cn-ai-wizard__hint {
+    font-family: var(--font-data);
+    font-size: calc(var(--fs-ui) - 1px);
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* ── Mode cards ── */
+
+.cn-ai-wizard__cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cn-ai-wizard__card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+    cursor: pointer;
+    transition: border-color 0.12s;
+}
+
+.cn-ai-wizard__card:hover {
+    border-color: var(--accent-1);
+}
+
+.cn-ai-wizard__card--selected {
+    border-color: var(--accent-1);
+    background: var(--bg-editor);
+}
+
+.cn-ai-wizard__card-radio {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    margin-top: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cn-ai-wizard__card--selected .cn-ai-wizard__card-radio {
+    border-color: var(--accent-1);
+}
+
+.cn-ai-wizard__card--selected .cn-ai-wizard__card-radio::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-1);
+}
+
+.cn-ai-wizard__card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cn-ai-wizard__card-title {
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.cn-ai-wizard__card-desc {
+    font-family: var(--font-data);
+    font-size: calc(var(--fs-ui) - 1px);
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
+.cn-ai-wizard__card-star {
+    color: var(--accent-1);
+    font-weight: 700;
+}
+
+/* ── Capability preview ── */
+
+.cn-ai-wizard__cap-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cn-ai-wizard__cap-title {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 1px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding-bottom: 2px;
+}
+
+.cn-ai-wizard__cap-item {
+    font-family: var(--font-data);
+    font-size: calc(var(--fs-ui) - 1px);
+    color: var(--text-main);
+    padding: 4px 0;
+    padding-left: 8px;
+    border-left: 2px solid var(--border);
+}
+
+.cn-ai-wizard__cap-item--ok {
+    border-left-color: var(--accent-1);
+}
+
+.cn-ai-wizard__cap-item--no {
+    border-left-color: var(--accent-3, #e04848);
+    color: var(--text-muted);
+}
+
+/* ── Setup section (provider + API key) ── */
+
+.cn-ai-wizard__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cn-ai-wizard__label {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 1px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.cn-ai-wizard__select,
+.cn-ai-wizard__input {
+    font-family: var(--font-data);
+    font-size: var(--fs-ui);
+    padding: 8px 10px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text-main);
+    width: 100%;
+}
+
+.cn-ai-wizard__select:focus,
+.cn-ai-wizard__input:focus {
+    outline: none;
+    border-color: var(--accent-1);
+}
+
+.cn-ai-wizard__badge {
+    display: inline-block;
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 2px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 3px 8px;
+    border: 2px solid var(--border);
+    margin-top: 4px;
+}
+
+.cn-ai-wizard__badge--ok {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+}
+
+.cn-ai-wizard__badge--danger {
+    border-color: var(--accent-3, #e04848);
+    color: var(--accent-3, #e04848);
+}
+
+/* ── Footer ── */
+
+.cn-ai-wizard__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 2px solid var(--border);
+}
+
+.cn-ai-wizard__footer-left {
+    display: flex;
+    gap: 8px;
+}
+
+.cn-ai-wizard__footer-right {
+    display: flex;
+    gap: 8px;
+}
+
+.cn-ai-wizard__btn {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 1px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 8px 16px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: border-color 0.12s;
+}
+
+.cn-ai-wizard__btn:hover {
+    border-color: var(--accent-1);
+}
+
+.cn-ai-wizard__btn--primary {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1);
+}
+
+.cn-ai-wizard__btn--primary:hover {
+    opacity: 0.9;
+}
+
+.cn-ai-wizard__btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ── Review grouped map ── */
+
+.cn-ai-wizard__review-section {
+    padding: 10px;
+    border: 2px solid var(--border);
+    background: var(--bg-panel);
+}
+
+.cn-ai-wizard__review-title {
+    font-family: var(--font-ui);
+    font-size: calc(var(--fs-ui) - 1px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.cn-ai-wizard__review-item {
+    font-family: var(--font-data);
+    font-size: calc(var(--fs-ui) - 1px);
+    padding: 2px 0;
+}
+
+/* ── Inline actions row ── */
+.cn-ai-wizard__actions-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}

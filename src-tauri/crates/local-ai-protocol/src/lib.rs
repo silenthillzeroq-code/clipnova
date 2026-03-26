@@ -7,6 +7,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 pub enum WorkerLane {
     Generation,
     Embedding,
+    Vision,
 }
 
 impl WorkerLane {
@@ -14,6 +15,7 @@ impl WorkerLane {
         match self {
             Self::Generation => "generation",
             Self::Embedding => "embedding",
+            Self::Vision => "vision",
         }
     }
 }
@@ -31,6 +33,18 @@ pub enum WorkerCommand {
     LoadModel {
         path: String,
         gpu: String,
+        #[serde(default)]
+        context_size: Option<u32>,
+        #[serde(default)]
+        gpu_layers: Option<i32>,
+        #[serde(default)]
+        flash_attention: Option<bool>,
+        #[serde(default)]
+        cache_type_k: Option<String>,
+        #[serde(default)]
+        cache_type_v: Option<String>,
+        #[serde(default)]
+        mmproj_path: Option<String>,
     },
     UnloadModel,
     Generate {
@@ -41,6 +55,12 @@ pub enum WorkerCommand {
     Embed {
         id: String,
         texts: Vec<String>,
+    },
+    VisionComplete {
+        id: String,
+        prompt: String,
+        image_data: String,
+        max_tokens: u32,
     },
     CancelJob {
         id: String,

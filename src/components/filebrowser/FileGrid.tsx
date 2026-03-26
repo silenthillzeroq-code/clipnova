@@ -258,6 +258,7 @@ export function FileGrid({ entries, selectedPath, loading, error, onSelect, onOp
                     return (
                         <button
                             key={entry.path}
+                            data-file-path={entry.path}
                             className={`cn-fb-grid__item${isSelected ? ' cn-fb-grid__item--selected' : ''}${entry.is_dir ? ' cn-fb-grid__item--dir' : ''}`}
                             onClick={() => onSelect(entry)}
                             onDoubleClick={() => onOpen(entry)}

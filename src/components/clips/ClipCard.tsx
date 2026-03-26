@@ -1,13 +1,13 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import { IconCopy, IconPin, IconDelete, IconGlobe, IconEye } from '../common/BrutalIcons';
 import { highlightToHtml } from '../../lib/syntaxHighlight';
 import type { Clip, FileClipData } from '../../lib/types';
 import { getEstimatedHeight } from '../../lib/layout';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { canShowSourceFileChip } from '../../lib/sourceContext';
-import { openExternalUrl } from '../../lib/openExternal';
 import { useClipStore } from '../../store/clipStore';
 import { useAppDialogs } from '../common/AppDialogs';
 import './ClipCard.css';
@@ -110,7 +110,7 @@ export function ClipCard({
   onContextMenu,
 }: ClipCardProps) {
   const { t } = useTranslation();
-  const { showAlert, showConfirm } = useAppDialogs();
+  const { showAlert } = useAppDialogs();
   const ref = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [thumbSrc, setThumbSrc] = useState<string | null>(null);
@@ -233,35 +233,12 @@ export function ClipCard({
     return { hostname: null, fullUrl: null };
   }, [clip.source_url, clip.content_type, clip.content]);
 
-  // Handle clicking on hostname → confirm → open in browser
+  // Handle clicking on hostname → open in WebViewer
   const handleOpenUrl = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (!fullUrl) return;
-    void (async () => {
-      const shortUrl = fullUrl.length > 60 ? fullUrl.slice(0, 57) + '...' : fullUrl;
-      const shouldOpen = await showConfirm({
-        title: t('actions.open', 'OPEN'),
-        message: t('dialogs.open_in_browser', {
-          url: shortUrl,
-          defaultValue: `Open in browser?\n\n${shortUrl}`,
-        }),
-        confirmLabel: t('actions.open', 'OPEN'),
-        cancelLabel: t('actions.cancel', 'CANCEL'),
-      });
-      if (!shouldOpen) return;
-
-      const opened = await openExternalUrl(fullUrl);
-      if (!opened) {
-        await showAlert({
-          title: t('actions.open', 'OPEN'),
-          message: t('messages.could_not_open_url', {
-            url: shortUrl,
-            defaultValue: `Could not open:\n\n${shortUrl}`,
-          }),
-        });
-      }
-    })();
-  }, [fullUrl, showAlert, showConfirm, t]);
+    void emit('app:open-target', `webviewer:${fullUrl}`);
+  }, [fullUrl]);
 
   const contentClass = useMemo(() => {
     if (clip.content_type === 'image') return 'cn-clip-content cn-clip-content--image';
@@ -288,7 +265,7 @@ export function ClipCard({
     if (ocrBusy || !canUseOcr) return;
     setOcrBusy(true);
     try {
-      const text = await invoke<string>('ocr_image', { id: clip.id });
+      const text = await invoke<string>('ocr_image', { id: clip.id, provider: 'windows' });
       if (text) {
         await navigator.clipboard.writeText(text);
         await showAlert({

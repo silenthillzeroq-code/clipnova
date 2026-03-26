@@ -43,8 +43,7 @@ pub fn open_web_viewer(
         .get_window("main")
         .ok_or("Main window not found")?;
 
-    let builder = WebviewBuilder::new(WV_LABEL, WebviewUrl::External(parsed))
-        .auto_resize();
+    let builder = WebviewBuilder::new(WV_LABEL, WebviewUrl::External(parsed));
 
     main_window
         .add_child(

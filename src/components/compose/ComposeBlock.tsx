@@ -18,7 +18,7 @@ import {
 } from '../../lib/composeListLayout';
 import { isComposeBlockPrivacySensitive } from '../../lib/privacySignals';
 import type { ComposeBlock as ComposeBlockType } from '../../lib/types';
-import { COMPOSE_BLOCK_AI_ACTIONS } from '../../lib/composeAiActions';
+import { COMPOSE_BLOCK_AI_ACTIONS, TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { useComposeStore } from '../../store/composeStore';
 import { useClipStore } from '../../store/clipStore';
 import { BlockEditor } from './BlockEditor';
@@ -331,6 +331,35 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
                 <span>{t(action.labelKey, action.defaultLabel)}</span>
               </button>
             ))}
+            <div className="cn-compose-block-menu__divider" />
+            <span className="cn-compose-block-menu__section-label">
+              {t('compose.ai_actions.translate', 'TRANSLATE')}
+            </span>
+            {TRANSLATE_LANGUAGES.map((lang) => (
+              <button
+                key={lang.code}
+                className="cn-compose-block-menu__btn"
+                disabled={aiLoading || !canUseComposeAi}
+                onClick={async () => {
+                  if (!block.content) return;
+                  setAiLoading(true);
+                  try {
+                    const result = await invoke<string>('compose_ai_transform', {
+                      action: `translate:${lang.code}`,
+                      content: block.content,
+                      privacySensitive: blockIsPrivacySensitive,
+                    });
+                    updateBlock({ ...block, content: result });
+                  } catch (e) {
+                    console.error('[ComposeBlock] AI translate failed:', e);
+                  }
+                  setAiLoading(false);
+                  setShowContextMenu(null);
+                }}
+              >
+                <span>{lang.flag} {t(lang.labelKey, lang.defaultLabel)}</span>
+              </button>
+            ))}
           </>
         ) : null}
         {/* Split */}
@@ -550,14 +579,14 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
           </>
         )}
         {/* Pin as Footnote */}
-          {block.content && block.source_clip_id && (
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              const meta = JSON.parse(block.meta || '{}');
-              meta.footnote = true;
-              delete meta.footnoteRef;
-              updateBlock({ ...block, meta: JSON.stringify(meta) });
-              setShowContextMenu(null);
-            }}>
+        {block.content && block.source_clip_id && (
+          <button className="cn-compose-block-menu__btn" onClick={() => {
+            const meta = JSON.parse(block.meta || '{}');
+            meta.footnote = true;
+            delete meta.footnoteRef;
+            updateBlock({ ...block, meta: JSON.stringify(meta) });
+            setShowContextMenu(null);
+          }}>
             <span>{t("actions.pin_as_footnote", "PIN AS FOOTNOTE")}</span>
           </button>
         )}

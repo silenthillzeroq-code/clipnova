@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "РЕДАКТОР",
@@ -123,7 +123,8 @@
       "excluded_apps": "ВИКЛ. ПРОГРАМИ",
       "language": "МОВА",
       "extension": "РОЗШИРЕННЯ",
-      "collections": "КОЛЕКЦІЇ"
+      "collections": "КОЛЕКЦІЇ",
+      "updates": "ОНОВЛЕННЯ"
     },
     "appearance": {
       "theme": "ТЕМА",
@@ -457,7 +458,15 @@
           "completed": "ЗАВЕРШЕНО",
           "cancelled": "СКАСОВАНО",
           "error": "ПОМИЛКА"
-        }
+        },
+        "inference_title": "РЕКОМЕНДОВАНІ НАЛАШТУВАННЯ",
+        "inference_desc": "Налаштування параметрів інференсу під ваше залізо. Значення за замовчуванням оптимальні для 6 ГБ VRAM.",
+        "inference_context": "Розмір контексту",
+        "inference_gpu_layers": "GPU-шари",
+        "inference_cache_k": "KV-кеш K",
+        "inference_cache_v": "KV-кеш V",
+        "inference_auto": "Авто (4096)",
+        "inference_auto_gpu": "Авто (усі)"
       }
     },
     "security": {
@@ -639,6 +648,10 @@
         "paste_stack_dismiss": {
           "label": "ЗАКРИТИ СТЕК",
           "description": "Завершити поточний Paste Stack і очистити його."
+        },
+        "open_settings_updates": {
+          "label": "НАЛАШТУВАННЯ → ОНОВЛЕННЯ",
+          "description": "Відкриває налаштування на вкладці оновлень."
         }
       },
       "search_placeholder": "Пошук поєднань і дій",
@@ -720,6 +733,52 @@
       "add_rule": "ДОДАТИ ПРАВИЛО",
       "create": "СТВОРИТИ",
       "existing": "НАЯВНІ КОЛЕКЦІЇ"
+    },
+    "updates": {
+      "overview_title": "ЦЕНТР ОНОВЛЕНЬ",
+      "overview_desc": "Запускайте standalone-updater Clipnova прямо з програми. Він замінює лише керований bundle і не чіпає каталог даних.",
+      "current_version": "ПОТОЧНА ВЕРСІЯ",
+      "install_dir": "ПАПКА ВСТАНОВЛЕННЯ",
+      "data_dir": "ПАПКА ДАНИХ",
+      "executable_path": "ВИКОНУВАНИЙ ФАЙЛ",
+      "safe_badge": "ДАНІ КОРИСТУВАЧА ЗБЕРІГАЮТЬСЯ",
+      "bundle_badge": "ЛИШЕ КЕРОВАНИЙ BUNDLE",
+      "safety_note": "Оновлення замінює clipnova.exe, clipnova-ai-worker.exe, метадані payload і папку браузерного розширення. Нотатки, кліпи, vault і налаштування залишаються поза інсталяційним bundle.",
+      "copy_install_dir": "СКОПІЮВАТИ ПАПКУ ВСТАНОВЛЕННЯ",
+      "open_install_dir": "ВІДКРИТИ ПАПКУ ВСТАНОВЛЕННЯ",
+      "open_data_dir": "ВІДКРИТИ ПАПКУ ДАНИХ",
+      "package_title": "ЛОКАЛЬНИЙ ПАКЕТ ОНОВЛЕННЯ",
+      "package_desc": "Виберіть EXE-файл updater Clipnova або JSON release-manifest, який створює скрипт пакування.",
+      "package_placeholder": "Шлях до Clipnova-Updater-*.exe або Clipnova-Release-*.json",
+      "pick_package": "ВИБРАТИ ПАКЕТ",
+      "copy_package_path": "СКОПІЮВАТИ ШЛЯХ ПАКЕТА",
+      "package_version": "ВЕРСІЯ ПАКЕТА",
+      "resolved_updater": "ЗНАЙДЕНИЙ UPDATER",
+      "open_package_folder": "ВІДКРИТИ ПАПКУ ПАКЕТА",
+      "launch_updater": "ЗАПУСТИТИ UPDATER",
+      "launching": "ЗАПУСК...",
+      "package_selected": "Пакет оновлення вибрано.",
+      "pick_failed": "Не вдалося відкрити вибір пакета оновлення.",
+      "copy_failed": "Не вдалося скопіювати цей шлях.",
+      "open_failed": "Не вдалося відкрити цю папку.",
+      "package_required": "Спочатку виберіть EXE updater або release-manifest.",
+      "launch_failed": "Не вдалося запустити updater Clipnova.",
+      "package_copied": "Шлях до пакета скопійовано.",
+      "install_copied": "Папку встановлення скопійовано.",
+      "ready_badge": "ГОТОВО ДО ЗАПУСКУ",
+      "invalid_badge": "ПАКЕТ НЕКОРЕКТНИЙ",
+      "version_unknown": "НЕВІДОМО",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "НЕВІДОМИЙ ПАКЕТ"
+      },
+      "relation": {
+        "newer": "НОВІША ЗА ПОТОЧНУ",
+        "same": "ТА САМА ВЕРСІЯ",
+        "older": "СТАРІША ЗА ПОТОЧНУ",
+        "unknown": "ВЕРСІЯ НЕВІДОМА"
+      }
     }
   },
   "tools": {

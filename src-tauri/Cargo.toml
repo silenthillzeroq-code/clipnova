@@ -1,7 +1,7 @@
 [package]
 name = "clipnova"
-version = "0.2.0"
-description = "Clipboard manager of the future — Mission Control for everything you copy"
+version = "0.2.1"
+description = "Clipboard manager of the future РІР‚вЂќ Mission Control for everything you copy"
 authors = ["you"]
 edition = "2021"
 

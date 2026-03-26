@@ -194,6 +194,21 @@ pub async fn ocr_text_from_data_uri(
         }
     }
 
+    // Try local vision OCR if a vision model is installed
+    if let Some(ref plan) = plan {
+        if plan.allow_local {
+            match try_local_vision_ocr(app, plan, data_uri).await {
+                Ok(text) => return Ok(text),
+                Err(error) => {
+                    eprintln!(
+                        "[Clipnova Local AI] Local vision OCR failed: {}",
+                        error
+                    );
+                }
+            }
+        }
+    }
+
     match crate::commands::windows_ocr_fallback(data_uri) {
         Ok(text) => Ok(text),
         Err(local_error) if cloud_allowed => {
@@ -212,6 +227,36 @@ pub async fn ocr_text_from_data_uri(
         }
         Err(local_error) => Err(local_error),
     }
+}
+
+async fn try_local_vision_ocr(
+    app: &tauri::AppHandle,
+    plan: &LocalAiRoutePlan,
+    data_uri: &str,
+) -> Result<String, String> {
+    let (selected, mmproj_path) = local_ai_models::find_vision_capable_model(app)?
+        .ok_or_else(|| "No installed model with vision (mmproj) capability found".to_string())?;
+
+    let backend = plan.backend_hint.clone();
+    let model_path = selected.path.display().to_string();
+    let mmproj_path_str = mmproj_path.display().to_string();
+    let image_data = data_uri.to_string();
+    let app_handle = app.clone();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let runtime_state = app_handle.state::<std::sync::Mutex<crate::local_ai_runtime::LocalAiRuntimeManager>>();
+        crate::local_ai_runtime::run_vision_ocr_with_model(
+            &runtime_state,
+            &app_handle,
+            &model_path,
+            &mmproj_path_str,
+            &backend,
+            image_data,
+            true,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 async fn process_image_clip(

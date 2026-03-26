@@ -435,7 +435,7 @@ export function QuickPaste() {
     }
     try {
       setOcrStatus(t('quickpaste.ocr_processing'));
-      const text = await invoke<string>('ocr_image', { id: clip.id });
+      const text = await invoke<string>('ocr_image', { id: clip.id, provider: 'windows' });
       await invoke('paste_and_close', { content: text, contentType: 'text' });
     } catch (e) {
       console.error('[QuickPaste] OCR failed:', e);

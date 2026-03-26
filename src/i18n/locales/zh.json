@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "编排",
@@ -166,7 +166,8 @@
       "excluded_apps": "排除的应用程序",
       "language": "语言",
       "extension": "浏览器扩展",
-      "collections": "集合"
+      "collections": "集合",
+      "updates": "更新"
     },
     "appearance": {
       "theme": "дё»йў",
@@ -500,7 +501,15 @@
           "completed": "已完成",
           "cancelled": "已取消",
           "error": "错误"
-        }
+        },
+        "inference_title": "推荐设置",
+        "inference_desc": "根据您的硬件调整推理参数。默认值适用于 6 GB 显存。",
+        "inference_context": "上下文大小",
+        "inference_gpu_layers": "GPU 层数",
+        "inference_cache_k": "KV 缓存 K",
+        "inference_cache_v": "KV 缓存 V",
+        "inference_auto": "自动 (4096)",
+        "inference_auto_gpu": "自动（全部）"
       }
     },
     "security": {
@@ -682,6 +691,10 @@
         "paste_stack_dismiss": {
           "label": "关闭堆栈",
           "description": "关闭当前 Paste Stack 并清除。"
+        },
+        "open_settings_updates": {
+          "label": "设置 → 更新",
+          "description": "在“更新”标签页打开设置。"
         }
       },
       "search_placeholder": "搜索快捷键或动作",
@@ -763,6 +776,52 @@
       "add_rule": "添加规则",
       "create": "创建",
       "existing": "现有集合"
+    },
+    "updates": {
+      "overview_title": "更新中心",
+      "overview_desc": "可直接在应用内启动 Clipnova 独立更新器。它只会替换受管理的程序包，不会触碰你的数据目录。",
+      "current_version": "当前版本",
+      "install_dir": "安装目录",
+      "data_dir": "数据目录",
+      "executable_path": "可执行文件",
+      "safe_badge": "用户数据会被保留",
+      "bundle_badge": "仅更新受管理的程序包",
+      "safety_note": "更新会替换 clipnova.exe、clipnova-ai-worker.exe、payload 元数据以及浏览器扩展文件夹。笔记、剪贴、vault 和设置都保留在安装包之外。",
+      "copy_install_dir": "复制安装目录",
+      "open_install_dir": "打开安装目录",
+      "open_data_dir": "打开数据目录",
+      "package_title": "本地更新包",
+      "package_desc": "请选择 Clipnova updater EXE，或由打包脚本生成的 JSON release-manifest。",
+      "package_placeholder": "Clipnova-Updater-*.exe 或 Clipnova-Release-*.json 的路径",
+      "pick_package": "选择更新包",
+      "copy_package_path": "复制更新包路径",
+      "package_version": "更新包版本",
+      "resolved_updater": "解析出的 UPDATER",
+      "open_package_folder": "打开更新包文件夹",
+      "launch_updater": "启动 UPDATER",
+      "launching": "正在启动...",
+      "package_selected": "已选择更新包。",
+      "pick_failed": "无法打开更新包选择器。",
+      "copy_failed": "无法复制该路径。",
+      "open_failed": "无法打开该文件夹。",
+      "package_required": "请先选择 updater EXE 或 release-manifest。",
+      "launch_failed": "无法启动 Clipnova updater。",
+      "package_copied": "更新包路径已复制。",
+      "install_copied": "安装目录已复制。",
+      "ready_badge": "可以启动",
+      "invalid_badge": "无效更新包",
+      "version_unknown": "未知",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "未知包"
+      },
+      "relation": {
+        "newer": "比当前版本更新",
+        "same": "相同版本",
+        "older": "比当前版本更旧",
+        "unknown": "版本未知"
+      }
     }
   },
   "tools": {

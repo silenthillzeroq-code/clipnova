@@ -61,6 +61,9 @@ export function FileBrowser({ navigateToPath, onNavigateHandled }: FileBrowserPr
     // Preview
     const [previewEntry, setPreviewEntry] = useState<{ path: string; name: string } | null>(null);
 
+    // Pending file focus after navigation (auto-select + scroll)
+    const [pendingFocusName, setPendingFocusName] = useState<string | null>(null);
+
     // Navigation history
     const [history, setHistory] = useState<string[]>([getInitialPath()]);
     const [historyIndex, setHistoryIndex] = useState(0);
@@ -147,6 +150,9 @@ export function FileBrowser({ navigateToPath, onNavigateHandled }: FileBrowserPr
 
     // Initial load + load on path change
     useEffect(() => {
+        // Skip home-path discovery when we have an external navigation target
+        if (navigateToPath) return;
+
         // On first mount, try to start from user's home
         invoke<{ name: string; path: string; exists: boolean }[]>('get_quick_access_dirs')
             .then((dirs) => {
@@ -166,14 +172,31 @@ export function FileBrowser({ navigateToPath, onNavigateHandled }: FileBrowserPr
     useEffect(() => {
         if (!navigateToPath) return;
 
-        // Determine if it's a file or directory
         const normalized = navigateToPath.replace(/\//g, '\\');
-        const parts = normalized.split('\\');
-        const parentDir = parts.slice(0, -1).join('\\');
 
-        if (parentDir) {
-            navigateTo(parentDir);
-        }
+        // Ask the backend whether the path is a file or a directory
+        invoke<{ is_dir: boolean }>('get_file_info', { path: normalized })
+            .then((info) => {
+                if (!info.is_dir) {
+                    // It's a file → navigate to parent dir and queue file for focus
+                    const parts = normalized.split('\\');
+                    const fileName = parts.pop() || '';
+                    const parentDir = parts.join('\\');
+                    if (parentDir && fileName) {
+                        setPendingFocusName(fileName);
+                        navigateTo(parentDir);
+                    } else {
+                        navigateTo(normalized);
+                    }
+                } else {
+                    // It's a directory → navigate directly
+                    navigateTo(normalized);
+                }
+            })
+            .catch(() => {
+                // Fallback: try navigating directly
+                navigateTo(normalized);
+            });
 
         onNavigateHandled?.();
     }, [navigateToPath, onNavigateHandled, navigateTo]);
@@ -192,6 +215,29 @@ export function FileBrowser({ navigateToPath, onNavigateHandled }: FileBrowserPr
             setFileInfo(null);
         }
     }, []);
+
+    // Auto-select and scroll to the pending focus file after entries load
+    useEffect(() => {
+        if (!pendingFocusName || entries.length === 0) return;
+
+        const match = entries.find(
+            (e) => e.name.toLowerCase() === pendingFocusName.toLowerCase(),
+        );
+
+        if (match) {
+            void handleSelect(match);
+
+            // Scroll into view after render
+            requestAnimationFrame(() => {
+                const el = document.querySelector(
+                    `[data-file-path="${CSS.escape(match.path)}"]`,
+                );
+                el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            });
+        }
+
+        setPendingFocusName(null);
+    }, [entries, pendingFocusName, handleSelect]);
 
     // Double-click → navigate into folder or open file
     const handleOpen = useCallback(async (entry: DirEntry) => {

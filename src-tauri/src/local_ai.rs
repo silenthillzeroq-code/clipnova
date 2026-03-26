@@ -157,6 +157,7 @@ pub enum LocalAiEngineStatus {
 pub enum LocalAiLaneId {
     Generation,
     Embedding,
+    Vision,
 }
 
 impl LocalAiLaneId {
@@ -164,6 +165,7 @@ impl LocalAiLaneId {
         match self {
             Self::Generation => "generation",
             Self::Embedding => "embedding",
+            Self::Vision => "vision",
         }
     }
 }
@@ -185,11 +187,22 @@ pub struct LocalAiConfig {
     pub selected_profile: Option<LocalAiProfileId>,
     pub selected_generation_model_id: Option<String>,
     pub selected_embedding_model_id: Option<String>,
+    pub selected_vision_model_id: Option<String>,
     pub keep_embedding_warm: bool,
     pub keep_generation_warm: bool,
     pub enable_vision_lane: bool,
     pub safe_mode: bool,
     pub crash_count_24h: u32,
+    #[serde(default)]
+    pub context_size: Option<u32>,
+    #[serde(default)]
+    pub gpu_layers: Option<i32>,
+    #[serde(default)]
+    pub flash_attention: Option<bool>,
+    #[serde(default)]
+    pub cache_type_k: Option<String>,
+    #[serde(default)]
+    pub cache_type_v: Option<String>,
 }
 
 impl Default for LocalAiConfig {
@@ -201,11 +214,17 @@ impl Default for LocalAiConfig {
             selected_profile: None,
             selected_generation_model_id: None,
             selected_embedding_model_id: None,
+            selected_vision_model_id: None,
             keep_embedding_warm: true,
             keep_generation_warm: false,
             enable_vision_lane: false,
             safe_mode: false,
             crash_count_24h: 0,
+            context_size: None,
+            gpu_layers: None,
+            flash_attention: None,
+            cache_type_k: None,
+            cache_type_v: None,
         }
     }
 }
@@ -317,6 +336,7 @@ pub struct LocalAiLaneRuntimeStatus {
 pub struct LocalAiRuntimeStatus {
     pub generation: LocalAiLaneRuntimeStatus,
     pub embedding: LocalAiLaneRuntimeStatus,
+    pub vision: LocalAiLaneRuntimeStatus,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -466,6 +486,7 @@ pub fn empty_runtime_status() -> LocalAiRuntimeStatus {
     LocalAiRuntimeStatus {
         generation: default_lane_runtime_status(LocalAiLaneId::Generation),
         embedding: default_lane_runtime_status(LocalAiLaneId::Embedding),
+        vision: default_lane_runtime_status(LocalAiLaneId::Vision),
     }
 }
 
@@ -516,6 +537,7 @@ pub fn lane_should_stay_warm(config: &LocalAiConfig, lane: LocalAiLaneId) -> boo
     match lane {
         LocalAiLaneId::Generation => config.keep_generation_warm,
         LocalAiLaneId::Embedding => config.keep_embedding_warm,
+        LocalAiLaneId::Vision => false,
     }
 }
 
@@ -526,7 +548,7 @@ pub fn selected_model_override_for_lane(
     match lane {
         LocalAiModelLane::Generation => config.selected_generation_model_id.as_deref(),
         LocalAiModelLane::Embedding => config.selected_embedding_model_id.as_deref(),
-        LocalAiModelLane::Vision => None,
+        LocalAiModelLane::Vision => config.selected_vision_model_id.as_deref(),
     }
     .map(str::trim)
     .filter(|value| !value.is_empty())
@@ -865,6 +887,9 @@ fn stop_all_local_ai_lanes(app: &tauri::AppHandle) -> Result<(), String> {
     }
     if snapshot.embedding.pid.is_some() {
         let _ = runtime.stop_lane(LocalAiLaneId::Embedding)?;
+    }
+    if snapshot.vision.pid.is_some() {
+        let _ = runtime.stop_lane(LocalAiLaneId::Vision)?;
     }
     Ok(())
 }
@@ -1245,8 +1270,8 @@ pub fn builtin_profiles() -> Vec<LocalAiProfile> {
             ],
             embedding_default_model: "nomic-embed-text-v2-moe".to_string(),
             embedding_alternatives: vec!["BGE-M3".to_string()],
-            ocr_default_model: None,
-            ocr_alternatives: vec!["Moondream 2".to_string()],
+            ocr_default_model: Some("InternVL3-1B-Instruct".to_string()),
+            ocr_alternatives: vec!["SmolVLM2-2.2B-Instruct".to_string()],
         },
         LocalAiProfile {
             id: LocalAiProfileId::Dgpu4Gb,
@@ -1261,8 +1286,8 @@ pub fn builtin_profiles() -> Vec<LocalAiProfile> {
             ],
             embedding_default_model: "nomic-embed-text-v2-moe".to_string(),
             embedding_alternatives: vec!["BGE-M3".to_string()],
-            ocr_default_model: None,
-            ocr_alternatives: vec!["Moondream 2".to_string()],
+            ocr_default_model: Some("InternVL3-1B-Instruct".to_string()),
+            ocr_alternatives: vec!["SmolVLM2-2.2B-Instruct".to_string()],
         },
         LocalAiProfile {
             id: LocalAiProfileId::Baseline6Gb,
@@ -1277,8 +1302,8 @@ pub fn builtin_profiles() -> Vec<LocalAiProfile> {
             ],
             embedding_default_model: "nomic-embed-text-v2-moe".to_string(),
             embedding_alternatives: vec!["BGE-M3".to_string()],
-            ocr_default_model: Some("Moondream 2".to_string()),
-            ocr_alternatives: vec!["Qwen2.5-VL-3B-Instruct".to_string()],
+            ocr_default_model: Some("SmolVLM2-2.2B-Instruct".to_string()),
+            ocr_alternatives: vec!["InternVL3-1B-Instruct".to_string()],
         },
         LocalAiProfile {
             id: LocalAiProfileId::Performance8Gb,
@@ -1293,8 +1318,8 @@ pub fn builtin_profiles() -> Vec<LocalAiProfile> {
             ],
             embedding_default_model: "nomic-embed-text-v2-moe".to_string(),
             embedding_alternatives: vec!["BGE-M3".to_string()],
-            ocr_default_model: Some("Qwen2.5-VL-3B-Instruct".to_string()),
-            ocr_alternatives: vec!["Moondream 2".to_string()],
+            ocr_default_model: Some("SmolVLM2-2.2B-Instruct".to_string()),
+            ocr_alternatives: vec!["MiniCPM-V-2.6".to_string(), "InternVL3-1B-Instruct".to_string()],
         },
         LocalAiProfile {
             id: LocalAiProfileId::Workstation16Gb,
@@ -1309,8 +1334,8 @@ pub fn builtin_profiles() -> Vec<LocalAiProfile> {
             ],
             embedding_default_model: "nomic-embed-text-v2-moe".to_string(),
             embedding_alternatives: vec!["BGE-M3".to_string()],
-            ocr_default_model: Some("MiniCPM-V-4.0".to_string()),
-            ocr_alternatives: vec!["Qwen2.5-VL-3B-Instruct".to_string()],
+            ocr_default_model: Some("MiniCPM-V-2.6".to_string()),
+            ocr_alternatives: vec!["SmolVLM2-2.2B-Instruct".to_string(), "InternVL3-1B-Instruct".to_string()],
         },
     ]
 }
@@ -2797,6 +2822,7 @@ mod tests {
             &LocalAiRuntimeStatus {
                 generation: default_lane_runtime_status(LocalAiLaneId::Generation),
                 embedding: default_lane_runtime_status(LocalAiLaneId::Embedding),
+                vision: default_lane_runtime_status(LocalAiLaneId::Vision),
             },
             None,
         )
@@ -2864,6 +2890,7 @@ mod tests {
             &LocalAiRuntimeStatus {
                 generation: default_lane_runtime_status(LocalAiLaneId::Generation),
                 embedding: default_lane_runtime_status(LocalAiLaneId::Embedding),
+                vision: default_lane_runtime_status(LocalAiLaneId::Vision),
             },
             Some("phi"),
         )

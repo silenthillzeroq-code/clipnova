@@ -8,6 +8,7 @@ import {
 } from '../common/BrutalIcons';
 import type { Clip, FileClipData, SourceFileActionProbe, TransformInfo } from '../../lib/types';
 import { canUseAiTask, splitTransforms } from '../../lib/aiCapabilities';
+import { TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
 import { useClipStore } from '../../store/clipStore';
@@ -80,6 +81,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const [aiNotice, setAiNotice] = useState<AiNoticeState | null>(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveFileBusy, setSaveFileBusy] = useState(false);
+  const [ocrText, setOcrText] = useState<string | null>(null);
   const sourceRef = useRef<HTMLDivElement>(null);
   const aiMetaRef = useRef<HTMLDivElement>(null);
   const aiPanelRef = useRef<HTMLDivElement>(null);
@@ -146,6 +148,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     clearAiNoticeTimer();
     setAiActionBusy(null);
     setAiNotice(null);
+    setOcrText(null);
   }, [clip?.id, clearAiNoticeTimer]);
 
   // Load full-resolution image
@@ -269,15 +272,11 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     }
   }, [clip, editContent]);
 
-  const handleOcr = useCallback(async () => {
-    if (!clip || !canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag })) return;
-    try {
-      const text = await invoke<string>('ocr_image', { id: clip.id });
-      await navigator.clipboard.writeText(text);
-    } catch (e) {
-      console.error('[ClipDetail] OCR:', e);
-      throw e;
-    }
+  const handleOcr = useCallback(async (provider?: 'windows' | 'ai'): Promise<string> => {
+    if (!clip) return '';
+    // Windows OCR doesn't require AI readiness
+    if (provider !== 'windows' && !canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag })) return '';
+    return await invoke<string>('ocr_image', { id: clip.id, provider: provider ?? null });
   }, [aiReadiness, clip]);
 
   const handleToggleRelated = useCallback(async () => {
@@ -508,17 +507,41 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     }
   }, [aiActionBusy, aiReadiness, beginAiAction, clip, handleTransform, showAiNotice, t]);
 
-  const handleRunAiOcr = useCallback(async () => {
-    if (aiActionBusy !== null || !canUseClipOcr) return;
+  const handleRunAiOcr = useCallback(async (provider: 'windows' | 'ai') => {
+    if (aiActionBusy !== null) return;
+    // Windows OCR doesn't need AI readiness; AI OCR does
+    if (provider !== 'windows' && !canUseClipOcr) return;
 
     const actionLabel = beginAiAction('ocr', 'ocr');
 
     try {
-      await handleOcr();
+      const result = await handleOcr(provider);
+      if (!result) {
+        throw new Error('OCR returned empty text');
+      }
+
+      // Store full result for the inline OCR panel
+      setOcrText(result);
+
+      // Also try to copy to clipboard
+      let copiedToClipboard = false;
+      try {
+        await navigator.clipboard.writeText(result);
+        copiedToClipboard = true;
+      } catch {
+        // Window may lose focus during OCR
+        if (clip && clip.content_type !== 'image') {
+          setEditContent(result);
+          setIsDirty(true);
+        }
+      }
+
       showAiNotice({
         kind: 'success',
         title: actionLabel,
-        message: t('detail.ai_ocr_completed', 'Recognized text copied to the clipboard.'),
+        message: copiedToClipboard
+          ? t('detail.ai_ocr_completed', 'Recognized text copied to the clipboard.')
+          : t('detail.ai_ocr_completed_editor', 'Recognized text placed in the editor (clipboard was unavailable).'),
       }, 3200);
     } catch (error) {
       console.error('[ClipDetail] ai_ocr:', error);
@@ -530,7 +553,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     } finally {
       setAiActionBusy(null);
     }
-  }, [aiActionBusy, beginAiAction, canUseClipOcr, handleOcr, showAiNotice, t]);
+  }, [aiActionBusy, beginAiAction, canUseClipOcr, clip, handleOcr, showAiNotice, t]);
 
   const handleOpenSourceUrl = useCallback(async (url: string) => {
     void emit('app:open-target', `webviewer:${url}`);
@@ -681,9 +704,23 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             <span className="cn-detail__clip-id">{shortId}</span>
             <span className="cn-detail__type-badge">{getContentTypeLabel(clip.content_type)}</span>
             {clip.source_app && (
-              <span className="cn-detail__source-chip" title={clip.source_app}>
-                {clip.source_app}
-              </span>
+              (clip.source_url || clip.content_type === 'link') ? (
+                <button
+                  type="button"
+                  className="cn-detail__source-chip cn-detail__source-chip--interactive"
+                  title={clip.source_url || (clip.content_type === 'link' ? clip.content.trim() : '') || undefined}
+                  onClick={() => {
+                    const url = clip.source_url || (clip.content_type === 'link' ? clip.content.trim() : '');
+                    if (url) void emit('app:open-target', `webviewer:${url}`);
+                  }}
+                >
+                  {clip.source_app}
+                </button>
+              ) : (
+                <span className="cn-detail__source-chip" title={clip.source_app}>
+                  {clip.source_app}
+                </span>
+              )
             )}
             {canShowSourceFileChip(clip) && (
               <button
@@ -969,7 +1006,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             {clip.content_type === 'image' && canUseClipOcr && (
               <button
                 className="cn-detail__hdr-btn"
-                onClick={() => { void handleRunAiOcr(); }}
+                onClick={() => { void handleRunAiOcr('windows'); }}
                 title={t('tooltips.ocr')}
                 disabled={aiActionBusy !== null}
               >
@@ -1025,7 +1062,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                         {clip.content_type === 'image' && canUseClipOcr && (
                           <button
                             className="cn-detail__ai-action"
-                            onClick={() => void handleRunAiOcr()}
+                            onClick={() => void handleRunAiOcr('windows')}
                             disabled={!canUseClipOcr || aiActionBusy !== null}
                           >
                             <span>{t('tooltips.ocr', 'OCR')}</span>
@@ -1036,7 +1073,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                       {aiTransforms.length > 0 && (
                         <div className="cn-detail__ai-transform-list">
                           <div className="cn-detail__ai-section-label">{t('detail.ai_transforms', 'AI TRANSFORMS')}</div>
-                          {aiTransforms.map((transform) => (
+                          {aiTransforms.filter((tr) => !tr.id.startsWith('translate_')).map((transform) => (
                             <button
                               key={transform.id}
                               className="cn-detail__ai-transform"
@@ -1047,9 +1084,27 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                                 <span>{transform.name}</span>
                                 <IconZap size={10} />
                               </div>
-                              <span>{transform.description}</span>
                             </button>
                           ))}
+                        </div>
+                      )}
+                      {clip.content_type !== 'image' && (
+                        <div className="cn-detail__ai-transform-list">
+                          <div className="cn-detail__ai-section-label">{t('compose.ai_actions.translate', 'TRANSLATE')}</div>
+                          <div className="cn-detail__ai-translate-grid">
+                            {TRANSLATE_LANGUAGES.map((lang) => (
+                              <button
+                                key={lang.code}
+                                className="cn-detail__ai-translate-btn"
+                                onClick={() => void handleRunAiTransform(`translate:${lang.code}`)}
+                                disabled={!canUseAiTask(aiReadiness, 'ai_transforms', { sensitive: clip.privacy_flag }) || aiActionBusy !== null}
+                              >
+                                <span className="cn-detail__ai-translate-flag">{lang.flag}</span>
+                                <span>{t(lang.labelKey, lang.defaultLabel)}</span>
+                                {aiActionBusy === `translate:${lang.code}` && <IconZap size={8} />}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1276,11 +1331,55 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               />
             )
           ) : clip.content_type === 'image' ? (
-            imageSrc ? (
-              <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={canUseClipOcr ? handleRunAiOcr : undefined} />
-            ) : (
-              <div className="cn-detail__loading">{t('status.loading', 'LOADING...')}</div>
-            )
+            <div className="cn-detail__image-wrapper">
+              {imageSrc ? (
+                <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={handleRunAiOcr} hasAiOcr={canUseClipOcr} />
+              ) : (
+                <div className="cn-detail__loading">{t('status.loading', 'LOADING...')}</div>
+              )}
+              {ocrText && (
+                <div className="cn-detail__ocr-panel">
+                  <div className="cn-detail__ocr-header">
+                    <span className="cn-detail__ocr-label">OCR</span>
+                    <div className="cn-detail__ocr-actions">
+                      <button
+                        className="cn-detail__ocr-btn"
+                        onClick={() => {
+                          navigator.clipboard.writeText(ocrText).catch(() => { });
+                        }}
+                        title={t('actions.copy', 'Copy')}
+                      >
+                        {t('actions.copy', 'КОПИРОВАТЬ')}
+                      </button>
+                      <button
+                        className="cn-detail__ocr-btn cn-detail__ocr-btn--primary"
+                        onClick={() => {
+                          void invoke('create_clip_from_text', { content: ocrText }).then(() => {
+                            void loadClips();
+                            showAiNotice({
+                              kind: 'success',
+                              title: 'OCR',
+                              message: t('detail.ocr_saved_as_clip', 'OCR text saved as a new clip.'),
+                            }, 2500);
+                          }).catch((err: unknown) => {
+                            console.error('[ClipDetail] create_clip_from_text:', err);
+                          });
+                        }}
+                        title={t('detail.save_as_clip', 'Save as clip')}
+                      >
+                        {t('detail.save_as_clip', 'СОХРАНИТЬ КАК КЛИП')}
+                      </button>
+                      <button
+                        className="cn-detail__ocr-btn cn-detail__ocr-btn--close"
+                        onClick={() => setOcrText(null)}
+                        title={t('actions.close', 'Close')}
+                      >×</button>
+                    </div>
+                  </div>
+                  <pre className="cn-detail__ocr-body">{ocrText}</pre>
+                </div>
+              )}
+            </div>
           ) : clip.content_type === 'code' ? (
             <CodeEditor
               value={editContent}

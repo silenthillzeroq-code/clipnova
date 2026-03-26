@@ -71,6 +71,7 @@ const SETTINGS_TAB_TARGETS: SettingsTabId[] = [
   'security',
   'hotkeys',
   'storage',
+  'updates',
   'sync',
   'excluded_apps',
   'extension',

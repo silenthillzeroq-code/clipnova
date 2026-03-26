@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "TWÓRZ",
@@ -166,7 +166,8 @@
       "excluded_apps": "WYKLUCZONE AP",
       "language": "JДZYK",
       "extension": "ROZSZERZENIE",
-      "collections": "KOLEKCJE"
+      "collections": "KOLEKCJE",
+      "updates": "AKTUALIZACJE"
     },
     "appearance": {
       "theme": "MOTYW",
@@ -500,7 +501,15 @@
           "completed": "ZAKO?CZONE",
           "cancelled": "ANULOWANE",
           "error": "B??D"
-        }
+        },
+        "inference_title": "ZALECANE USTAWIENIA",
+        "inference_desc": "Dostosuj parametry inferencji do swojego sprzętu. Wartości domyślne działają dobrze dla 6 GB VRAM.",
+        "inference_context": "Rozmiar kontekstu",
+        "inference_gpu_layers": "Warstwy GPU",
+        "inference_cache_k": "KV Cache K",
+        "inference_cache_v": "KV Cache V",
+        "inference_auto": "Auto (4096)",
+        "inference_auto_gpu": "Auto (wszystkie)"
       }
     },
     "security": {
@@ -682,6 +691,10 @@
         "paste_stack_dismiss": {
           "label": "ZAMKNIJ STOS",
           "description": "Zamknij bieżący Paste Stack i wyczyść go."
+        },
+        "open_settings_updates": {
+          "label": "USTAWIENIA → AKTUALIZACJE",
+          "description": "Otwiera Ustawienia na karcie aktualizacji."
         }
       },
       "search_placeholder": "Szukaj skrótów lub działań",
@@ -763,6 +776,52 @@
       "add_rule": "DODAJ REGUЕЃД",
       "create": "UTWÓRZ",
       "existing": "ISTNIEJĄCE KOLEKCJE"
+    },
+    "updates": {
+      "overview_title": "CENTRUM AKTUALIZACJI",
+      "overview_desc": "Uruchom samodzielny updater Clipnova bezpośrednio z aplikacji. Zmienia tylko zarządzany bundle i nie narusza katalogu danych.",
+      "current_version": "OBECNA WERSJA",
+      "install_dir": "KATALOG INSTALACJI",
+      "data_dir": "KATALOG DANYCH",
+      "executable_path": "PLIK WYKONYWALNY",
+      "safe_badge": "DANE UŻYTKOWNIKA ZOSTAJĄ ZACHOWANE",
+      "bundle_badge": "TYLKO ZARZĄDZANY BUNDLE",
+      "safety_note": "Aktualizacja zastępuje clipnova.exe, clipnova-ai-worker.exe, metadane payload oraz folder rozszerzenia przeglądarki. Notatki, klipy, vault i ustawienia pozostają poza bundlem instalacyjnym.",
+      "copy_install_dir": "KOPIUJ KATALOG INSTALACJI",
+      "open_install_dir": "OTWÓRZ KATALOG INSTALACJI",
+      "open_data_dir": "OTWÓRZ KATALOG DANYCH",
+      "package_title": "LOKALNY PAKIET AKTUALIZACJI",
+      "package_desc": "Wybierz plik EXE updatera Clipnova albo JSON release-manifest utworzony przez skrypt pakujący.",
+      "package_placeholder": "Ścieżka do Clipnova-Updater-*.exe lub Clipnova-Release-*.json",
+      "pick_package": "WYBIERZ PAKIET",
+      "copy_package_path": "KOPIUJ ŚCIEŻKĘ PAKIETU",
+      "package_version": "WERSJA PAKIETU",
+      "resolved_updater": "ROZWIĄZANY UPDATER",
+      "open_package_folder": "OTWÓRZ FOLDER PAKIETU",
+      "launch_updater": "URUCHOM UPDATER",
+      "launching": "URUCHAMIANIE...",
+      "package_selected": "Wybrano pakiet aktualizacji.",
+      "pick_failed": "Nie udało się otworzyć wyboru pakietu aktualizacji.",
+      "copy_failed": "Nie udało się skopiować tej ścieżki.",
+      "open_failed": "Nie udało się otworzyć tego folderu.",
+      "package_required": "Najpierw wybierz EXE updatera albo release-manifest.",
+      "launch_failed": "Nie udało się uruchomić updatera Clipnova.",
+      "package_copied": "Ścieżka pakietu skopiowana.",
+      "install_copied": "Katalog instalacji skopiowany.",
+      "ready_badge": "GOTOWE DO URUCHOMIENIA",
+      "invalid_badge": "PAKIET NIEPRAWIDŁOWY",
+      "version_unknown": "NIEZNANA",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "NIEZNANY PAKIET"
+      },
+      "relation": {
+        "newer": "NOWSZE NIŻ OBECNE",
+        "same": "TA SAMA WERSJA",
+        "older": "STARSZE NIŻ OBECNE",
+        "unknown": "WERSJA NIEZNANA"
+      }
     }
   },
   "tools": {

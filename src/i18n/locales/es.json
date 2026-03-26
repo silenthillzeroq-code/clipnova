@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "COMPONER",
@@ -166,7 +166,8 @@
       "excluded_apps": "APLICACIONES EXCL",
       "language": "IDIOMA",
       "extension": "EXTENSIÓN",
-      "collections": "COLECCIONES"
+      "collections": "COLECCIONES",
+      "updates": "ACTUALIZACIONES"
     },
     "appearance": {
       "theme": "TEMA",
@@ -500,7 +501,15 @@
           "completed": "COMPLETADO",
           "cancelled": "CANCELADO",
           "error": "ERROR"
-        }
+        },
+        "inference_title": "AJUSTES RECOMENDADOS",
+        "inference_desc": "Ajustar los parámetros de inferencia para tu hardware. Los valores por defecto funcionan bien con 6 GB de VRAM.",
+        "inference_context": "Tamaño de contexto",
+        "inference_gpu_layers": "Capas GPU",
+        "inference_cache_k": "KV Cache K",
+        "inference_cache_v": "KV Cache V",
+        "inference_auto": "Auto (4096)",
+        "inference_auto_gpu": "Auto (todas)"
       }
     },
     "security": {
@@ -682,6 +691,10 @@
         "paste_stack_dismiss": {
           "label": "CERRAR PILA",
           "description": "Cerrar la pila actual y borrarla."
+        },
+        "open_settings_updates": {
+          "label": "AJUSTES → ACTUALIZACIONES",
+          "description": "Abre Ajustes en la pestaña Actualizaciones."
         }
       },
       "search_placeholder": "Buscar atajos o acciones",
@@ -763,6 +776,52 @@
       "add_rule": "AGREGAR REGLA",
       "create": "CREAR",
       "existing": "COLECCIONES EXISTENTES"
+    },
+    "updates": {
+      "overview_title": "CENTRO DE ACTUALIZACIONES",
+      "overview_desc": "Ejecuta el actualizador independiente de Clipnova directamente desde la app. Solo reemplaza el bundle gestionado y no toca tu carpeta de datos.",
+      "current_version": "VERSIÓN ACTUAL",
+      "install_dir": "CARPETA DE INSTALACIÓN",
+      "data_dir": "CARPETA DE DATOS",
+      "executable_path": "EJECUTABLE",
+      "safe_badge": "LOS DATOS DEL USUARIO SE CONSERVAN",
+      "bundle_badge": "SOLO EL BUNDLE GESTIONADO",
+      "safety_note": "La actualización reemplaza clipnova.exe, clipnova-ai-worker.exe, los metadatos del payload y la carpeta de la extensión del navegador. Las notas, los clips, el vault y la configuración quedan fuera del bundle de instalación.",
+      "copy_install_dir": "COPIAR CARPETA DE INSTALACIÓN",
+      "open_install_dir": "ABRIR CARPETA DE INSTALACIÓN",
+      "open_data_dir": "ABRIR CARPETA DE DATOS",
+      "package_title": "PAQUETE DE ACTUALIZACIÓN LOCAL",
+      "package_desc": "Elige un EXE del updater de Clipnova o el JSON release-manifest generado por el script de empaquetado.",
+      "package_placeholder": "Ruta a Clipnova-Updater-*.exe o Clipnova-Release-*.json",
+      "pick_package": "ELEGIR PAQUETE",
+      "copy_package_path": "COPIAR RUTA DEL PAQUETE",
+      "package_version": "VERSIÓN DEL PAQUETE",
+      "resolved_updater": "UPDATER RESUELTO",
+      "open_package_folder": "ABRIR CARPETA DEL PAQUETE",
+      "launch_updater": "INICIAR UPDATER",
+      "launching": "INICIANDO...",
+      "package_selected": "Paquete de actualización seleccionado.",
+      "pick_failed": "No se pudo abrir el selector del paquete de actualización.",
+      "copy_failed": "No se pudo copiar esa ruta.",
+      "open_failed": "No se pudo abrir esa carpeta.",
+      "package_required": "Primero elige un EXE del updater o un release-manifest.",
+      "launch_failed": "No se pudo iniciar el updater de Clipnova.",
+      "package_copied": "Ruta del paquete copiada.",
+      "install_copied": "Carpeta de instalación copiada.",
+      "ready_badge": "LISTO PARA INICIAR",
+      "invalid_badge": "PAQUETE NO VÁLIDO",
+      "version_unknown": "DESCONOCIDA",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "PAQUETE DESCONOCIDO"
+      },
+      "relation": {
+        "newer": "MÁS NUEVA QUE LA ACTUAL",
+        "same": "MISMA VERSIÓN",
+        "older": "MÁS ANTIGUA QUE LA ACTUAL",
+        "unknown": "VERSIÓN DESCONOCIDA"
+      }
     }
   },
   "tools": {

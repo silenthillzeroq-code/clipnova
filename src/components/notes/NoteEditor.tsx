@@ -44,7 +44,7 @@ import { useAppDialogs } from '../common/AppDialogs';
 import { canUseAiTask } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
-import { NOTE_AI_ACTIONS } from '../../lib/composeAiActions';
+import { NOTE_AI_ACTIONS, TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { buildNoteExportHtml } from '../../lib/noteExport';
 import { checkText, detectLang, fixAll, type SpellError, type SpellLang } from '../../lib/spellcheck';
 import {
@@ -74,24 +74,32 @@ const FONT_CATEGORIES = [
   { label: 'Sans-Serif', fonts: ['Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Nunito', 'Raleway', 'Work Sans', 'Outfit'] },
   { label: 'Serif', fonts: ['Merriweather', 'Playfair Display', 'Lora', 'PT Serif', 'Crimson Text', 'Libre Baskerville', 'EB Garamond', 'Cormorant'] },
   { label: 'Monospace', fonts: ['JetBrains Mono', 'Fira Code', 'Source Code Pro', 'IBM Plex Mono', 'Space Mono', 'Ubuntu Mono'] },
-  { label: '✦ Calligraphy', fonts: [
-    'Alex Brush', 'Allura', 'Pinyon Script', 'Tangerine', 'Marck Script',
-    'Rouge Script', 'Italianno', 'Petit Formal Script', 'Corinthia',
-    'Great Vibes', 'Sacramento',
-  ]},
-  { label: '✎ Handwriting', fonts: [
-    'Caveat', 'Dancing Script', 'Pacifico', 'Satisfy',
-    'Kalam', 'Patrick Hand', 'Indie Flower', 'Shadows Into Light', 'Amatic SC',
-    'Permanent Marker', 'Architects Daughter', 'Handlee', 'Gloria Hallelujah',
-  ]},
-  { label: '♛ Elegant', fonts: [
-    'Cinzel', 'Spectral', 'Abril Fatface',
-    'Yeseva One', 'Poiret One', 'Didact Gothic',
-  ]},
-  { label: '★ Decorative', fonts: [
-    'Lobster', 'Righteous', 'Comfortaa', 'Bungee',
-    'Orbitron', 'Audiowide', 'Monoton',
-  ]},
+  {
+    label: '✦ Calligraphy', fonts: [
+      'Alex Brush', 'Allura', 'Pinyon Script', 'Tangerine', 'Marck Script',
+      'Rouge Script', 'Italianno', 'Petit Formal Script', 'Corinthia',
+      'Great Vibes', 'Sacramento',
+    ]
+  },
+  {
+    label: '✎ Handwriting', fonts: [
+      'Caveat', 'Dancing Script', 'Pacifico', 'Satisfy',
+      'Kalam', 'Patrick Hand', 'Indie Flower', 'Shadows Into Light', 'Amatic SC',
+      'Permanent Marker', 'Architects Daughter', 'Handlee', 'Gloria Hallelujah',
+    ]
+  },
+  {
+    label: '♛ Elegant', fonts: [
+      'Cinzel', 'Spectral', 'Abril Fatface',
+      'Yeseva One', 'Poiret One', 'Didact Gothic',
+    ]
+  },
+  {
+    label: '★ Decorative', fonts: [
+      'Lobster', 'Righteous', 'Comfortaa', 'Bungee',
+      'Orbitron', 'Audiowide', 'Monoton',
+    ]
+  },
   { label: '⌨ Terminal', fonts: ['VT323', 'Press Start 2P', 'Share Tech Mono'] },
 ];
 
@@ -115,10 +123,10 @@ const COLOR_PALETTE = [
 
 /* ── Emoji categories ── */
 const EMOJI_CATEGORIES = [
-  { label: '😀 Smileys', emojis: ['😀','😃','😄','😁','😅','😂','🤣','😊','😇','🙂','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','😮‍💨','🤥','😌','😔','😪','🤤','😴'] },
-  { label: '👋 Hands', emojis: ['👋','🤚','🖐️','✋','🖖','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏'] },
-  { label: '🎉 Objects', emojis: ['🎉','🎊','🎈','🎁','🏆','🥇','⭐','🌟','✨','💫','🔥','💯','❤️','🧡','💛','💚','💙','💜','🖤','✅','❌','⚠️','🚀','💡','📌','📎','✏️','📝','📊','📈','💻','⌨️','🖥️','📱','⏰','🔔','🔑','🔒'] },
-  { label: '🏳️ Symbols', emojis: ['➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','🔄','⏩','⏪','▶️','◀️','🔼','🔽','➕','➖','✖️','➗','♾️','💲','📧','©️','®️','™️'] },
+  { label: '😀 Smileys', emojis: ['😀', '😃', '😄', '😁', '😅', '😂', '🤣', '😊', '😇', '🙂', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚', '😋', '😛', '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐', '😑', '😶', '😏', '😒', '🙄', '😬', '😮‍💨', '🤥', '😌', '😔', '😪', '🤤', '😴'] },
+  { label: '👋 Hands', emojis: ['👋', '🤚', '🖐️', '✋', '🖖', '👌', '🤌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏'] },
+  { label: '🎉 Objects', emojis: ['🎉', '🎊', '🎈', '🎁', '🏆', '🥇', '⭐', '🌟', '✨', '💫', '🔥', '💯', '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '✅', '❌', '⚠️', '🚀', '💡', '📌', '📎', '✏️', '📝', '📊', '📈', '💻', '⌨️', '🖥️', '📱', '⏰', '🔔', '🔑', '🔒'] },
+  { label: '🏳️ Symbols', emojis: ['➡️', '⬅️', '⬆️', '⬇️', '↗️', '↘️', '↙️', '↖️', '↕️', '↔️', '🔄', '⏩', '⏪', '▶️', '◀️', '🔼', '🔽', '➕', '➖', '✖️', '➗', '♾️', '💲', '📧', '©️', '®️', '™️'] },
 ];
 
 /* ── Slash command items ── */
@@ -535,24 +543,24 @@ export function NoteEditor() {
 
   const noteAiSelection = editor
     ? {
-        from: editor.state.selection.from,
-        to: editor.state.selection.to,
-      }
+      from: editor.state.selection.from,
+      to: editor.state.selection.to,
+    }
     : null;
 
   const noteAiHasSelection = Boolean(
     editor
-      && noteAiSelection
-      && noteAiSelection.from !== noteAiSelection.to,
+    && noteAiSelection
+    && noteAiSelection.from !== noteAiSelection.to,
   );
   const noteIsPrivacySensitive = Boolean(activeNote?.privacy_flag);
 
   const noteAiSourceText = editor
     ? (
-        noteAiHasSelection
-          ? editor.state.doc.textBetween(noteAiSelection!.from, noteAiSelection!.to, '\n\n')
-          : editor.getText()
-      ).trim()
+      noteAiHasSelection
+        ? editor.state.doc.textBetween(noteAiSelection!.from, noteAiSelection!.to, '\n\n')
+        : editor.getText()
+    ).trim()
     : '';
 
   const handleRunAiAction = useCallback(async (action: (typeof NOTE_AI_ACTIONS)[number]['id']) => {
@@ -1155,6 +1163,22 @@ export function NoteEditor() {
                         </button>
                       ))}
                     </div>
+                    <div className="cn-note-editor__ai-section-label">
+                      {t('compose.ai_actions.translate', 'TRANSLATE')}
+                    </div>
+                    <div className="cn-note-editor__ai-actions cn-note-editor__ai-actions--translate">
+                      {TRANSLATE_LANGUAGES.map((lang) => (
+                        <button
+                          key={lang.code}
+                          className="cn-note-editor__ai-action"
+                          onClick={() => void handleRunAiAction(`translate:${lang.code}`)}
+                          disabled={!canUseAiTask(aiReadiness, 'compose') || aiBusyAction !== null || noteAiSourceText.length === 0}
+                        >
+                          <span>{lang.flag} {t(lang.labelKey, lang.defaultLabel)}</span>
+                          {aiBusyAction === `translate:${lang.code}` && <span>{t('status.loading', 'LOADING...')}</span>}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </>
@@ -1443,7 +1467,7 @@ export function NoteEditor() {
                             style={{ fontFamily: `'${font}', sans-serif` }}
                             onClick={() => handleSetFont(font)}
                           >
-                          {font}
+                            {font}
                             {CYRILLIC_FONTS.has(font) && <span className="cn-note-editor__cyr-badge" title={t('tooltips.cyrillic_support')}>{t('editor.cyrillic_badge', 'CYR')}</span>}
                             {currentFont.includes(font) && <span className="cn-note-editor__active-mark">✓</span>}
                           </button>

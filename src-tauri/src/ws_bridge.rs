@@ -840,6 +840,16 @@ async fn handle_connection(
                             }
                         }
 
+                        "PING" => {
+                            // Keepalive from extension — respond with PONG
+                            let mut s = state.lock().await;
+                            if client_idx < s.senders.len() {
+                                let pong = serde_json::json!({ "type": "PONG" });
+                                let pong_str = serde_json::to_string(&pong).unwrap_or_default();
+                                let _ = s.senders[client_idx].send(Message::Text(pong_str)).await;
+                            }
+                        }
+
                         "PONG" => {
                             // Keepalive response — nothing to do
                         }

@@ -1095,13 +1095,29 @@ pub fn local_ai_load_model(
     lane: crate::local_ai::LocalAiLaneId,
     path: String,
     gpu: Option<String>,
+    context_size: Option<u32>,
+    gpu_layers: Option<i32>,
+    flash_attention: Option<bool>,
+    cache_type_k: Option<String>,
+    cache_type_v: Option<String>,
     runtime: LocalAiRuntime<'_>,
     app: tauri::AppHandle,
 ) -> Result<crate::local_ai::LocalAiRuntimeStatus, String> {
     let mut runtime = runtime
         .lock()
         .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
-    runtime.load_model(&app, lane, path, gpu.unwrap_or_else(|| "auto".to_string()))
+    runtime.load_model(
+        &app,
+        lane,
+        path,
+        gpu.unwrap_or_else(|| "auto".to_string()),
+        context_size,
+        gpu_layers,
+        flash_attention,
+        cache_type_k,
+        cache_type_v,
+        None,
+    )
 }
 
 #[tauri::command]
@@ -2112,19 +2128,22 @@ pub fn get_image_thumbnail(id: String, db: Db) -> Result<String, String> {
         let bytes =
             std::fs::read(&thumb_path).map_err(|e| format!("Failed to read thumbnail: {}", e))?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        Ok(format!("data:image/png;base64,{}", b64))
-    } else {
-        // Fallback: try to read the original and return as-is
-        let orig_path = images_dir.join(format!("{}.png", id));
-        if orig_path.exists() {
-            let bytes =
-                std::fs::read(&orig_path).map_err(|e| format!("Failed to read original: {}", e))?;
-            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-            Ok(format!("data:image/png;base64,{}", b64))
-        } else {
-            Err("Image file not found".to_string())
-        }
+        return Ok(format!("data:image/png;base64,{}", b64));
     }
+    // Fallback: try to read the original file
+    let orig_path = images_dir.join(format!("{}.png", id));
+    if orig_path.exists() {
+        let bytes =
+            std::fs::read(&orig_path).map_err(|e| format!("Failed to read original: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        return Ok(format!("data:image/png;base64,{}", b64));
+    }
+    // Last fallback: read inline base64 from DB content (extension screenshots)
+    let clip = db.get_clip_by_id(&id).map_err(|e| format!("Clip not found: {}", e))?;
+    if clip.content.starts_with("data:image/") {
+        return Ok(clip.content);
+    }
+    Err("Image file not found".to_string())
 }
 
 /// Get full-resolution original image as base64 data URI (for detail modal)
@@ -2137,19 +2156,22 @@ pub fn get_image_original(id: String, db: Db) -> Result<String, String> {
         let bytes =
             std::fs::read(&orig_path).map_err(|e| format!("Failed to read original: {}", e))?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        Ok(format!("data:image/png;base64,{}", b64))
-    } else {
-        // Fallback: try thumbnail
-        let thumb_path = images_dir.join(format!("{}_thumb.png", id));
-        if thumb_path.exists() {
-            let bytes = std::fs::read(&thumb_path)
-                .map_err(|e| format!("Failed to read thumbnail: {}", e))?;
-            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-            Ok(format!("data:image/png;base64,{}", b64))
-        } else {
-            Err("Image file not found".to_string())
-        }
+        return Ok(format!("data:image/png;base64,{}", b64));
     }
+    // Fallback: try thumbnail
+    let thumb_path = images_dir.join(format!("{}_thumb.png", id));
+    if thumb_path.exists() {
+        let bytes = std::fs::read(&thumb_path)
+            .map_err(|e| format!("Failed to read thumbnail: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        return Ok(format!("data:image/png;base64,{}", b64));
+    }
+    // Last fallback: read inline base64 from DB content (extension screenshots)
+    let clip = db.get_clip_by_id(&id).map_err(|e| format!("Clip not found: {}", e))?;
+    if clip.content.starts_with("data:image/") {
+        return Ok(clip.content);
+    }
+    Err("Image file not found".to_string())
 }
 
 // ──── Hotkey Configuration ────
@@ -2189,19 +2211,28 @@ pub fn re_register_hotkey(
 // ──── OCR: Extract text from image ────
 
 #[tauri::command]
-pub async fn ocr_image(db: Db<'_>, app: tauri::AppHandle, id: String) -> Result<String, String> {
+pub async fn ocr_image(db: Db<'_>, app: tauri::AppHandle, id: String, provider: Option<String>) -> Result<String, String> {
     let clip = db.get_clip_by_id(&id).map_err(|e| e.to_string())?;
     let data_uri = resolve_image_clip_data_uri(&clip.content, &db.app_data_dir, Some(&id))?;
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let ai_config = crate::ai::load_config(&dir);
 
-    return crate::local_ai_router::ocr_text_from_data_uri(
-        &app,
-        &data_uri,
-        &ai_config,
-        clip.privacy_flag,
-    )
-    .await;
+    match provider.as_deref() {
+        Some("windows") => {
+            // Direct Windows OCR — fast, no AI model needed
+            windows_ocr_fallback(&data_uri)
+        }
+        _ => {
+            // Full AI router: cloud → local vision → Windows fallback
+            let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+            let ai_config = crate::ai::load_config(&dir);
+            crate::local_ai_router::ocr_text_from_data_uri(
+                &app,
+                &data_uri,
+                &ai_config,
+                clip.privacy_flag,
+            )
+            .await
+        }
+    }
 }
 
 pub(crate) fn resolve_image_clip_data_uri(
@@ -2397,12 +2428,264 @@ pub struct BootstrapperSetup {
     pub theme: String,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UpdateOverview {
+    pub current_version: String,
+    pub install_dir: String,
+    pub executable_path: String,
+    pub data_dir: String,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdatePackageKind {
+    UpdaterExe,
+    ReleaseManifest,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateVersionRelation {
+    Newer,
+    Same,
+    Older,
+    Unknown,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UpdatePackageInspection {
+    pub path: String,
+    pub exists: bool,
+    pub package_kind: UpdatePackageKind,
+    pub package_version: Option<String>,
+    pub current_version: String,
+    pub version_relation: UpdateVersionRelation,
+    pub updater_path: Option<String>,
+    pub can_launch: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReleaseManifest {
+    app_version: String,
+    artifacts: ReleaseManifestArtifacts,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct ReleaseManifestArtifacts {
+    updater: String,
+}
+
 fn bootstrapper_setup_path() -> Result<std::path::PathBuf, String> {
     let local_app_data =
         std::env::var_os("LOCALAPPDATA").ok_or("Failed to resolve LOCALAPPDATA".to_string())?;
     Ok(std::path::PathBuf::from(local_app_data)
         .join("Clipnova")
         .join("installer-preferences.json"))
+}
+
+fn current_installation_dir(_app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let executable_path = std::env::current_exe().map_err(|e| e.to_string())?;
+    executable_path
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .ok_or_else(|| "Failed to resolve the Clipnova installation directory".to_string())
+}
+
+fn normalize_update_package_path(path: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(path.trim().trim_matches('"'))
+}
+
+fn parse_release_version_from_filename(path: &std::path::Path) -> Option<String> {
+    let file_name = path.file_name()?.to_string_lossy();
+    let matcher = regex::Regex::new(
+        r"(?i)clipnova-updater-([0-9]+(?:\.[0-9]+){1,3}(?:[-+][0-9a-z.\-]+)?)",
+    )
+    .ok()?;
+    matcher
+        .captures(&file_name)
+        .and_then(|captures| captures.get(1))
+        .map(|version| version.as_str().to_string())
+}
+
+fn parse_version_components(version: &str) -> Option<Vec<u32>> {
+    let normalized = version
+        .trim()
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    if normalized.is_empty() {
+        return None;
+    }
+
+    let parts = normalized
+        .split('.')
+        .map(str::trim)
+        .map(|part| part.parse::<u32>().ok())
+        .collect::<Option<Vec<_>>>()?;
+
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts)
+    }
+}
+
+fn compare_release_versions(package_version: &str, current_version: &str) -> UpdateVersionRelation {
+    let Some(mut package_parts) = parse_version_components(package_version) else {
+        return UpdateVersionRelation::Unknown;
+    };
+    let Some(mut current_parts) = parse_version_components(current_version) else {
+        return UpdateVersionRelation::Unknown;
+    };
+
+    let width = package_parts.len().max(current_parts.len());
+    package_parts.resize(width, 0);
+    current_parts.resize(width, 0);
+
+    match package_parts.cmp(&current_parts) {
+        std::cmp::Ordering::Greater => UpdateVersionRelation::Newer,
+        std::cmp::Ordering::Equal => UpdateVersionRelation::Same,
+        std::cmp::Ordering::Less => UpdateVersionRelation::Older,
+    }
+}
+
+fn read_release_manifest(path: &std::path::Path) -> Result<ReleaseManifest, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str::<ReleaseManifest>(raw.trim_start_matches('\u{feff}'))
+        .map_err(|e| e.to_string())
+}
+
+fn inspect_update_package_path(
+    path: &std::path::Path,
+    current_version: &str,
+) -> UpdatePackageInspection {
+    let mut inspection = UpdatePackageInspection {
+        path: path.display().to_string(),
+        exists: path.exists(),
+        package_kind: UpdatePackageKind::Unknown,
+        package_version: None,
+        current_version: current_version.to_string(),
+        version_relation: UpdateVersionRelation::Unknown,
+        updater_path: None,
+        can_launch: false,
+        error: None,
+    };
+
+    if !path.exists() {
+        inspection.error = Some("Update package was not found".to_string());
+        return inspection;
+    }
+
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    if extension == "json" {
+        inspection.package_kind = UpdatePackageKind::ReleaseManifest;
+        match read_release_manifest(path) {
+            Ok(manifest) => {
+                inspection.package_version = Some(manifest.app_version.clone());
+                inspection.version_relation =
+                    compare_release_versions(&manifest.app_version, current_version);
+
+                let updater_path = path
+                    .parent()
+                    .unwrap_or_else(|| std::path::Path::new("."))
+                    .join(&manifest.artifacts.updater);
+                inspection.updater_path = Some(updater_path.display().to_string());
+
+                if !updater_path.exists() {
+                    inspection.error = Some(format!(
+                        "The updater referenced by this release manifest is missing: {}",
+                        updater_path.display()
+                    ));
+                    return inspection;
+                }
+
+                if parse_release_version_from_filename(&updater_path).is_none() {
+                    inspection.error = Some(
+                        "The release manifest does not point to a valid Clipnova updater executable"
+                            .to_string(),
+                    );
+                    return inspection;
+                }
+
+                inspection.can_launch = true;
+            }
+            Err(error) => {
+                inspection.error = Some(format!("Invalid Clipnova release manifest: {}", error));
+            }
+        }
+
+        return inspection;
+    }
+
+    if extension == "exe" {
+        inspection.package_kind = UpdatePackageKind::UpdaterExe;
+        inspection.updater_path = Some(path.display().to_string());
+        inspection.package_version = parse_release_version_from_filename(path);
+
+        if let Some(package_version) = inspection.package_version.as_deref() {
+            inspection.version_relation = compare_release_versions(package_version, current_version);
+            inspection.can_launch = true;
+        } else {
+            inspection.error =
+                Some("Selected file is not a Clipnova updater executable".to_string());
+        }
+
+        return inspection;
+    }
+
+    inspection.error = Some("Select a Clipnova updater EXE or release manifest JSON".to_string());
+    inspection
+}
+
+fn resolve_updater_from_package(path: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    if !path.exists() {
+        return Err("Update package was not found".to_string());
+    }
+
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    if extension == "json" {
+        let manifest = read_release_manifest(path)?;
+        let updater_path = path
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join(&manifest.artifacts.updater);
+
+        if !updater_path.exists() {
+            return Err(format!(
+                "Updater file referenced by the release manifest is missing: {}",
+                updater_path.display()
+            ));
+        }
+
+        if parse_release_version_from_filename(&updater_path).is_none() {
+            return Err(
+                "The release manifest does not point to a valid Clipnova updater executable"
+                    .to_string(),
+            );
+        }
+
+        return Ok(updater_path);
+    }
+
+    if extension == "exe" && parse_release_version_from_filename(path).is_some() {
+        return Ok(path.to_path_buf());
+    }
+
+    Err("Select a Clipnova updater EXE or release manifest JSON".to_string())
 }
 
 #[tauri::command]
@@ -2430,12 +2713,81 @@ pub fn consume_bootstrapper_setup() -> Result<Option<BootstrapperSetup>, String>
     Ok(Some(BootstrapperSetup { locale, theme }))
 }
 
+#[tauri::command]
+pub fn get_update_overview(app: tauri::AppHandle) -> Result<UpdateOverview, String> {
+    let executable_path = std::env::current_exe().map_err(|e| e.to_string())?;
+    let install_dir = current_installation_dir(&app)?;
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+
+    Ok(UpdateOverview {
+        current_version: app.package_info().version.to_string(),
+        install_dir: install_dir.display().to_string(),
+        executable_path: executable_path.display().to_string(),
+        data_dir: data_dir.display().to_string(),
+    })
+}
+
+#[tauri::command]
+pub fn pick_update_package() -> Result<Option<String>, String> {
+    Ok(rfd::FileDialog::new()
+        .set_title("Select Clipnova updater or release manifest")
+        .add_filter("Clipnova update package", &["exe", "json"])
+        .pick_file()
+        .map(|path| path.display().to_string()))
+}
+
+#[tauri::command]
+pub fn inspect_update_package(
+    path: String,
+    app: tauri::AppHandle,
+) -> Result<UpdatePackageInspection, String> {
+    let trimmed = path.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return Err("Update package path is empty".to_string());
+    }
+
+    Ok(inspect_update_package_path(
+        &normalize_update_package_path(trimmed),
+        &app.package_info().version.to_string(),
+    ))
+}
+
+#[tauri::command]
+pub fn launch_update_package(path: String, app: tauri::AppHandle) -> Result<(), String> {
+    let trimmed = path.trim().trim_matches('"');
+    if trimmed.is_empty() {
+        return Err("Update package path is empty".to_string());
+    }
+
+    let install_dir = current_installation_dir(&app)?;
+    let updater_path = resolve_updater_from_package(&normalize_update_package_path(trimmed))?;
+    let working_dir = updater_path
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_else(|| install_dir.clone());
+
+    std::process::Command::new(&updater_path)
+        .current_dir(&working_dir)
+        .env("CLIPNOVA_BOOTSTRAPPER_MODE", "updater")
+        .env(
+            "CLIPNOVA_BOOTSTRAPPER_TARGET_PATH",
+            install_dir.display().to_string(),
+        )
+        .env("CLIPNOVA_BOOTSTRAPPER_AUTOSTART_UPDATE", "1")
+        .spawn()
+        .map_err(|e| format!("Failed to launch Clipnova updater: {}", e))?;
+
+    app.exit(0);
+    Ok(())
+}
+
 /// Sync current theme + locale to extension_prefs.json so the HTTP bridge can serve them
 #[tauri::command]
-pub fn sync_extension_prefs(
+pub async fn sync_extension_prefs(
     app: tauri::AppHandle,
     theme_id: String,
     locale: String,
+    ws: State<'_, crate::ws_bridge::WsState>,
 ) -> Result<(), String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let path = dir.join("extension_prefs.json");
@@ -2446,6 +2798,10 @@ pub fn sync_extension_prefs(
     });
     std::fs::write(path, serde_json::to_string_pretty(&prefs).unwrap())
         .map_err(|e| e.to_string())?;
+
+    // Update WebSocket bridge state so WELCOME messages include correct locale
+    crate::ws_bridge::set_locale(&ws, locale).await;
+
     Ok(())
 }
 
@@ -3233,6 +3589,26 @@ pub fn delete_compose_block(db: Db, block_id: String) -> Result<(), String> {
     db.delete_compose_block(&block_id)
 }
 
+pub(crate) fn translate_language_name(code: &str) -> &'static str {
+    match code {
+        "en" => "English",
+        "ru" => "Russian",
+        "de" => "German",
+        "es" => "Spanish",
+        "fr" => "French",
+        "uk" => "Ukrainian",
+        "pl" => "Polish",
+        "zh" => "Chinese (Simplified)",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "pt" => "Portuguese",
+        "it" => "Italian",
+        "ar" => "Arabic",
+        "tr" => "Turkish",
+        _ => "English",
+    }
+}
+
 #[tauri::command]
 pub async fn compose_ai_transform(
     action: String,
@@ -3258,6 +3634,22 @@ pub async fn compose_ai_transform(
         "tone_casual" => "Rewrite the following text in a casual, friendly, conversational tone. Return ONLY the rewritten text.",
         "tone_technical" => "Rewrite the following text in a precise technical style with proper terminology. Return ONLY the rewritten text.",
         "merge" => "Merge the following separate text blocks into one coherent, well-flowing document. Don't just concatenate — create smooth transitions between ideas. Return ONLY the merged text in markdown.",
+        other if other.starts_with("translate:") => {
+            let lang_code = &other["translate:".len()..];
+            let lang_name = translate_language_name(lang_code);
+            let dynamic_prompt = format!(
+                "Auto-detect the source language of the following text and translate it to {}. Preserve all markdown formatting. Return ONLY the translated text, nothing else.",
+                lang_name
+            );
+            return crate::local_ai_router::compose_transform(
+                &app,
+                &dynamic_prompt,
+                &content,
+                &config,
+                privacy_sensitive.unwrap_or(false),
+            )
+            .await;
+        }
         _ => return Err(format!("Unknown AI action: {}", action)),
     };
 
@@ -3571,6 +3963,30 @@ pub fn probe_source_file_actions(
 
 /// Open Explorer with the source file selected
 #[tauri::command]
+pub fn open_folder_in_explorer(path: String) -> Result<(), String> {
+    let folder_path = std::path::PathBuf::from(path.trim().trim_matches('"'));
+    if !folder_path.exists() {
+        return Err("Folder not found".into());
+    }
+
+    let target = if folder_path.is_dir() {
+        folder_path
+    } else {
+        folder_path
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .ok_or_else(|| "Folder not found".to_string())?
+    };
+
+    std::process::Command::new("explorer")
+        .arg(target)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Open Explorer with the source file selected
+#[tauri::command]
 pub fn reveal_in_explorer(file_path: String) -> Result<(), String> {
     let path = std::path::Path::new(&file_path);
     if !path.exists() {
@@ -3680,6 +4096,61 @@ pub fn submit_source_file_correction(
 #[tauri::command]
 pub fn re_copy_files(paths: Vec<String>) -> Result<(), String> {
     crate::file_copy::re_copy_files_to_clipboard(&paths)
+}
+
+/// Create a new text clip from OCR/AI-recognized text
+#[tauri::command]
+pub fn create_clip_from_text(
+    db: Db,
+    app: tauri::AppHandle,
+    content: String,
+) -> Result<(), String> {
+    use sha2::{Sha256, Digest};
+
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = chrono::Utc::now().timestamp_millis();
+    let hash = format!("{:x}", Sha256::digest(content.as_bytes()));
+
+    let clip = crate::database::Clip {
+        id: id.clone(),
+        content,
+        content_type: "text".to_string(),
+        content_hash: hash,
+        created_at: now,
+        updated_at: now,
+        pinned: false,
+        favorited: false,
+        privacy_flag: false,
+        deleted: false,
+        source_app: Some("ClipNova OCR".to_string()),
+        source_url: None,
+        source_title: None,
+        ai_category: None,
+        ai_summary: None,
+        code_language: None,
+        file_name: None,
+        file_size: None,
+        favicon: None,
+        og_image: None,
+        og_description: None,
+        page_language: None,
+        via_extension: false,
+        tags: vec!["ocr".to_string()],
+        source_file_name: None,
+        source_file_path: None,
+        source_file_kind: None,
+        source_file_meta: None,
+        source_project_name: None,
+        source_project_path: None,
+        file_operation: None,
+        file_source_dir: None,
+        file_count: None,
+        move_status: None,
+    };
+
+    db.insert_clip(&clip)?;
+    let _ = app.emit("clips-changed", ());
+    Ok(())
 }
 
 /// Approve a pending extension pairing request
@@ -3833,7 +4304,9 @@ mod tests {
         cloud_route_allowed, collect_snippet_source_content, merge_manual_clip_meta,
         merge_restored_note_provenance, merge_workflow_auto_category_meta,
         parse_generated_snippet_response, probe_source_file_actions_impl,
-        related_clip_embedding_input, score_related_clip, AiAvailabilityTaskKind,
+        parse_release_version_from_filename, related_clip_embedding_input,
+        score_related_clip, compare_release_versions, AiAvailabilityTaskKind,
+        UpdateVersionRelation,
     };
     use crate::ai::{AiClipMeta, AiConfig, AiProvider};
     use crate::database::{Clip, Note, NoteVersion};
@@ -3886,6 +4359,30 @@ mod tests {
         assert!(!probe.can_copy_path);
         assert!(!probe.can_reveal_in_explorer);
         assert!(!probe.can_open_file);
+    }
+
+    #[test]
+    fn updater_filename_parser_extracts_version() {
+        let version = parse_release_version_from_filename(std::path::Path::new(
+            "C:\\Releases\\Clipnova-Updater-1.2.3-x64.exe",
+        ));
+        assert_eq!(version.as_deref(), Some("1.2.3"));
+    }
+
+    #[test]
+    fn compare_release_versions_reports_expected_relation() {
+        assert!(matches!(
+            compare_release_versions("1.2.4", "1.2.3"),
+            UpdateVersionRelation::Newer
+        ));
+        assert!(matches!(
+            compare_release_versions("1.2.3", "1.2.3"),
+            UpdateVersionRelation::Same
+        ));
+        assert!(matches!(
+            compare_release_versions("1.2.2", "1.2.3"),
+            UpdateVersionRelation::Older
+        ));
     }
 
     #[test]

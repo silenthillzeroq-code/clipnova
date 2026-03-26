@@ -265,6 +265,10 @@ function handleWSMessage(msg) {
             }
             break;
 
+        case 'PONG':
+            // Expected response to our PING — nothing to do
+            break;
+
         default:
             console.log('[Clipnova WS] Unknown message:', msg.type);
     }

@@ -36,6 +36,8 @@ function makeClip(overrides: Partial<Clip> = {}): Clip {
     source_file_path: null,
     source_file_kind: null,
     source_file_meta: null,
+    source_project_name: null,
+    source_project_path: null,
     ...overrides,
   };
 }

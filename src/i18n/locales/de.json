@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "KOMPONIEREN",
@@ -166,7 +166,8 @@
       "excluded_apps": "AUSG. APPS",
       "language": "SPRACHE",
       "extension": "ERWEITERUNG",
-      "collections": "SAMMLUNGEN"
+      "collections": "SAMMLUNGEN",
+      "updates": "AKTUALISIERUNGEN"
     },
     "appearance": {
       "theme": "THEMA",
@@ -500,7 +501,15 @@
           "completed": "ABGESCHLOSSEN",
           "cancelled": "ABGEBROCHEN",
           "error": "FEHLER"
-        }
+        },
+        "inference_title": "EMPFOHLENE EINSTELLUNGEN",
+        "inference_desc": "Inferenz-Parameter für Ihre Hardware optimieren. Standardwerte sind für 6 GB VRAM geeignet.",
+        "inference_context": "Kontextgröße",
+        "inference_gpu_layers": "GPU-Schichten",
+        "inference_cache_k": "KV-Cache K",
+        "inference_cache_v": "KV-Cache V",
+        "inference_auto": "Auto (4096)",
+        "inference_auto_gpu": "Auto (alle)"
       }
     },
     "security": {
@@ -682,6 +691,10 @@
         "paste_stack_dismiss": {
           "label": "STACK SCHLIESSEN",
           "description": "Den aktuellen Paste Stack schließen und leeren."
+        },
+        "open_settings_updates": {
+          "label": "EINSTELLUNGEN → AKTUALISIERUNGEN",
+          "description": "Öffnet die Einstellungen im Tab „Aktualisierungen“."
         }
       },
       "search_placeholder": "Shortcuts oder Aktionen suchen",
@@ -763,6 +776,52 @@
       "add_rule": "REGEL HINZUFÜGEN",
       "create": "ERSTELLEN",
       "existing": "VORHANDENE SAMMLUNGEN"
+    },
+    "updates": {
+      "overview_title": "UPDATE-CENTER",
+      "overview_desc": "Starten Sie den eigenständigen Clipnova-Updater direkt aus der App. Er ersetzt nur das verwaltete Bundle und lässt Ihr Datenverzeichnis unverändert.",
+      "current_version": "AKTUELLE VERSION",
+      "install_dir": "INSTALLATIONSORDNER",
+      "data_dir": "DATENORDNER",
+      "executable_path": "AUSFÜHRBARE DATEI",
+      "safe_badge": "BENUTZERDATEN BLEIBEN ERHALTEN",
+      "bundle_badge": "NUR VERWALTETES BUNDLE",
+      "safety_note": "Beim Update werden clipnova.exe, clipnova-ai-worker.exe, die Payload-Metadaten und der Browser-Erweiterungsordner ersetzt. Notizen, Clips, Vault und Einstellungen bleiben außerhalb des Installations-Bundles.",
+      "copy_install_dir": "INSTALLATIONSORDNER KOPIEREN",
+      "open_install_dir": "INSTALLATIONSORDNER ÖFFNEN",
+      "open_data_dir": "DATENORDNER ÖFFNEN",
+      "package_title": "LOKALES UPDATE-PAKET",
+      "package_desc": "Wählen Sie eine Clipnova-Updater-EXE oder das JSON-Release-Manifest aus dem Packaging-Skript.",
+      "package_placeholder": "Pfad zu Clipnova-Updater-*.exe oder Clipnova-Release-*.json",
+      "pick_package": "PAKET AUSWÄHLEN",
+      "copy_package_path": "PAKETPFAD KOPIEREN",
+      "package_version": "PAKETVERSION",
+      "resolved_updater": "AUFGELÖSTER UPDATER",
+      "open_package_folder": "PAKETORDNER ÖFFNEN",
+      "launch_updater": "UPDATER STARTEN",
+      "launching": "STARTET...",
+      "package_selected": "Update-Paket ausgewählt.",
+      "pick_failed": "Der Auswahldialog für das Update-Paket konnte nicht geöffnet werden.",
+      "copy_failed": "Dieser Pfad konnte nicht kopiert werden.",
+      "open_failed": "Dieser Ordner konnte nicht geöffnet werden.",
+      "package_required": "Wählen Sie zuerst eine Updater-EXE oder ein Release-Manifest aus.",
+      "launch_failed": "Der Clipnova-Updater konnte nicht gestartet werden.",
+      "package_copied": "Paketpfad kopiert.",
+      "install_copied": "Installationsordner kopiert.",
+      "ready_badge": "STARTBEREIT",
+      "invalid_badge": "UNGÜLTIGES PAKET",
+      "version_unknown": "UNBEKANNT",
+      "package_kind": {
+        "updater_exe": "UPDATER-EXE",
+        "release_manifest": "RELEASE-MANIFEST",
+        "unknown": "UNBEKANNTES PAKET"
+      },
+      "relation": {
+        "newer": "NEUER ALS AKTUELL",
+        "same": "GLEICHE VERSION",
+        "older": "ÄLTER ALS AKTUELL",
+        "unknown": "VERSION UNBEKANNT"
+      }
     }
   },
   "tools": {

@@ -333,6 +333,11 @@ export interface LocalAiConfig {
   enable_vision_lane: boolean;
   safe_mode: boolean;
   crash_count_24h: number;
+  context_size?: number | null;
+  gpu_layers?: number | null;
+  flash_attention?: boolean | null;
+  cache_type_k?: string | null;
+  cache_type_v?: string | null;
 }
 
 export interface LocalAiProfile {
@@ -543,6 +548,7 @@ export interface LocalAiModelRegistryEntry {
   min_system_ram_gb: number;
   min_vram_gb: number | null;
   recommended_profiles: LocalAiProfileId[];
+  mmproj_file_name?: string | null;
 }
 
 export interface LocalAiModelDownloadStatus {
@@ -573,6 +579,7 @@ export interface LocalAiModelCatalogEntry {
   min_system_ram_gb: number;
   min_vram_gb: number | null;
   recommended_profiles: LocalAiProfileId[];
+  mmproj_file_name?: string | null;
   state: LocalAiModelInstallState;
   installed_path: string | null;
   installed_bytes: number | null;
@@ -669,6 +676,7 @@ export type HotkeyActionId =
   | 'open_settings_security'
   | 'open_settings_hotkeys'
   | 'open_settings_storage'
+  | 'open_settings_updates'
   | 'open_settings_sync'
   | 'open_settings_excluded_apps'
   | 'open_settings_collections'
@@ -693,6 +701,28 @@ export interface SyncConfig {
   url: string;
   username: string;
   password: string;
+}
+
+export type UpdatePackageKind = 'updater_exe' | 'release_manifest' | 'unknown';
+export type UpdateVersionRelation = 'newer' | 'same' | 'older' | 'unknown';
+
+export interface UpdateOverview {
+  current_version: string;
+  install_dir: string;
+  executable_path: string;
+  data_dir: string;
+}
+
+export interface UpdatePackageInspection {
+  path: string;
+  exists: boolean;
+  package_kind: UpdatePackageKind;
+  package_version: string | null;
+  current_version: string;
+  version_relation: UpdateVersionRelation;
+  updater_path: string | null;
+  can_launch: boolean;
+  error: string | null;
 }
 
 export interface ClearOnLockConfig {
@@ -741,6 +771,7 @@ export type SettingsTabId =
   | 'security'
   | 'hotkeys'
   | 'storage'
+  | 'updates'
   | 'sync'
   | 'excluded_apps'
   | 'extension'

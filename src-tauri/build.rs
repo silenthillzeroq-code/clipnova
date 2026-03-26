@@ -10,6 +10,34 @@ fn main() {
         .join("clipnova-ai-worker")
         .join("Cargo.toml");
 
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("tauri.conf.json").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("icon.ico").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("icon.icns").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("icon.png").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("32x32.png").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("128x128.png").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        manifest_dir.join("icons").join("128x128@2x.png").display()
+    );
     println!("cargo:rerun-if-changed={}", sidecar_manifest.display());
     println!(
         "cargo:rerun-if-changed={}",

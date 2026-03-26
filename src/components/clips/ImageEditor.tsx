@@ -13,12 +13,13 @@ type Tool = 'draw' | 'text' | 'crop' | 'blur' | 'arrow' | 'eraser';
 interface ImageEditorProps {
   imageSrc: string;
   clipId: string;
-  onOcr?: () => void;
+  onOcr?: (provider: 'windows' | 'ai') => void;
+  hasAiOcr?: boolean;
 }
 
 interface Point { x: number; y: number }
 
-export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
+export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr }: ImageEditorProps) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -46,6 +47,10 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
 
   // Arrow state
   const arrowStartRef = useRef<Point | null>(null);
+
+  // OCR menu state
+  const [ocrMenuOpen, setOcrMenuOpen] = useState(false);
+  const ocrMenuRef = useRef<HTMLDivElement>(null);
 
   // Load image onto canvas
   useEffect(() => {
@@ -272,6 +277,18 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [undo, redo, saveImage]);
 
+  // Close OCR menu on outside click
+  useEffect(() => {
+    if (!ocrMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (ocrMenuRef.current && !ocrMenuRef.current.contains(e.target as Node)) {
+        setOcrMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [ocrMenuOpen]);
+
   const toolButtons: { id: Tool; icon: typeof IconPencil; label: string }[] = [
     { id: 'draw', icon: IconPencil, label: t('image_editor.tools.draw', 'Draw') },
     { id: 'eraser', icon: IconEraser, label: t('image_editor.tools.eraser', 'Eraser') },
@@ -401,9 +418,37 @@ export function ImageEditor({ imageSrc, clipId, onOcr }: ImageEditorProps) {
           <IconSave size={14} />
         </button>
         {onOcr && (
-          <button className="cn-img-editor__tool-btn" onClick={onOcr} title={t('tooltips.ocr')}>
-            <IconEye size={14} />
-          </button>
+          <div className="cn-img-editor__ocr-wrap" ref={ocrMenuRef}>
+            <button
+              className="cn-img-editor__tool-btn"
+              onClick={() => {
+                if (hasAiOcr) {
+                  setOcrMenuOpen((v) => !v);
+                } else {
+                  onOcr('windows');
+                }
+              }}
+              title={t('tooltips.ocr')}
+            >
+              <IconEye size={14} />
+            </button>
+            {ocrMenuOpen && (
+              <div className="cn-img-editor__ocr-menu">
+                <button
+                  className="cn-img-editor__ocr-menu-item"
+                  onClick={() => { setOcrMenuOpen(false); onOcr('windows'); }}
+                >
+                  Windows OCR
+                </button>
+                <button
+                  className="cn-img-editor__ocr-menu-item"
+                  onClick={() => { setOcrMenuOpen(false); onOcr('ai'); }}
+                >
+                  AI OCR
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 

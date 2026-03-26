@@ -298,12 +298,27 @@ impl ManagedLane {
         app: &tauri::AppHandle,
         path: String,
         gpu: String,
+        context_size: Option<u32>,
+        gpu_layers: Option<i32>,
+        flash_attention: Option<bool>,
+        cache_type_k: Option<String>,
+        cache_type_v: Option<String>,
+        mmproj_path: Option<String>,
     ) -> Result<(), String> {
         self.ensure_started(app)?;
         if self.current_job_id().is_some() {
             self.cancel_active_job(JOB_CANCEL_TIMEOUT)?;
         }
-        self.send_command(&WorkerCommand::LoadModel { path, gpu })
+        self.send_command(&WorkerCommand::LoadModel {
+            path,
+            gpu,
+            context_size,
+            gpu_layers,
+            flash_attention,
+            cache_type_k,
+            cache_type_v,
+            mmproj_path,
+        })
             .map_err(|error| self.fail_current(error))?;
         match self
             .wait_for_event(MODEL_TIMEOUT, |event| {
@@ -434,6 +449,65 @@ impl ManagedLane {
             match self.recv_event_optional(poll)? {
                 Some(WorkerEvent::Embeddings { id, vectors, .. }) if id == job_id => {
                     return Ok(vectors);
+                }
+                Some(WorkerEvent::Error {
+                    msg,
+                    job_id: Some(id),
+                }) if id == job_id => {
+                    return Err(msg);
+                }
+                Some(_) | None => {}
+            }
+        }
+    }
+
+    fn vision_complete(
+        &mut self,
+        app: &tauri::AppHandle,
+        prompt: String,
+        image_data: String,
+        max_tokens: u32,
+    ) -> Result<String, String> {
+        self.ensure_started(app)?;
+        self.cancel_requested.store(false, Ordering::SeqCst);
+        let job_id = format!("vis-{}", Uuid::new_v4());
+        self.send_command(&WorkerCommand::VisionComplete {
+            id: job_id.clone(),
+            prompt,
+            image_data,
+            max_tokens,
+        })
+        .map_err(|error| self.fail_current(error))?;
+        self.mark_current_job(&job_id);
+
+        let started = Instant::now();
+        let mut streamed_output = String::new();
+        loop {
+            if self.cancel_requested.swap(false, Ordering::SeqCst) {
+                self.cancel_active_job(JOB_CANCEL_TIMEOUT)?;
+                return Err("Local vision job was cancelled".to_string());
+            }
+            let remaining = GENERATE_TIMEOUT
+                .checked_sub(started.elapsed())
+                .unwrap_or_default();
+            if remaining.is_zero() {
+                let timeout_message =
+                    "Timed out waiting for local vision to finish".to_string();
+                if let Err(cancel_error) = self.cancel_active_job(JOB_CANCEL_TIMEOUT) {
+                    return Err(format!("{}; {}", timeout_message, cancel_error));
+                }
+                return Err(timeout_message);
+            }
+            let poll = remaining.min(CANCEL_POLL_INTERVAL);
+            match self.recv_event_optional(poll)? {
+                Some(WorkerEvent::Token { id, text }) if id == job_id => {
+                    streamed_output.push_str(&text);
+                }
+                Some(WorkerEvent::JobFinished { id, output }) if id == job_id => {
+                    return Ok(output.unwrap_or(streamed_output));
+                }
+                Some(WorkerEvent::JobCancelled { id }) if id == job_id => {
+                    return Err("Local vision job was cancelled".to_string());
                 }
                 Some(WorkerEvent::Error {
                     msg,
@@ -839,7 +913,7 @@ fn maybe_restart_lane(
     let lane = status.lane;
     let restart_result = runtime
         .start_lane(app, lane)
-        .and_then(|_| runtime.load_model(app, lane, model_path, backend));
+        .and_then(|_| runtime.load_model(app, lane, model_path, backend, None, None, None, None, None, None));
 
     match restart_result {
         Ok(_) => {
@@ -864,14 +938,17 @@ fn maybe_restart_lane(
 pub struct LocalAiRuntimeManager {
     generation: Arc<Mutex<ManagedLane>>,
     embedding: Arc<Mutex<ManagedLane>>,
+    vision: Arc<Mutex<ManagedLane>>,
     generation_cancel_requested: Arc<AtomicBool>,
     embedding_cancel_requested: Arc<AtomicBool>,
+    vision_cancel_requested: Arc<AtomicBool>,
 }
 
 impl Default for LocalAiRuntimeManager {
     fn default() -> Self {
         let generation_cancel_requested = Arc::new(AtomicBool::new(false));
         let embedding_cancel_requested = Arc::new(AtomicBool::new(false));
+        let vision_cancel_requested = Arc::new(AtomicBool::new(false));
         Self {
             generation: Arc::new(Mutex::new(ManagedLane::new(
                 LocalAiLaneId::Generation,
@@ -881,8 +958,13 @@ impl Default for LocalAiRuntimeManager {
                 LocalAiLaneId::Embedding,
                 Arc::clone(&embedding_cancel_requested),
             ))),
+            vision: Arc::new(Mutex::new(ManagedLane::new(
+                LocalAiLaneId::Vision,
+                Arc::clone(&vision_cancel_requested),
+            ))),
             generation_cancel_requested,
             embedding_cancel_requested,
+            vision_cancel_requested,
         }
     }
 }
@@ -892,6 +974,7 @@ impl LocalAiRuntimeManager {
         match lane {
             LocalAiLaneId::Generation => Arc::clone(&self.generation),
             LocalAiLaneId::Embedding => Arc::clone(&self.embedding),
+            LocalAiLaneId::Vision => Arc::clone(&self.vision),
         }
     }
 
@@ -899,6 +982,7 @@ impl LocalAiRuntimeManager {
         match lane {
             LocalAiLaneId::Generation => Arc::clone(&self.generation_cancel_requested),
             LocalAiLaneId::Embedding => Arc::clone(&self.embedding_cancel_requested),
+            LocalAiLaneId::Vision => Arc::clone(&self.vision_cancel_requested),
         }
     }
 
@@ -914,6 +998,11 @@ impl LocalAiRuntimeManager {
                 .lock()
                 .map(|lane| lane.snapshot())
                 .unwrap_or_else(|_| default_lane_runtime_status(LocalAiLaneId::Embedding)),
+            vision: self
+                .vision
+                .lock()
+                .map(|lane| lane.snapshot())
+                .unwrap_or_else(|_| default_lane_runtime_status(LocalAiLaneId::Vision)),
         }
     }
 
@@ -959,11 +1048,17 @@ impl LocalAiRuntimeManager {
         lane: LocalAiLaneId,
         path: String,
         gpu: String,
+        context_size: Option<u32>,
+        gpu_layers: Option<i32>,
+        flash_attention: Option<bool>,
+        cache_type_k: Option<String>,
+        cache_type_v: Option<String>,
+        mmproj_path: Option<String>,
     ) -> Result<LocalAiRuntimeStatus, String> {
         self.lane_handle(lane)
             .lock()
             .map_err(|_| "Local AI lane lock poisoned".to_string())?
-            .load_model(app, path, gpu)?;
+            .load_model(app, path, gpu, context_size, gpu_layers, flash_attention, cache_type_k, cache_type_v, mmproj_path)?;
         Ok(self.snapshot())
     }
 
@@ -1040,7 +1135,7 @@ fn ensure_lane_model_loaded(
         return Ok(());
     }
 
-    lane.load_model(app, model_path.to_string(), backend.to_string())
+    lane.load_model(app, model_path.to_string(), backend.to_string(), None, None, None, None, None, None)
 }
 
 pub fn run_generation_with_model(
@@ -1082,6 +1177,54 @@ pub fn run_embedding_with_model(
         let _ = lane.unload_model();
     }
     Ok(vectors)
+}
+
+pub fn run_vision_ocr_with_model(
+    state: &tauri::State<'_, Mutex<LocalAiRuntimeManager>>,
+    app: &tauri::AppHandle,
+    model_path: &str,
+    mmproj_path: &str,
+    backend: &str,
+    image_data: String,
+    unload_after: bool,
+) -> Result<String, String> {
+    let lane = lane_handle_from_state(state, LocalAiLaneId::Vision)?;
+    let mut lane = lane
+        .lock()
+        .map_err(|_| "Local AI lane lock poisoned".to_string())?;
+
+    let lane_status = lane.snapshot();
+    let needs_load = !lane_status.model_loaded
+        || lane_status.loaded_model_path.as_deref() != Some(model_path)
+        || lane_status.last_error.is_some();
+
+    if needs_load {
+        lane.load_model(
+            app,
+            model_path.to_string(),
+            backend.to_string(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(mmproj_path.to_string()),
+        )?;
+    }
+
+    let prompt = "Extract all visible text from this image. Return only the extracted text, nothing else.".to_string();
+    let output = lane.vision_complete(app, prompt, image_data, 2000)?;
+    if unload_after {
+        let _ = lane.unload_model();
+        // Drop the lane lock before stopping the lane process
+        drop(lane);
+        // Stop the entire vision lane process to free VRAM
+        let mut runtime = state
+            .lock()
+            .map_err(|_| "Local AI runtime lock poisoned".to_string())?;
+        let _ = runtime.stop_lane(LocalAiLaneId::Vision);
+    }
+    Ok(output)
 }
 
 pub fn request_lane_job_cancel(

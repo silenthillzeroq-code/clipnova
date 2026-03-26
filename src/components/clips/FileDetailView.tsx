@@ -1,6 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
+import { emit } from '@tauri-apps/api/event';
 import { IconCopy, IconFolder, IconEye } from '../common/BrutalIcons';
 import type { FileClipData } from '../../lib/types';
 
@@ -58,15 +59,12 @@ export function FileDetailView({ content, moveStatus, onFileOpen }: FileDetailVi
         }
     }, [data]);
 
-    const handleReveal = useCallback(async () => {
+    const handleReveal = useCallback(() => {
         if (!data) return;
-        try {
-            const target = data.source_dir || data.files[0]?.path;
-            if (target) {
-                await invoke('reveal_in_explorer', { filePath: target });
-            }
-        } catch (e) {
-            console.error('[FileDetailView] reveal:', e);
+        // Prefer file path so the file manager can focus on the specific file
+        const target = data.files[0]?.path || data.source_dir;
+        if (target) {
+            void emit('app:open-target', `files:${target}`);
         }
     }, [data]);
 
@@ -107,7 +105,13 @@ export function FileDetailView({ content, moveStatus, onFileOpen }: FileDetailVi
             {data.source_dir && (
                 <div className="cn-file-detail__source-dir">
                     <span className="cn-file-detail__source-label">{t('labels.dir', 'DIR:')}</span>
-                    <span className="cn-file-detail__source-path">{data.source_dir}</span>
+                    <span
+                        className="cn-file-detail__source-path cn-file-detail__source-path--link"
+                        onClick={() => void emit('app:open-target', `files:${data.source_dir}`)}
+                        title={t('actions.open_in_files', 'Open in file manager')}
+                    >
+                        {data.source_dir}
+                    </span>
                 </div>
             )}
 

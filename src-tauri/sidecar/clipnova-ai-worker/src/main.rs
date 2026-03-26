@@ -41,6 +41,7 @@ struct WorkerRuntime {
     lane: WorkerLane,
     loaded_model: Option<LoadedModel>,
     current_job: Option<RunningJob>,
+    mmproj_path: Option<PathBuf>,
 }
 
 impl WorkerRuntime {
@@ -49,6 +50,7 @@ impl WorkerRuntime {
             lane,
             loaded_model: None,
             current_job: None,
+            mmproj_path: None,
         }
     }
 
@@ -64,6 +66,15 @@ impl WorkerRuntime {
             ],
             WorkerLane::Embedding => vec![
                 "embed".to_string(),
+                "cancel_job".to_string(),
+                "load_model".to_string(),
+                "unload_model".to_string(),
+                "status".to_string(),
+            ],
+            WorkerLane::Vision => vec![
+                "generate".to_string(),
+                "vision_complete".to_string(),
+                "streaming".to_string(),
                 "cancel_job".to_string(),
                 "load_model".to_string(),
                 "unload_model".to_string(),
@@ -133,12 +144,13 @@ fn parse_lane(args: &[String]) -> Result<WorkerLane, String> {
             return match value.as_str() {
                 "generation" => Ok(WorkerLane::Generation),
                 "embedding" => Ok(WorkerLane::Embedding),
+                "vision" => Ok(WorkerLane::Vision),
                 other => Err(format!("Unsupported lane: {}", other)),
             };
         }
     }
 
-    Err("Expected --lane generation|embedding".to_string())
+    Err("Expected --lane generation|embedding|vision".to_string())
 }
 
 fn resolve_server_binary() -> Result<PathBuf, String> {
@@ -281,6 +293,11 @@ fn spawn_server(
     lane: WorkerLane,
     backend: &str,
     port: u16,
+    context_size: u32,
+    gpu_layers: i32,
+    flash_attention: bool,
+    cache_type_k: &str,
+    cache_type_v: &str,
 ) -> Result<Child, String> {
     let mut command = Command::new(server_binary);
     command
@@ -293,7 +310,7 @@ fn spawn_server(
         .arg("--parallel")
         .arg("1")
         .arg("-c")
-        .arg("4096")
+        .arg(context_size.to_string())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -302,8 +319,27 @@ fn spawn_server(
         command.arg("--embedding");
     }
 
-    if backend != "cpu" {
-        command.arg("-ngl").arg("999");
+    // Vision: attach multimodal projector
+    if lane == WorkerLane::Vision {
+        if let Some(mmproj) = std::env::var_os("CLIPNOVA_MMPROJ_PATH") {
+            command.arg("--mmproj").arg(&mmproj);
+        }
+    }
+
+    if gpu_layers != 0 {
+        command.arg("-ngl").arg(gpu_layers.to_string());
+    }
+
+    if flash_attention {
+        command.arg("-fa");
+    }
+
+    if cache_type_k != "f16" && !cache_type_k.is_empty() {
+        command.arg("--cache-type-k").arg(cache_type_k);
+    }
+
+    if cache_type_v != "f16" && !cache_type_v.is_empty() {
+        command.arg("--cache-type-v").arg(cache_type_v);
     }
 
     command.spawn().map_err(|error| error.to_string())
@@ -313,6 +349,11 @@ fn load_model(
     state: &Arc<Mutex<WorkerRuntime>>,
     path: &str,
     gpu: &str,
+    context_size: Option<u32>,
+    gpu_layers: Option<i32>,
+    flash_attention: Option<bool>,
+    cache_type_k: Option<&str>,
+    cache_type_v: Option<&str>,
     io: &WorkerIo,
 ) -> Result<(), String> {
     let requested_path = PathBuf::from(path);
@@ -333,6 +374,12 @@ fn load_model(
     let port = reserve_local_port()?;
     let base_url = format!("http://127.0.0.1:{}", port);
 
+    let resolved_context_size = context_size.unwrap_or(4096);
+    let resolved_gpu_layers = gpu_layers.unwrap_or(if backend == "cpu" { 0 } else { 999 });
+    let resolved_flash_attention = flash_attention.unwrap_or(false);
+    let resolved_cache_type_k = cache_type_k.unwrap_or("f16");
+    let resolved_cache_type_v = cache_type_v.unwrap_or("f16");
+
     let lane = {
         let mut runtime = state
             .lock()
@@ -344,7 +391,18 @@ fn load_model(
         runtime.lane
     };
 
-    let mut child = spawn_server(&server_binary, &requested_path, lane, &backend, port)?;
+    let mut child = spawn_server(
+        &server_binary,
+        &requested_path,
+        lane,
+        &backend,
+        port,
+        resolved_context_size,
+        resolved_gpu_layers,
+        resolved_flash_attention,
+        resolved_cache_type_k,
+        resolved_cache_type_v,
+    )?;
     wait_for_server_ready(&mut child, &base_url)?;
 
     let memory_mb = fs::metadata(&requested_path)
@@ -629,7 +687,7 @@ fn start_generation_job(
         let mut runtime = state
             .lock()
             .map_err(|_| "worker state lock poisoned".to_string())?;
-        if runtime.lane != WorkerLane::Generation {
+        if runtime.lane != WorkerLane::Generation && runtime.lane != WorkerLane::Vision {
             return Err("Generate is only available on the generation lane".to_string());
         }
         if runtime.current_job.is_some() {
@@ -758,6 +816,154 @@ fn start_embedding_job(
     io.emit(&runtime.status_event())
 }
 
+fn start_vision_job(
+    state: &Arc<Mutex<WorkerRuntime>>,
+    io: &WorkerIo,
+    id: String,
+    prompt: String,
+    image_data: String,
+    max_tokens: u32,
+) -> Result<(), String> {
+    let (base_url, lane, cancel_flag) = {
+        let mut runtime = state
+            .lock()
+            .map_err(|_| "worker state lock poisoned".to_string())?;
+        if runtime.lane != WorkerLane::Vision {
+            return Err("VisionComplete is only available on the vision lane".to_string());
+        }
+        if runtime.current_job.is_some() {
+            return Err("A vision job is already running".to_string());
+        }
+        let loaded = runtime
+            .loaded_model
+            .as_ref()
+            .ok_or_else(|| "No model loaded for vision lane".to_string())?;
+        let base_url = loaded.server_base_url.clone();
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        runtime.current_job = Some(RunningJob {
+            id: id.clone(),
+            cancel: Arc::clone(&cancel_flag),
+        });
+        (base_url, runtime.lane, Arc::clone(&cancel_flag))
+    };
+
+    let state_for_thread = Arc::clone(state);
+    let io_for_thread = io.clone();
+    thread::spawn(move || {
+        let result = run_vision_job(&base_url, &prompt, &image_data, max_tokens, &id, &cancel_flag, &io_for_thread);
+        clear_finished_job(&state_for_thread, &id);
+
+        match result {
+            Ok(GenerationJobResult::Finished(output)) => {
+                let _ = io_for_thread.emit(&WorkerEvent::JobFinished {
+                    id,
+                    output: Some(output),
+                });
+            }
+            Ok(GenerationJobResult::Cancelled) => {
+                let _ = io_for_thread.emit(&WorkerEvent::JobCancelled { id });
+            }
+            Err(error) => {
+                let _ = io_for_thread.emit(&WorkerEvent::Error {
+                    msg: error,
+                    job_id: Some(id),
+                });
+            }
+        }
+
+        if let Ok(runtime) = state_for_thread.lock() {
+            let _ = io_for_thread.emit(&runtime.status_event());
+            debug_assert_eq!(runtime.lane, lane);
+        }
+    });
+
+    let runtime = state
+        .lock()
+        .map_err(|_| "worker state lock poisoned".to_string())?;
+    io.emit(&runtime.status_event())
+}
+
+fn run_vision_job(
+    base_url: &str,
+    prompt: &str,
+    image_data: &str,
+    max_tokens: u32,
+    id: &str,
+    cancel_flag: &Arc<AtomicBool>,
+    io: &WorkerIo,
+) -> Result<GenerationJobResult, String> {
+    let client = blocking_http_client(REQUEST_TIMEOUT)?;
+    let response = client
+        .post(format!("{}/v1/chat/completions", base_url))
+        .json(&json!({
+            "model": "clipnova-local",
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": { "url": image_data }
+                    },
+                    {
+                        "type": "text",
+                        "text": prompt
+                    }
+                ]
+            }],
+            "stream": true,
+            "max_tokens": max_tokens,
+        }))
+        .send()
+        .map_err(|error| error.to_string())?;
+
+    if !response.status().is_success() {
+        return Err(extract_error_body(response));
+    }
+
+    let mut output = String::new();
+    let mut reader = BufReader::new(response);
+    let mut line = String::new();
+
+    loop {
+        if cancel_flag.load(Ordering::SeqCst) {
+            return Ok(GenerationJobResult::Cancelled);
+        }
+
+        line.clear();
+        let read = reader
+            .read_line(&mut line)
+            .map_err(|error| error.to_string())?;
+        if read == 0 {
+            break;
+        }
+
+        let trimmed = line.trim();
+        if trimmed.is_empty() || !trimmed.starts_with("data:") {
+            continue;
+        }
+
+        let payload = trimmed.trim_start_matches("data:").trim();
+        if payload == "[DONE]" {
+            return Ok(GenerationJobResult::Finished(output));
+        }
+
+        let json_payload: Value =
+            serde_json::from_str(payload).map_err(|error| error.to_string())?;
+        if let Some(token) = extract_chat_delta(&json_payload) {
+            if token.is_empty() {
+                continue;
+            }
+            output.push_str(&token);
+            io.emit(&WorkerEvent::Token {
+                id: id.to_string(),
+                text: token,
+            })?;
+        }
+    }
+
+    Ok(GenerationJobResult::Finished(output))
+}
+
 fn cancel_job(state: &Arc<Mutex<WorkerRuntime>>, id: &str) -> Result<(), String> {
     let runtime = state
         .lock()
@@ -831,8 +1037,38 @@ fn handle_command(
             io.emit(&runtime.status_event())?;
             Ok(false)
         }
-        WorkerCommand::LoadModel { path, gpu } => {
-            load_model(state, &path, &gpu, io)?;
+        WorkerCommand::LoadModel {
+            path,
+            gpu,
+            context_size,
+            gpu_layers,
+            flash_attention,
+            cache_type_k,
+            cache_type_v,
+            mmproj_path,
+        } => {
+            if let Some(ref mmproj) = mmproj_path {
+                std::env::set_var("CLIPNOVA_MMPROJ_PATH", mmproj);
+            } else {
+                std::env::remove_var("CLIPNOVA_MMPROJ_PATH");
+            }
+            {
+                let mut runtime = state
+                    .lock()
+                    .map_err(|_| "worker state lock poisoned".to_string())?;
+                runtime.mmproj_path = mmproj_path.map(PathBuf::from);
+            }
+            load_model(
+                state,
+                &path,
+                &gpu,
+                context_size,
+                gpu_layers,
+                flash_attention,
+                cache_type_k.as_deref(),
+                cache_type_v.as_deref(),
+                io,
+            )?;
             Ok(false)
         }
         WorkerCommand::UnloadModel => {
@@ -849,6 +1085,15 @@ fn handle_command(
         }
         WorkerCommand::Embed { id, texts } => {
             start_embedding_job(state, io, id, texts)?;
+            Ok(false)
+        }
+        WorkerCommand::VisionComplete {
+            id,
+            prompt,
+            image_data,
+            max_tokens,
+        } => {
+            start_vision_job(state, io, id, prompt, image_data, max_tokens)?;
             Ok(false)
         }
         WorkerCommand::CancelJob { id } => {

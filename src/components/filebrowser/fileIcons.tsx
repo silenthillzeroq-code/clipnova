@@ -1,10 +1,6 @@
 // fileIcons.tsx — Extension → BrutalIcon mapping for File Manager
 
 import React from 'react';
-import {
-    IconBraces, IconImage, IconCalendar, IconKey,
-    IconSettings, IconHash, IconCode, IconFolder,
-} from '../common/BrutalIcons';
 
 // ── File-type icon props ─────────────────
 

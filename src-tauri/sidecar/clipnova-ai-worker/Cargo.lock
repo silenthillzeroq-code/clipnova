@@ -56,7 +56,7 @@ checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
 
 [[package]]
 name = "clipnova-ai-worker"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "local-ai-protocol",
  "reqwest",
@@ -415,7 +415,7 @@ checksum = "6373607a59f0be73a39b6fe456b8192fcc3585f602af20751600e974dd455e77"
 
 [[package]]
 name = "local-ai-protocol"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "serde",
 ]

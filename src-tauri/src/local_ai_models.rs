@@ -40,6 +40,7 @@ impl From<LocalAiLaneId> for LocalAiModelLane {
         match value {
             LocalAiLaneId::Generation => Self::Generation,
             LocalAiLaneId::Embedding => Self::Embedding,
+            LocalAiLaneId::Vision => Self::Vision,
         }
     }
 }
@@ -61,6 +62,14 @@ pub struct LocalAiModelRegistryEntry {
     pub min_vram_gb: Option<u64>,
     #[serde(default)]
     pub recommended_profiles: Vec<LocalAiProfileId>,
+    #[serde(default)]
+    pub mmproj_file_name: Option<String>,
+    #[serde(default)]
+    pub mmproj_download_url: Option<String>,
+    #[serde(default)]
+    pub mmproj_sha256: Option<String>,
+    #[serde(default)]
+    pub mmproj_size_bytes: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -563,6 +572,49 @@ pub fn resolve_preferred_model_for_profile(
         .map(|(_, _, _, entry, path)| InstalledLocalAiModel { entry, path }))
 }
 
+/// Finds an installed generation model that has a multimodal projector (mmproj) file,
+/// enabling it to be used for vision tasks (OCR) on the Vision lane.
+/// Returns the model and the resolved path to its mmproj file.
+pub fn find_vision_capable_model(
+    app: &tauri::AppHandle,
+) -> Result<Option<(InstalledLocalAiModel, PathBuf)>, String> {
+    let models_root = models_root_dir(app)?;
+
+    // Collect all models that have mmproj capability (Vision or Generation lane)
+    let mut candidates: Vec<&LocalAiModelRegistryEntry> = BUILTIN_MODEL_REGISTRY
+        .models
+        .iter()
+        .filter(|e| e.mmproj_file_name.is_some())
+        .filter(|e| e.lane == LocalAiModelLane::Vision || e.lane == LocalAiModelLane::Generation)
+        .collect();
+
+    // Prefer dedicated Vision-lane models over Generation models with mmproj addon
+    candidates.sort_by_key(|e| if e.lane == LocalAiModelLane::Vision { 0 } else { 1 });
+
+    for entry in candidates {
+        let model_path = final_model_path(&models_root, entry);
+        if !model_path.exists() {
+            continue;
+        }
+
+        let mmproj_name = entry.mmproj_file_name.as_deref().unwrap();
+        let mmproj_path = models_root.join(&entry.id).join(mmproj_name);
+        if !mmproj_path.exists() {
+            continue;
+        }
+
+        return Ok(Some((
+            InstalledLocalAiModel {
+                entry: entry.clone(),
+                path: model_path,
+            },
+            mmproj_path,
+        )));
+    }
+
+    Ok(None)
+}
+
 fn perform_download(
     app: &tauri::AppHandle,
     entry: LocalAiModelRegistryEntry,
@@ -707,6 +759,24 @@ fn perform_download(
     }
     fs::rename(&tmp_path, &final_path).map_err(|error| error.to_string())?;
 
+    // If the model has an mmproj addon (vision models), download it into the same directory
+    if let (Some(mmproj_url), Some(mmproj_name), Some(mmproj_sha)) = (
+        &entry.mmproj_download_url,
+        &entry.mmproj_file_name,
+        &entry.mmproj_sha256,
+    ) {
+        let mmproj_final = install_dir.join(mmproj_name);
+        if !mmproj_final.exists() {
+            let mmproj_tmp = install_dir.join(format!("{}.tmp", mmproj_name));
+            download_file_simple(&client, mmproj_url, &mmproj_tmp, cancel_flag)?;
+            verify_sha256(&mmproj_tmp, mmproj_sha, cancel_flag)?;
+            if mmproj_final.exists() {
+                remove_if_exists(&mmproj_final)?;
+            }
+            fs::rename(&mmproj_tmp, &mmproj_final).map_err(|error| error.to_string())?;
+        }
+    }
+
     update_progress_status(
         app,
         status,
@@ -788,6 +858,38 @@ fn verify_sha256(
             actual
         ));
     }
+    Ok(())
+}
+
+fn download_file_simple(
+    client: &Client,
+    url: &str,
+    dest: &Path,
+    cancel_flag: &Arc<AtomicBool>,
+) -> Result<(), String> {
+    let mut response = client.get(url).send().map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "mmproj download failed with HTTP {}",
+            response.status()
+        ));
+    }
+    let mut file = File::create(dest).map_err(|error| error.to_string())?;
+    let mut buffer = vec![0_u8; BUFFER_SIZE];
+    loop {
+        if cancel_flag.load(Ordering::SeqCst) {
+            return Err("download cancelled".to_string());
+        }
+        let read = response
+            .read(&mut buffer)
+            .map_err(|error| error.to_string())?;
+        if read == 0 {
+            break;
+        }
+        file.write_all(&buffer[..read])
+            .map_err(|error| error.to_string())?;
+    }
+    file.flush().map_err(|error| error.to_string())?;
     Ok(())
 }
 

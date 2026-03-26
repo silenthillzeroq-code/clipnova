@@ -137,6 +137,12 @@ export const HOTKEY_ACTIONS: HotkeyActionMeta[] = [
     descriptionKey: 'settings.hotkeys.actions.open_settings_storage.description',
   },
   {
+    id: 'open_settings_updates',
+    group: 'settings',
+    labelKey: 'settings.hotkeys.actions.open_settings_updates.label',
+    descriptionKey: 'settings.hotkeys.actions.open_settings_updates.description',
+  },
+  {
     id: 'open_settings_sync',
     group: 'settings',
     labelKey: 'settings.hotkeys.actions.open_settings_sync.label',
@@ -209,6 +215,7 @@ export const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
     open_settings_security: { enabled: false, modifiers: [], key: null },
     open_settings_hotkeys: { enabled: false, modifiers: [], key: null },
     open_settings_storage: { enabled: false, modifiers: [], key: null },
+    open_settings_updates: { enabled: false, modifiers: [], key: null },
     open_settings_sync: { enabled: false, modifiers: [], key: null },
     open_settings_excluded_apps: { enabled: false, modifiers: [], key: null },
     open_settings_collections: { enabled: false, modifiers: [], key: null },

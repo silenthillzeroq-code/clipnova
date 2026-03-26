@@ -1620,6 +1620,15 @@ pub(crate) fn build_transform_prompt(content: &str, transform_id: &str) -> Resul
             "Convert the following content to well-formatted Markdown. Use headers, lists, tables, and code blocks as appropriate. Return ONLY the Markdown.\n\n{}",
             &content[..content.len().min(4000)]
         ),
+        other if other.starts_with("translate:") => {
+            let lang_code = &other["translate:".len()..];
+            let lang_name = crate::commands::translate_language_name(lang_code);
+            format!(
+                "Auto-detect the source language of the following text and translate it to {}. Return ONLY the translated text, nothing else.\n\n{}",
+                lang_name,
+                &content[..content.len().min(3000)]
+            )
+        }
         _ => return Err(format!("Unknown AI transform: {}", transform_id)),
     };
     Ok(prompt)

@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "COMPOSE",
@@ -202,7 +202,8 @@
       "excluded_apps": "EXCL.APPS",
       "language": "LANGUAGE",
       "extension": "EXTENSION",
-      "collections": "COLLECTIONS"
+      "collections": "COLLECTIONS",
+      "updates": "UPDATES"
     },
     "appearance": {
       "theme": "THEME",
@@ -536,7 +537,15 @@
           "completed": "COMPLETED",
           "cancelled": "CANCELLED",
           "error": "ERROR"
-        }
+        },
+        "inference_title": "RECOMMENDED SETTINGS",
+        "inference_desc": "Fine-tune inference parameters for your hardware. Defaults work well for 6 GB VRAM.",
+        "inference_context": "Context Size",
+        "inference_gpu_layers": "GPU Layers",
+        "inference_cache_k": "KV Cache K",
+        "inference_cache_v": "KV Cache V",
+        "inference_auto": "Auto (4096)",
+        "inference_auto_gpu": "Auto (all)"
       }
     },
     "security": {
@@ -718,6 +727,10 @@
         "paste_stack_dismiss": {
           "label": "STACK DISMISS",
           "description": "Dismiss the current Paste Stack and clear it."
+        },
+        "open_settings_updates": {
+          "label": "SETTINGS ? UPDATES",
+          "description": "Open Settings on the Updates tab."
         }
       },
       "search_placeholder": "Search shortcuts or actions",
@@ -799,6 +812,52 @@
       "add_rule": "ADD RULE",
       "create": "CREATE",
       "existing": "EXISTING COLLECTIONS"
+    },
+    "updates": {
+      "overview_title": "UPDATE CENTER",
+      "overview_desc": "Run the standalone Clipnova updater directly from the app. It replaces only the managed bundle and leaves your data directory untouched.",
+      "current_version": "CURRENT VERSION",
+      "install_dir": "INSTALL DIRECTORY",
+      "data_dir": "DATA DIRECTORY",
+      "executable_path": "EXECUTABLE PATH",
+      "safe_badge": "USER DATA STAYS SAFE",
+      "bundle_badge": "MANAGED BUNDLE ONLY",
+      "safety_note": "Updating replaces clipnova.exe, clipnova-ai-worker.exe, the payload metadata, and the browser extension folder. Notes, clips, vault data, and settings stay outside the install bundle.",
+      "copy_install_dir": "COPY INSTALL DIRECTORY",
+      "open_install_dir": "OPEN INSTALL DIRECTORY",
+      "open_data_dir": "OPEN DATA DIRECTORY",
+      "package_title": "LOCAL UPDATE PACKAGE",
+      "package_desc": "Choose a Clipnova updater EXE or the JSON release manifest produced by the packaging script.",
+      "package_placeholder": "Path to Clipnova-Updater-*.exe or Clipnova-Release-*.json",
+      "pick_package": "CHOOSE PACKAGE",
+      "copy_package_path": "COPY PACKAGE PATH",
+      "package_version": "PACKAGE VERSION",
+      "resolved_updater": "RESOLVED UPDATER",
+      "open_package_folder": "OPEN PACKAGE FOLDER",
+      "launch_updater": "LAUNCH UPDATER",
+      "launching": "LAUNCHING...",
+      "package_selected": "Update package selected.",
+      "pick_failed": "Failed to open the update package picker.",
+      "copy_failed": "Failed to copy that path.",
+      "open_failed": "Failed to open that folder.",
+      "package_required": "Choose an updater EXE or release manifest first.",
+      "launch_failed": "Failed to launch the Clipnova updater.",
+      "package_copied": "Package path copied.",
+      "install_copied": "Install directory copied.",
+      "ready_badge": "READY TO LAUNCH",
+      "invalid_badge": "INVALID PACKAGE",
+      "version_unknown": "UNKNOWN",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "UNKNOWN PACKAGE"
+      },
+      "relation": {
+        "newer": "NEWER THAN CURRENT",
+        "same": "SAME VERSION",
+        "older": "OLDER THAN CURRENT",
+        "unknown": "VERSION UNKNOWN"
+      }
     }
   },
   "tools": {

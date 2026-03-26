@@ -162,4 +162,48 @@
     z-index: 5;
   }
 
+  /* ── OCR provider dropdown ────────────────── */
+
+  .cn-img-editor__ocr-wrap {
+    position: relative;
+  }
+
+  .cn-img-editor__ocr-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    min-width: 140px;
+    background: var(--bg-main);
+    border: 2px solid var(--accent-1);
+    z-index: 20;
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__ocr-menu-item {
+    padding: 6px 10px;
+    font-family: var(--font-ui);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-img-editor__ocr-menu-item:last-child {
+    border-bottom: none;
+  }
+
+  .cn-img-editor__ocr-menu-item:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
 }

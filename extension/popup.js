@@ -32,19 +32,32 @@ const THEME_COLORS = {
 document.addEventListener('DOMContentLoaded', init);
 
 async function init() {
-    chrome.runtime.connect({ name: 'popup' });
+    // Wire up buttons FIRST — before any async that could fail
+    setupEventListeners();
 
-    const connected = await checkConnection();
-    if (connected) {
-        await loadPrefs();
-    } else {
-        await loadLocale('en');
+    try { chrome.runtime.connect({ name: 'popup' }); } catch (e) {
+        console.error('[Clipnova Popup] connect failed:', e);
+    }
+
+    let connected = false;
+    try {
+        connected = await checkConnection();
+        if (connected) {
+            await loadPrefs();
+        } else {
+            await loadLocale('en');
+        }
+    } catch (e) {
+        console.error('[Clipnova Popup] init error:', e);
+        await loadLocale('en').catch(() => { });
     }
     setupUI(connected);
-    setupEventListeners();
+
     // Re-check connection after i18n loaded
-    const reconnected = await checkConnection();
-    setupUI(reconnected);
+    try {
+        const reconnected = await checkConnection();
+        setupUI(reconnected);
+    } catch { /* ignore */ }
 }
 
 function setupUI(connected) {
@@ -69,40 +82,40 @@ function setupUI(connected) {
 }
 
 function setupEventListeners() {
-    openAppBtn.addEventListener('click', openApp);
+    if (openAppBtn) openAppBtn.addEventListener('click', openApp);
+    if (pairBtn) pairBtn.addEventListener('click', startPairing);
 
-    // Pair button — one-click pairing
-    pairBtn.addEventListener('click', startPairing);
-
-    // Manual token link
-    manualTokenLink.addEventListener('click', () => {
-        pairPanel.style.display = 'none';
-        tokenSettings.style.display = 'block';
-        tokenInput.focus();
-    });
-
-    // Status card click → toggle token settings (for manual override)
-    statusCard.addEventListener('click', async () => {
-        const wsStatus = await new Promise((resolve) => {
-            chrome.runtime.sendMessage({ type: 'clipnova-ws-status' }, (resp) => resolve(resp || {}));
+    if (manualTokenLink) {
+        manualTokenLink.addEventListener('click', () => {
+            if (pairPanel) pairPanel.style.display = 'none';
+            if (tokenSettings) tokenSettings.style.display = 'block';
+            if (tokenInput) tokenInput.focus();
         });
-        if (wsStatus.authState === 'auth_failed') {
-            pairPanel.style.display = 'block';
-            metaStats.style.display = 'none';
-        }
-    });
+    }
 
-    // Token save
+    if (statusCard) {
+        statusCard.addEventListener('click', async () => {
+            try {
+                const wsStatus = await new Promise((resolve) => {
+                    chrome.runtime.sendMessage({ type: 'clipnova-ws-status' }, (resp) => resolve(resp || {}));
+                });
+                if (wsStatus.authState === 'auth_failed') {
+                    if (pairPanel) pairPanel.style.display = 'block';
+                    if (metaStats) metaStats.style.display = 'none';
+                }
+            } catch (e) { console.error('[Clipnova Popup] statusCard click:', e); }
+        });
+    }
+
     if (tokenSave && tokenInput) {
         tokenSave.addEventListener('click', async () => {
             const token = tokenInput.value.trim();
             if (!token) return;
             await chrome.storage.local.set({ clipnova_ws_token: token });
             tokenInput.type = 'password';
-            tokenSettings.style.display = 'none';
+            if (tokenSettings) tokenSettings.style.display = 'none';
             showToast('🔑 Token saved — reconnecting...');
             chrome.runtime.sendMessage({ type: 'clipnova-reconnect' });
-            // Re-check after reconnect
             setTimeout(async () => {
                 const connected = await checkConnection();
                 setupUI(connected);
@@ -112,6 +125,8 @@ function setupEventListeners() {
             if (e.key === 'Enter') tokenSave.click();
         });
     }
+
+    console.log('[Clipnova Popup] Event listeners attached');
 }
 
 // ── One-Click Pairing ──
@@ -240,25 +255,34 @@ function applyLocale() {
 // ── Theme ──
 
 async function loadPrefs() {
-    try {
-        const stored = await chrome.storage.local.get(['clipnova_theme_tokens', 'clipnova_locale']);
-        if (stored.clipnova_theme_tokens) {
-            applyTokensTheme(stored.clipnova_theme_tokens);
-            await loadLocale(stored.clipnova_locale || 'en');
-            return;
-        }
-    } catch { }
+    let locale = 'en';
 
+    // Always try to fetch fresh prefs from the app (theme_id + locale)
     try {
         const resp = await fetch(`${BRIDGE_URL}/prefs`, { signal: AbortSignal.timeout(2000) });
         if (resp.ok) {
             const prefs = await resp.json();
-            applyTheme(prefs.theme_id || 'deep-space');
-            await loadLocale(prefs.locale || 'en');
+            locale = prefs.locale || 'en';
+            // Store locale so content scripts can use it too
+            chrome.storage.local.set({ clipnova_locale: locale });
+            // Apply theme from prefs if no live tokens yet
+            const stored = await chrome.storage.local.get('clipnova_theme_tokens');
+            if (stored.clipnova_theme_tokens) {
+                applyTokensTheme(stored.clipnova_theme_tokens);
+            } else {
+                applyTheme(prefs.theme_id || 'deep-space');
+            }
         }
     } catch {
-        await loadLocale('en');
+        // Offline — use stored values
+        try {
+            const stored = await chrome.storage.local.get(['clipnova_theme_tokens', 'clipnova_locale']);
+            if (stored.clipnova_theme_tokens) applyTokensTheme(stored.clipnova_theme_tokens);
+            locale = stored.clipnova_locale || 'en';
+        } catch { }
     }
+
+    await loadLocale(locale);
 }
 
 function applyTokensTheme(tokens) {
@@ -369,8 +393,18 @@ function setConnectionState(state) {
 
 async function openApp() {
     try {
-        await fetch(`${BRIDGE_URL}/focus-app`, { method: 'POST' });
-    } catch {
+        const resp = await fetch(`${BRIDGE_URL}/focus-app`, {
+            method: 'POST',
+            signal: AbortSignal.timeout(3000),
+        });
+        if (resp.ok) {
+            showToast(t('popup.connected') || 'App focused');
+        } else {
+            console.error('[Clipnova Popup] /focus-app responded:', resp.status);
+            showToast(t('popup.disconnected') || 'App not running');
+        }
+    } catch (e) {
+        console.error('[Clipnova Popup] openApp error:', e);
         showToast(t('popup.disconnected') || 'App not running');
     }
 }

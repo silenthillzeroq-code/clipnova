@@ -234,7 +234,9 @@
     right: 0;
     left: auto;
     min-width: min(300px, calc(100vw - 32px), calc(100dvw - 32px));
-    max-width: min(360px, calc(100vw - 32px), calc(100dvw - 32px));
+    max-width: min(380px, calc(100vw - 32px), calc(100dvw - 32px));
+    max-height: min(520px, calc(100vh - 100px), calc(100dvh - 100px));
+    overflow-y: auto;
   }
 
   .cn-detail__popup-header {
@@ -384,6 +386,65 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
+  }
+
+  /* ── Translation language grid ── */
+  .cn-detail__ai-translate-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .cn-detail__ai-translate-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    text-align: left;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-detail__ai-translate-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0 0 var(--border);
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-detail__ai-translate-btn:disabled {
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    border-color: var(--text-muted);
+    background: var(--bg-editor);
+  }
+
+  .cn-detail__ai-translate-flag {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  /* ── AI notice formatting ── */
+  .cn-detail__ai-notice-text {
+    white-space: pre-wrap;
+    word-break: break-word;
   }
 
   /* ── Source / meta rows ── */
@@ -1038,6 +1099,16 @@
     user-select: all;
   }
 
+  .cn-file-detail__source-path--link {
+    cursor: pointer;
+    transition: color var(--t-snap);
+  }
+
+  .cn-file-detail__source-path--link:hover {
+    color: var(--accent-1);
+    text-decoration: underline;
+  }
+
   .cn-file-detail__list {
     display: flex;
     flex-direction: column;
@@ -1270,6 +1341,90 @@
     color: var(--text-2);
     font-size: 0.8rem;
     font-weight: 600;
+  }
+
+  /* ── OCR Result Panel (below image) ── */
+  .cn-detail__image-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .cn-detail__ocr-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: 220px;
+    border-top: 2px solid var(--accent-1);
+    background: var(--bg-2);
+    flex-shrink: 0;
+  }
+
+  .cn-detail__ocr-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    background: var(--bg-3);
+    border-bottom: 1px solid var(--border-1);
+  }
+
+  .cn-detail__ocr-label {
+    font-size: 0.7rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--accent-1);
+  }
+
+  .cn-detail__ocr-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .cn-detail__ocr-btn {
+    padding: 3px 8px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--border-1);
+    background: var(--bg-1);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-detail__ocr-btn:hover {
+    background: var(--accent-1);
+    color: var(--bg-0);
+  }
+
+  .cn-detail__ocr-btn--primary {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+  }
+
+  .cn-detail__ocr-btn--close {
+    min-width: 22px;
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 400;
+    padding: 2px;
+  }
+
+  .cn-detail__ocr-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+    margin: 0;
+    font-family: var(--font-data);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: all;
   }
 
 }

@@ -142,7 +142,7 @@
     overflow: hidden;
   }
 
-  .cn-settings__choice-card > * {
+  .cn-settings__choice-card>* {
     min-width: 0;
   }
 
@@ -616,8 +616,8 @@
     align-items: flex-start;
   }
 
-  .cn-settings__actions > .cn-settings__btn,
-  .cn-settings__actions > .cn-settings__badge {
+  .cn-settings__actions>.cn-settings__btn,
+  .cn-settings__actions>.cn-settings__badge {
     flex: 0 0 auto;
   }
 
@@ -681,20 +681,61 @@
     gap: 8px;
   }
 
-  .cn-settings__catalog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 10px;
+  .cn-settings__catalog-grid,
+  .cn-settings__catalog-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .cn-settings__catalog-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 10px;
     border: 2px solid var(--border);
     background: var(--bg-main);
     min-width: 0;
+  }
+
+  .cn-settings__catalog-card--open {
+    border-color: var(--accent-1);
+  }
+
+  .cn-settings__catalog-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--t-snap);
+  }
+
+  .cn-settings__catalog-card-header:hover {
+    background: var(--bg-editor);
+  }
+
+  .cn-settings__catalog-card-header .cn-settings__row {
+    flex: 1;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .cn-settings__catalog-card-chevron {
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .cn-settings__catalog-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 10px 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .cn-settings__catalog-card-body> :first-child {
+    margin-top: 10px;
   }
 
   .cn-settings__catalog-card .cn-settings__choice-name,
@@ -805,7 +846,7 @@
     border-color: var(--accent-1-text);
   }
 
-  .cn-settings__choice-card:is(:hover, .cn-settings__choice-card--active) .cn-settings__stack > .cn-settings__hint,
+  .cn-settings__choice-card:is(:hover, .cn-settings__choice-card--active) .cn-settings__stack>.cn-settings__hint,
   .cn-settings__choice-card:is(:hover, .cn-settings__choice-card--active) .cn-settings__group-title {
     color: var(--accent-1-text);
   }
@@ -1011,7 +1052,7 @@
     border-top: 2px solid var(--border);
   }
 
-  .cn-settings__hotkey-controls > .cn-settings__btn {
+  .cn-settings__hotkey-controls>.cn-settings__btn {
     flex: 0 0 auto;
   }
 

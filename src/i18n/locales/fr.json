@@ -1,4 +1,4 @@
-﻿{
+{
   "brand": "CLIPNOVA",
   "sections": {
     "compose": "COMPOSER",
@@ -166,7 +166,8 @@
       "excluded_apps": "APPS EXCLUES",
       "language": "LANGUE",
       "extension": "EXTENSION",
-      "collections": "COLLECTIONS"
+      "collections": "COLLECTIONS",
+      "updates": "MISES ? JOUR"
     },
     "appearance": {
       "theme": "THÈME",
@@ -500,7 +501,15 @@
           "completed": "TERMIN?",
           "cancelled": "ANNUL?",
           "error": "ERREUR"
-        }
+        },
+        "inference_title": "PARAMÈTRES RECOMMANDÉS",
+        "inference_desc": "Ajustez les paramètres d'inférence pour votre matériel. Les valeurs par défaut conviennent à 6 Go de VRAM.",
+        "inference_context": "Taille du contexte",
+        "inference_gpu_layers": "Couches GPU",
+        "inference_cache_k": "Cache KV K",
+        "inference_cache_v": "Cache KV V",
+        "inference_auto": "Auto (4096)",
+        "inference_auto_gpu": "Auto (toutes)"
       }
     },
     "security": {
@@ -682,6 +691,10 @@
         "paste_stack_dismiss": {
           "label": "FERMER PILE",
           "description": "Fermer la pile actuelle et la vider."
+        },
+        "open_settings_updates": {
+          "label": "PARAMÈTRES → MISES À JOUR",
+          "description": "Ouvre les paramètres sur l'onglet Mises à jour."
         }
       },
       "search_placeholder": "Rechercher des raccourcis ou des actions",
@@ -763,6 +776,52 @@
       "add_rule": "AJOUTER UNE RÈGLE",
       "create": "CRÉER",
       "existing": "COLLECTIONS EXISTANTES"
+    },
+    "updates": {
+      "overview_title": "CENTRE DE MISE À JOUR",
+      "overview_desc": "Lancez l'updater autonome de Clipnova directement depuis l'application. Il remplace uniquement le bundle géré et ne touche pas à votre dossier de données.",
+      "current_version": "VERSION ACTUELLE",
+      "install_dir": "DOSSIER D'INSTALLATION",
+      "data_dir": "DOSSIER DE DONNÉES",
+      "executable_path": "EXÉCUTABLE",
+      "safe_badge": "LES DONNÉES UTILISATEUR SONT CONSERVÉES",
+      "bundle_badge": "BUNDLE GÉRÉ UNIQUEMENT",
+      "safety_note": "La mise à jour remplace clipnova.exe, clipnova-ai-worker.exe, les métadonnées du payload et le dossier de l'extension navigateur. Les notes, les clips, le vault et les réglages restent hors du bundle d'installation.",
+      "copy_install_dir": "COPIER LE DOSSIER D'INSTALLATION",
+      "open_install_dir": "OUVRIR LE DOSSIER D'INSTALLATION",
+      "open_data_dir": "OUVRIR LE DOSSIER DE DONNÉES",
+      "package_title": "PAQUET DE MISE À JOUR LOCAL",
+      "package_desc": "Choisissez un EXE d'updater Clipnova ou le JSON release-manifest généré par le script de packaging.",
+      "package_placeholder": "Chemin vers Clipnova-Updater-*.exe ou Clipnova-Release-*.json",
+      "pick_package": "CHOISIR LE PAQUET",
+      "copy_package_path": "COPIER LE CHEMIN DU PAQUET",
+      "package_version": "VERSION DU PAQUET",
+      "resolved_updater": "UPDATER RÉSOLU",
+      "open_package_folder": "OUVRIR LE DOSSIER DU PAQUET",
+      "launch_updater": "LANCER L'UPDATER",
+      "launching": "LANCEMENT...",
+      "package_selected": "Paquet de mise à jour sélectionné.",
+      "pick_failed": "Impossible d'ouvrir le sélecteur de paquet de mise à jour.",
+      "copy_failed": "Impossible de copier ce chemin.",
+      "open_failed": "Impossible d'ouvrir ce dossier.",
+      "package_required": "Choisissez d'abord un EXE d'updater ou un release-manifest.",
+      "launch_failed": "Impossible de lancer l'updater Clipnova.",
+      "package_copied": "Chemin du paquet copié.",
+      "install_copied": "Dossier d'installation copié.",
+      "ready_badge": "PRÊT À ÊTRE LANCÉ",
+      "invalid_badge": "PAQUET INVALIDE",
+      "version_unknown": "INCONNUE",
+      "package_kind": {
+        "updater_exe": "UPDATER EXE",
+        "release_manifest": "RELEASE MANIFEST",
+        "unknown": "PAQUET INCONNU"
+      },
+      "relation": {
+        "newer": "PLUS RÉCENTE QUE L'ACTUELLE",
+        "same": "MÊME VERSION",
+        "older": "PLUS ANCIENNE QUE L'ACTUELLE",
+        "unknown": "VERSION INCONNUE"
+      }
     }
   },
   "tools": {

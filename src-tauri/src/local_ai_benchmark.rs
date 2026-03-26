@@ -427,6 +427,12 @@ fn benchmark_backend(
                     LocalAiLaneId::Embedding,
                     embedding_model.display().to_string(),
                     backend.to_string(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
                 )
             }) {
             Ok(_) => {
@@ -490,6 +496,12 @@ fn benchmark_backend(
                     LocalAiLaneId::Generation,
                     generation_model.display().to_string(),
                     backend.to_string(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
                 )
             }) {
             Ok(_) => {
@@ -704,6 +716,12 @@ fn restore_lane(
                 .backend
                 .clone()
                 .unwrap_or_else(|| "auto".to_string()),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
         )?;
     }
     Ok(())

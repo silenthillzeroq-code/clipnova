@@ -25,6 +25,7 @@ pub const ACTION_OPEN_SETTINGS_AI: &str = "open_settings_ai";
 pub const ACTION_OPEN_SETTINGS_SECURITY: &str = "open_settings_security";
 pub const ACTION_OPEN_SETTINGS_HOTKEYS: &str = "open_settings_hotkeys";
 pub const ACTION_OPEN_SETTINGS_STORAGE: &str = "open_settings_storage";
+pub const ACTION_OPEN_SETTINGS_UPDATES: &str = "open_settings_updates";
 pub const ACTION_OPEN_SETTINGS_SYNC: &str = "open_settings_sync";
 pub const ACTION_OPEN_SETTINGS_EXCLUDED_APPS: &str = "open_settings_excluded_apps";
 pub const ACTION_OPEN_SETTINGS_COLLECTIONS: &str = "open_settings_collections";
@@ -98,6 +99,7 @@ pub fn default_hotkey_config() -> HotkeyConfig {
         (ACTION_OPEN_SETTINGS_SECURITY, binding(false, &[], None)),
         (ACTION_OPEN_SETTINGS_HOTKEYS, binding(false, &[], None)),
         (ACTION_OPEN_SETTINGS_STORAGE, binding(false, &[], None)),
+        (ACTION_OPEN_SETTINGS_UPDATES, binding(false, &[], None)),
         (ACTION_OPEN_SETTINGS_SYNC, binding(false, &[], None)),
         (
             ACTION_OPEN_SETTINGS_EXCLUDED_APPS,
@@ -625,6 +627,7 @@ pub fn handle_shortcut_event(app: &AppHandle, shortcut: &Shortcut) {
         ACTION_OPEN_SETTINGS_SECURITY => show_main_window_target(app, Some("settings:security")),
         ACTION_OPEN_SETTINGS_HOTKEYS => show_main_window_target(app, Some("settings:hotkeys")),
         ACTION_OPEN_SETTINGS_STORAGE => show_main_window_target(app, Some("settings:storage")),
+        ACTION_OPEN_SETTINGS_UPDATES => show_main_window_target(app, Some("settings:updates")),
         ACTION_OPEN_SETTINGS_SYNC => show_main_window_target(app, Some("settings:sync")),
         ACTION_OPEN_SETTINGS_EXCLUDED_APPS => {
             show_main_window_target(app, Some("settings:excluded_apps"))
@@ -750,6 +753,7 @@ mod tests {
         assert!(config.bindings.contains_key(ACTION_OPEN_SETTINGS_SECURITY));
         assert!(config.bindings.contains_key(ACTION_OPEN_SETTINGS_HOTKEYS));
         assert!(config.bindings.contains_key(ACTION_OPEN_SETTINGS_STORAGE));
+        assert!(config.bindings.contains_key(ACTION_OPEN_SETTINGS_UPDATES));
         assert!(config.bindings.contains_key(ACTION_OPEN_SETTINGS_SYNC));
         assert!(config
             .bindings

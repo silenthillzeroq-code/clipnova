@@ -15,11 +15,12 @@ interface ImageEditorProps {
   clipId: string;
   onOcr?: (provider: 'windows' | 'ai') => void;
   hasAiOcr?: boolean;
+  onSaved?: () => void;
 }
 
 interface Point { x: number; y: number }
 
-export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr }: ImageEditorProps) {
+export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr, onSaved }: ImageEditorProps) {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -29,6 +30,7 @@ export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr }: ImageEditorPr
   const [color, setColor] = useState('#ff0000');
   const [brushSize, setBrushSize] = useState(4);
   const [fontSize, setFontSize] = useState(20);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   // History
   const [history, setHistory] = useState<ImageData[]>([]);
@@ -254,17 +256,23 @@ export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr }: ImageEditorPr
     pushHistory(ctx);
   }, [cropRect, pushHistory]);
 
-  // — Save image back
+  // — Save edited image as a separate file
   const saveImage = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setSaveStatus('saving');
     const dataUrl = canvas.toDataURL('image/png');
     try {
-      await invoke('update_clip_content', { id: clipId, content: dataUrl });
+      await invoke('save_edited_image', { clipId, base64Data: dataUrl });
+      setSaveStatus('saved');
+      onSaved?.();
+      setTimeout(() => setSaveStatus('idle'), 2000);
     } catch (e) {
       console.error('[ImageEditor] save failed:', e);
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus('idle'), 3000);
     }
-  }, [clipId]);
+  }, [clipId, onSaved]);
 
   // — Keyboard shortcuts
   useEffect(() => {
@@ -411,11 +419,15 @@ export function ImageEditor({ imageSrc, clipId, onOcr, hasAiOcr }: ImageEditorPr
         <div className="cn-img-editor__sep" />
 
         <button
-          className="cn-img-editor__tool-btn"
+          className={`cn-img-editor__tool-btn${saveStatus === 'saved' ? ' cn-img-editor__tool-btn--saved' : saveStatus === 'error' ? ' cn-img-editor__tool-btn--error' : ''}`}
           onClick={saveImage}
+          disabled={saveStatus === 'saving'}
           title={t('tooltips.save')}
         >
           <IconSave size={14} />
+          {saveStatus === 'saving' && <span className="cn-img-editor__save-label">…</span>}
+          {saveStatus === 'saved' && <span className="cn-img-editor__save-label">{t('image_editor.save_success', '✓')}</span>}
+          {saveStatus === 'error' && <span className="cn-img-editor__save-label">{t('image_editor.save_error', '✗')}</span>}
         </button>
         {onOcr && (
           <div className="cn-img-editor__ocr-wrap" ref={ocrMenuRef}>

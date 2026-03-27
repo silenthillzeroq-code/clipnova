@@ -1867,7 +1867,15 @@
       "crop": "庄稼",
       "blur": "模糊",
       "arrow": "箭"
-    }
+    },
+    "save_success": "已保存",
+    "save_error": "保存失败"
+  },
+  "clip_detail": {
+    "image_original": "原始",
+    "image_edited": "已编辑",
+    "discard_edit": "放弃编辑",
+    "discard_confirm": "删除编辑版本？"
   },
   "messages": {
     "cleaned_up_clips": "已清理 {{count}} 个剪辑",

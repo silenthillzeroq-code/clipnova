@@ -1867,7 +1867,15 @@
       "crop": "Cultivo",
       "blur": "Difuminar",
       "arrow": "Flecha"
-    }
+    },
+    "save_success": "GUARDADO",
+    "save_error": "ERROR AL GUARDAR"
+  },
+  "clip_detail": {
+    "image_original": "ORIGINAL",
+    "image_edited": "EDITADO",
+    "discard_edit": "DESCARTAR EDICIÓN",
+    "discard_confirm": "¿Eliminar la versión editada?"
   },
   "messages": {
     "cleaned_up_clips": "Se limpiaron {{count}} clips",

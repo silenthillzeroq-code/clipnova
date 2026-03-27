@@ -1352,6 +1352,63 @@
     overflow: hidden;
   }
 
+  /* ── Image Version Toggle (Original / Edited) ── */
+  .cn-detail__image-version-toggle {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+    background: var(--bg-editor, var(--bg-panel));
+    border-bottom: 2px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .cn-detail__image-version-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 10px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-detail__image-version-btn:hover {
+    background: color-mix(in srgb, var(--accent-1) 15%, transparent);
+    color: var(--accent-1-text, var(--text-main));
+    border-color: var(--accent-1);
+  }
+
+  .cn-detail__image-version-btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text, #fff);
+    border-color: var(--accent-1-text, var(--accent-1));
+  }
+
+  .cn-detail__image-version-btn--discard {
+    margin-left: auto;
+    color: var(--danger, #e53935);
+    border-color: var(--danger, #e53935);
+    opacity: 0.7;
+  }
+
+  .cn-detail__image-version-btn--discard:hover {
+    background: var(--danger, #e53935);
+    color: #fff;
+    border-color: var(--danger, #e53935);
+    opacity: 1;
+  }
+
   .cn-detail__ocr-panel {
     display: flex;
     flex-direction: column;

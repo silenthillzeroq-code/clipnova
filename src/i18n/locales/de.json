@@ -1867,7 +1867,15 @@
       "crop": "Ernte",
       "blur": "Verwischen",
       "arrow": "Pfeil"
-    }
+    },
+    "save_success": "GESPEICHERT",
+    "save_error": "SPEICHERN FEHLGESCHLAGEN"
+  },
+  "clip_detail": {
+    "image_original": "ORIGINAL",
+    "image_edited": "BEARBEITET",
+    "discard_edit": "BEARBEITUNG VERWERFEN",
+    "discard_confirm": "Bearbeitete Version löschen?"
   },
   "messages": {
     "cleaned_up_clips": "{{count}} Clips wurden bereinigt",

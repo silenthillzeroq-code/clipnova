@@ -1867,7 +1867,15 @@
       "crop": "Przyciąć",
       "blur": "Plama",
       "arrow": "Strzałka"
-    }
+    },
+    "save_success": "ZAPISANO",
+    "save_error": "BŁĄD ZAPISU"
+  },
+  "clip_detail": {
+    "image_original": "ORYGINAŁ",
+    "image_edited": "EDYTOWANE",
+    "discard_edit": "ODRZUĆ EDYCJĘ",
+    "discard_confirm": "Usunąć edytowaną wersję?"
   },
   "messages": {
     "cleaned_up_clips": "Posprzątano {{count}} klipów",

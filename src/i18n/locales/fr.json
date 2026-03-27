@@ -1867,7 +1867,15 @@
       "crop": "Recadrer",
       "blur": "Se brouiller",
       "arrow": "Flèche"
-    }
+    },
+    "save_success": "ENREGISTRÉ",
+    "save_error": "ÉCHEC SAUVEGARDE"
+  },
+  "clip_detail": {
+    "image_original": "ORIGINAL",
+    "image_edited": "MODIFIÉ",
+    "discard_edit": "SUPPRIMER MODIF.",
+    "discard_confirm": "Supprimer la version modifiée ?"
   },
   "messages": {
     "cleaned_up_clips": "{{count}} clips nettoyés",

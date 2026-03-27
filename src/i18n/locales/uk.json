@@ -1869,7 +1869,15 @@
       "crop": "кадрування",
       "blur": "Розмиття",
       "arrow": "Стрілка"
-    }
+    },
+    "save_success": "ЗБЕРЕЖЕНО",
+    "save_error": "ПОМИЛКА ЗБЕРЕЖЕННЯ"
+  },
+  "clip_detail": {
+    "image_original": "ОРИГІНАЛ",
+    "image_edited": "ЗМІНЕНЕ",
+    "discard_edit": "ВИДАЛИТИ ЗМІНИ",
+    "discard_confirm": "Видалити відредаговану версію?"
   },
   "messages": {
     "cleaned_up_clips": "Очищено {{count}} кліпів",

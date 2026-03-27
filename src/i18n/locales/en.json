@@ -1924,7 +1924,15 @@
       "crop": "Crop",
       "blur": "Blur",
       "arrow": "Arrow"
-    }
+    },
+    "save_success": "SAVED",
+    "save_error": "SAVE FAILED"
+  },
+  "clip_detail": {
+    "image_original": "ORIGINAL",
+    "image_edited": "EDITED",
+    "discard_edit": "DISCARD EDIT",
+    "discard_confirm": "Delete edited version?"
   },
   "messages": {
     "cleaned_up_clips": "Cleaned up {{count}} clips",

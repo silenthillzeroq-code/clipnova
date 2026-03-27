@@ -206,4 +206,31 @@
     color: var(--accent-1-text);
   }
 
+  /* ── Save feedback ───────────────────────── */
+
+  .cn-img-editor__tool-btn--saved {
+    background: var(--success, #4caf50);
+    color: #fff;
+    border-color: var(--success, #4caf50);
+  }
+
+  .cn-img-editor__tool-btn--error {
+    background: var(--danger, #e53935);
+    color: #fff;
+    border-color: var(--danger, #e53935);
+  }
+
+  .cn-img-editor__save-label {
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    margin-left: 2px;
+  }
+
+  .cn-img-editor__tool-btn:has(.cn-img-editor__save-label) {
+    width: auto;
+    padding: 0 8px;
+    gap: 3px;
+  }
+
 }

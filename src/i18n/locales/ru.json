@@ -1869,7 +1869,15 @@
       "crop": "Обрезать",
       "blur": "Размытие",
       "arrow": "Стрелка"
-    }
+    },
+    "save_success": "СОХРАНЕНО",
+    "save_error": "ОШИБКА СОХРАНЕНИЯ"
+  },
+  "clip_detail": {
+    "image_original": "ОРИГИНАЛ",
+    "image_edited": "ИЗМЕНЁННОЕ",
+    "discard_edit": "УДАЛИТЬ ИЗМЕНЕНИЯ",
+    "discard_confirm": "Удалить отредактированную версию?"
   },
   "messages": {
     "cleaned_up_clips": "Очищено {{count}} клипов.",

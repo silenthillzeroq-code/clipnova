@@ -101,6 +101,8 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
   // — Image state
   const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [hasEdited, setHasEdited] = useState(false);
+  const [imageVersion, setImageVersion] = useState<'original' | 'edited'>('original');
 
   // — File preview state
   const [filePreview, setFilePreview] = useState<{
@@ -203,12 +205,25 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
   // Load full-resolution image
   useEffect(() => {
-    if (!clip || clip.content_type !== 'image') { setImageSrc(null); return; }
+    if (!clip || clip.content_type !== 'image') { setImageSrc(null); setHasEdited(false); return; }
     let cancelled = false;
     (async () => {
+      // Check if edited version exists
       try {
-        const src = await invoke<string>('get_image_original', { id: clip.id });
-        if (!cancelled) setImageSrc(src);
+        const edited = await invoke<boolean>('has_edited_image', { id: clip.id });
+        if (!cancelled) setHasEdited(edited);
+      } catch { if (!cancelled) setHasEdited(false); }
+
+      // Load the appropriate version
+      const loadVersion = imageVersion;
+      try {
+        if (loadVersion === 'edited') {
+          const src = await invoke<string>('get_image_edited', { id: clip.id });
+          if (!cancelled) setImageSrc(src);
+        } else {
+          const src = await invoke<string>('get_image_original', { id: clip.id });
+          if (!cancelled) setImageSrc(src);
+        }
       } catch {
         try {
           const thumb = await invoke<string>('get_image_thumbnail', { id: clip.id });
@@ -217,7 +232,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       }
     })();
     return () => { cancelled = true; };
-  }, [clip?.id, clip?.content_type]);
+  }, [clip?.id, clip?.content_type, imageVersion]);
 
   // Sync text content
   useEffect(() => {
@@ -288,7 +303,8 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     if (!clip) return;
     try {
       if (clip.content_type === 'image') {
-        const base64 = await invoke<string>('get_image_original', { id: clip.id });
+        const fetchCmd = imageVersion === 'edited' && hasEdited ? 'get_image_edited' : 'get_image_original';
+        const base64 = await invoke<string>(fetchCmd, { id: clip.id });
         await invoke('copy_image_to_clipboard', { base64Data: base64 });
       } else if (clip.content_type === 'files') {
         // For file clips, re-copy the files via CF_HDROP
@@ -1425,8 +1441,55 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             )
           ) : clip.content_type === 'image' ? (
             <div className="cn-detail__image-wrapper">
+              {hasEdited && (
+                <div className="cn-detail__image-version-toggle">
+                  <button
+                    className={`cn-detail__image-version-btn${imageVersion === 'original' ? ' cn-detail__image-version-btn--active' : ''}`}
+                    onClick={() => setImageVersion('original')}
+                  >
+                    {t('clip_detail.image_original', 'ORIGINAL')}
+                  </button>
+                  <button
+                    className={`cn-detail__image-version-btn${imageVersion === 'edited' ? ' cn-detail__image-version-btn--active' : ''}`}
+                    onClick={() => setImageVersion('edited')}
+                  >
+                    {t('clip_detail.image_edited', 'EDITED')}
+                  </button>
+                  <button
+                    className="cn-detail__image-version-btn cn-detail__image-version-btn--discard"
+                    onClick={async () => {
+                      const confirmed = await showConfirm({
+                        title: t('clip_detail.discard_edit', 'DISCARD EDIT'),
+                        message: t('clip_detail.discard_confirm', 'Delete edited version?'),
+                        confirmLabel: t('clip_detail.discard_edit', 'DISCARD'),
+                        dangerous: true,
+                      });
+                      if (!confirmed) return;
+                      try {
+                        await invoke('discard_edited_image', { id: clip.id });
+                        setHasEdited(false);
+                        setImageVersion('original');
+                      } catch (e) {
+                        console.error('[ClipDetail] discard_edited_image:', e);
+                      }
+                    }}
+                    title={t('clip_detail.discard_edit', 'DISCARD EDIT')}
+                  >
+                    <IconClose size={10} /> {t('clip_detail.discard_edit', 'DISCARD')}
+                  </button>
+                </div>
+              )}
               {imageSrc ? (
-                <ImageEditor imageSrc={imageSrc} clipId={clip.id} onOcr={handleRunAiOcr} hasAiOcr={canUseClipOcr} />
+                <ImageEditor
+                  imageSrc={imageSrc}
+                  clipId={clip.id}
+                  onOcr={handleRunAiOcr}
+                  hasAiOcr={canUseClipOcr}
+                  onSaved={() => {
+                    setHasEdited(true);
+                    setImageVersion('edited');
+                  }}
+                />
               ) : (
                 <div className="cn-detail__loading">{t('status.loading', 'LOADING...')}</div>
               )}

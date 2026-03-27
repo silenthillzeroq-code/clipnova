@@ -567,6 +567,9 @@ pub fn delete_clip(db: Db, id: String) -> Result<(), String> {
             let clip_file_id = clip.content.strip_prefix("file://").unwrap_or(&id);
             let _ = std::fs::remove_file(images_dir.join(format!("{}.png", clip_file_id)));
             let _ = std::fs::remove_file(images_dir.join(format!("{}_thumb.png", clip_file_id)));
+            // Also remove edited image files if they exist
+            let _ = std::fs::remove_file(images_dir.join(format!("{}_edited.png", clip_file_id)));
+            let _ = std::fs::remove_file(images_dir.join(format!("{}_edited_thumb.png", clip_file_id)));
         }
     }
     db.delete_clip(&id)
@@ -2206,6 +2209,97 @@ pub fn get_image_original(id: String, db: Db) -> Result<String, String> {
         return Ok(clip.content);
     }
     Err("Image file not found".to_string())
+}
+
+// ──── Edited Image Support ────
+
+/// Save an edited image from the canvas as a separate file alongside the original
+#[tauri::command]
+pub fn save_edited_image(clip_id: String, base64_data: String, db: Db) -> Result<serde_json::Value, String> {
+    use base64::Engine;
+
+    let images_dir = db.app_data_dir.join("images");
+    if !images_dir.exists() {
+        std::fs::create_dir_all(&images_dir).map_err(|e| format!("Failed to create images dir: {}", e))?;
+    }
+
+    // Strip data URI prefix if present
+    let b64 = if let Some(idx) = base64_data.find("base64,") {
+        &base64_data[idx + 7..]
+    } else {
+        &base64_data
+    };
+
+    let image_bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|e| format!("Base64 decode error: {}", e))?;
+
+    // Save edited original (full resolution)
+    let edited_path = images_dir.join(format!("{}_edited.png", clip_id));
+    std::fs::write(&edited_path, &image_bytes)
+        .map_err(|e| format!("Failed to write edited image: {}", e))?;
+
+    // Generate and save edited thumbnail (max 400px)
+    let img = image::load_from_memory(&image_bytes)
+        .map_err(|e| format!("Image decode error: {}", e))?;
+    let max_dim = 400u32;
+    let (w, h) = (img.width(), img.height());
+    let thumb = if w > max_dim || h > max_dim {
+        img.thumbnail(max_dim, max_dim)
+    } else {
+        img.clone()
+    };
+    let thumb_path = images_dir.join(format!("{}_edited_thumb.png", clip_id));
+    {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        thumb.write_to(&mut buf, image::ImageFormat::Png)
+            .map_err(|e| format!("Thumbnail encode error: {}", e))?;
+        std::fs::write(&thumb_path, buf.into_inner())
+            .map_err(|e| format!("Failed to write edited thumbnail: {}", e))?;
+    }
+
+    eprintln!("[Clipnova] Saved edited image for clip {}: {}x{}", &clip_id[..clip_id.len().min(8)], w, h);
+    Ok(serde_json::json!({ "saved": true }))
+}
+
+/// Get edited image as base64 data URI
+#[tauri::command]
+pub fn get_image_edited(id: String, db: Db) -> Result<String, String> {
+    use base64::Engine;
+    let images_dir = db.app_data_dir.join("images");
+    let edited_path = images_dir.join(format!("{}_edited.png", id));
+    if edited_path.exists() {
+        let bytes = std::fs::read(&edited_path)
+            .map_err(|e| format!("Failed to read edited image: {}", e))?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        return Ok(format!("data:image/png;base64,{}", b64));
+    }
+    Err("No edited version".to_string())
+}
+
+/// Check if an edited version exists for a clip
+#[tauri::command]
+pub fn has_edited_image(id: String, db: Db) -> Result<bool, String> {
+    let images_dir = db.app_data_dir.join("images");
+    let edited_path = images_dir.join(format!("{}_edited.png", id));
+    Ok(edited_path.exists())
+}
+
+/// Delete the edited version of an image clip
+#[tauri::command]
+pub fn discard_edited_image(id: String, db: Db) -> Result<(), String> {
+    let images_dir = db.app_data_dir.join("images");
+    let edited_path = images_dir.join(format!("{}_edited.png", id));
+    let edited_thumb = images_dir.join(format!("{}_edited_thumb.png", id));
+    if edited_path.exists() {
+        std::fs::remove_file(&edited_path)
+            .map_err(|e| format!("Failed to delete edited image: {}", e))?;
+    }
+    if edited_thumb.exists() {
+        std::fs::remove_file(&edited_thumb)
+            .map_err(|e| format!("Failed to delete edited thumbnail: {}", e))?;
+    }
+    Ok(())
 }
 
 // ──── Hotkey Configuration ────

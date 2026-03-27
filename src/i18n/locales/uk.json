@@ -9,7 +9,8 @@
     "search": "ПОШУК",
     "collections": "КОЛЕКЦІЇ",
     "vault": "СХОВИЩЕ",
-    "files": "ФАЙЛИ"
+    "files": "ФАЙЛИ",
+    "webviewer": "ВЕБ-ПЕРЕГЛЯД"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -84,7 +85,10 @@
     "refresh": "ОНОВИТИ",
     "re_copy": "КОПІЮВАТИ ЗНОВУ",
     "copy_paths": "КОПІЮВАТИ ШЛЯХИ",
-    "reveal_files": "ПОКАЗАТИ"
+    "reveal_files": "ПОКАЗАТИ",
+    "not_this_file": "НЕ ЦЕЙ ФАЙЛ",
+    "open_in_files": "ВІДКРИТИ У ФАЙЛАХ",
+    "fix_all": "ВИПРАВИТИ ВСЕ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -92,7 +96,8 @@
     "link": "ПОСИЛАННЯ",
     "image": "ЗОБРАЖЕННЯ",
     "file": "ФАЙЛ",
-    "files": "ФАЙЛИ"
+    "files": "ФАЙЛИ",
+    "all": "ВСІ"
   },
   "status": {
     "sync_ok": "СИНХР: OK",
@@ -188,7 +193,9 @@
         "semantic_search": "СЕМАНТИЧНИЙ ПОШУК",
         "embeddings": "ЕМБЕДДИНГИ",
         "ocr": "OCR",
-        "compose": "AI У COMPOSE"
+        "compose": "AI У COMPOSE",
+        "vault_ai": "VAULT AI",
+        "form_memory_ai": "FORM MEMORY AI"
       },
       "capability_ready": "ГОТОВО",
       "capability_requires_setup": "ПОТРІБНЕ НАЛАШТУВАННЯ",
@@ -466,8 +473,13 @@
         "inference_cache_k": "KV-кеш K",
         "inference_cache_v": "KV-кеш V",
         "inference_auto": "Авто (4096)",
-        "inference_auto_gpu": "Авто (усі)"
-      }
+        "inference_auto_gpu": "Авто (усі)",
+        "diagnostics_title": "ДІАГНОСТИКА"
+      },
+      "capability_needs_model": "ПОТРІБНО ЗАВАНТАЖИТИ",
+      "capability_needs_api": "ПОТРІБЕН API КЛЮЧ",
+      "capability_unavailable_error": "НЕДОСТУПНО",
+      "capability_throttled": "ОБМЕЖЕННЯ ШВИДКОСТІ"
     },
     "security": {
       "pin": "PIN КОД",
@@ -1206,7 +1218,8 @@
     "new_note": "Нова нотатка",
     "search": "Пошук",
     "save_to_file": "Зберегти поточний вміст редактора у файл",
-    "toggle_wrap": "Перемкнути перенесення рядків"
+    "toggle_wrap": "Перемкнути перенесення рядків",
+    "file_history": "Історія файлу"
   },
   "labels": {
     "history": "ІСТОРІЯ",
@@ -1245,7 +1258,11 @@
     "path": "ШЛЯХ:",
     "file_scope": "ФАЙЛОВИЙ ФОКУС",
     "no_source_file": "БЕЗ ФАЙЛУ-ДЖЕРЕЛА",
-    "not_found": "НЕ ЗНАЙДЕНО"
+    "not_found": "НЕ ЗНАЙДЕНО",
+    "dir": "ТЕКА",
+    "project": "ПРОЄКТ",
+    "project_path": "ШЛЯХ ПРОЄКТУ",
+    "more": "ще"
   },
   "welcome": {
     "skip": "Пропустити",
@@ -1317,7 +1334,8 @@
       "code": "КОД",
       "link": "ПОСИЛ.",
       "image": "ФОТО",
-      "file": "ФАЙЛИ"
+      "file": "ФАЙЛИ",
+      "files": "ФАЙЛИ"
     },
     "preview": {
       "title": "ПЕРЕГЛЯД",
@@ -1681,7 +1699,41 @@
     "select_date": "ОБЕРІТЬ ДАТУ",
     "no_clips": "НА ЦЮ ДАТУ НЕМАЄ КЛІПІВ",
     "clips_count": "{{count}} кліпів",
-    "week_activity": "АКТИВНІСТЬ ЗА 7 ДНІВ"
+    "week_activity": "АКТИВНІСТЬ ЗА 7 ДНІВ",
+    "months": {
+      "january": "Січень",
+      "february": "Лютий",
+      "march": "Березень",
+      "april": "Квітень",
+      "may": "Травень",
+      "june": "Червень",
+      "july": "Липень",
+      "august": "Серпень",
+      "september": "Вересень",
+      "october": "Жовтень",
+      "november": "Листопад",
+      "december": "Грудень"
+    },
+    "weekdays": {
+      "mon": "Пн",
+      "tue": "Вт",
+      "wed": "Ср",
+      "thu": "Чт",
+      "fri": "Пт",
+      "sat": "Сб",
+      "sun": "Нд"
+    },
+    "weekdays_short": {
+      "sun": "НД",
+      "mon": "ПН",
+      "tue": "ВТ",
+      "wed": "СР",
+      "thu": "ЧТ",
+      "fri": "ПТ",
+      "sat": "СБ"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} кліпів",
+    "image_placeholder": "[Зображення]"
   },
   "collections": {
     "new": "НОВА КОЛЕКЦІЯ",
@@ -1782,7 +1834,32 @@
       "advanced": "Просунутий"
     },
     "start_typing": "Почніть вводити...",
-    "start_writing": "Почати писати... (введіть / для команд)"
+    "start_writing": "Почати писати... (введіть / для команд)",
+    "slash_heading_1": "Заголовок 1",
+    "slash_heading_2": "Заголовок 2",
+    "slash_heading_3": "Заголовок 3",
+    "slash_bullet_list": "Маркований список",
+    "slash_numbered_list": "Нумерований список",
+    "slash_task_list": "Список завдань",
+    "slash_blockquote": "Цитата",
+    "slash_code_block": "Блок коду",
+    "slash_horizontal_rule": "Горизонтальна лінія",
+    "slash_table": "Таблиця (3×3)",
+    "slash_image": "Зображення (URL)",
+    "slash_youtube": "Відео YouTube",
+    "slash_mermaid": "Діаграма Mermaid",
+    "slash_math": "Формула (KaTeX)",
+    "font_category_sans": "Без зарубок",
+    "font_category_serif": "Із зарубками",
+    "font_category_mono": "Моноширинний",
+    "group_text": "Текст",
+    "group_lists": "Списки",
+    "group_blocks": "Блоки",
+    "group_media": "Медіа",
+    "group_advanced": "Розширені",
+    "line_spacing_tight": "Щільний",
+    "line_spacing_normal": "Звичайний",
+    "line_spacing_loose": "Вільний"
   },
   "image_editor": {
     "tools": {
@@ -1814,7 +1891,8 @@
     "source_file_open_failed": "Не вдалося відкрити цей вихідний файл.",
     "workflows_none_applied": "Жоден workflow не підійшов для цього кліпа.",
     "ai_action_done": "AI-обробку цього кліпа завершено.",
-    "tags_update_failed": "Не вдалося оновити теги кліпа."
+    "tags_update_failed": "Не вдалося оновити теги кліпа.",
+    "source_file_dismiss_failed": "Не вдалося відхилити вихідний файл"
   },
   "tool_categories": {
     "generate": "Генерувати",
@@ -1860,7 +1938,10 @@
     "save_clip_format": "ФОРМАТ",
     "save_clip_detected_language": "ВИЗНАЧЕНА МОВА",
     "save_clip_preview": "ПІДСУМКОВЕ ІМ’Я",
-    "save_clip_hint": "Далі ClipNova попросить вибрати місце призначення. Експортується поточний вміст редактора."
+    "save_clip_hint": "Далі ClipNova попросить вибрати місце призначення. Експортується поточний вміст редактора.",
+    "ai_ocr_completed_editor": "Текст OCR додано в редактор",
+    "ocr_saved_as_clip": "OCR збережено як кліп",
+    "save_as_clip": "ЗБЕРЕГТИ ЯК КЛІП"
   },
   "stack": {
     "title": "Стек вставки",
@@ -1872,7 +1953,8 @@
     "resume": "Продовжити",
     "restart": "Спочатку",
     "close": "Закрити",
-    "paused": "Пауза"
+    "paused": "Пауза",
+    "label": "СТЕК"
   },
   "vault": {
     "search": "Пошук у сховищі...",
@@ -2117,5 +2199,44 @@
   "ai.status.provider_limit": "Provider limitation",
   "ai.status.blocked_mode": "Blocked by mode",
   "ai.status.blocked_privacy": "Blocked by privacy policy",
-  "detail.ai_history": "AI HISTORY"
+  "detail.ai_history": "AI HISTORY",
+  "file_detail": {
+    "status_original": "ОРИГІНАЛ",
+    "status_pending": "ОЧІКУВАННЯ ПЕРЕМІЩЕННЯ",
+    "status_deleted": "ДЖЕРЕЛО ВИДАЛЕНО",
+    "status_partial": "ЧАСТКОВЕ ПЕРЕМІЩЕННЯ",
+    "check_move_title": "Перевірити переміщення файлів",
+    "check_now": "ПЕРЕВІРИТИ",
+    "op_cut": "Вирізано",
+    "op_copied": "Скопійовано",
+    "file_singular": "файл",
+    "file_plural": "файлів"
+  },
+  "webviewer.copy": "Копіювати URL",
+  "webviewer.print": "Друк",
+  "webviewer.zoom_in": "Збільшити",
+  "webviewer.zoom_out": "Зменшити",
+  "webviewer.zoom_reset": "Скинути масштаб",
+  "transforms": {
+    "clean_text": "Очистити текст",
+    "to_uppercase": "ВЕРХНІЙ РЕГІСТР",
+    "to_lowercase": "нижній регістр",
+    "format_json": "Форматувати JSON",
+    "format_code": "Форматувати код",
+    "strip_html": "Прибрати HTML",
+    "extract_urls": "Видобути посилання",
+    "translate_en": "Перекласти → Англійська",
+    "translate_ru": "Перекласти → Російська",
+    "summarize": "Підсумувати",
+    "fix_grammar": "Виправити граматику",
+    "explain_code": "Пояснити код",
+    "extract_data": "Видобути дані",
+    "to_markdown": "У Markdown"
+  },
+  "webviewer": {
+    "error_title": "Помилка WebView",
+    "open_in_browser": "Відкрити в браузері",
+    "blocked_title": "Сторінку неможливо вбудувати",
+    "blocked_msg": "Цей сайт блокує вбудовування. Відкрийте його в браузері."
+  }
 }

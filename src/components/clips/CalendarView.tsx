@@ -9,18 +9,8 @@ import {
 import type { Clip } from '../../lib/types';
 import './CalendarView.css';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
 const CONTENT_TYPE_FILTERS = ['all', 'text', 'code', 'link', 'image', 'file'] as const;
 type ContentTypeFilter = typeof CONTENT_TYPE_FILTERS[number];
-
-const FILTER_LABELS: Record<ContentTypeFilter, string> = {
-  all: 'ALL', text: 'TXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE',
-};
 
 interface CalendarViewProps {
   onSelectClip?: (clip: Clip) => void;
@@ -29,6 +19,28 @@ interface CalendarViewProps {
 
 export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
   const { t } = useTranslation();
+
+  const WEEKDAYS = useMemo(() => [
+    t('calendar.weekdays.mon', 'Mon'), t('calendar.weekdays.tue', 'Tue'),
+    t('calendar.weekdays.wed', 'Wed'), t('calendar.weekdays.thu', 'Thu'),
+    t('calendar.weekdays.fri', 'Fri'), t('calendar.weekdays.sat', 'Sat'),
+    t('calendar.weekdays.sun', 'Sun'),
+  ], [t]);
+
+  const MONTH_NAMES = useMemo(() => [
+    t('calendar.months.january', 'January'), t('calendar.months.february', 'February'),
+    t('calendar.months.march', 'March'), t('calendar.months.april', 'April'),
+    t('calendar.months.may', 'May'), t('calendar.months.june', 'June'),
+    t('calendar.months.july', 'July'), t('calendar.months.august', 'August'),
+    t('calendar.months.september', 'September'), t('calendar.months.october', 'October'),
+    t('calendar.months.november', 'November'), t('calendar.months.december', 'December'),
+  ], [t]);
+
+  const FILTER_LABELS: Record<ContentTypeFilter, string> = useMemo(() => ({
+    all: t('clip_types.all', 'ALL'), text: t('clip_types.text', 'TXT'),
+    code: t('clip_types.code', 'CODE'), link: t('clip_types.link', 'LINK'),
+    image: t('clip_types.image', 'IMG'), file: t('clip_types.file', 'FILE'),
+  }), [t]);
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth());
   const [dailyCounts, setDailyCounts] = useState<Map<string, number>>(new Map());
@@ -187,7 +199,12 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
       const d = new Date(base);
       d.setDate(d.getDate() - i);
       const dateStr = d.toISOString().slice(0, 10);
-      const dayName = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
+      const dayName = [
+        t('calendar.weekdays_short.sun', 'SUN'), t('calendar.weekdays_short.mon', 'MON'),
+        t('calendar.weekdays_short.tue', 'TUE'), t('calendar.weekdays_short.wed', 'WED'),
+        t('calendar.weekdays_short.thu', 'THU'), t('calendar.weekdays_short.fri', 'FRI'),
+        t('calendar.weekdays_short.sat', 'SAT'),
+      ][d.getDay()];
       result.push({ date: dateStr, count: dailyCounts.get(dateStr) || 0, day: dayName });
     }
     return result;
@@ -234,7 +251,11 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
   }, [onSelectClip]);
 
   const getTypeBadge = (type: string) => {
-    const map: Record<string, string> = { text: 'TXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE' };
+    const map: Record<string, string> = {
+      text: t('clip_types.text', 'TXT'), code: t('clip_types.code', 'CODE'),
+      link: t('clip_types.link', 'LINK'), image: t('clip_types.image', 'IMG'),
+      file: t('clip_types.file', 'FILE'),
+    };
     return map[type] || type.toUpperCase();
   };
 
@@ -393,7 +414,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
                         key={hour}
                         className={`cn-cal-popup__tl-bar-wrap${count > 0 ? ' cn-cal-popup__tl-bar-wrap--has' : ''}`}
                         onClick={() => count > 0 && scrollToHour(hour)}
-                        title={`${String(hour).padStart(2, '0')}:00 — ${count} clips`}
+                        title={t('calendar.clips_at_hour', { hour: `${String(hour).padStart(2, '0')}:00`, count, defaultValue: `${String(hour).padStart(2, '0')}:00 — ${count} clips` })}
                       >
                         <div
                           className="cn-cal-popup__tl-bar"
@@ -439,7 +460,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
                                 </span>
                               </div>
                               <div className="cn-cal-popup__card-content">
-                                {clip.content_type === 'image' ? '[Image]' : clip.content.slice(0, 100)}
+                                {clip.content_type === 'image' ? t('calendar.image_placeholder', '[Image]') : clip.content.slice(0, 100)}
                               </div>
                               <div className="cn-cal-popup__card-actions">
                                 <button onClick={(e) => { e.stopPropagation(); handleCopy(clip); }}><IconCopy size={10} /></button>
@@ -452,7 +473,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
                             <div className="cn-cal-popup__list-row" onClick={() => handleClipClick(clip)}>
                               <span className="cn-cal-popup__card-badge">{getTypeBadge(clip.content_type)}</span>
                               <span className="cn-cal-popup__list-content">
-                                {clip.content_type === 'image' ? '[Image]' : clip.content.slice(0, 150)}
+                                {clip.content_type === 'image' ? t('calendar.image_placeholder', '[Image]') : clip.content.slice(0, 150)}
                               </span>
                               <span className="cn-cal-popup__list-time">
                                 {new Date(clip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

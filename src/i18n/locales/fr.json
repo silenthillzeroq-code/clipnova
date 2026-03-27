@@ -9,7 +9,8 @@
     "search": "RECHERCHE",
     "collections": "COLLECTIONS",
     "vault": "COFFRE",
-    "files": "FICHIERS"
+    "files": "FICHIERS",
+    "webviewer": "VISIONNEUSE WEB"
   },
   "selection": {
     "selected": "sélectionné",
@@ -127,7 +128,10 @@
     "refresh": "ACTUALISER",
     "re_copy": "RE-COPIER",
     "copy_paths": "COPIER CHEMINS",
-    "reveal_files": "RÉVÉLER"
+    "reveal_files": "RÉVÉLER",
+    "not_this_file": "PAS CE FICHIER",
+    "open_in_files": "OUVRIR DANS LES FICHIERS",
+    "fix_all": "TOUT CORRIGER"
   },
   "clip_types": {
     "text": "TEXTE",
@@ -135,7 +139,8 @@
     "link": "LIEN",
     "image": "IMAGE",
     "file": "FICHIER",
-    "files": "FICHIERS"
+    "files": "FICHIERS",
+    "all": "TOUS"
   },
   "status": {
     "sync_ok": "SYNC : OK",
@@ -231,7 +236,9 @@
         "semantic_search": "RECHERCHE S?MANTIQUE",
         "embeddings": "EMBEDDINGS",
         "ocr": "OCR",
-        "compose": "IA COMPOSE"
+        "compose": "IA COMPOSE",
+        "vault_ai": "VAULT AI",
+        "form_memory_ai": "IA MÉMOIRE FORMULAIRES"
       },
       "capability_ready": "PR?T",
       "capability_requires_setup": "CONFIGURATION REQUISE",
@@ -509,8 +516,13 @@
         "inference_cache_k": "Cache KV K",
         "inference_cache_v": "Cache KV V",
         "inference_auto": "Auto (4096)",
-        "inference_auto_gpu": "Auto (toutes)"
-      }
+        "inference_auto_gpu": "Auto (toutes)",
+        "diagnostics_title": "DIAGNOSTICS"
+      },
+      "capability_needs_model": "TÉLÉCHARGEMENT REQUIS",
+      "capability_needs_api": "CLÉ API REQUISE",
+      "capability_unavailable_error": "INDISPONIBLE",
+      "capability_throttled": "DÉBIT LIMITÉ"
     },
     "security": {
       "pin": "CODE PIN",
@@ -1249,7 +1261,8 @@
     "new_note": "Nouvelle remarque",
     "search": "Recherche",
     "save_to_file": "Enregistrer le contenu actuel de l??diteur dans un fichier",
-    "toggle_wrap": "Basculer le retour ? la ligne"
+    "toggle_wrap": "Basculer le retour ? la ligne",
+    "file_history": "Historique du fichier"
   },
   "labels": {
     "history": "HISTORIQUE",
@@ -1288,7 +1301,11 @@
     "path": "CHEMIN :",
     "file_scope": "PÉRIMÈTRE FICHIER",
     "no_source_file": "SANS FICHIER SOURCE",
-    "not_found": "INTROUVABLE"
+    "not_found": "INTROUVABLE",
+    "dir": "DOSSIER",
+    "project": "PROJET",
+    "project_path": "CHEMIN DU PROJET",
+    "more": "de plus"
   },
   "welcome": {
     "skip": "Passer",
@@ -1342,7 +1359,8 @@
       "code": "CODE",
       "link": "LIEN",
       "image": "IMG",
-      "file": "FICH"
+      "file": "FICH",
+      "files": "FICHIERS"
     },
     "preview": {
       "title": "APERÇU",
@@ -1679,7 +1697,41 @@
     "select_date": "CHOISIR UNE DATE",
     "no_clips": "AUCUN CLIPS POUR CETTE DATE",
     "clips_count": "{{count}} clips",
-    "week_activity": "ACTIVITÉ 7 JOURS"
+    "week_activity": "ACTIVITÉ 7 JOURS",
+    "months": {
+      "january": "Janvier",
+      "february": "Février",
+      "march": "Mars",
+      "april": "Avril",
+      "may": "Mai",
+      "june": "Juin",
+      "july": "Juillet",
+      "august": "Août",
+      "september": "Septembre",
+      "october": "Octobre",
+      "november": "Novembre",
+      "december": "Décembre"
+    },
+    "weekdays": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven",
+      "sat": "Sam",
+      "sun": "Dim"
+    },
+    "weekdays_short": {
+      "sun": "DIM",
+      "mon": "LUN",
+      "tue": "MAR",
+      "wed": "MER",
+      "thu": "JEU",
+      "fri": "VEN",
+      "sat": "SAM"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} clips",
+    "image_placeholder": "[Image]"
   },
   "collections": {
     "new": "NOUVELLE COLLECTION",
@@ -1780,7 +1832,32 @@
       "advanced": "Avancé"
     },
     "start_typing": "Commencez à taper...",
-    "start_writing": "Commencez à écrire... (tapez / pour les commandes)"
+    "start_writing": "Commencez à écrire... (tapez / pour les commandes)",
+    "slash_heading_1": "Titre 1",
+    "slash_heading_2": "Titre 2",
+    "slash_heading_3": "Titre 3",
+    "slash_bullet_list": "Liste à puces",
+    "slash_numbered_list": "Liste numérotée",
+    "slash_task_list": "Liste de tâches",
+    "slash_blockquote": "Citation",
+    "slash_code_block": "Bloc de code",
+    "slash_horizontal_rule": "Ligne horizontale",
+    "slash_table": "Tableau (3×3)",
+    "slash_image": "Image (URL)",
+    "slash_youtube": "Vidéo YouTube",
+    "slash_mermaid": "Diagramme Mermaid",
+    "slash_math": "Formule (KaTeX)",
+    "font_category_sans": "Sans-Sérif",
+    "font_category_serif": "Sérif",
+    "font_category_mono": "Monospace",
+    "group_text": "Texte",
+    "group_lists": "Listes",
+    "group_blocks": "Blocs",
+    "group_media": "Médias",
+    "group_advanced": "Avancé",
+    "line_spacing_tight": "Serré",
+    "line_spacing_normal": "Normal",
+    "line_spacing_loose": "Lâche"
   },
   "image_editor": {
     "tools": {
@@ -1812,7 +1889,8 @@
     "source_file_open_failed": "Impossible d’ouvrir ce fichier source.",
     "workflows_none_applied": "Aucun workflow ne correspond ? ce clip.",
     "ai_action_done": "Le traitement IA de ce clip est termin?.",
-    "tags_update_failed": "Impossible de mettre ? jour les ?tiquettes de ce clip."
+    "tags_update_failed": "Impossible de mettre ? jour les ?tiquettes de ce clip.",
+    "source_file_dismiss_failed": "Impossible de rejeter le fichier source"
   },
   "tool_categories": {
     "generate": "Générer",
@@ -1858,7 +1936,10 @@
     "save_clip_format": "FORMAT",
     "save_clip_detected_language": "LANGAGE D?TECT?",
     "save_clip_preview": "NOM FINAL",
-    "save_clip_hint": "ClipNova demandera ensuite l?emplacement d?enregistrement. Le contenu actuel de l??diteur sera export?."
+    "save_clip_hint": "ClipNova demandera ensuite l?emplacement d?enregistrement. Le contenu actuel de l??diteur sera export?.",
+    "ai_ocr_completed_editor": "Texte OCR ajouté à l'éditeur",
+    "ocr_saved_as_clip": "OCR enregistré comme clip",
+    "save_as_clip": "ENREGISTRER COMME CLIP"
   },
   "stack": {
     "title": "Pile de collage",
@@ -1870,7 +1951,8 @@
     "resume": "Reprendre",
     "restart": "Redémarrer",
     "close": "Fermer",
-    "paused": "En pause"
+    "paused": "En pause",
+    "label": "PILE"
   },
   "vault": {
     "search": "Rechercher dans le coffre...",
@@ -2115,5 +2197,44 @@
   "ai.status.provider_limit": "Provider limitation",
   "ai.status.blocked_mode": "Blocked by mode",
   "ai.status.blocked_privacy": "Blocked by privacy policy",
-  "detail.ai_history": "AI HISTORY"
+  "detail.ai_history": "AI HISTORY",
+  "file_detail": {
+    "status_original": "ORIGINAL",
+    "status_pending": "DÉPLACEMENT EN ATTENTE",
+    "status_deleted": "SOURCE SUPPRIMÉE",
+    "status_partial": "DÉPLACEMENT PARTIEL",
+    "check_move_title": "Vérifier si les fichiers ont été déplacés",
+    "check_now": "VÉRIFIER MAINTENANT",
+    "op_cut": "Coupé",
+    "op_copied": "Copié",
+    "file_singular": "fichier",
+    "file_plural": "fichiers"
+  },
+  "webviewer.copy": "Copier URL",
+  "webviewer.print": "Imprimer",
+  "webviewer.zoom_in": "Agrandir",
+  "webviewer.zoom_out": "Réduire",
+  "webviewer.zoom_reset": "Réinitialiser zoom",
+  "transforms": {
+    "clean_text": "Nettoyer le texte",
+    "to_uppercase": "MAJUSCULES",
+    "to_lowercase": "minuscules",
+    "format_json": "Formater JSON",
+    "format_code": "Formater le code",
+    "strip_html": "Supprimer HTML",
+    "extract_urls": "Extraire les URLs",
+    "translate_en": "Traduire → Anglais",
+    "translate_ru": "Traduire → Russe",
+    "summarize": "Résumer",
+    "fix_grammar": "Corriger la grammaire",
+    "explain_code": "Expliquer le code",
+    "extract_data": "Extraire les données",
+    "to_markdown": "En Markdown"
+  },
+  "webviewer": {
+    "error_title": "Erreur WebView",
+    "open_in_browser": "Ouvrir dans le navigateur",
+    "blocked_title": "La page ne peut pas être intégrée",
+    "blocked_msg": "Ce site bloque l'affichage intégré. Ouvrez-le dans votre navigateur."
+  }
 }

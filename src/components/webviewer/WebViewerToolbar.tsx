@@ -1,6 +1,6 @@
-// WebViewerToolbar.tsx — Navigation bar with address input, nav buttons, and URL tracking
+// WebViewerToolbar.tsx — Navigation bar with address input and nav buttons
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -14,7 +14,6 @@ export function WebViewerToolbar({ url, onUrlChange, onClose }: WebViewerToolbar
     const { t } = useTranslation();
     const [inputValue, setInputValue] = useState(url);
     const [isEditing, setIsEditing] = useState(false);
-    const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
     // Sync input value when url prop changes (external navigation)
     useEffect(() => {
@@ -22,26 +21,6 @@ export function WebViewerToolbar({ url, onUrlChange, onClose }: WebViewerToolbar
             setInputValue(url);
         }
     }, [url, isEditing]);
-
-    // Poll the actual webview URL to track navigation events (SPA, redirects, etc.)
-    useEffect(() => {
-        pollTimer.current = setInterval(async () => {
-            if (isEditing) return;
-            try {
-                const currentUrl = await invoke<string>('web_viewer_get_url');
-                if (currentUrl && currentUrl !== url && currentUrl !== 'about:blank') {
-                    setInputValue(currentUrl);
-                    onUrlChange(currentUrl);
-                }
-            } catch {
-                // WebView not open yet or closed
-            }
-        }, 2000);
-
-        return () => {
-            if (pollTimer.current) clearInterval(pollTimer.current);
-        };
-    }, [url, isEditing, onUrlChange]);
 
     const handleGo = useCallback(() => {
         let target = inputValue.trim();
@@ -55,14 +34,12 @@ export function WebViewerToolbar({ url, onUrlChange, onClose }: WebViewerToolbar
         setIsEditing(false);
         onUrlChange(target);
         invoke('web_viewer_load_url', { url: target }).catch((e) =>
-            console.error('web_viewer_load_url:', e)
+            console.error('[WebViewer] load_url:', e)
         );
     }, [inputValue, onUrlChange]);
 
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            handleGo();
-        }
+        if (e.key === 'Enter') handleGo();
         if (e.key === 'Escape') {
             setIsEditing(false);
             setInputValue(url);
@@ -71,15 +48,17 @@ export function WebViewerToolbar({ url, onUrlChange, onClose }: WebViewerToolbar
 
     const handleNav = useCallback((direction: string) => {
         invoke('web_viewer_navigate', { direction }).catch((e) =>
-            console.error('web_viewer_navigate:', e)
+            console.error('[WebViewer] navigate:', e)
         );
     }, []);
 
     const handleCopy = useCallback(() => {
-        invoke('web_viewer_copy_selection').catch((e) =>
-            console.error('web_viewer_copy_selection:', e)
-        );
+        invoke('web_viewer_copy_selection').catch(() => { });
     }, []);
+
+    const handleOpenExternal = useCallback(() => {
+        window.open(url, '_blank');
+    }, [url]);
 
     return (
         <div className="cn-wv-toolbar">
@@ -119,6 +98,12 @@ export function WebViewerToolbar({ url, onUrlChange, onClose }: WebViewerToolbar
                     title={t('webviewer.go', 'Go')}
                 >→</button>
             </div>
+
+            <button
+                className="cn-wv-toolbar__btn"
+                onClick={handleOpenExternal}
+                title={t('webviewer.open_in_browser', 'Open in Browser')}
+            >🌐</button>
 
             <button
                 className="cn-wv-toolbar__btn"

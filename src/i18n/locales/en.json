@@ -9,7 +9,8 @@
     "search": "SEARCH",
     "collections": "COLLECTIONS",
     "vault": "VAULT",
-    "files": "FILES"
+    "files": "FILES",
+    "webviewer": "WEB VIEWER"
   },
   "filebrowser": {
     "back": "Back",
@@ -163,7 +164,10 @@
     "show_all_from_file": "SHOW ALL FROM FILE",
     "re_copy": "RE-COPY",
     "copy_paths": "COPY PATHS",
-    "reveal_files": "REVEAL"
+    "reveal_files": "REVEAL",
+    "not_this_file": "NOT THIS FILE",
+    "open_in_files": "OPEN IN FILES",
+    "fix_all": "FIX ALL"
   },
   "clip_types": {
     "text": "TEXT",
@@ -171,7 +175,8 @@
     "link": "LINK",
     "image": "IMG",
     "file": "FILE",
-    "files": "FILES"
+    "files": "FILES",
+    "all": "ALL"
   },
   "status": {
     "sync_ok": "SYNC: OK",
@@ -551,7 +556,8 @@
         "inference_cache_k": "KV Cache K",
         "inference_cache_v": "KV Cache V",
         "inference_auto": "Auto (4096)",
-        "inference_auto_gpu": "Auto (all)"
+        "inference_auto_gpu": "Auto (all)",
+        "diagnostics_title": "DIAGNOSTICS"
       }
     },
     "security": {
@@ -1291,7 +1297,8 @@
     "back": "Back",
     "help": "Help",
     "new_note": "New note",
-    "search": "Search"
+    "search": "Search",
+    "file_history": "File History"
   },
   "labels": {
     "history": "HISTORY",
@@ -1330,7 +1337,11 @@
     "path": "PATH:",
     "file_scope": "FILE SCOPE",
     "no_source_file": "NO SOURCE FILE",
-    "not_found": "NOT FOUND"
+    "not_found": "NOT FOUND",
+    "dir": "DIR",
+    "project": "PROJECT",
+    "project_path": "PROJECT PATH",
+    "more": "more"
   },
   "detail": {
     "ai_ready": "AI actions are ready for this clip.",
@@ -1348,7 +1359,10 @@
     "save_clip_format": "FORMAT",
     "save_clip_detected_language": "DETECTED LANGUAGE",
     "save_clip_preview": "FINAL NAME",
-    "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content."
+    "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content.",
+    "ai_ocr_completed_editor": "OCR text added to editor",
+    "ocr_saved_as_clip": "OCR saved as clip",
+    "save_as_clip": "SAVE AS CLIP"
   },
   "welcome": {
     "skip": "Skip intro",
@@ -1402,7 +1416,8 @@
       "code": "CODE",
       "link": "LINK",
       "image": "IMG",
-      "file": "FILE"
+      "file": "FILE",
+      "files": "FILES"
     },
     "preview": {
       "title": "PREVIEW",
@@ -1739,7 +1754,41 @@
     "select_date": "SELECT A DATE",
     "no_clips": "NO CLIPS FOR THIS DATE",
     "clips_count": "{{count}} clips",
-    "week_activity": "7-DAY ACTIVITY"
+    "week_activity": "7-DAY ACTIVITY",
+    "months": {
+      "january": "January",
+      "february": "February",
+      "march": "March",
+      "april": "April",
+      "may": "May",
+      "june": "June",
+      "july": "July",
+      "august": "August",
+      "september": "September",
+      "october": "October",
+      "november": "November",
+      "december": "December"
+    },
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "weekdays_short": {
+      "sun": "SUN",
+      "mon": "MON",
+      "tue": "TUE",
+      "wed": "WED",
+      "thu": "THU",
+      "fri": "FRI",
+      "sat": "SAT"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} clips",
+    "image_placeholder": "[Image]"
   },
   "collections": {
     "new": "NEW COLLECTION",
@@ -1840,7 +1889,32 @@
       "advanced": "Advanced"
     },
     "start_typing": "Start typing...",
-    "start_writing": "Start writing... (type / for commands)"
+    "start_writing": "Start writing... (type / for commands)",
+    "slash_heading_1": "Heading 1",
+    "slash_heading_2": "Heading 2",
+    "slash_heading_3": "Heading 3",
+    "slash_bullet_list": "Bullet List",
+    "slash_numbered_list": "Numbered List",
+    "slash_task_list": "Task List",
+    "slash_blockquote": "Blockquote",
+    "slash_code_block": "Code Block",
+    "slash_horizontal_rule": "Horizontal Rule",
+    "slash_table": "Table (3×3)",
+    "slash_image": "Image (URL)",
+    "slash_youtube": "YouTube Video",
+    "slash_mermaid": "Mermaid Diagram",
+    "slash_math": "Math (KaTeX)",
+    "font_category_sans": "Sans-Serif",
+    "font_category_serif": "Serif",
+    "font_category_mono": "Monospace",
+    "group_text": "Text",
+    "group_lists": "Lists",
+    "group_blocks": "Blocks",
+    "group_media": "Media",
+    "group_advanced": "Advanced",
+    "line_spacing_tight": "Tight",
+    "line_spacing_normal": "Normal",
+    "line_spacing_loose": "Loose"
   },
   "image_editor": {
     "tools": {
@@ -1872,7 +1946,8 @@
     "tags_update_failed": "Could not update clip tags.",
     "save_clip_saved": "Saved {{fileName}}.",
     "save_clip_download_started": "Save started for {{fileName}}.",
-    "save_clip_failed": "Could not save this clip to a file."
+    "save_clip_failed": "Could not save this clip to a file.",
+    "source_file_dismiss_failed": "Failed to dismiss source file"
   },
   "tool_categories": {
     "generate": "Generate",
@@ -1912,7 +1987,8 @@
     "resume": "Resume",
     "restart": "Restart",
     "close": "Close",
-    "paused": "Paused"
+    "paused": "Paused",
+    "label": "STACK"
   },
   "vault": {
     "search": "Search vault...",
@@ -2116,5 +2192,44 @@
   "ai.wizard.review_cloud": "☁️ CLOUD TASKS",
   "ai.wizard.review_private": "🔒 ALWAYS PRIVATE",
   "ai.wizard.review_unavailable": "❌ UNAVAILABLE",
-  "detail.ai_history": "AI HISTORY"
+  "detail.ai_history": "AI HISTORY",
+  "file_detail": {
+    "status_original": "ORIGINAL",
+    "status_pending": "PENDING MOVE",
+    "status_deleted": "SOURCE DELETED",
+    "status_partial": "PARTIAL MOVE",
+    "check_move_title": "Check if files were moved",
+    "check_now": "CHECK NOW",
+    "op_cut": "Cut",
+    "op_copied": "Copied",
+    "file_singular": "file",
+    "file_plural": "files"
+  },
+  "webviewer.copy": "Copy URL",
+  "webviewer.print": "Print",
+  "webviewer.zoom_in": "Zoom In",
+  "webviewer.zoom_out": "Zoom Out",
+  "webviewer.zoom_reset": "Reset Zoom",
+  "transforms": {
+    "clean_text": "Clean Text",
+    "to_uppercase": "UPPERCASE",
+    "to_lowercase": "lowercase",
+    "format_json": "Format JSON",
+    "format_code": "Format Code",
+    "strip_html": "Strip HTML",
+    "extract_urls": "Extract URLs",
+    "translate_en": "Translate → English",
+    "translate_ru": "Translate → Russian",
+    "summarize": "Summarize",
+    "fix_grammar": "Fix Grammar",
+    "explain_code": "Explain Code",
+    "extract_data": "Extract Data",
+    "to_markdown": "To Markdown"
+  },
+  "webviewer": {
+    "error_title": "WebView Error",
+    "open_in_browser": "Open in Browser",
+    "blocked_title": "Page cannot be embedded",
+    "blocked_msg": "This website blocks inline display. Open it in your browser instead."
+  }
 }

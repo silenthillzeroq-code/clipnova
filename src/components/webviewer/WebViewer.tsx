@@ -1,8 +1,11 @@
-// WebViewer.tsx — Embedded web page viewer using Tauri child WebView
-// Layout: toolbar (top) → native webview area (middle) → mode bar (bottom)
-// With zoom controls and per-domain mode persistence
+// WebViewer.tsx — Embedded web page viewer via companion WebviewWindow
+// Layout: toolbar (top) → spacer div (middle, window sits on top) → mode bar (bottom)
+//
+// Uses a separate frameless Tauri WebviewWindow positioned over the right panel.
+// This is the STABLE Tauri 2 API — any external URL works (no X-Frame-Options issues).
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { WebViewerToolbar } from './WebViewerToolbar';
 import { WebViewerModeBar } from './WebViewerModeBar';
@@ -58,114 +61,184 @@ export function WebViewer({ url, onClose }: WebViewerProps) {
     const [mode, setMode] = useState<WebViewerMode>(() => getSavedMode(url));
     const [zoom, setZoom] = useState(1.0);
     const [error, setError] = useState<string | null>(null);
+    const { t } = useTranslation();
+
     const spacerRef = useRef<HTMLDivElement>(null);
     const openedRef = useRef(false);
+    const busyRef = useRef(false);
+    const mountedRef = useRef(true);
+    const prevUrlRef = useRef(url);
 
-    // Open the native child webview when the spacer div is measured
-    useEffect(() => {
+    // ── Helper: measure the spacer div position ──
+    const measureSpacer = useCallback((): { x: number; y: number; w: number; h: number } | null => {
         const el = spacerRef.current;
-        if (!el || openedRef.current) return;
-
+        if (!el) return null;
         const rect = el.getBoundingClientRect();
-        if (rect.width < 10 || rect.height < 10) return;
+        if (rect.width < 10 || rect.height < 10) return null;
+        return {
+            x: Math.round(rect.left),
+            y: Math.round(rect.top),
+            w: Math.round(rect.width),
+            h: Math.round(rect.height),
+        };
+    }, []);
 
-        openedRef.current = true;
+    // ── Open the companion window ──
+    const openViewer = useCallback(async (targetUrl: string) => {
+        if (busyRef.current || !mountedRef.current) return;
+        busyRef.current = true;
         setError(null);
 
-        invoke('open_web_viewer', {
-            url: currentUrl,
-            x: rect.left,
-            y: rect.top,
-            w: rect.width,
-            h: rect.height,
-        }).then(() => {
-            // Apply saved mode after opening
-            const saved = getSavedMode(currentUrl);
-            if (saved !== 'original') {
-                setMode(saved);
-            }
-        }).catch((e) => {
-            console.error('open_web_viewer:', e);
-            setError(String(e));
-            openedRef.current = false;
-        });
-    }, [currentUrl]);
+        try {
+            // Wait a frame for layout to settle
+            await new Promise<void>((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            });
 
-    // Keep the child webview positioned correctly when the spacer resizes
+            if (!mountedRef.current) { busyRef.current = false; return; }
+
+            const rect = measureSpacer();
+            if (!rect) {
+                setError('Cannot measure panel position');
+                busyRef.current = false;
+                return;
+            }
+
+            await invoke('open_web_viewer', {
+                url: targetUrl,
+                x: rect.x,
+                y: rect.y,
+                w: rect.w,
+                h: rect.h,
+            });
+
+            if (!mountedRef.current) {
+                invoke('close_web_viewer').catch(() => { });
+                busyRef.current = false;
+                return;
+            }
+
+            openedRef.current = true;
+        } catch (e) {
+            console.error('[WebViewer] open failed:', e);
+            if (mountedRef.current) setError(String(e));
+            openedRef.current = false;
+        } finally {
+            busyRef.current = false;
+        }
+    }, [measureSpacer]);
+
+    // ── Mount: open viewer, Unmount: close viewer ──
+    useEffect(() => {
+        mountedRef.current = true;
+        void openViewer(url);
+
+        return () => {
+            mountedRef.current = false;
+            if (openedRef.current) {
+                openedRef.current = false;
+                invoke('close_web_viewer').catch(() => { });
+            }
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // ── React to external URL changes (user clicks another link clip) ──
+    useEffect(() => {
+        if (url === prevUrlRef.current) return;
+        prevUrlRef.current = url;
+        setCurrentUrl(url);
+        setError(null);
+
+        const saved = getSavedMode(url);
+        if (saved !== mode) setMode(saved);
+
+        if (openedRef.current && !busyRef.current) {
+            invoke('web_viewer_load_url', { url }).catch((e) => {
+                console.error('[WebViewer] navigate failed:', e);
+                // Fallback: close and reopen
+                void openViewer(url);
+            });
+        } else if (!busyRef.current) {
+            void openViewer(url);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [url]);
+
+    // ── Keep companion window positioned when spacer resizes ──
     useEffect(() => {
         const el = spacerRef.current;
         if (!el) return;
 
         const ro = new ResizeObserver(() => {
             if (!openedRef.current) return;
-            const rect = el.getBoundingClientRect();
-            invoke('resize_web_viewer', {
-                x: rect.left,
-                y: rect.top,
-                w: rect.width,
-                h: rect.height,
-            }).catch(() => { });
+            const rect = measureSpacer();
+            if (rect) {
+                invoke('resize_web_viewer', rect).catch(() => { });
+            }
         });
 
         ro.observe(el);
         return () => ro.disconnect();
-    }, []);
+    }, [measureSpacer]);
 
-    // Close the child webview when the component unmounts
+    // ── Also reposition on window focus / visibility changes ──
     useEffect(() => {
-        return () => {
-            if (openedRef.current) {
-                invoke('close_web_viewer').catch(() => { });
-                openedRef.current = false;
+        const handleReposition = () => {
+            if (!openedRef.current) return;
+            const rect = measureSpacer();
+            if (rect) {
+                invoke('resize_web_viewer', rect).catch(() => { });
             }
         };
-    }, []);
 
-    // Apply CSS injection when mode changes
+        window.addEventListener('resize', handleReposition);
+        window.addEventListener('focus', handleReposition);
+        document.addEventListener('scroll', handleReposition, true);
+
+        return () => {
+            window.removeEventListener('resize', handleReposition);
+            window.removeEventListener('focus', handleReposition);
+            document.removeEventListener('scroll', handleReposition, true);
+        };
+    }, [measureSpacer]);
+
+    // ── Apply CSS injection when mode changes ──
     useEffect(() => {
         if (!openedRef.current) return;
-
         if (mode === 'original') {
             invoke('clear_web_viewer_css').catch(() => { });
         } else {
             let css: string;
             switch (mode) {
-                case 'dark':
-                    css = getDarkCSS();
-                    break;
-                case 'themed':
-                    css = getThemedCSS();
-                    break;
-                case 'reader':
-                    css = getReaderCSS();
-                    break;
-                default:
-                    return;
+                case 'dark': css = getDarkCSS(); break;
+                case 'themed': css = getThemedCSS(); break;
+                case 'reader': css = getReaderCSS(); break;
+                default: return;
             }
-            invoke('inject_web_viewer_css', { css }).catch((e) => {
-                console.error('inject_web_viewer_css:', e);
-            });
+            invoke('inject_web_viewer_css', { css }).catch(() => { });
         }
     }, [mode]);
 
-    // Apply zoom when zoom level changes
+    // ── Apply zoom ──
     useEffect(() => {
         if (!openedRef.current) return;
         invoke('web_viewer_set_zoom', { level: zoom }).catch(() => { });
     }, [zoom]);
 
+    // ── Toolbar: user navigated via address bar ──
     const handleUrlChange = useCallback((newUrl: string) => {
         setCurrentUrl(newUrl);
-        // Load saved mode for new domain
+        prevUrlRef.current = newUrl;
         const saved = getSavedMode(newUrl);
-        if (saved !== mode) {
-            setMode(saved);
-        }
+        if (saved !== mode) setMode(saved);
     }, [mode]);
 
     const handleClose = useCallback(() => {
-        invoke('close_web_viewer').catch(() => { });
-        openedRef.current = false;
+        if (openedRef.current) {
+            openedRef.current = false;
+            invoke('close_web_viewer').catch(() => { });
+        }
         onClose();
     }, [onClose]);
 
@@ -177,27 +250,21 @@ export function WebViewer({ url, onClose }: WebViewerProps) {
     const handleZoomIn = useCallback(() => {
         setZoom((prev) => {
             const idx = ZOOM_LEVELS.findIndex((l) => l >= prev);
-            const next = ZOOM_LEVELS[Math.min(idx + 1, ZOOM_LEVELS.length - 1)];
-            return next;
+            return ZOOM_LEVELS[Math.min(idx + 1, ZOOM_LEVELS.length - 1)];
         });
     }, []);
 
     const handleZoomOut = useCallback(() => {
         setZoom((prev) => {
             const idx = ZOOM_LEVELS.findIndex((l) => l >= prev);
-            const next = ZOOM_LEVELS[Math.max(idx - 1, 0)];
-            return next;
+            return ZOOM_LEVELS[Math.max(idx - 1, 0)];
         });
     }, []);
 
-    const handleZoomReset = useCallback(() => {
-        setZoom(1.0);
-    }, []);
+    const handleZoomReset = useCallback(() => setZoom(1.0), []);
 
     const handlePrint = useCallback(() => {
-        invoke('web_viewer_print').catch((e) => {
-            console.error('web_viewer_print:', e);
-        });
+        invoke('web_viewer_print').catch(() => { });
     }, []);
 
     return (
@@ -208,22 +275,19 @@ export function WebViewer({ url, onClose }: WebViewerProps) {
                 onClose={handleClose}
             />
 
-            {/* The native Tauri webview sits on top of this spacer div */}
-            <div
-                ref={spacerRef}
-                className="cn-wv__content"
-            >
+            {/* The companion WebviewWindow sits on top of this spacer div */}
+            <div ref={spacerRef} className="cn-wv__content">
                 {error && (
                     <div className="cn-wv__error">
-                        <span className="cn-wv__error-title">⚠ WebView Error</span>
+                        <span className="cn-wv__error-title">
+                            ⚠ {t('webviewer.error_title', 'WebView Error')}
+                        </span>
                         <span className="cn-wv__error-msg">{error}</span>
                         <button
                             className="cn-wv__error-btn"
-                            onClick={() => {
-                                try { invoke('reveal_in_explorer', { filePath: currentUrl }); } catch { /* ignore */ }
-                            }}
+                            onClick={() => window.open(currentUrl, '_blank')}
                         >
-                            Open in Browser
+                            {t('webviewer.open_in_browser', 'Open in Browser')}
                         </button>
                     </div>
                 )}

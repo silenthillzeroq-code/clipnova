@@ -140,7 +140,7 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
           title={t('tooltips.spell_check')}
         >
           <IconSpellCheck size={14} />
-          <span>{isChecking ? '...' : 'SPELL'}</span>
+          <span>{isChecking ? '...' : t('notes.spell_check', 'SPELL')}</span>
           {spellErrors.length > 0 && (
             <span className="cn-text-editor__error-badge">{spellErrors.length}</span>
           )}
@@ -154,7 +154,7 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
             title={t('tooltips.fix_spelling')}
           >
             <IconWand size={14} />
-            <span>{isFixing ? '...' : 'FIX ALL'}</span>
+            <span>{isFixing ? '...' : t('actions.fix_all', 'FIX ALL')}</span>
           </button>
         )}
 
@@ -174,7 +174,7 @@ export function TextEditor({ value, onChange, onSave }: TextEditorProps) {
             </span>
           ))}
           {spellErrors.length > 10 && (
-            <span className="cn-text-editor__spell-more">+{spellErrors.length - 10} more</span>
+            <span className="cn-text-editor__spell-more">+{spellErrors.length - 10} {t('labels.more', 'more')}</span>
           )}
         </div>
       )}

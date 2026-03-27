@@ -115,9 +115,11 @@ function clipPreview(clip: Clip, isPrivate: boolean, t: (k: string) => string): 
   return clip.content.slice(0, 120).replace(/\n/g, ' ');
 }
 
-function badgeLabel(ct: string): string {
+function badgeLabel(ct: string, tFn: (k: string, d?: string) => string): string {
   const map: Record<string, string> = {
-    text: 'TXT', code: 'CODE', link: 'LINK', image: 'IMG', file: 'FILE',
+    text: tFn('clip_types.text', 'TXT'), code: tFn('clip_types.code', 'CODE'),
+    link: tFn('clip_types.link', 'LINK'), image: tFn('clip_types.image', 'IMG'),
+    file: tFn('clip_types.file', 'FILE'),
   };
   return map[ct] || ct.toUpperCase();
 }
@@ -748,7 +750,7 @@ export function QuickPaste() {
           </span>
         ) : (
           <span className={`qp__row-badge ${BADGE_CLASS[clip.content_type] || ''}`}>
-            {badgeLabel(clip.content_type)}
+            {badgeLabel(clip.content_type, t as any)}
           </span>
         )}
         <span className="qp__row-content">
@@ -801,7 +803,7 @@ export function QuickPaste() {
         ) : (
           <div className="qp__grid-card__text">
             <span className={`qp__grid-card__badge ${BADGE_CLASS[clip.content_type] || ''}`}>
-              {badgeLabel(clip.content_type)}
+              {badgeLabel(clip.content_type, t as any)}
             </span>
             <span className="qp__grid-card__content">
               {isPrivate
@@ -1074,7 +1076,7 @@ export function QuickPaste() {
                 </button>
                 <button className="qp__sel-btn qp__sel-btn--stack" onClick={startStack} title={t('stack.start')}>
                   <IconZap size={11} />
-                  <span style={{ fontSize: 9, marginLeft: 2 }}>STACK</span>
+                  <span style={{ fontSize: 9, marginLeft: 2 }}>{t('stack.label', 'STACK')}</span>
                 </button>
               </>
             )}

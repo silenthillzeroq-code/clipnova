@@ -9,7 +9,8 @@
     "search": "ПОИСК",
     "collections": "КОЛЛЕКЦИИ",
     "vault": "ХРАНИЛИЩЕ",
-    "files": "ФАЙЛЫ"
+    "files": "ФАЙЛЫ",
+    "webviewer": "ВЕБ-ПРОСМОТР"
   },
   "panels": {
     "buffer": "БУФЕР",
@@ -84,7 +85,10 @@
     "refresh": "ОБНОВИТЬ",
     "re_copy": "КОПИРОВАТЬ СНОВА",
     "copy_paths": "КОПИРОВАТЬ ПУТИ",
-    "reveal_files": "ПОКАЗАТЬ"
+    "reveal_files": "ПОКАЗАТЬ",
+    "not_this_file": "НЕ ЭТОТ ФАЙЛ",
+    "open_in_files": "ОТКРЫТЬ В ФАЙЛАХ",
+    "fix_all": "ИСПРАВИТЬ ВСЕ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -92,7 +96,8 @@
     "link": "ССЫЛКА",
     "image": "ИЗОБРАЖЕНИЕ",
     "file": "ФАЙЛ",
-    "files": "ФАЙЛЫ"
+    "files": "ФАЙЛЫ",
+    "all": "ВСЕ"
   },
   "status": {
     "sync_ok": "СИНХР: OK",
@@ -472,7 +477,8 @@
         "inference_cache_k": "KV-кеш K",
         "inference_cache_v": "KV-кеш V",
         "inference_auto": "Авто (4096)",
-        "inference_auto_gpu": "Авто (все)"
+        "inference_auto_gpu": "Авто (все)",
+        "diagnostics_title": "ДИАГНОСТИКА"
       }
     },
     "security": {
@@ -1212,7 +1218,8 @@
     "new_note": "Новая заметка",
     "search": "Поиск",
     "save_to_file": "Сохранить текущее содержимое редактора в файл",
-    "toggle_wrap": "Переключить перенос строк"
+    "toggle_wrap": "Переключить перенос строк",
+    "file_history": "История файла"
   },
   "labels": {
     "history": "ИСТОРИЯ",
@@ -1251,7 +1258,11 @@
     "path": "ПУТЬ:",
     "file_scope": "ФАЙЛОВЫЙ ФОКУС",
     "no_source_file": "БЕЗ ФАЙЛА-ИСТОЧНИКА",
-    "not_found": "НЕ НАЙДЕН"
+    "not_found": "НЕ НАЙДЕН",
+    "dir": "ПАПКА",
+    "project": "ПРОЕКТ",
+    "project_path": "ПУТЬ ПРОЕКТА",
+    "more": "ещё"
   },
   "welcome": {
     "skip": "Пропустить",
@@ -1323,7 +1334,8 @@
       "code": "КОД",
       "link": "ССЫЛКИ",
       "image": "ФОТО",
-      "file": "ФАЙЛЫ"
+      "file": "ФАЙЛЫ",
+      "files": "ФАЙЛЫ"
     },
     "preview": {
       "title": "ПРОСМОТР",
@@ -1687,7 +1699,41 @@
     "select_date": "ВЫБЕРИТЕ ДАТУ",
     "no_clips": "НЕТ КЛИПОВ НА ЭТУ ДАТУ",
     "clips_count": "{{count}} клипов",
-    "week_activity": "АКТИВНОСТЬ ЗА 7 ДНЕЙ"
+    "week_activity": "АКТИВНОСТЬ ЗА 7 ДНЕЙ",
+    "months": {
+      "january": "Январь",
+      "february": "Февраль",
+      "march": "Март",
+      "april": "Апрель",
+      "may": "Май",
+      "june": "Июнь",
+      "july": "Июль",
+      "august": "Август",
+      "september": "Сентябрь",
+      "october": "Октябрь",
+      "november": "Ноябрь",
+      "december": "Декабрь"
+    },
+    "weekdays": {
+      "mon": "Пн",
+      "tue": "Вт",
+      "wed": "Ср",
+      "thu": "Чт",
+      "fri": "Пт",
+      "sat": "Сб",
+      "sun": "Вс"
+    },
+    "weekdays_short": {
+      "sun": "ВС",
+      "mon": "ПН",
+      "tue": "ВТ",
+      "wed": "СР",
+      "thu": "ЧТ",
+      "fri": "ПТ",
+      "sat": "СБ"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} клипов",
+    "image_placeholder": "[Изображение]"
   },
   "collections": {
     "new": "НОВАЯ КОЛЛЕКЦИЯ",
@@ -1788,7 +1834,32 @@
       "advanced": "Передовой"
     },
     "start_typing": "Начните печатать...",
-    "start_writing": "Начать писать... (введите / для команд)"
+    "start_writing": "Начать писать... (введите / для команд)",
+    "slash_heading_1": "Заголовок 1",
+    "slash_heading_2": "Заголовок 2",
+    "slash_heading_3": "Заголовок 3",
+    "slash_bullet_list": "Маркированный список",
+    "slash_numbered_list": "Нумерованный список",
+    "slash_task_list": "Список задач",
+    "slash_blockquote": "Цитата",
+    "slash_code_block": "Блок кода",
+    "slash_horizontal_rule": "Горизонтальная линия",
+    "slash_table": "Таблица (3×3)",
+    "slash_image": "Изображение (URL)",
+    "slash_youtube": "Видео YouTube",
+    "slash_mermaid": "Диаграмма Mermaid",
+    "slash_math": "Формула (KaTeX)",
+    "font_category_sans": "Без засечек",
+    "font_category_serif": "С засечками",
+    "font_category_mono": "Моноширинный",
+    "group_text": "Текст",
+    "group_lists": "Списки",
+    "group_blocks": "Блоки",
+    "group_media": "Медиа",
+    "group_advanced": "Расширенные",
+    "line_spacing_tight": "Плотный",
+    "line_spacing_normal": "Обычный",
+    "line_spacing_loose": "Свободный"
   },
   "image_editor": {
     "tools": {
@@ -1820,7 +1891,8 @@
     "source_file_open_failed": "Не удалось открыть этот исходный файл.",
     "workflows_none_applied": "Ни один workflow не подошёл для этого клипа.",
     "ai_action_done": "AI-обработка этого клипа завершена.",
-    "tags_update_failed": "Не удалось обновить теги клипа."
+    "tags_update_failed": "Не удалось обновить теги клипа.",
+    "source_file_dismiss_failed": "Не удалось отклонить исходный файл"
   },
   "tool_categories": {
     "generate": "Генерировать",
@@ -1866,7 +1938,10 @@
     "save_clip_format": "ФОРМАТ",
     "save_clip_detected_language": "ОПРЕДЕЛЁННЫЙ ЯЗЫК",
     "save_clip_preview": "ИТОГОВОЕ ИМЯ",
-    "save_clip_hint": "ClipNova дальше попросит выбрать место назначения. Экспортируется текущее содержимое редактора."
+    "save_clip_hint": "ClipNova дальше попросит выбрать место назначения. Экспортируется текущее содержимое редактора.",
+    "ai_ocr_completed_editor": "Текст OCR добавлен в редактор",
+    "ocr_saved_as_clip": "OCR сохранён как клип",
+    "save_as_clip": "СОХРАНИТЬ КАК КЛИП"
   },
   "stack": {
     "title": "Стек вставки",
@@ -1878,7 +1953,8 @@
     "resume": "Продолжить",
     "restart": "Сначала",
     "close": "Закрыть",
-    "paused": "Пауза"
+    "paused": "Пауза",
+    "label": "СТЕК"
   },
   "vault": {
     "search": "Поиск в хранилище...",
@@ -2118,5 +2194,44 @@
   "ai.wizard.review_cloud": "☁️ ОБЛАЧНЫЕ ЗАДАЧИ",
   "ai.wizard.review_private": "🔒 ВСЕГДА ПРИВАТНО",
   "ai.wizard.review_unavailable": "❌ НЕДОСТУПНО",
-  "detail.ai_history": "ИСТОРИЯ AI"
+  "detail.ai_history": "ИСТОРИЯ AI",
+  "file_detail": {
+    "status_original": "ОРИГИНАЛ",
+    "status_pending": "ОЖИДАНИЕ ПЕРЕМЕЩЕНИЯ",
+    "status_deleted": "ИСТОЧНИК УДАЛЁН",
+    "status_partial": "ЧАСТИЧНОЕ ПЕРЕМЕЩЕНИЕ",
+    "check_move_title": "Проверить перемещение файлов",
+    "check_now": "ПРОВЕРИТЬ",
+    "op_cut": "Вырезано",
+    "op_copied": "Скопировано",
+    "file_singular": "файл",
+    "file_plural": "файлов"
+  },
+  "webviewer.copy": "Копировать URL",
+  "webviewer.print": "Печать",
+  "webviewer.zoom_in": "Увеличить",
+  "webviewer.zoom_out": "Уменьшить",
+  "webviewer.zoom_reset": "Сбросить масштаб",
+  "transforms": {
+    "clean_text": "Очистить текст",
+    "to_uppercase": "ВЕРХНИЙ РЕГИСТР",
+    "to_lowercase": "нижний регистр",
+    "format_json": "Форматировать JSON",
+    "format_code": "Форматировать код",
+    "strip_html": "Убрать HTML",
+    "extract_urls": "Извлечь ссылки",
+    "translate_en": "Перевести → Английский",
+    "translate_ru": "Перевести → Русский",
+    "summarize": "Резюмировать",
+    "fix_grammar": "Исправить грамматику",
+    "explain_code": "Объяснить код",
+    "extract_data": "Извлечь данные",
+    "to_markdown": "В Markdown"
+  },
+  "webviewer": {
+    "error_title": "Ошибка WebView",
+    "open_in_browser": "Открыть в браузере",
+    "blocked_title": "Страница не может быть встроена",
+    "blocked_msg": "Этот сайт блокирует встраивание. Откройте его в браузере."
+  }
 }

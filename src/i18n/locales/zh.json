@@ -9,7 +9,8 @@
     "search": "搜索",
     "collections": "集合",
     "vault": "保险库",
-    "files": "文件管理"
+    "files": "文件管理",
+    "webviewer": "网页查看器"
   },
   "selection": {
     "selected": "已选择",
@@ -127,7 +128,10 @@
     "refresh": "刷新",
     "re_copy": "重新复制",
     "copy_paths": "复制路径",
-    "reveal_files": "显示"
+    "reveal_files": "显示",
+    "not_this_file": "不是此文件",
+    "open_in_files": "在文件中打开",
+    "fix_all": "全部修复"
   },
   "clip_types": {
     "text": "文本",
@@ -135,7 +139,8 @@
     "link": "链接",
     "image": "图像",
     "file": "文件",
-    "files": "文件"
+    "files": "文件",
+    "all": "全部"
   },
   "status": {
     "sync_ok": "同步正常",
@@ -231,7 +236,9 @@
         "semantic_search": "语义搜索",
         "embeddings": "??",
         "ocr": "OCR",
-        "compose": "Compose AI"
+        "compose": "Compose AI",
+        "vault_ai": "保管库 AI",
+        "form_memory_ai": "表单记忆 AI"
       },
       "capability_ready": "??",
       "capability_requires_setup": "需要配置",
@@ -509,8 +516,13 @@
         "inference_cache_k": "KV 缓存 K",
         "inference_cache_v": "KV 缓存 V",
         "inference_auto": "自动 (4096)",
-        "inference_auto_gpu": "自动（全部）"
-      }
+        "inference_auto_gpu": "自动（全部）",
+        "diagnostics_title": "诊断"
+      },
+      "capability_needs_model": "需要下载",
+      "capability_needs_api": "需要API密钥",
+      "capability_unavailable_error": "不可用",
+      "capability_throttled": "速率受限"
     },
     "security": {
       "pin": "PIN 码",
@@ -1249,7 +1261,8 @@
     "new_note": "新笔记",
     "search": "搜索",
     "save_to_file": "Save current editor content to file",
-    "toggle_wrap": "Toggle wrap"
+    "toggle_wrap": "Toggle wrap",
+    "file_history": "文件历史"
   },
   "labels": {
     "history": "历史操作记录表单",
@@ -1288,7 +1301,11 @@
     "path": "路径：",
     "file_scope": "文件范围",
     "no_source_file": "无源文件",
-    "not_found": "未找到"
+    "not_found": "未找到",
+    "dir": "目录",
+    "project": "项目",
+    "project_path": "项目路径",
+    "more": "更多"
   },
   "welcome": {
     "skip": "略过向导",
@@ -1342,7 +1359,8 @@
       "code": "C++或其它",
       "link": "网址",
       "image": "图片图",
-      "file": "档案系统资料"
+      "file": "档案系统资料",
+      "files": "文件"
     },
     "preview": {
       "title": "细节看",
@@ -1679,7 +1697,41 @@
     "select_date": "选择日期",
     "no_clips": "该日期没有剪辑",
     "clips_count": "{{count}} clips",
-    "week_activity": "7天活跃度"
+    "week_activity": "7天活跃度",
+    "months": {
+      "january": "一月",
+      "february": "二月",
+      "march": "三月",
+      "april": "四月",
+      "may": "五月",
+      "june": "六月",
+      "july": "七月",
+      "august": "八月",
+      "september": "九月",
+      "october": "十月",
+      "november": "十一月",
+      "december": "十二月"
+    },
+    "weekdays": {
+      "mon": "一",
+      "tue": "二",
+      "wed": "三",
+      "thu": "四",
+      "fri": "五",
+      "sat": "六",
+      "sun": "日"
+    },
+    "weekdays_short": {
+      "sun": "日",
+      "mon": "一",
+      "tue": "二",
+      "wed": "三",
+      "thu": "四",
+      "fri": "五",
+      "sat": "六"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} 个剪贴",
+    "image_placeholder": "[图片]"
   },
   "collections": {
     "new": "新系列",
@@ -1780,7 +1832,32 @@
       "advanced": "先进的"
     },
     "start_typing": "开始输入...",
-    "start_writing": "开始编写...（输入 / 作为命令）"
+    "start_writing": "开始编写...（输入 / 作为命令）",
+    "slash_heading_1": "一级标题",
+    "slash_heading_2": "二级标题",
+    "slash_heading_3": "三级标题",
+    "slash_bullet_list": "无序列表",
+    "slash_numbered_list": "有序列表",
+    "slash_task_list": "任务列表",
+    "slash_blockquote": "引用块",
+    "slash_code_block": "代码块",
+    "slash_horizontal_rule": "水平分割线",
+    "slash_table": "表格 (3×3)",
+    "slash_image": "图片 (URL)",
+    "slash_youtube": "YouTube视频",
+    "slash_mermaid": "Mermaid图表",
+    "slash_math": "公式 (KaTeX)",
+    "font_category_sans": "无衬线",
+    "font_category_serif": "衬线",
+    "font_category_mono": "等宽",
+    "group_text": "文本",
+    "group_lists": "列表",
+    "group_blocks": "块",
+    "group_media": "媒体",
+    "group_advanced": "高级",
+    "line_spacing_tight": "紧凑",
+    "line_spacing_normal": "普通",
+    "line_spacing_loose": "宽松"
   },
   "image_editor": {
     "tools": {
@@ -1812,7 +1889,8 @@
     "source_file_open_failed": "无法打开此源文件。",
     "workflows_none_applied": "No workflows matched this clip.",
     "ai_action_done": "AI processing finished for this clip.",
-    "tags_update_failed": "Could not update clip tags."
+    "tags_update_failed": "Could not update clip tags.",
+    "source_file_dismiss_failed": "无法忽略源文件"
   },
   "tool_categories": {
     "generate": "产生",
@@ -1858,7 +1936,10 @@
     "save_clip_format": "??",
     "save_clip_detected_language": "DETECTED LANGUAGE",
     "save_clip_preview": "FINAL NAME",
-    "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content."
+    "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content.",
+    "ai_ocr_completed_editor": "OCR文本已添加到编辑器",
+    "ocr_saved_as_clip": "OCR已保存为剪贴",
+    "save_as_clip": "保存为剪贴"
   },
   "stack": {
     "title": "зІиґґе †ж €",
@@ -1870,7 +1951,8 @@
     "resume": "继续",
     "restart": "重新开始",
     "close": "关闭",
-    "paused": "已暂停"
+    "paused": "已暂停",
+    "label": "堆栈"
   },
   "vault": {
     "search": "搜索保险库...",
@@ -2115,5 +2197,44 @@
   "ai.status.provider_limit": "Provider limitation",
   "ai.status.blocked_mode": "Blocked by mode",
   "ai.status.blocked_privacy": "Blocked by privacy policy",
-  "detail.ai_history": "AI HISTORY"
+  "detail.ai_history": "AI HISTORY",
+  "file_detail": {
+    "status_original": "原始",
+    "status_pending": "待移动",
+    "status_deleted": "源已删除",
+    "status_partial": "部分移动",
+    "check_move_title": "检查文件是否已移动",
+    "check_now": "立即检查",
+    "op_cut": "剪切",
+    "op_copied": "已复制",
+    "file_singular": "个文件",
+    "file_plural": "个文件"
+  },
+  "webviewer.copy": "复制URL",
+  "webviewer.print": "打印",
+  "webviewer.zoom_in": "放大",
+  "webviewer.zoom_out": "缩小",
+  "webviewer.zoom_reset": "重置缩放",
+  "transforms": {
+    "clean_text": "清理文本",
+    "to_uppercase": "大写",
+    "to_lowercase": "小写",
+    "format_json": "格式化 JSON",
+    "format_code": "格式化代码",
+    "strip_html": "去除 HTML",
+    "extract_urls": "提取链接",
+    "translate_en": "翻译 → 英语",
+    "translate_ru": "翻译 → 俄语",
+    "summarize": "总结",
+    "fix_grammar": "修正语法",
+    "explain_code": "解释代码",
+    "extract_data": "提取数据",
+    "to_markdown": "转为 Markdown"
+  },
+  "webviewer": {
+    "error_title": "WebView 错误",
+    "open_in_browser": "在浏览器中打开",
+    "blocked_title": "此页面无法嵌入",
+    "blocked_msg": "此网站阻止了内嵌显示。请在浏览器中打开。"
+  }
 }

@@ -9,7 +9,8 @@
     "search": "SUCHE",
     "collections": "SAMMLUNGEN",
     "vault": "TRESOR",
-    "files": "DATEIEN"
+    "files": "DATEIEN",
+    "webviewer": "WEB-VIEWER"
   },
   "selection": {
     "selected": "ausgewählt",
@@ -127,7 +128,10 @@
     "refresh": "AKTUALISIEREN",
     "re_copy": "ERNEUT KOPIEREN",
     "copy_paths": "PFADE KOPIEREN",
-    "reveal_files": "ANZEIGEN"
+    "reveal_files": "ANZEIGEN",
+    "not_this_file": "NICHT DIESE DATEI",
+    "open_in_files": "IN DATEIEN ÖFFNEN",
+    "fix_all": "ALLE BEHEBEN"
   },
   "clip_types": {
     "text": "TEXT",
@@ -135,7 +139,8 @@
     "link": "LINK",
     "image": "BILD",
     "file": "DATEI",
-    "files": "DATEIEN"
+    "files": "DATEIEN",
+    "all": "ALLE"
   },
   "status": {
     "sync_ok": "SYNC: OK",
@@ -231,7 +236,9 @@
         "semantic_search": "SEMANTISCHE SUCHE",
         "embeddings": "EMBEDDINGS",
         "ocr": "OCR",
-        "compose": "COMPOSE AI"
+        "compose": "COMPOSE AI",
+        "vault_ai": "VAULT AI",
+        "form_memory_ai": "FORM MEMORY AI"
       },
       "capability_ready": "BEREIT",
       "capability_requires_setup": "EINRICHTUNG N?TIG",
@@ -509,8 +516,13 @@
         "inference_cache_k": "KV-Cache K",
         "inference_cache_v": "KV-Cache V",
         "inference_auto": "Auto (4096)",
-        "inference_auto_gpu": "Auto (alle)"
-      }
+        "inference_auto_gpu": "Auto (alle)",
+        "diagnostics_title": "DIAGNOSE"
+      },
+      "capability_needs_model": "DOWNLOAD ERFORDERLICH",
+      "capability_needs_api": "API-SCHLÜSSEL ERFORDERLICH",
+      "capability_unavailable_error": "NICHT VERFÜGBAR",
+      "capability_throttled": "RATE BEGRENZT"
     },
     "security": {
       "pin": "PIN-CODE",
@@ -1249,7 +1261,8 @@
     "new_note": "Neuer Hinweis",
     "search": "Suchen",
     "save_to_file": "Aktuellen Editorinhalt in Datei speichern",
-    "toggle_wrap": "Zeilenumbruch umschalten"
+    "toggle_wrap": "Zeilenumbruch umschalten",
+    "file_history": "Dateiverlauf"
   },
   "labels": {
     "history": "VERLAUF",
@@ -1288,7 +1301,11 @@
     "path": "PFAD:",
     "file_scope": "DATEIKONTEXT",
     "no_source_file": "OHNE QUELLDATEI",
-    "not_found": "NICHT GEFUNDEN"
+    "not_found": "NICHT GEFUNDEN",
+    "dir": "ORDNER",
+    "project": "PROJEKT",
+    "project_path": "PROJEKTPFAD",
+    "more": "mehr"
   },
   "welcome": {
     "skip": "Überspringen",
@@ -1342,7 +1359,8 @@
       "code": "CODE",
       "link": "LINK",
       "image": "BILD",
-      "file": "DATEI"
+      "file": "DATEI",
+      "files": "DATEIEN"
     },
     "preview": {
       "title": "VORSCHAU",
@@ -1679,7 +1697,41 @@
     "select_date": "WÄHLEN SIE EIN DATUM",
     "no_clips": "KEINE CLIPS FÜR DIESES DATUM",
     "clips_count": "{{count}} Clips",
-    "week_activity": "7-TAGE AKTIVITÄT"
+    "week_activity": "7-TAGE AKTIVITÄT",
+    "months": {
+      "january": "Januar",
+      "february": "Februar",
+      "march": "März",
+      "april": "April",
+      "may": "Mai",
+      "june": "Juni",
+      "july": "Juli",
+      "august": "August",
+      "september": "September",
+      "october": "Oktober",
+      "november": "November",
+      "december": "Dezember"
+    },
+    "weekdays": {
+      "mon": "Mo",
+      "tue": "Di",
+      "wed": "Mi",
+      "thu": "Do",
+      "fri": "Fr",
+      "sat": "Sa",
+      "sun": "So"
+    },
+    "weekdays_short": {
+      "sun": "SO",
+      "mon": "MO",
+      "tue": "DI",
+      "wed": "MI",
+      "thu": "DO",
+      "fri": "FR",
+      "sat": "SA"
+    },
+    "clips_at_hour": "{{hour}} — {{count}} Clips",
+    "image_placeholder": "[Bild]"
   },
   "collections": {
     "new": "NEUE KOLLEKTION",
@@ -1780,7 +1832,32 @@
       "advanced": "Fortschrittlich"
     },
     "start_typing": "Beginnen Sie mit der Eingabe...",
-    "start_writing": "Beginnen Sie mit dem Schreiben... (geben Sie / für Befehle ein)"
+    "start_writing": "Beginnen Sie mit dem Schreiben... (geben Sie / für Befehle ein)",
+    "slash_heading_1": "Überschrift 1",
+    "slash_heading_2": "Überschrift 2",
+    "slash_heading_3": "Überschrift 3",
+    "slash_bullet_list": "Aufzählung",
+    "slash_numbered_list": "Nummerierte Liste",
+    "slash_task_list": "Aufgabenliste",
+    "slash_blockquote": "Blockzitat",
+    "slash_code_block": "Codeblock",
+    "slash_horizontal_rule": "Trennlinie",
+    "slash_table": "Tabelle (3×3)",
+    "slash_image": "Bild (URL)",
+    "slash_youtube": "YouTube-Video",
+    "slash_mermaid": "Mermaid-Diagramm",
+    "slash_math": "Formel (KaTeX)",
+    "font_category_sans": "Serifenlos",
+    "font_category_serif": "Serifenschrift",
+    "font_category_mono": "Monospace",
+    "group_text": "Text",
+    "group_lists": "Listen",
+    "group_blocks": "Blöcke",
+    "group_media": "Medien",
+    "group_advanced": "Erweitert",
+    "line_spacing_tight": "Eng",
+    "line_spacing_normal": "Normal",
+    "line_spacing_loose": "Weit"
   },
   "image_editor": {
     "tools": {
@@ -1812,7 +1889,8 @@
     "source_file_open_failed": "Diese Quelldatei konnte nicht geöffnet werden.",
     "workflows_none_applied": "F?r diesen Clip wurden keine Workflows gefunden.",
     "ai_action_done": "Die AI-Verarbeitung f?r diesen Clip ist abgeschlossen.",
-    "tags_update_failed": "Die Tags dieses Clips konnten nicht aktualisiert werden."
+    "tags_update_failed": "Die Tags dieses Clips konnten nicht aktualisiert werden.",
+    "source_file_dismiss_failed": "Quelldatei konnte nicht verworfen werden"
   },
   "tool_categories": {
     "generate": "Erzeugen",
@@ -1858,7 +1936,10 @@
     "save_clip_format": "FORMAT",
     "save_clip_detected_language": "ERKANNTE SPRACHE",
     "save_clip_preview": "ENDG?LTIGER NAME",
-    "save_clip_hint": "ClipNova fragt als N?chstes nach dem Speicherort. Exportiert wird der aktuelle Editorinhalt."
+    "save_clip_hint": "ClipNova fragt als N?chstes nach dem Speicherort. Exportiert wird der aktuelle Editorinhalt.",
+    "ai_ocr_completed_editor": "OCR-Text zum Editor hinzugefügt",
+    "ocr_saved_as_clip": "OCR als Clip gespeichert",
+    "save_as_clip": "ALS CLIP SPEICHERN"
   },
   "stack": {
     "title": "Einfüge-Stapel",
@@ -1870,7 +1951,8 @@
     "resume": "Fortsetzen",
     "restart": "Neu starten",
     "close": "Schließen",
-    "paused": "Pausiert"
+    "paused": "Pausiert",
+    "label": "STAPEL"
   },
   "vault": {
     "search": "Tresor durchsuchen...",
@@ -2115,5 +2197,44 @@
   "ai.status.provider_limit": "Provider limitation",
   "ai.status.blocked_mode": "Blocked by mode",
   "ai.status.blocked_privacy": "Blocked by privacy policy",
-  "detail.ai_history": "AI HISTORY"
+  "detail.ai_history": "AI HISTORY",
+  "file_detail": {
+    "status_original": "ORIGINAL",
+    "status_pending": "AUSSTEHENDER UMZUG",
+    "status_deleted": "QUELLE GELÖSCHT",
+    "status_partial": "TEILUMZUG",
+    "check_move_title": "Prüfen ob Dateien verschoben wurden",
+    "check_now": "JETZT PRÜFEN",
+    "op_cut": "Ausgeschnitten",
+    "op_copied": "Kopiert",
+    "file_singular": "Datei",
+    "file_plural": "Dateien"
+  },
+  "webviewer.copy": "URL kopieren",
+  "webviewer.print": "Drucken",
+  "webviewer.zoom_in": "Vergrößern",
+  "webviewer.zoom_out": "Verkleinern",
+  "webviewer.zoom_reset": "Zoom zurücksetzen",
+  "transforms": {
+    "clean_text": "Text bereinigen",
+    "to_uppercase": "GROẞBUCHSTABEN",
+    "to_lowercase": "kleinbuchstaben",
+    "format_json": "JSON formatieren",
+    "format_code": "Code formatieren",
+    "strip_html": "HTML entfernen",
+    "extract_urls": "URLs extrahieren",
+    "translate_en": "Übersetzen → Englisch",
+    "translate_ru": "Übersetzen → Russisch",
+    "summarize": "Zusammenfassen",
+    "fix_grammar": "Grammatik korrigieren",
+    "explain_code": "Code erklären",
+    "extract_data": "Daten extrahieren",
+    "to_markdown": "In Markdown"
+  },
+  "webviewer": {
+    "error_title": "WebView-Fehler",
+    "open_in_browser": "Im Browser öffnen",
+    "blocked_title": "Seite kann nicht eingebettet werden",
+    "blocked_msg": "Diese Website blockiert die Inline-Anzeige. Öffnen Sie sie im Browser."
+  }
 }

@@ -1334,19 +1334,22 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             {transforms.filter((tr) => !tr.requires_ai).length > 0 && (
               <div className="cn-detail__preset-group cn-detail__preset-group--transforms">
                 <span className="cn-detail__preset-divider" />
-                {transforms.filter((tr) => !tr.requires_ai).map((tr) => (
-                  <button
-                    key={tr.id}
-                    className="cn-detail__preset-btn cn-detail__preset-btn--transform"
-                    onClick={() => {
-                      void handleTransform(tr.id).catch(() => undefined);
-                    }}
-                    title={tr.name}
-                    disabled={aiActionBusy !== null}
-                  >
-                    <span>{tr.name}</span>
-                  </button>
-                ))}
+                {transforms.filter((tr) => !tr.requires_ai).map((tr) => {
+                  const localName = t(`transforms.${tr.id}`, tr.name);
+                  return (
+                    <button
+                      key={tr.id}
+                      className="cn-detail__preset-btn cn-detail__preset-btn--transform"
+                      onClick={() => {
+                        void handleTransform(tr.id).catch(() => undefined);
+                      }}
+                      title={localName}
+                      disabled={aiActionBusy !== null}
+                    >
+                      <span>{localName}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

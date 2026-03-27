@@ -10,12 +10,7 @@ const FILE_TYPE_ICONS: Record<string, string> = {
     archive: '📦', code: '💻', config: '⚙️', folder: '📁', other: '📎',
 };
 
-const MOVE_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
-    original: { label: 'ORIGINAL', cls: 'cn-file-detail__status--original' },
-    pending: { label: 'PENDING MOVE', cls: 'cn-file-detail__status--pending' },
-    source_deleted: { label: 'SOURCE DELETED', cls: 'cn-file-detail__status--deleted' },
-    partial_move: { label: 'PARTIAL MOVE', cls: 'cn-file-detail__status--partial' },
-};
+
 
 function formatSize(bytes: number): string {
     if (bytes === 0) return '0 B';
@@ -81,8 +76,14 @@ export function FileDetailView({ content, moveStatus, onFileOpen }: FileDetailVi
         return <div className="cn-file-detail cn-file-detail--empty">—</div>;
     }
 
-    const opLabel = data.operation === 'cut' ? '✂ Cut' : '📋 Copied';
+    const opLabel = data.operation === 'cut' ? `✂ ${t('file_detail.op_cut', 'Cut')}` : `📋 ${t('file_detail.op_copied', 'Copied')}`;
     const totalSize = formatSize(data.total_size);
+    const MOVE_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
+        original: { label: t('file_detail.status_original', 'ORIGINAL'), cls: 'cn-file-detail__status--original' },
+        pending: { label: t('file_detail.status_pending', 'PENDING MOVE'), cls: 'cn-file-detail__status--pending' },
+        source_deleted: { label: t('file_detail.status_deleted', 'SOURCE DELETED'), cls: 'cn-file-detail__status--deleted' },
+        partial_move: { label: t('file_detail.status_partial', 'PARTIAL MOVE'), cls: 'cn-file-detail__status--partial' },
+    };
     const statusInfo = moveStatus ? MOVE_STATUS_LABELS[moveStatus] : null;
 
     return (
@@ -92,9 +93,9 @@ export function FileDetailView({ content, moveStatus, onFileOpen }: FileDetailVi
                 <IconFolder size={16} />
                 <span className="cn-file-detail__op">{opLabel}</span>
                 <span className="cn-file-detail__meta">
-                    {data.files.length} {data.files.length === 1 ? 'file' : 'files'} · {totalSize}
+                    {data.files.length} {data.files.length === 1 ? t('file_detail.file_singular', 'file') : t('file_detail.file_plural', 'files')} · {totalSize}
                 </span>
-                {statusInfo && statusInfo.label !== 'ORIGINAL' && (
+                {statusInfo && moveStatus !== 'original' && (
                     <span className={`cn-file-detail__status-badge ${statusInfo.cls}`}>
                         {statusInfo.label}
                     </span>
@@ -151,9 +152,9 @@ export function FileDetailView({ content, moveStatus, onFileOpen }: FileDetailVi
                     <span>{t('actions.reveal_files', 'REVEAL')}</span>
                 </button>
                 {moveStatus === 'pending' && (
-                    <button className="cn-file-detail__action-btn" onClick={handleCheckMove} title="Check if files were moved">
+                    <button className="cn-file-detail__action-btn" onClick={handleCheckMove} title={t('file_detail.check_move_title', 'Check if files were moved')}>
                         <span>🔄</span>
-                        <span>CHECK NOW</span>
+                        <span>{t('file_detail.check_now', 'CHECK NOW')}</span>
                     </button>
                 )}
             </div>

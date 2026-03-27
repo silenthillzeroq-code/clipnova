@@ -58,9 +58,7 @@ const LazyVaultView = lazy(() =>
 const LazyFileBrowser = lazy(() =>
   import('../filebrowser/FileBrowser').then((module) => ({ default: module.FileBrowser })),
 );
-const LazyWebViewer = lazy(() =>
-  import('../webviewer/WebViewer').then((module) => ({ default: module.WebViewer })),
-);
+
 const LazySpotlightSearch = lazy(() =>
   import('../clips/SpotlightSearch').then((module) => ({ default: module.SpotlightSearch })),
 );
@@ -93,7 +91,7 @@ export function Layout() {
   const [pendingVaultCapture, setPendingVaultCapture] = useState<VaultDetectedPasswordPayload | null>(null);
   const [settingsTabTarget, setSettingsTabTarget] = useState<SettingsTabId | null>(null);
   const [fileBrowserTarget, setFileBrowserTarget] = useState<string | null>(null);
-  const [webViewerUrl, setWebViewerUrl] = useState<string | null>(null);
+
 
   const clips = useClipStore((s) => s.clips);
   const activeClip = useClipStore((s) => s.activeClip);
@@ -155,8 +153,9 @@ export function Layout() {
 
             if (target.startsWith('webviewer:')) {
               const url = target.slice('webviewer:'.length);
-              setWebViewerUrl(url);
-              setActiveSection('webviewer');
+              invoke('open_url_in_browser', { url }).catch((e: unknown) =>
+                console.error('open_url_in_browser:', e)
+              );
               return;
             }
 
@@ -628,17 +627,7 @@ export function Layout() {
         />
       );
     }
-    if (activeSection === 'webviewer' && webViewerUrl) {
-      return (
-        <LazyWebViewer
-          url={webViewerUrl}
-          onClose={() => {
-            setWebViewerUrl(null);
-            setActiveSection(null);
-          }}
-        />
-      );
-    }
+
     return <ClipDetail clip={activeClip} />;
   };
 

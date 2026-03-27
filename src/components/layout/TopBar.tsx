@@ -335,7 +335,6 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
     { id: 'collections', glyph: '[≡]', label: t('sections.collections') },
     { id: 'tools', glyph: '[⚙]', label: t('sections.tools') },
     { id: 'files', glyph: '[/≡]', label: t('sections.files', 'FILES') },
-    { id: 'webviewer', glyph: '[🌐]', label: t('sections.webviewer', 'WEB') },
     { id: 'stats', glyph: '[%]', label: t('sections.stats') },
     { id: 'settings', glyph: '[#]', label: t('sections.settings') },
   ];

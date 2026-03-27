@@ -763,7 +763,7 @@ export interface TextExpander {
   description: string;
 }
 
-export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections' | 'vault' | 'files' | 'webviewer';
+export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections' | 'vault' | 'files';
 export type SettingsTabId =
   | 'appearance'
   | 'language'

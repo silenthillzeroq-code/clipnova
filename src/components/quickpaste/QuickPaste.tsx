@@ -2,7 +2,7 @@
 import './QuickPaste.css';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { listen, emit } from '@tauri-apps/api/event';
+import { listen } from '@tauri-apps/api/event';
 import { useTranslation } from 'react-i18next';
 import {
   IconSearch, IconClose, IconWrench, IconClipboardList, IconPin, IconStar, IconZap, IconDelete,
@@ -1191,13 +1191,12 @@ export function QuickPaste() {
             <button className="qp__ctx-item" onClick={async () => {
               const url = ctxClip.content_type === 'link' ? ctxClip.content.trim() : (ctxClip.source_url || '');
               if (url) {
-                await invoke('show_main_window', {});
-                void emit('app:open-target', `webviewer:${url}`);
+                invoke('open_url_in_browser', { url }).catch((e: unknown) => console.error('open_url_in_browser:', e));
               }
               await invoke('close_quickpaste', {});
               setCtxClip(null);
             }}>
-              <IconLink size={12} /> {t('webviewer.view_in_webviewer', 'View in WebViewer')}
+              <IconLink size={12} /> {t('webviewer.open_in_browser', 'Open in Browser')}
             </button>
           )}
           {ctxClip.content_type === 'image' && canUseQuickPasteOcr && (

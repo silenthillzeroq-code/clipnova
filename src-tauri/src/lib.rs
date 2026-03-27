@@ -448,17 +448,7 @@ pub fn run() {
             commands::file_browser::get_batch_clip_counts,
             commands::file_browser::delete_to_trash,
             commands::file_browser::get_file_ai_summary,
-            commands::web_viewer::open_web_viewer,
-            commands::web_viewer::close_web_viewer,
-            commands::web_viewer::web_viewer_navigate,
-            commands::web_viewer::web_viewer_load_url,
-            commands::web_viewer::inject_web_viewer_css,
-            commands::web_viewer::clear_web_viewer_css,
-            commands::web_viewer::resize_web_viewer,
-            commands::web_viewer::web_viewer_set_zoom,
-            commands::web_viewer::web_viewer_print,
-            commands::web_viewer::web_viewer_get_url,
-            commands::web_viewer::web_viewer_copy_selection,
+            commands::web_viewer::open_url_in_browser,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

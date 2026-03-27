@@ -1,7 +1,6 @@
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { emit } from '@tauri-apps/api/event';
 import { IconCopy, IconPin, IconDelete, IconGlobe, IconEye } from '../common/BrutalIcons';
 import { highlightToHtml } from '../../lib/syntaxHighlight';
 import type { Clip, FileClipData } from '../../lib/types';
@@ -233,11 +232,11 @@ export function ClipCard({
     return { hostname: null, fullUrl: null };
   }, [clip.source_url, clip.content_type, clip.content]);
 
-  // Handle clicking on hostname → open in WebViewer
+  // Handle clicking on hostname → open in default browser
   const handleOpenUrl = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (!fullUrl) return;
-    void emit('app:open-target', `webviewer:${fullUrl}`);
+    invoke('open_url_in_browser', { url: fullUrl }).catch((err: unknown) => console.error('open_url_in_browser:', err));
   }, [fullUrl]);
 
   const contentClass = useMemo(() => {

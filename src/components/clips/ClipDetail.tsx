@@ -631,7 +631,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   }, [aiActionBusy, beginAiAction, canUseClipOcr, clip, handleOcr, showAiNotice, t]);
 
   const handleOpenSourceUrl = useCallback(async (url: string) => {
-    void emit('app:open-target', `webviewer:${url}`);
+    invoke('open_url_in_browser', { url }).catch((e: unknown) => console.error('open_url_in_browser:', e));
     setShowSource(false);
   }, []);
 
@@ -786,7 +786,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                   title={clip.source_url || (clip.content_type === 'link' ? clip.content.trim() : '') || undefined}
                   onClick={() => {
                     const url = clip.source_url || (clip.content_type === 'link' ? clip.content.trim() : '');
-                    if (url) void emit('app:open-target', `webviewer:${url}`);
+                    if (url) invoke('open_url_in_browser', { url }).catch((e: unknown) => console.error('open_url_in_browser:', e));
                   }}
                 >
                   {clip.source_app}
@@ -887,11 +887,11 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                         type="button"
                         className="cn-detail__webviewer-btn"
                         onClick={() => {
-                          void emit('app:open-target', `webviewer:${clip.source_url}`);
+                          invoke('open_url_in_browser', { url: clip.source_url }).catch((e: unknown) => console.error('open_url_in_browser:', e));
                           setShowSource(false);
                         }}
                       >
-                        🌐 {t('webviewer.view_in_webviewer', 'View in WebViewer')}
+                        🌐 {t('webviewer.open_in_browser', 'Open in Browser')}
                       </button>
                     </div>
                   )}

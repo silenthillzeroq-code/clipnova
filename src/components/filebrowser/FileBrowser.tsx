@@ -3,7 +3,7 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { emit } from '@tauri-apps/api/event';
+
 import { useTranslation } from 'react-i18next';
 import { FileTree } from './FileTree';
 import { FileGrid } from './FileGrid';
@@ -244,13 +244,6 @@ export function FileBrowser({ navigateToPath, onNavigateHandled }: FileBrowserPr
         if (entry.is_dir) {
             navigateTo(entry.path);
         } else {
-            // Route .html/.htm files to the WebViewer
-            const ext = entry.extension?.toLowerCase();
-            if (ext === 'html' || ext === 'htm') {
-                const fileUrl = `file:///${entry.path.replace(/\\/g, '/')}`;
-                void emit('app:open-target', `webviewer:${fileUrl}`);
-                return;
-            }
             try {
                 await invoke('open_file_default', { path: entry.path });
             } catch (e) {

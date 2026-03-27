@@ -273,6 +273,8 @@ pub fn run() {
             commands::local_ai_cancel_lane_job,
             commands::pick_local_ai_model_file,
             commands::ai_process_clip,
+            commands::record_clip_ai_action,
+            commands::list_clip_ai_actions,
             commands::get_daily_counts,
             commands::get_clips_for_date,
             commands::list_snippets,

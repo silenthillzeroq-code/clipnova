@@ -2117,5 +2117,6 @@
   "ai.wizard.review_local": "⚡ ЛОКАЛЬНЫЕ ЗАДАЧИ",
   "ai.wizard.review_cloud": "☁️ ОБЛАЧНЫЕ ЗАДАЧИ",
   "ai.wizard.review_private": "🔒 ВСЕГДА ПРИВАТНО",
-  "ai.wizard.review_unavailable": "❌ НЕДОСТУПНО"
+  "ai.wizard.review_unavailable": "❌ НЕДОСТУПНО",
+  "detail.ai_history": "ИСТОРИЯ AI"
 }

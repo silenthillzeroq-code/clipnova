@@ -101,6 +101,7 @@ pub fn load_rules(app_data_dir: &std::path::Path) -> SourceRulesConfig {
 fn default_rules() -> SourceRulesConfig {
     SourceRulesConfig {
         rules: vec![
+            // ── VS Code & Forks ──
             // VS Code: "file.rs — folder — Visual Studio Code"
             SourceRule {
                 process: "code.exe".into(),
@@ -115,29 +116,72 @@ fn default_rules() -> SourceRulesConfig {
                 capture_group: 1,
                 result_type: "filename".into(),
             },
-            // Notepad++: "C:\path\file.txt - Notepad++" or "*C:\path\file.txt - Notepad++"
+            // Cursor (VS Code fork)
             SourceRule {
-                process: "notepad++.exe".into(),
-                pattern: r"^\*?(.+?) - Notepad\+\+".into(),
-                capture_group: 1,
-                result_type: "filepath".into(),
-            },
-            // Windows Notepad: "file.txt - Notepad" or "*file.txt - Notepad" or "●file.txt - Notepad"
-            // Win11 Notepad uses ● (U+25CF) for modified indicator; localized names vary
-            SourceRule {
-                process: "notepad.exe".into(),
-                pattern: r"^[\*\u{25CF}]?\s*(.+?)\s+-\s+(?:Notepad|Блокнот|Editor|Редактор|メモ帳|记事本|記事本|Bloc de notas|Bloc-notes)".into(),
+                process: "cursor.exe".into(),
+                pattern: r"^(.+?) — .+ — Cursor".into(),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
-            // IntelliJ IDEA: "file.ts — project — IntelliJ IDEA"
+            // Windsurf (VS Code fork)
+            SourceRule {
+                process: "windsurf.exe".into(),
+                pattern: r"^(.+?) — .+ — Windsurf".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // VSCodium
+            SourceRule {
+                process: "vscodium.exe".into(),
+                pattern: format!(r"^(.+?){sep}.+{sep}VSCodium$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Positron (VS Code fork for data science)
+            SourceRule {
+                process: "positron.exe".into(),
+                pattern: format!(r"^(.+?){sep}.+{sep}Positron$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Lapce: "file.rs — project — Lapce"
+            SourceRule {
+                process: "lapce.exe".into(),
+                pattern: format!(r"^(.+?){sep}.+{sep}Lapce$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Zed: "file.rs — folder — Zed"
+            SourceRule {
+                process: "zed.exe".into(),
+                pattern: r"^(.+?) — .+ — Zed".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Sublime Text: "file.py — ~/projects/app — Sublime Text"
+            SourceRule {
+                process: "sublime_text.exe".into(),
+                pattern: r"^(.+?) — .+ — Sublime Text".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Sublime Merge: "file.py — Sublime Merge"
+            SourceRule {
+                process: "sublime_merge.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*Sublime Merge", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+
+            // ── JetBrains IDEs ──
+            // IntelliJ IDEA
             SourceRule {
                 process: "idea64.exe".into(),
                 pattern: r"^(.+?) — .+ — IntelliJ IDEA".into(),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
-            // WebStorm: "file.ts — project — WebStorm"
+            // WebStorm
             SourceRule {
                 process: "webstorm64.exe".into(),
                 pattern: r"^(.+?) — .+ — WebStorm".into(),
@@ -179,54 +223,21 @@ fn default_rules() -> SourceRulesConfig {
                 capture_group: 1,
                 result_type: "filename".into(),
             },
-            // Sublime Text: "file.py — ~/projects/app — Sublime Text" or "file.py — Sublime Text"
-            SourceRule {
-                process: "sublime_text.exe".into(),
-                pattern: r"^(.+?) — .+ — Sublime Text".into(),
-                capture_group: 1,
-                result_type: "filename".into(),
-            },
-            // Cursor (VS Code fork)
-            SourceRule {
-                process: "cursor.exe".into(),
-                pattern: r"^(.+?) — .+ — Cursor".into(),
-                capture_group: 1,
-                result_type: "filename".into(),
-            },
-            // Windsurf (VS Code fork)
-            SourceRule {
-                process: "windsurf.exe".into(),
-                pattern: r"^(.+?) — .+ — Windsurf".into(),
-                capture_group: 1,
-                result_type: "filename".into(),
-            },
-            // Zed
-            SourceRule {
-                process: "zed.exe".into(),
-                pattern: r"^(.+?) — .+ — Zed".into(),
-                capture_group: 1,
-                result_type: "filename".into(),
-            },
-            // VSCodium
-            SourceRule {
-                process: "vscodium.exe".into(),
-                pattern: format!(r"^(.+?){sep}.+{sep}VSCodium$", sep = TITLE_SEPARATOR_RE),
-                capture_group: 1,
-                result_type: "filename".into(),
-            },
-            // Additional JetBrains IDEs
+            // PhpStorm
             SourceRule {
                 process: "phpstorm64.exe".into(),
                 pattern: format!(r"^(.+?){sep}.+{sep}PhpStorm$", sep = TITLE_SEPARATOR_RE),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
+            // DataGrip
             SourceRule {
                 process: "datagrip64.exe".into(),
                 pattern: format!(r"^(.+?){sep}.+{sep}DataGrip$", sep = TITLE_SEPARATOR_RE),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
+            // Android Studio
             SourceRule {
                 process: "androidstudio64.exe".into(),
                 pattern: format!(
@@ -236,9 +247,267 @@ fn default_rules() -> SourceRulesConfig {
                 capture_group: 1,
                 result_type: "filename".into(),
             },
+            // RustRover
             SourceRule {
                 process: "rustrover64.exe".into(),
                 pattern: format!(r"^(.+?){sep}.+{sep}RustRover$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Aqua (JetBrains testing IDE)
+            SourceRule {
+                process: "aqua64.exe".into(),
+                pattern: format!(r"^(.+?){sep}.+{sep}Aqua$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Fleet (JetBrains lightweight editor)
+            SourceRule {
+                process: "fleet.exe".into(),
+                pattern: format!(r"^(.+?){sep}.+{sep}Fleet$", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+
+            // ── Windows Text Editors ──
+            // Notepad++: "C:\path\file.txt - Notepad++" or "*C:\path\file.txt - Notepad++"
+            SourceRule {
+                process: "notepad++.exe".into(),
+                pattern: r"^\*?(.+?) - Notepad\+\+".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // Windows Notepad (classic + Win11 tabbed)
+            // Title formats: "file.txt - Notepad", "*file.txt - Notepad", "●file.txt - Notepad"
+            // Win11 uses ● (U+25CF) for modified; localized names vary widely
+            SourceRule {
+                process: "notepad.exe".into(),
+                pattern: r"^[\*\u{25CF}]?\s*(.+?)\s+-\s+(?:Notepad|Блокнот|Editor|Редактор|メモ帳|记事本|記事本|Bloc de notas|Bloc-notes|Notatnik|Kladblok|Bloco de Notas|Anteckningar|Blocco note|Not Defteri|노트패드|Notepad\b)".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Notepad3: "C:\path\file.txt - Notepad3"
+            SourceRule {
+                process: "notepad3.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+Notepad3".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // Notepad2 / Notepad2-mod: "C:\path\file.txt - Notepad2"
+            SourceRule {
+                process: "notepad2.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+Notepad2".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // EmEditor: "C:\path\file.txt - EmEditor"
+            SourceRule {
+                process: "emeditor.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+EmEditor".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // UltraEdit: "C:\path\file.txt - UltraEdit"
+            SourceRule {
+                process: "uedit64.exe".into(),
+                pattern: r"^\[?(.+?)\]?\s+-\s+UltraEdit".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            SourceRule {
+                process: "uedit32.exe".into(),
+                pattern: r"^\[?(.+?)\]?\s+-\s+UltraEdit".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // EditPlus: "C:\path\file.txt - EditPlus"
+            SourceRule {
+                process: "editplus.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+EditPlus".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // TextPad: "C:\path\file.txt - TextPad"
+            SourceRule {
+                process: "textpad.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+TextPad".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // AkelPad: "C:\path\file.txt - AkelPad"
+            SourceRule {
+                process: "akelpad.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+AkelPad".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // PSPad: "C:\path\file.txt - PSPad"
+            SourceRule {
+                process: "pspad.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+PSPad".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // Geany: "file.py - C:\path\ - Geany"
+            SourceRule {
+                process: "geany.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+.+\s+-\s+Geany".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Lite XL: "file.lua — lite-xl"
+            SourceRule {
+                process: "lite-xl.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*lite-?xl", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // GVim: "file.txt (~\projects) - GVIM" or "file.txt - GVIM"
+            SourceRule {
+                process: "gvim.exe".into(),
+                pattern: r"^(.+?)(?:\s+\(.+\))?\s+-\s+(?:G?VIM|GVIM\d*)".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+
+            // ── Other IDEs ──
+            // Eclipse: "file.java - package/src - Eclipse IDE"
+            SourceRule {
+                process: "eclipse.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+.+\s+-\s+Eclipse".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // NetBeans: "file.java - NetBeans IDE"
+            SourceRule {
+                process: "netbeans64.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*NetBeans", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            SourceRule {
+                process: "netbeans.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*NetBeans", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Qt Creator: "file.cpp - project - Qt Creator"
+            SourceRule {
+                process: "qtcreator.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+.+\s+-\s+Qt Creator".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // CodeBlocks: "file.cpp - Code::Blocks"
+            SourceRule {
+                process: "codeblocks.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+Code::Blocks".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Dev-C++ (Embarcadero): "file.cpp - Dev-C++"
+            SourceRule {
+                process: "devcpp.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+.*Dev-C\+\+".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+
+            // ── Note-taking / Markdown Apps ──
+            // Obsidian: "filename - vault-name - Obsidian"
+            SourceRule {
+                process: "obsidian.exe".into(),
+                pattern: r"^(.+?)\s+-\s+.+\s+-\s+Obsidian".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Typora: "filename.md — Typora" or "filename.md - Typora"
+            SourceRule {
+                process: "typora.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*Typora", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Mark Text: "filename.md — Mark Text"
+            SourceRule {
+                process: "marktext.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*Mark Text", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Joplin: "note title - Joplin"
+            SourceRule {
+                process: "joplin.exe".into(),
+                pattern: r"^(.+?)\s+-\s+Joplin".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+            // Logseq: "filename - Logseq"
+            SourceRule {
+                process: "logseq.exe".into(),
+                pattern: r"^(.+?)\s+-\s+Logseq".into(),
+                capture_group: 1,
+                result_type: "filename".into(),
+            },
+
+            // ── Diff / Merge tools ──
+            // WinMerge: "C:\path\left.txt - C:\path\right.txt - WinMerge"
+            SourceRule {
+                process: "winmergeu.exe".into(),
+                pattern: r"^(.+?)\s+-\s+.+\s+-\s+WinMerge".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // Beyond Compare: "file.txt - Beyond Compare"
+            SourceRule {
+                process: "bcompare.exe".into(),
+                pattern: r"^(.+?)\s+-\s+Beyond Compare".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // Meld: "file.txt — Meld"
+            SourceRule {
+                process: "meld.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*Meld", sep = TITLE_SEPARATOR_RE),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+
+            // ── Hex Editors ──
+            // HxD: "[C:\path\file.bin] - HxD" or "file.bin - HxD"
+            SourceRule {
+                process: "hxd.exe".into(),
+                pattern: r"^\[?(.+?)\]?\s+-\s+HxD".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // 010 Editor: "file.bin - 010 Editor"
+            SourceRule {
+                process: "010editor.exe".into(),
+                pattern: r"^(.+?)\s+-\s+010 Editor".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // ImHex: "file.bin - ImHex"
+            SourceRule {
+                process: "imhex.exe".into(),
+                pattern: r"^(.+?)\s+-\s+ImHex".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+
+            // ── Audio / Video Editors ──
+            // Audacity: "file.wav - Audacity"
+            SourceRule {
+                process: "audacity.exe".into(),
+                pattern: r"^\*?\s*(.+?)\s+-\s+Audacity".into(),
+                capture_group: 1,
+                result_type: "filepath".into(),
+            },
+            // DaVinci Resolve: "project - DaVinci Resolve"
+            SourceRule {
+                process: "resolve.exe".into(),
+                pattern: format!(r"^(.+?){sep}.*DaVinci Resolve", sep = TITLE_SEPARATOR_RE),
                 capture_group: 1,
                 result_type: "filename".into(),
             },
@@ -481,11 +750,15 @@ fn detect_source_file_from_clipboard_metadata(proc_lower: &str) -> Option<Source
 fn supports_clipboard_source_metadata(proc_lower: &str) -> bool {
     matches!(
         proc_lower,
+        // VS Code & forks
         "code.exe"
             | "code - insiders.exe"
             | "cursor.exe"
             | "windsurf.exe"
             | "vscodium.exe"
+            | "positron.exe"
+            | "lapce.exe"
+            // JetBrains IDEs
             | "idea64.exe"
             | "webstorm64.exe"
             | "pycharm64.exe"
@@ -497,22 +770,81 @@ fn supports_clipboard_source_metadata(proc_lower: &str) -> bool {
             | "datagrip64.exe"
             | "androidstudio64.exe"
             | "rustrover64.exe"
+            | "aqua64.exe"
+            | "fleet.exe"
+            // Microsoft
             | "devenv.exe"
             | "winword.exe"
             | "excel.exe"
             | "powerpnt.exe"
+            | "onenote.exe"
+            // PDF viewers
             | "acrord32.exe"
             | "acrord64.exe"
             | "acrobat.exe"
             | "sumatrapdf.exe"
             | "foxitpdfeditor.exe"
             | "foxitreader.exe"
+            // LibreOffice
             | "soffice.bin"
             | "soffice.exe"
+            // WPS Office
+            | "wps.exe"
+            | "et.exe"
+            | "wpp.exe"
+            // Text editors
             | "notepad++.exe"
             | "notepad.exe"
+            | "notepad3.exe"
+            | "notepad2.exe"
             | "sublime_text.exe"
+            | "sublime_merge.exe"
             | "zed.exe"
+            | "emeditor.exe"
+            | "uedit64.exe"
+            | "uedit32.exe"
+            | "editplus.exe"
+            | "textpad.exe"
+            | "akelpad.exe"
+            | "pspad.exe"
+            | "gvim.exe"
+            // Note-taking
+            | "obsidian.exe"
+            | "typora.exe"
+            | "marktext.exe"
+            // IDEs
+            | "eclipse.exe"
+            | "netbeans64.exe"
+            | "netbeans.exe"
+            | "qtcreator.exe"
+            // Design / Graphics
+            | "photoshop.exe"
+            | "illustrator.exe"
+            | "gimp-2.10.exe"
+            | "gimp-2.99.exe"
+            | "gimp.exe"
+            | "paintdotnet.exe"
+            | "figma.exe"
+            | "blender.exe"
+            | "krita.exe"
+            | "affinitydesigner2.exe"
+            | "affinityphoto2.exe"
+            | "affinitydesigner.exe"
+            | "affinityphoto.exe"
+            // Video / Audio
+            | "adobe premiere pro.exe"
+            | "afterfx.exe"
+            | "resolve.exe"
+            | "audacity.exe"
+            // CAD
+            | "acad.exe"
+            // Diff / Merge
+            | "winmergeu.exe"
+            | "bcompare.exe"
+            // Hex editors
+            | "hxd.exe"
+            | "010editor.exe"
+            | "imhex.exe"
     )
 }
 
@@ -575,11 +907,15 @@ fn supports_object_descriptor_metadata(proc_lower: &str) -> bool {
 fn supports_uia_fallback(proc_lower: &str) -> bool {
     matches!(
         proc_lower,
+        // VS Code & forks
         "code.exe"
             | "code - insiders.exe"
             | "cursor.exe"
             | "windsurf.exe"
             | "vscodium.exe"
+            | "positron.exe"
+            | "lapce.exe"
+            // JetBrains IDEs
             | "idea64.exe"
             | "webstorm64.exe"
             | "pycharm64.exe"
@@ -591,22 +927,79 @@ fn supports_uia_fallback(proc_lower: &str) -> bool {
             | "datagrip64.exe"
             | "androidstudio64.exe"
             | "rustrover64.exe"
+            | "aqua64.exe"
+            | "fleet.exe"
+            // Microsoft
             | "devenv.exe"
             | "winword.exe"
             | "excel.exe"
             | "powerpnt.exe"
+            | "onenote.exe"
+            // PDF viewers
             | "acrord32.exe"
             | "acrord64.exe"
             | "acrobat.exe"
             | "sumatrapdf.exe"
             | "foxitpdfeditor.exe"
             | "foxitreader.exe"
+            // LibreOffice
             | "soffice.bin"
             | "soffice.exe"
+            // WPS Office
+            | "wps.exe"
+            | "et.exe"
+            | "wpp.exe"
+            // Text editors
             | "notepad++.exe"
             | "notepad.exe"
+            | "notepad3.exe"
+            | "notepad2.exe"
             | "sublime_text.exe"
+            | "sublime_merge.exe"
             | "zed.exe"
+            | "emeditor.exe"
+            | "uedit64.exe"
+            | "uedit32.exe"
+            | "editplus.exe"
+            | "textpad.exe"
+            | "gvim.exe"
+            // Note-taking
+            | "obsidian.exe"
+            | "typora.exe"
+            | "marktext.exe"
+            // IDEs
+            | "eclipse.exe"
+            | "netbeans64.exe"
+            | "netbeans.exe"
+            | "qtcreator.exe"
+            // Design / Graphics
+            | "photoshop.exe"
+            | "illustrator.exe"
+            | "gimp-2.10.exe"
+            | "gimp-2.99.exe"
+            | "gimp.exe"
+            | "paintdotnet.exe"
+            | "figma.exe"
+            | "blender.exe"
+            | "krita.exe"
+            | "affinitydesigner2.exe"
+            | "affinityphoto2.exe"
+            | "affinitydesigner.exe"
+            | "affinityphoto.exe"
+            // Video / Audio
+            | "adobe premiere pro.exe"
+            | "afterfx.exe"
+            | "resolve.exe"
+            | "audacity.exe"
+            // CAD
+            | "acad.exe"
+            // Diff / Merge
+            | "winmergeu.exe"
+            | "bcompare.exe"
+            // Hex editors
+            | "hxd.exe"
+            | "010editor.exe"
+            | "imhex.exe"
     )
 }
 
@@ -702,6 +1095,92 @@ fn detect_special_source_file_from_title(
             ],
             &["Read-Only", "Только для чтения", "Тільки для читання"],
         ),
+        // WPS Office: "document.docx — WPS Writer"
+        "wps.exe" => detect_document_app_title(
+            window_title,
+            &["WPS Writer", "WPS文字"],
+            &["Read-Only", "Только для чтения"],
+        ),
+        "et.exe" => detect_document_app_title(
+            window_title,
+            &["WPS Spreadsheets", "WPS表格"],
+            &["Read-Only", "Только для чтения"],
+        ),
+        "wpp.exe" => detect_document_app_title(
+            window_title,
+            &["WPS Presentation", "WPS演示"],
+            &["Read-Only", "Только для чтения"],
+        ),
+        // OneNote: "note — OneNote"
+        "onenote.exe" => detect_document_app_title(
+            window_title,
+            &["OneNote", "Microsoft OneNote"],
+            &[],
+        ),
+        // Adobe Photoshop: "file.psd @ 100% (RGB/8) — Adobe Photoshop"
+        "photoshop.exe" => detect_adobe_creative_title(window_title, "Photoshop"),
+        // Adobe Illustrator: "file.ai @ 100% (CMYK) — Adobe Illustrator"
+        "illustrator.exe" => detect_adobe_creative_title(window_title, "Illustrator"),
+        // Adobe Premiere Pro: "project.prproj — Adobe Premiere Pro"
+        "adobe premiere pro.exe" => detect_document_app_title(
+            window_title,
+            &["Adobe Premiere Pro", "Premiere Pro"],
+            &[],
+        ),
+        // Adobe After Effects: "project.aep — Adobe After Effects"
+        "afterfx.exe" => detect_document_app_title(
+            window_title,
+            &["Adobe After Effects", "After Effects"],
+            &[],
+        ),
+        // GIMP: "*file.xcf-3.0 — GIMP" or "file.png — GIMP"
+        "gimp-2.10.exe" | "gimp-2.99.exe" | "gimp.exe" => detect_document_app_title(
+            window_title,
+            &["GIMP", "GNU Image Manipulation Program"],
+            &[],
+        ),
+        // Paint.NET: "file.png — paint.net"
+        "paintdotnet.exe" => detect_document_app_title(
+            window_title,
+            &["paint.net", "Paint.NET"],
+            &[],
+        ),
+        // Figma Desktop: "file — Figma"
+        "figma.exe" => detect_document_app_title(
+            window_title,
+            &["Figma"],
+            &[],
+        ),
+        // Blender: "file.blend — Blender"
+        "blender.exe" => detect_document_app_title(
+            window_title,
+            &["Blender"],
+            &[],
+        ),
+        // Krita: "file.kra — Krita"
+        "krita.exe" => detect_document_app_title(
+            window_title,
+            &["Krita"],
+            &[],
+        ),
+        // Affinity Designer: "file.afdesign — Affinity Designer 2"
+        "affinitydesigner2.exe" | "affinitydesigner.exe" => detect_document_app_title(
+            window_title,
+            &["Affinity Designer 2", "Affinity Designer"],
+            &[],
+        ),
+        // Affinity Photo: "file.afphoto — Affinity Photo 2"
+        "affinityphoto2.exe" | "affinityphoto.exe" => detect_document_app_title(
+            window_title,
+            &["Affinity Photo 2", "Affinity Photo"],
+            &[],
+        ),
+        // AutoCAD: "file.dwg — AutoCAD"
+        "acad.exe" => detect_document_app_title(
+            window_title,
+            &["AutoCAD", "Autodesk AutoCAD"],
+            &["Read-Only", "Только для чтения"],
+        ),
         _ => None,
     }
 }
@@ -747,6 +1226,38 @@ fn detect_document_app_title(
 
     Some(build_result_with_method(
         candidate,
+        "filename",
+        DetectionMethod::TitleParse,
+    ))
+}
+
+/// Adobe Creative apps: "file.psd @ 100% (RGB/8) — Adobe Photoshop"
+/// or "file.ai @ 66.67% (CMYK/Preview) — Adobe Illustrator"
+/// The filename is before the first " @" or before the separator if no "@"
+fn detect_adobe_creative_title(
+    window_title: &str,
+    app_keyword: &str,
+) -> Option<SourceFileInfo> {
+    let (head, tail) = split_title_last_segment(window_title)?;
+    if !tail.contains(app_keyword) {
+        return None;
+    }
+
+    // Strip "@ 100% (RGB/8)" suffix from the head
+    let file_part = head
+        .split(" @")
+        .next()
+        .unwrap_or(head)
+        .trim()
+        .trim_start_matches('*')
+        .trim();
+
+    if file_part.is_empty() {
+        return None;
+    }
+
+    Some(build_result_with_method(
+        file_part,
         "filename",
         DetectionMethod::TitleParse,
     ))
@@ -1648,6 +2159,8 @@ pub fn detect_project_from_title(
             | "cursor.exe"
             | "windsurf.exe"
             | "vscodium.exe"
+            | "positron.exe"
+            | "lapce.exe"
             | "idea64.exe"
             | "webstorm64.exe"
             | "pycharm64.exe"
@@ -1659,8 +2172,14 @@ pub fn detect_project_from_title(
             | "datagrip64.exe"
             | "androidstudio64.exe"
             | "rustrover64.exe"
+            | "aqua64.exe"
+            | "fleet.exe"
             | "sublime_text.exe"
+            | "sublime_merge.exe"
             | "zed.exe"
+            | "obsidian.exe"
+            | "eclipse.exe"
+            | "geany.exe"
     );
 
     if !is_multi_segment_editor {
@@ -2659,5 +3178,617 @@ EndHTML:00000160
         let result = parse_lnk_target(&tmp);
         let _ = std::fs::remove_file(&tmp);
         assert_eq!(result, None);
+    }
+
+    // ── New App Rules Tests ──
+
+    // Text Editors
+
+    #[test]
+    fn test_notepad3_full_path() {
+        let r = detect_source_file(
+            r"C:\Users\dev\config.ini - Notepad3",
+            "notepad3.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        let info = r.unwrap();
+        assert_eq!(info.file_path, Some(r"C:\Users\dev\config.ini".into()));
+        assert_eq!(info.meta.confidence, SourceConfidence::High);
+    }
+
+    #[test]
+    fn test_notepad2_full_path() {
+        let r = detect_source_file(
+            r"C:\docs\readme.md - Notepad2",
+            "notepad2.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\docs\readme.md".into()));
+    }
+
+    #[test]
+    fn test_emeditor() {
+        let r = detect_source_file(
+            r"C:\logs\app.log - EmEditor",
+            "emeditor.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\logs\app.log".into()));
+    }
+
+    #[test]
+    fn test_ultraedit() {
+        let r = detect_source_file(
+            r"[C:\data\file.csv] - UltraEdit",
+            "uedit64.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\data\file.csv".into()));
+    }
+
+    #[test]
+    fn test_editplus() {
+        let r = detect_source_file(
+            r"C:\src\main.py - EditPlus",
+            "editplus.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\src\main.py".into()));
+    }
+
+    #[test]
+    fn test_textpad() {
+        let r = detect_source_file(
+            r"C:\notes\todo.txt - TextPad",
+            "textpad.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\notes\todo.txt".into()));
+    }
+
+    #[test]
+    fn test_pspad() {
+        let r = detect_source_file(
+            r"C:\web\index.html - PSPad",
+            "pspad.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\web\index.html".into()));
+    }
+
+    #[test]
+    fn test_akelpad() {
+        let r = detect_source_file(
+            r"C:\files\data.txt - AkelPad",
+            "akelpad.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\files\data.txt".into()));
+    }
+
+    #[test]
+    fn test_gvim() {
+        let r = detect_source_file(
+            r"config.vim (~\dotfiles) - GVIM",
+            "gvim.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("config.vim".into()));
+    }
+
+    #[test]
+    fn test_geany() {
+        let r = detect_source_file(
+            r"script.py - C:\projects\ - Geany",
+            "geany.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("script.py".into()));
+    }
+
+    // VS Code Forks
+
+    #[test]
+    fn test_positron() {
+        let r = detect_source_file(
+            "analysis.R — my-project — Positron",
+            "positron.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("analysis.R".into()));
+    }
+
+    #[test]
+    fn test_lapce() {
+        let r = detect_source_file(
+            "main.rs — clipnova — Lapce",
+            "lapce.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("main.rs".into()));
+    }
+
+    // JetBrains new
+
+    #[test]
+    fn test_aqua_jetbrains() {
+        let r = detect_source_file(
+            "test_login.py — my-tests — Aqua",
+            "aqua64.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("test_login.py".into()));
+    }
+
+    #[test]
+    fn test_fleet_jetbrains() {
+        let r = detect_source_file(
+            "App.kt — android-app — Fleet",
+            "fleet.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("App.kt".into()));
+    }
+
+    // Other IDEs
+
+    #[test]
+    fn test_eclipse() {
+        let r = detect_source_file(
+            "Main.java - src/com/example - Eclipse IDE",
+            "eclipse.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("Main.java".into()));
+    }
+
+    #[test]
+    fn test_netbeans() {
+        let r = detect_source_file(
+            "App.java - NetBeans IDE 19",
+            "netbeans64.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("App.java".into()));
+    }
+
+    #[test]
+    fn test_qt_creator() {
+        let r = detect_source_file(
+            "widget.cpp - my-app - Qt Creator",
+            "qtcreator.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("widget.cpp".into()));
+    }
+
+    #[test]
+    fn test_codeblocks() {
+        let r = detect_source_file(
+            "main.c - Code::Blocks 20.03",
+            "codeblocks.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("main.c".into()));
+    }
+
+    #[test]
+    fn test_devcpp() {
+        let r = detect_source_file(
+            "test.cpp - Embarcadero Dev-C++ 6.3",
+            "devcpp.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("test.cpp".into()));
+    }
+
+    // Note-taking
+
+    #[test]
+    fn test_obsidian() {
+        let r = detect_source_file(
+            "Daily Note - my-vault - Obsidian v1.5",
+            "obsidian.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("Daily Note".into()));
+    }
+
+    #[test]
+    fn test_typora() {
+        let r = detect_source_file(
+            "README.md — Typora",
+            "typora.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("README.md".into()));
+    }
+
+    #[test]
+    fn test_marktext() {
+        let r = detect_source_file(
+            "notes.md — Mark Text",
+            "marktext.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("notes.md".into()));
+    }
+
+    #[test]
+    fn test_joplin() {
+        let r = detect_source_file(
+            "Meeting Notes - Joplin",
+            "joplin.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("Meeting Notes".into()));
+    }
+
+    #[test]
+    fn test_logseq() {
+        let r = detect_source_file(
+            "2024-01-15 - Logseq",
+            "logseq.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("2024-01-15".into()));
+    }
+
+    // Diff / Merge
+
+    #[test]
+    fn test_winmerge() {
+        let r = detect_source_file(
+            r"C:\old\file.txt - C:\new\file.txt - WinMerge",
+            "winmergeu.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\old\file.txt".into()));
+    }
+
+    #[test]
+    fn test_beyond_compare() {
+        let r = detect_source_file(
+            r"C:\projects\config.yaml - Beyond Compare 4",
+            "bcompare.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+    }
+
+    // Hex Editors
+
+    #[test]
+    fn test_hxd() {
+        let r = detect_source_file(
+            r"[C:\data\binary.bin] - HxD",
+            "hxd.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\data\binary.bin".into()));
+    }
+
+    #[test]
+    fn test_010_editor() {
+        let r = detect_source_file(
+            r"firmware.hex - 010 Editor",
+            "010editor.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+    }
+
+    #[test]
+    fn test_imhex() {
+        let r = detect_source_file(
+            "rom.bin - ImHex",
+            "imhex.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+    }
+
+    // Audio / Video
+
+    #[test]
+    fn test_audacity() {
+        let r = detect_source_file(
+            r"C:\music\recording.wav - Audacity",
+            "audacity.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_path, Some(r"C:\music\recording.wav".into()));
+    }
+
+    #[test]
+    fn test_davinci_resolve() {
+        let r = detect_source_file(
+            "MyProject — DaVinci Resolve",
+            "resolve.exe",
+            &rules(),
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("MyProject".into()));
+    }
+
+    // Design / Graphics via special title handlers
+
+    #[test]
+    fn test_photoshop_title() {
+        let r = detect_special_source_file_from_title(
+            "banner.psd @ 100% (RGB/8) — Adobe Photoshop 2024",
+            "photoshop.exe",
+        );
+        assert!(r.is_some(), "Should detect Photoshop file");
+        assert_eq!(r.unwrap().file_name, Some("banner.psd".into()));
+    }
+
+    #[test]
+    fn test_photoshop_dirty() {
+        let r = detect_special_source_file_from_title(
+            "*design.psd @ 66.67% (CMYK/Preview) — Adobe Photoshop",
+            "photoshop.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("design.psd".into()));
+    }
+
+    #[test]
+    fn test_illustrator_title() {
+        let r = detect_special_source_file_from_title(
+            "logo.ai @ 75% (CMYK/Preview) — Adobe Illustrator 2024",
+            "illustrator.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("logo.ai".into()));
+    }
+
+    #[test]
+    fn test_gimp_title() {
+        let r = detect_special_source_file_from_title(
+            "*photo.xcf-3.0 — GIMP",
+            "gimp.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("photo.xcf-3.0".into()));
+    }
+
+    #[test]
+    fn test_paintdotnet_title() {
+        let r = detect_special_source_file_from_title(
+            "screenshot.png — paint.net 5.0",
+            "paintdotnet.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("screenshot.png".into()));
+    }
+
+    #[test]
+    fn test_figma_title() {
+        let r = detect_special_source_file_from_title(
+            "My Design System — Figma",
+            "figma.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("My Design System".into()));
+    }
+
+    #[test]
+    fn test_blender_title() {
+        let r = detect_special_source_file_from_title(
+            "scene.blend — Blender 4.0",
+            "blender.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("scene.blend".into()));
+    }
+
+    #[test]
+    fn test_krita_title() {
+        let r = detect_special_source_file_from_title(
+            "painting.kra — Krita",
+            "krita.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("painting.kra".into()));
+    }
+
+    #[test]
+    fn test_affinity_designer_title() {
+        let r = detect_special_source_file_from_title(
+            "icon.afdesign — Affinity Designer 2",
+            "affinitydesigner2.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("icon.afdesign".into()));
+    }
+
+    #[test]
+    fn test_affinity_photo_title() {
+        let r = detect_special_source_file_from_title(
+            "photo.afphoto — Affinity Photo 2",
+            "affinityphoto2.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("photo.afphoto".into()));
+    }
+
+    // CAD
+
+    #[test]
+    fn test_autocad_title() {
+        let r = detect_special_source_file_from_title(
+            "floorplan.dwg — AutoCAD 2024",
+            "acad.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("floorplan.dwg".into()));
+    }
+
+    // WPS Office
+
+    #[test]
+    fn test_wps_writer_title() {
+        let r = detect_special_source_file_from_title(
+            "document.docx — WPS Writer",
+            "wps.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("document.docx".into()));
+    }
+
+    #[test]
+    fn test_wps_spreadsheets_title() {
+        let r = detect_special_source_file_from_title(
+            "budget.xlsx — WPS Spreadsheets",
+            "et.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("budget.xlsx".into()));
+    }
+
+    #[test]
+    fn test_wps_presentation_title() {
+        let r = detect_special_source_file_from_title(
+            "slides.pptx — WPS Presentation",
+            "wpp.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("slides.pptx".into()));
+    }
+
+    // OneNote
+
+    #[test]
+    fn test_onenote_title() {
+        let r = detect_special_source_file_from_title(
+            "Meeting Notes — OneNote",
+            "onenote.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("Meeting Notes".into()));
+    }
+
+    // Adobe Video
+
+    #[test]
+    fn test_premiere_pro_title() {
+        let r = detect_special_source_file_from_title(
+            "my_video.prproj — Adobe Premiere Pro 2024",
+            "adobe premiere pro.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("my_video.prproj".into()));
+    }
+
+    #[test]
+    fn test_after_effects_title() {
+        let r = detect_special_source_file_from_title(
+            "intro.aep — Adobe After Effects 2024",
+            "afterfx.exe",
+        );
+        assert!(r.is_some());
+        assert_eq!(r.unwrap().file_name, Some("intro.aep".into()));
+    }
+
+    // Notepad extra locale tests
+
+    #[test]
+    fn test_notepad_polish_locale() {
+        let r = detect_source_file("dane.txt - Notatnik", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Polish Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("dane.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_dutch_locale() {
+        let r = detect_source_file("bestand.txt - Kladblok", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Dutch Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("bestand.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_portuguese_locale() {
+        let r = detect_source_file("arquivo.txt - Bloco de Notas", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Portuguese Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("arquivo.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_italian_locale() {
+        let r = detect_source_file("file.txt - Blocco note", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Italian Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("file.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_turkish_locale() {
+        let r = detect_source_file("dosya.txt - Not Defteri", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Turkish Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("dosya.txt".into()));
+    }
+
+    #[test]
+    fn test_notepad_swedish_locale() {
+        let r = detect_source_file("fil.txt - Anteckningar", "notepad.exe", &rules());
+        assert!(r.is_some(), "Should detect Swedish Notepad locale");
+        assert_eq!(r.unwrap().file_name, Some("fil.txt".into()));
+    }
+
+    // Expanded allowlist tests
+
+    #[test]
+    fn test_new_apps_in_clipboard_source_metadata_allowlist() {
+        assert!(supports_clipboard_source_metadata("notepad3.exe"));
+        assert!(supports_clipboard_source_metadata("emeditor.exe"));
+        assert!(supports_clipboard_source_metadata("obsidian.exe"));
+        assert!(supports_clipboard_source_metadata("photoshop.exe"));
+        assert!(supports_clipboard_source_metadata("blender.exe"));
+        assert!(supports_clipboard_source_metadata("wps.exe"));
+        assert!(supports_clipboard_source_metadata("acad.exe"));
+        assert!(supports_clipboard_source_metadata("eclipse.exe"));
+        assert!(supports_clipboard_source_metadata("positron.exe"));
+        assert!(supports_clipboard_source_metadata("aqua64.exe"));
+    }
+
+    #[test]
+    fn test_new_apps_in_uia_fallback_allowlist() {
+        assert!(supports_uia_fallback("notepad3.exe"));
+        assert!(supports_uia_fallback("emeditor.exe"));
+        assert!(supports_uia_fallback("obsidian.exe"));
+        assert!(supports_uia_fallback("photoshop.exe"));
+        assert!(supports_uia_fallback("blender.exe"));
+        assert!(supports_uia_fallback("wps.exe"));
+        assert!(supports_uia_fallback("acad.exe"));
+        assert!(supports_uia_fallback("eclipse.exe"));
+        assert!(supports_uia_fallback("positron.exe"));
+        assert!(supports_uia_fallback("aqua64.exe"));
     }
 }

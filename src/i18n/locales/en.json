@@ -2115,5 +2115,6 @@
   "ai.wizard.review_local": "⚡ LOCAL TASKS",
   "ai.wizard.review_cloud": "☁️ CLOUD TASKS",
   "ai.wizard.review_private": "🔒 ALWAYS PRIVATE",
-  "ai.wizard.review_unavailable": "❌ UNAVAILABLE"
+  "ai.wizard.review_unavailable": "❌ UNAVAILABLE",
+  "detail.ai_history": "AI HISTORY"
 }

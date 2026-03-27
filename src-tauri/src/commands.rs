@@ -1225,7 +1225,41 @@ pub async fn ai_process_clip(
         }
     }
 
+    // Record action in per-clip AI history (§13.3)
+    let route_label = if meta.category.is_some() || meta.summary.is_some() { "cloud" } else { "none" };
+    // Best-effort: use the AI config to determine the route
+    let model_label = config.model.clone().unwrap_or_default();
+    let _ = db.insert_clip_ai_action(
+        &clip_id,
+        "process",
+        route_label,
+        &model_label,
+        clip.privacy_flag,
+    );
+
     Ok(meta)
+}
+
+// ──── Per-clip AI History (§13.3) ────
+
+#[tauri::command]
+pub fn record_clip_ai_action(
+    clip_id: String,
+    action: String,
+    route: String,
+    model: String,
+    sensitive: bool,
+    db: Db,
+) -> Result<(), String> {
+    db.insert_clip_ai_action(&clip_id, &action, &route, &model, sensitive)
+}
+
+#[tauri::command]
+pub fn list_clip_ai_actions(
+    clip_id: String,
+    db: Db,
+) -> Result<Vec<serde_json::Value>, String> {
+    db.list_clip_ai_actions(&clip_id)
 }
 
 // ──── Calendar IPC ────

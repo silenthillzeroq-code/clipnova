@@ -6,7 +6,7 @@ import {
   IconCopy, IconBot, IconLink, IconPin, IconStar, IconDelete, IconSave, IconEye, IconDownload,
   IconInfo, IconBrain, IconZap, IconClose, IconGlobe,
 } from '../common/BrutalIcons';
-import type { Clip, FileClipData, SourceFileActionProbe, TransformInfo } from '../../lib/types';
+import type { Clip, ClipAiAction, FileClipData, SourceFileActionProbe, TransformInfo } from '../../lib/types';
 import { canUseAiTask, getFeatureStatus, navigateToAiSetup, splitTransforms } from '../../lib/aiCapabilities';
 import { TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { useAiReadiness } from '../../lib/aiReadiness';
@@ -45,6 +45,55 @@ interface AiNoticeState {
 }
 
 const LOCAL_AI_WARM_NOTICE_SESSION_KEY = 'clipnova-local-ai-warm-notice-shown';
+
+/** §13.3 — Per-clip AI action history sub-component. */
+function ClipAiHistory({ clipId, visible }: { clipId: string; visible: boolean }) {
+  const { t } = useTranslation();
+  const [actions, setActions] = useState<ClipAiAction[]>([]);
+  const [loaded, setLoaded] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible || loaded === clipId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await invoke<ClipAiAction[]>('list_clip_ai_actions', { clipId });
+        if (!cancelled) {
+          setActions(result);
+          setLoaded(clipId);
+        }
+      } catch {
+        if (!cancelled) {
+          setActions([]);
+          setLoaded(clipId);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [clipId, visible, loaded]);
+
+  if (!visible || actions.length === 0) return null;
+
+  const ROUTE_ICONS: Record<string, string> = { local: '⚡', cloud: '☁️', none: '' };
+
+  return (
+    <div className="cn-detail__ai-transform-list">
+      <div className="cn-detail__ai-section-label">{t('detail.ai_history', 'AI HISTORY')}</div>
+      {actions.map((a) => {
+        const date = new Date(a.created_at);
+        const ts = date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return (
+          <div key={a.id} className="cn-detail__ai-history-row">
+            <span className="cn-detail__ai-history-route">{ROUTE_ICONS[a.route] || ''}</span>
+            <span className="cn-detail__ai-history-action">{a.action}{a.model ? ` · ${a.model}` : ''}</span>
+            {a.sensitive && <span className="cn-detail__ai-history-lock">🔒</span>}
+            <span className="cn-detail__ai-history-time">{ts}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function ClipDetail({ clip }: ClipDetailProps) {
   const { t } = useTranslation();
@@ -499,6 +548,11 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       await handleTransform(transformId);
       const routeKind = getAiTaskRouteKind('ai_transforms');
       recordAction(routeKind, !!clip.privacy_flag);
+      // §13.3: record in per-clip AI history
+      invoke('record_clip_ai_action', {
+        clipId: clip.id, action: `transform:${transformId}`,
+        route: routeKind, model: '', sensitive: !!clip.privacy_flag,
+      }).catch(() => {});
       showAiNotice({
         kind: 'success',
         title: actionLabel,
@@ -550,6 +604,13 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
       const routeKind = getAiTaskRouteKind('ocr');
       recordAction(routeKind, false);
+      // §13.3: record in per-clip AI history
+      if (clip) {
+        invoke('record_clip_ai_action', {
+          clipId: clip.id, action: `ocr:${provider}`,
+          route: routeKind, model: '', sensitive: !!clip.privacy_flag,
+        }).catch(() => {});
+      }
       showAiNotice({
         kind: 'success',
         title: actionLabel,
@@ -1134,6 +1195,8 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                           </div>
                         </div>
                       )}
+                      {/* §13.3 Per-clip AI History */}
+                      <ClipAiHistory clipId={clip.id} visible={showAiPanel} />
                     </div>
                   )}
                 </>

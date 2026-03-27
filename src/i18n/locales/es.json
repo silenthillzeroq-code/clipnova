@@ -2106,5 +2106,14 @@
   "ai.wizard.review_local": "⚡ LOCAL TASKS",
   "ai.wizard.review_cloud": "☁️ CLOUD TASKS",
   "ai.wizard.review_private": "🔒 ALWAYS PRIVATE",
-  "ai.wizard.review_unavailable": "❌ UNAVAILABLE"
+  "ai.wizard.review_unavailable": "❌ UNAVAILABLE",
+  "ai.status.action_download": "Download model",
+  "ai.status.action_change_provider": "Change provider",
+  "ai.status.available_local": "Available locally",
+  "ai.status.available_cloud": "Available via cloud",
+  "ai.status.available_hybrid": "Available (hybrid)",
+  "ai.status.provider_limit": "Provider limitation",
+  "ai.status.blocked_mode": "Blocked by mode",
+  "ai.status.blocked_privacy": "Blocked by privacy policy",
+  "detail.ai_history": "AI HISTORY"
 }

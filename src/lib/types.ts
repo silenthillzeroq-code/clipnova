@@ -780,3 +780,14 @@ export type SettingsTabId =
 export type ViewMode = 'matrix' | 'list' | 'calendar';
 
 export type SelectionWorkflowMode = 'plain' | 'summary' | 'structure' | 'report';
+
+/** Per-clip AI action history (spec §13.3). */
+export interface ClipAiAction {
+  id: number;
+  clip_id: string;
+  action: string;
+  route: 'local' | 'cloud' | 'none';
+  model: string;
+  sensitive: boolean;
+  created_at: number;
+}

@@ -2560,8 +2560,10 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           {localAiError ? <span className="cn-settings__badge cn-settings__badge--danger">{localAiError}</span> : null}
           <div className="cn-settings__capability-list">
             {(() => {
-              const localCaps = aiReadiness.capabilities.filter((c) => c.enabled && (c.routeKind === 'local' || c.routeKind === 'hybrid'));
-              const cloudCaps = aiReadiness.capabilities.filter((c) => c.enabled && c.routeKind === 'cloud');
+              const SENSITIVE_CAPS: ReadonlySet<string> = new Set(['vault_ai', 'form_memory_ai']);
+              const localCaps = aiReadiness.capabilities.filter((c) => c.enabled && (c.routeKind === 'local' || c.routeKind === 'hybrid') && !SENSITIVE_CAPS.has(c.id));
+              const cloudCaps = aiReadiness.capabilities.filter((c) => c.enabled && c.routeKind === 'cloud' && !SENSITIVE_CAPS.has(c.id));
+              const privateCaps = aiReadiness.capabilities.filter((c) => c.enabled && SENSITIVE_CAPS.has(c.id));
               const unavailCaps = aiReadiness.capabilities.filter((c) => !c.enabled);
 
               const renderCapRow = (cap: typeof aiReadiness.capabilities[number]) => {
@@ -2605,6 +2607,12 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
                     <>
                       <div className="cn-settings__capability-group-title">{t('ai.live_map.cloud_title', 'CLOUD')}</div>
                       {cloudCaps.map(renderCapRow)}
+                    </>
+                  )}
+                  {privateCaps.length > 0 && (
+                    <>
+                      <div className="cn-settings__capability-group-title">{t('ai.live_map.private_title', 'PRIVATE ONLY')}</div>
+                      {privateCaps.map(renderCapRow)}
                     </>
                   )}
                   {unavailCaps.length > 0 && (

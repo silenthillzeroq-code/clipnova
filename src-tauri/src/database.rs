@@ -500,6 +500,22 @@ impl Database {
         )
         .map_err(|e| e.to_string())?;
 
+        // Per-clip AI action history (spec §13.3)
+        conn.execute_batch("
+            CREATE TABLE IF NOT EXISTS clip_ai_actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                clip_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                route TEXT NOT NULL DEFAULT 'local',
+                model TEXT NOT NULL DEFAULT '',
+                sensitive INTEGER DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY (clip_id) REFERENCES clips(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_clip_ai_clip ON clip_ai_actions(clip_id, created_at DESC);
+        ")
+        .map_err(|e| e.to_string())?;
+
         // Sync FTS index on startup (populate if empty)
         let fts_count: i64 = conn
             .query_row("SELECT COUNT(*) FROM clips_fts", [], |row| row.get(0))
@@ -1415,6 +1431,63 @@ impl Database {
             rusqlite::params![category, summary, tags_json, chrono::Utc::now().timestamp_millis(), clip_id],
         ).map_err(|e| e.to_string())?;
         Ok(())
+    }
+
+    /// Record an AI action performed on a clip (spec §13.3).
+    pub fn insert_clip_ai_action(
+        &self,
+        clip_id: &str,
+        action: &str,
+        route: &str,
+        model: &str,
+        sensitive: bool,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.execute(
+            "INSERT INTO clip_ai_actions (clip_id, action, route, model, sensitive, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                clip_id,
+                action,
+                route,
+                model,
+                sensitive as i32,
+                chrono::Utc::now().timestamp_millis(),
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    /// List AI actions for a specific clip (spec §13.3).
+    pub fn list_clip_ai_actions(
+        &self,
+        clip_id: &str,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, clip_id, action, route, model, sensitive, created_at
+                 FROM clip_ai_actions WHERE clip_id = ?1 ORDER BY created_at DESC LIMIT 50",
+            )
+            .map_err(|e| e.to_string())?;
+
+        let rows = stmt
+            .query_map(params![clip_id], |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, i64>(0)?,
+                    "clip_id": row.get::<_, String>(1)?,
+                    "action": row.get::<_, String>(2)?,
+                    "route": row.get::<_, String>(3)?,
+                    "model": row.get::<_, String>(4)?,
+                    "sensitive": row.get::<_, i32>(5)? != 0,
+                    "created_at": row.get::<_, i64>(6)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
+
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
     }
 
     /// Update source URL and extension metadata for a clip (used by browser extension bridge)

@@ -5,7 +5,7 @@
 <h1 align="center">ClipNova</h1>
 
 <p align="center">
-  Open-source clipboard manager for Windows with QuickPaste, Notes, Compose, Vault, AI, and deep customization.<br/>
+  Open-source clipboard manager for Windows that turns clipboard history into notes, documents, and presentations.<br/>
   Built with <a href="https://v2.tauri.app">Tauri 2</a> + React + Rust.
 </p>
 
@@ -41,7 +41,8 @@
 </p>
 
 <p align="center">
-  Buffer Matrix + Focus Area workflow for reviewing, searching, editing, and reusing clipboard history.
+  Buffer Matrix + Focus Area workflow for reviewing, searching, editing, and reusing clipboard history.<br/>
+  Turn clips directly into notes, reports, and presentation layouts instead of rebuilding everything by hand.
 </p>
 
 ---
@@ -51,13 +52,27 @@
 | Area | What you get |
 | --- | --- |
 | Clipboard | Automatic history for text, code, links, images, and file paths. |
+| Core workflow | Send clips from Buffer Matrix straight into Notes and Compose instead of copy-pasting and rebuilding content manually. |
 | Quick access | QuickPaste overlay for pasting recent clips without leaving the current app. |
 | Search | Exact, semantic, and AI-assisted search across clipboard history. |
-| Writing | Notes with rich formatting, code blocks, images, spellcheck, and version history. |
-| Layouts | Compose workspace for building documents, handouts, and presentations from clips. |
+| Writing | Notes with rich formatting, code blocks, images, spellcheck, version history, and direct clip insertion. |
+| Layouts | Compose workspace for building documents, handouts, and presentations directly from clips via drag-and-drop. |
 | Security | Vault, PIN flows, sensitive clip handling, and optional Win+V replacement. |
 | Customization | 36 built-in themes, 8 languages, and configurable hotkeys. |
 | AI | Cloud providers plus a local sidecar-based foundation for privacy-first workflows. |
+
+---
+
+## Live Workflow
+
+<p align="center">
+  <img src="screenshots/notes-clip-insert-demo.gif" alt="ClipNova demo: insert clips from Buffer Matrix directly into an open note" />
+</p>
+
+<p align="center">
+  One click from Buffer Matrix into an open note.<br/>
+  This same “clipboard history becomes working content” idea also powers Compose documents and presentations.
+</p>
 
 ---
 
@@ -68,11 +83,11 @@
 
 ### Notes
 Full TipTap WYSIWYG editor with formatting, images, spellcheck, version history, and markdown support.
-Create notes from selected clips — plain, AI summary, AI structured, or AI report.
+Create notes directly from selected clips, insert clips into an open note from Buffer Matrix, and generate plain, structured, summary, or report-style drafts.
 
 ### Compose
 Block-based document builder for reports, notes, and presentations.
-Drag clips into a canvas, rearrange rows and blocks, preview the result, and export to Markdown, HTML, TXT, handouts, or PowerPoint.
+Drag clips from clipboard history into a canvas, rearrange rows and blocks, preview the result, and export to Markdown, HTML, TXT, handouts, or PowerPoint.
 AI transforms include summarize, rewrite, structure, explain, and report-style generation.
 
 ### Collections

@@ -7,6 +7,7 @@ src-tauri/target/
 # ── Stray root-level images ──
 /*.png
 screenshots/Снимок экрана *.png
+screenshots/Запись *.gif
 src-tauri/sidecar/clipnova-ai-worker/target/
 src-tauri/binaries/clipnova-ai-worker*
 

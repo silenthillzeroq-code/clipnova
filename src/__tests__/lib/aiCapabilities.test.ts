@@ -39,7 +39,7 @@ describe('aiCapabilities', () => {
 
     expect(readiness.isConfigured).toBe(false);
     expect(readiness.canUseSmartSearch).toBe(false);
-    expect(readiness.capabilities.find((item) => item.id === 'clip_processing')?.status).toBe('requires_setup');
+    expect(readiness.capabilities.find((item) => item.id === 'clip_processing')?.status).toBe('needs_api');
   });
 
   it('keeps OCR available through local fallback even in cloud-only mode', () => {

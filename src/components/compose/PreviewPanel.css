@@ -19,6 +19,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
     padding: 8px 12px;
     border-bottom: var(--border-width) solid var(--border);
     background: var(--bg-panel);
@@ -39,6 +40,13 @@
     flex: 1;
   }
 
+  .cn-preview-panel__mode-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
   .cn-preview-panel__mode-btn {
     display: flex;
     align-items: center;
@@ -57,6 +65,37 @@
   .cn-preview-panel__mode-btn--active {
     background: var(--accent-1);
     color: var(--accent-1-text);
+  }
+
+  .cn-preview-panel__mode-btn--wide,
+  .cn-preview-panel__settings-toggle {
+    width: auto;
+    min-height: 28px;
+    padding: 0 10px;
+    gap: 6px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cn-preview-panel__settings-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: var(--border-width) solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-preview-panel__settings-toggle:hover,
+  .cn-preview-panel__settings-toggle--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
   }
 
   /* ── Content ────────────────────────────── */
@@ -179,6 +218,44 @@
     color: var(--text-muted);
     font-family: var(--font-data);
     font-size: var(--fs-micro);
+  }
+
+  .cn-preview-block__media {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cn-preview-block__media .cn-preview-block__image {
+    width: 100%;
+    max-height: 420px;
+    object-fit: cover;
+  }
+
+  .cn-preview-block__media .cn-preview-block__image-placeholder {
+    min-height: 220px;
+  }
+
+  .cn-preview-block__media-caption {
+    font-family: var(--font-data);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-1);
+  }
+
+  .cn-preview-block__media-note {
+    font-family: var(--font-content);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .cn-preview-block__media-note--empty {
+    color: var(--text-muted);
   }
 
   /* ── Separator rendering ────────────────── */
@@ -353,7 +430,7 @@
 
   .cn-preview-panel__slide {
     position: relative;
-    padding: 16px 20px 16px 36px;
+    padding: 18px 20px 18px 38px;
     border: var(--border-width) solid var(--border);
     background: var(--bg-panel);
     box-shadow: 2px 2px 0 var(--border);
@@ -378,12 +455,122 @@
     font-size: 9px;
     font-weight: 800;
     color: var(--text-muted);
-    opacity: 0.5;
   }
 
-  .cn-preview-panel__slide-content {
-    max-height: 200px;
-    overflow: hidden;
+  .cn-preview-panel__slide-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .cn-preview-panel__slide-title {
+    font-family: var(--font-condensed);
+    font-size: 18px;
+    font-weight: 900;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-preview-panel__slide-summary {
+    max-width: 38%;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    line-height: 1.45;
+    text-align: right;
+    color: var(--text-muted);
+  }
+
+  .cn-preview-panel__slide-grid {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .cn-preview-panel__slide-cell {
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .cn-preview-panel__slide-cell .cn-preview-block {
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+  }
+
+  .cn-preview-panel__slide-cell .cn-preview-block:hover {
+    background: transparent;
+  }
+
+  .cn-preview-panel__slide--single .cn-preview-panel__slide-head {
+    margin-bottom: 10px;
+  }
+
+  .cn-preview-panel__slide--mixed .cn-preview-panel__slide-grid,
+  .cn-preview-panel__slide--visual .cn-preview-panel__slide-grid {
+    align-items: stretch;
+  }
+
+  .cn-preview-panel__slide-cell--visual .cn-preview-block__image,
+  .cn-preview-panel__slide-cell--visual .cn-preview-block__media .cn-preview-block__image {
+    width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+    background: var(--bg-main);
+  }
+
+  .cn-preview-panel__slide-cell--visual .cn-preview-block__image-placeholder,
+  .cn-preview-panel__slide-cell--visual .cn-preview-block__media .cn-preview-block__image-placeholder {
+    min-height: 220px;
+    height: 100%;
+  }
+
+  .cn-preview-panel__slide-cell--visual .cn-preview-block__media {
+    height: 100%;
+  }
+
+  .cn-preview-panel__slide-cell--code pre,
+  .cn-preview-panel__slide-cell--code .cn-preview-block__table {
+    margin: 0;
+    min-height: 220px;
+  }
+
+  .cn-preview-panel__slide-cell--code pre {
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  .cn-preview-panel__slide-cell--text .cn-preview-block__text,
+  .cn-preview-panel__slide-cell--text .cn-preview-block__callout,
+  .cn-preview-panel__slide-cell--text .cn-preview-block__heading {
+    max-width: 72ch;
+  }
+
+  @media (max-width: 900px) {
+
+    .cn-preview-panel__slide-head {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .cn-preview-panel__slide-summary {
+      max-width: none;
+      text-align: left;
+    }
+
+    .cn-preview-panel__slide-grid {
+      flex-direction: column;
+    }
+
+    .cn-preview-panel__slide-cell {
+      flex: 1 1 auto !important;
+    }
   }
 
   /* ── Visual settings bar ───────────────────── */
@@ -391,6 +578,7 @@
   .cn-preview-panel__settings {
     display: flex;
     gap: 16px;
+    flex-wrap: wrap;
     padding: 6px 12px;
     border-bottom: var(--border-width) solid var(--border);
     background: var(--bg-main);

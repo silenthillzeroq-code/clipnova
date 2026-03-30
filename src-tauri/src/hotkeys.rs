@@ -34,6 +34,14 @@ pub const ACTION_OPEN_STATS: &str = "open_stats";
 pub const ACTION_OPEN_COLLECTIONS: &str = "open_collections";
 pub const ACTION_OPEN_VAULT: &str = "open_vault";
 pub const ACTION_TOGGLE_MONITORING: &str = "toggle_monitoring";
+const RETIRED_STACK_ACTIONS: [&str; 6] = [
+    ACTION_PASTE_STACK_NEXT,
+    ACTION_PASTE_STACK_PREVIOUS,
+    ACTION_PASTE_STACK_CANCEL,
+    ACTION_PASTE_STACK_RESUME,
+    ACTION_PASTE_STACK_RESTART,
+    ACTION_PASTE_STACK_DISMISS,
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct HotkeyBindingConfig {
@@ -81,10 +89,7 @@ pub fn default_hotkey_config() -> HotkeyConfig {
             binding(true, &["Alt", "Shift"], Some("KeyV")),
         ),
         (ACTION_PASTE_STACK_NEXT, binding(false, &[], None)),
-        (
-            ACTION_PASTE_STACK_PREVIOUS,
-            binding(true, &["Alt", "Shift"], Some("KeyZ")),
-        ),
+        (ACTION_PASTE_STACK_PREVIOUS, binding(false, &[], None)),
         (ACTION_PASTE_STACK_CANCEL, binding(false, &[], None)),
         (ACTION_PASTE_STACK_RESUME, binding(false, &[], None)),
         (ACTION_PASTE_STACK_RESTART, binding(false, &[], None)),
@@ -335,7 +340,16 @@ fn merge_with_defaults(config: HotkeyConfig) -> HotkeyConfig {
             merged.bindings.insert(action, normalize_binding(&binding));
         }
     }
+    retire_stack_bindings(&mut merged);
     merged
+}
+
+fn retire_stack_bindings(config: &mut HotkeyConfig) {
+    for action in RETIRED_STACK_ACTIONS {
+        if let Some(binding) = config.bindings.get_mut(action) {
+            binding.enabled = false;
+        }
+    }
 }
 
 pub fn load_hotkey_config_from_disk(app: &AppHandle) -> Result<HotkeyConfig, String> {
@@ -563,6 +577,34 @@ pub fn apply_hotkey_config(app: &AppHandle, config: &HotkeyConfig) -> Result<Hot
     Ok(normalized)
 }
 
+pub fn sync_quickpaste_hotkey_policy(
+    app: &AppHandle,
+    replace_win_v: bool,
+) -> Result<HotkeyConfig, String> {
+    let mut config = load_hotkey_config_from_disk(app)?;
+
+    let binding = config
+        .bindings
+        .entry(ACTION_SHOW_QUICKPASTE.to_string())
+        .or_insert_with(|| HotkeyBindingConfig {
+            enabled: true,
+            modifiers: vec!["Alt".to_string()],
+            key: Some("KeyV".to_string()),
+        });
+
+    if replace_win_v {
+        binding.enabled = false;
+    } else {
+        if binding.key.is_none() {
+            binding.modifiers = vec!["Alt".to_string()];
+            binding.key = Some("KeyV".to_string());
+        }
+        binding.enabled = true;
+    }
+
+    apply_hotkey_config(app, &config)
+}
+
 pub fn handle_shortcut_event(app: &AppHandle, shortcut: &Shortcut) {
     let Some(state) = app.try_state::<HotkeyRegistry>() else {
         return;
@@ -767,5 +809,23 @@ mod tests {
         assert!(config.bindings.contains_key(ACTION_PASTE_STACK_RESUME));
         assert!(config.bindings.contains_key(ACTION_PASTE_STACK_RESTART));
         assert!(config.bindings.contains_key(ACTION_PASTE_STACK_DISMISS));
+    }
+
+    #[test]
+    fn retired_stack_bindings_stay_disabled_after_merge() {
+        let config = merge_with_defaults(HotkeyConfig {
+            bindings: BTreeMap::from([(
+                ACTION_PASTE_STACK_PREVIOUS.to_string(),
+                HotkeyBindingConfig {
+                    enabled: true,
+                    modifiers: vec!["Alt".to_string(), "Shift".to_string()],
+                    key: Some("KeyZ".to_string()),
+                },
+            )]),
+        });
+
+        let binding = config.bindings.get(ACTION_PASTE_STACK_PREVIOUS).unwrap();
+        assert!(!binding.enabled);
+        assert_eq!(binding.key.as_deref(), Some("KeyZ"));
     }
 }

@@ -223,8 +223,7 @@ export function CalendarView({ onSelectClip, onClose }: CalendarViewProps) {
   const handleCopy = useCallback(async (clip: Clip) => {
     try {
       if (clip.content_type === 'image') {
-        const base64 = await invoke<string>('get_image_original', { id: clip.id });
-        await invoke('copy_image_to_clipboard', { base64Data: base64 });
+        await invoke('copy_clip_to_clipboard', { id: clip.id });
       } else {
         await navigator.clipboard.writeText(clip.content);
       }

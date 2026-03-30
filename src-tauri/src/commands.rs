@@ -12,9 +12,9 @@ pub(crate) type LocalAiQueue<'a> = State<'a, crate::local_ai_queue::LocalAiQueue
 pub(crate) type LocalAiBenchmark<'a> =
     State<'a, Mutex<crate::local_ai_benchmark::LocalAiBenchmarkManager>>;
 
+pub mod file_browser;
 pub mod screen;
 pub mod tools;
-pub mod file_browser;
 pub mod web_viewer;
 
 fn compute_local_ai_setup_plan(
@@ -569,7 +569,8 @@ pub fn delete_clip(db: Db, id: String) -> Result<(), String> {
             let _ = std::fs::remove_file(images_dir.join(format!("{}_thumb.png", clip_file_id)));
             // Also remove edited image files if they exist
             let _ = std::fs::remove_file(images_dir.join(format!("{}_edited.png", clip_file_id)));
-            let _ = std::fs::remove_file(images_dir.join(format!("{}_edited_thumb.png", clip_file_id)));
+            let _ =
+                std::fs::remove_file(images_dir.join(format!("{}_edited_thumb.png", clip_file_id)));
         }
     }
     db.delete_clip(&id)
@@ -1229,7 +1230,11 @@ pub async fn ai_process_clip(
     }
 
     // Record action in per-clip AI history (§13.3)
-    let route_label = if meta.category.is_some() || meta.summary.is_some() { "cloud" } else { "none" };
+    let route_label = if meta.category.is_some() || meta.summary.is_some() {
+        "cloud"
+    } else {
+        "none"
+    };
     // Best-effort: use the AI config to determine the route
     let model_label = config.model.clone().unwrap_or_default();
     let _ = db.insert_clip_ai_action(
@@ -1258,10 +1263,7 @@ pub fn record_clip_ai_action(
 }
 
 #[tauri::command]
-pub fn list_clip_ai_actions(
-    clip_id: String,
-    db: Db,
-) -> Result<Vec<serde_json::Value>, String> {
+pub fn list_clip_ai_actions(clip_id: String, db: Db) -> Result<Vec<serde_json::Value>, String> {
     db.list_clip_ai_actions(&clip_id)
 }
 
@@ -1795,7 +1797,11 @@ pub fn quick_paste(index: usize, db: Db) -> Result<String, String> {
 // ──── Clip Merging ────
 
 #[tauri::command]
-pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<String, String> {
+pub fn merge_clips(
+    clip_ids: Vec<String>,
+    separator: String,
+    db: Db,
+) -> Result<crate::database::Clip, String> {
     let mut contents = Vec::new();
     for id in &clip_ids {
         let clip = db.get_clip_by_id(id)?;
@@ -1844,7 +1850,7 @@ pub fn merge_clips(clip_ids: Vec<String>, separator: String, db: Db) -> Result<S
     for id in &clip_ids {
         let _ = db.delete_clip(id);
     }
-    Ok(new_clip.id)
+    Ok(new_clip)
 }
 
 // ──── Weekly Stats ────
@@ -2093,6 +2099,11 @@ pub fn resolve_image_bytes(content: &str, images_dir: &std::path::Path) -> Resul
     if content.starts_with("file://") {
         // File-based image — read original from disk
         let clip_id = content.strip_prefix("file://").unwrap_or("");
+        let edited_path = images_dir.join(format!("{}_edited.png", clip_id));
+        if edited_path.exists() {
+            return std::fs::read(&edited_path)
+                .map_err(|e| format!("Failed to read edited image file: {}", e));
+        }
         let path = images_dir.join(format!("{}.png", clip_id));
         std::fs::read(&path).map_err(|e| format!("Failed to read image file: {}", e))
     } else if content.contains("base64,") {
@@ -2109,50 +2120,177 @@ pub fn resolve_image_bytes(content: &str, images_dir: &std::path::Path) -> Resul
 
 #[tauri::command]
 pub fn copy_image_to_clipboard(base64_data: String, db: Db) -> Result<(), String> {
-    eprintln!(
-        "[Clipnova] copy_image_to_clipboard called, content starts with: {}",
-        &base64_data[..base64_data.len().min(30)]
-    );
-    let images_dir = db.app_data_dir.join("images");
-    let image_bytes = resolve_image_bytes(&base64_data, &images_dir).map_err(|e| {
-        eprintln!("[Clipnova] resolve_image_bytes error: {}", e);
-        e
-    })?;
+    if base64_data.trim().is_empty() {
+        return Err("Image payload is empty".to_string());
+    }
 
-    eprintln!("[Clipnova] Image bytes loaded: {} bytes", image_bytes.len());
+    let images_dir = db.app_data_dir.join("images");
+    let image_bytes = resolve_image_bytes(&base64_data, &images_dir)?;
 
     // Decode image back into raw RGBA pixels
-    let img = image::load_from_memory(&image_bytes).map_err(|e| {
-        eprintln!("[Clipnova] Image decode error: {}", e);
-        format!("Image decode error: {}", e)
-    })?;
-
-    let rgba = img.into_rgba8();
+    let img =
+        image::load_from_memory(&image_bytes).map_err(|e| format!("Image decode error: {}", e))?;
+    let rgba = img.to_rgba8();
     let (width, height) = rgba.dimensions();
-    eprintln!("[Clipnova] Image decoded: {}x{}", width, height);
 
-    // Write directly to clipboard
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| {
-        eprintln!("[Clipnova] Clipboard open error: {}", e);
-        e.to_string()
-    })?;
+    // Pause clipboard monitor to prevent lock contention
+    crate::clipboard::pause_monitor();
 
-    let img_data = arboard::ImageData {
-        width: width as usize,
-        height: height as usize,
-        bytes: std::borrow::Cow::Owned(rgba.into_raw()),
-    };
+    // Use direct Win32 API to avoid arboard's hidden window cross-thread issues
+    let result = write_image_to_clipboard_win32(&image_bytes, &rgba, width, height);
 
-    clipboard.set_image(img_data).map_err(|e| {
-        eprintln!("[Clipnova] Clipboard write error: {}", e);
-        format!("Clipboard write error: {}", e)
-    })?;
+    // Resume clipboard monitor
+    crate::clipboard::resume_monitor();
 
-    eprintln!(
-        "[Clipnova] Image copied to clipboard successfully: {}x{}",
-        width, height
-    );
+    result
+}
+
+/// Write RGBA image data to the clipboard using raw Win32 API.
+/// This avoids arboard's hidden window mechanism which causes error 1418
+/// (cross-thread clipboard access) on Tauri's command thread pool.
+#[cfg(target_os = "windows")]
+fn write_image_to_clipboard_win32(
+    png_bytes: &[u8],
+    rgba: &image::RgbaImage,
+    width: u32,
+    height: u32,
+) -> Result<(), String> {
+    use std::ptr;
+
+    extern "system" {
+        fn OpenClipboard(hwnd: *mut std::ffi::c_void) -> i32;
+        fn CloseClipboard() -> i32;
+        fn EmptyClipboard() -> i32;
+        fn SetClipboardData(format: u32, hmem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+        fn RegisterClipboardFormatW(name: *const u16) -> u32;
+        fn GlobalFree(hmem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+    }
+
+    const CF_DIB: u32 = 8;
+
+    fn alloc_global_memory(bytes: &[u8]) -> Result<*mut std::ffi::c_void, String> {
+        use std::ptr;
+
+        extern "system" {
+            fn GlobalAlloc(flags: u32, bytes: usize) -> *mut std::ffi::c_void;
+            fn GlobalLock(hmem: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+            fn GlobalUnlock(hmem: *mut std::ffi::c_void) -> i32;
+        }
+
+        const GMEM_MOVEABLE: u32 = 0x0002;
+
+        unsafe {
+            let handle = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
+            if handle.is_null() {
+                return Err("GlobalAlloc failed".to_string());
+            }
+
+            let target = GlobalLock(handle) as *mut u8;
+            if target.is_null() {
+                return Err("GlobalLock failed".to_string());
+            }
+
+            ptr::copy_nonoverlapping(bytes.as_ptr(), target, bytes.len());
+            GlobalUnlock(handle);
+            Ok(handle)
+        }
+    }
+
+    // Build a BITMAPINFOHEADER + BGRA pixel data (CF_DIB format).
+    // In addition to CF_DIB we also publish PNG, because Chromium/WebView targets
+    // often prefer the registered PNG clipboard format when converting to attachments.
+    let w = width as usize;
+    let h = height as usize;
+    let row_stride = w * 4;
+    let header_size = 40_usize; // sizeof(BITMAPINFOHEADER)
+    let pixel_data_size = row_stride * h;
+    let total_size = header_size + pixel_data_size;
+    let mut dib_bytes = vec![0u8; total_size];
+
+    // Write BITMAPINFOHEADER
+    dib_bytes[0..4].copy_from_slice(&(40u32).to_le_bytes());
+    dib_bytes[4..8].copy_from_slice(&(width as i32).to_le_bytes());
+    dib_bytes[8..12].copy_from_slice(&(height as i32).to_le_bytes());
+    dib_bytes[12..14].copy_from_slice(&(1u16).to_le_bytes());
+    dib_bytes[14..16].copy_from_slice(&(32u16).to_le_bytes());
+    dib_bytes[16..20].copy_from_slice(&(0u32).to_le_bytes());
+    dib_bytes[20..24].copy_from_slice(&(pixel_data_size as u32).to_le_bytes());
+
+    // RGBA -> BGRA, bottom-up row order for CF_DIB.
+    let raw = rgba.as_raw();
+    for y in 0..h {
+        let src_row = (h - 1 - y) * w * 4;
+        let dst_row = header_size + y * row_stride;
+        for x in 0..w {
+            let si = src_row + x * 4;
+            let di = dst_row + x * 4;
+            dib_bytes[di] = raw[si + 2];
+            dib_bytes[di + 1] = raw[si + 1];
+            dib_bytes[di + 2] = raw[si];
+            dib_bytes[di + 3] = raw[si + 3];
+        }
+    }
+
+    // Retry opening the clipboard (another process may briefly hold it)
+    let mut opened = false;
+    for attempt in 0..10 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        unsafe {
+            if OpenClipboard(ptr::null_mut()) != 0 {
+                opened = true;
+                break;
+            }
+        }
+        eprintln!("[Clipnova] OpenClipboard attempt {} failed", attempt + 1);
+    }
+    if !opened {
+        return Err("Failed to open clipboard after 10 attempts".to_string());
+    }
+
+    let png_format_name = ['P' as u16, 'N' as u16, 'G' as u16, 0];
+
+    unsafe {
+        EmptyClipboard();
+
+        let mut wrote_any_format = false;
+
+        if let Ok(png_handle) = alloc_global_memory(png_bytes) {
+            let png_format = RegisterClipboardFormatW(png_format_name.as_ptr());
+            if png_format != 0 && !SetClipboardData(png_format, png_handle).is_null() {
+                wrote_any_format = true;
+            } else {
+                let _ = GlobalFree(png_handle);
+            }
+        }
+
+        if let Ok(dib_handle) = alloc_global_memory(&dib_bytes) {
+            if !SetClipboardData(CF_DIB, dib_handle).is_null() {
+                wrote_any_format = true;
+            } else {
+                let _ = GlobalFree(dib_handle);
+            }
+        }
+
+        CloseClipboard();
+
+        if !wrote_any_format {
+            return Err("SetClipboardData failed for all image formats".to_string());
+        }
+    }
+
     Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn write_image_to_clipboard_win32(
+    _png_bytes: &[u8],
+    _rgba: &image::RgbaImage,
+    _width: u32,
+    _height: u32,
+) -> Result<(), String> {
+    Err("Image clipboard is only supported on Windows".to_string())
 }
 
 /// Get image thumbnail as base64 data URI (for frontend display of file:// images)
@@ -2160,23 +2298,29 @@ pub fn copy_image_to_clipboard(base64_data: String, db: Db) -> Result<(), String
 pub fn get_image_thumbnail(id: String, db: Db) -> Result<String, String> {
     use base64::Engine;
     let images_dir = db.app_data_dir.join("images");
-    let thumb_path = images_dir.join(format!("{}_thumb.png", id));
-    if thumb_path.exists() {
-        let bytes =
-            std::fs::read(&thumb_path).map_err(|e| format!("Failed to read thumbnail: {}", e))?;
-        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        return Ok(format!("data:image/png;base64,{}", b64));
-    }
-    // Fallback: try to read the original file
-    let orig_path = images_dir.join(format!("{}.png", id));
-    if orig_path.exists() {
-        let bytes =
-            std::fs::read(&orig_path).map_err(|e| format!("Failed to read original: {}", e))?;
-        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        return Ok(format!("data:image/png;base64,{}", b64));
+    for (path, label) in [
+        (
+            images_dir.join(format!("{}_edited_thumb.png", id)),
+            "edited thumbnail",
+        ),
+        (
+            images_dir.join(format!("{}_edited.png", id)),
+            "edited image",
+        ),
+        (images_dir.join(format!("{}_thumb.png", id)), "thumbnail"),
+        (images_dir.join(format!("{}.png", id)), "original"),
+    ] {
+        if path.exists() {
+            let bytes =
+                std::fs::read(&path).map_err(|e| format!("Failed to read {}: {}", label, e))?;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+            return Ok(format!("data:image/png;base64,{}", b64));
+        }
     }
     // Last fallback: read inline base64 from DB content (extension screenshots)
-    let clip = db.get_clip_by_id(&id).map_err(|e| format!("Clip not found: {}", e))?;
+    let clip = db
+        .get_clip_by_id(&id)
+        .map_err(|e| format!("Clip not found: {}", e))?;
     if clip.content.starts_with("data:image/") {
         return Ok(clip.content);
     }
@@ -2198,13 +2342,15 @@ pub fn get_image_original(id: String, db: Db) -> Result<String, String> {
     // Fallback: try thumbnail
     let thumb_path = images_dir.join(format!("{}_thumb.png", id));
     if thumb_path.exists() {
-        let bytes = std::fs::read(&thumb_path)
-            .map_err(|e| format!("Failed to read thumbnail: {}", e))?;
+        let bytes =
+            std::fs::read(&thumb_path).map_err(|e| format!("Failed to read thumbnail: {}", e))?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
         return Ok(format!("data:image/png;base64,{}", b64));
     }
     // Last fallback: read inline base64 from DB content (extension screenshots)
-    let clip = db.get_clip_by_id(&id).map_err(|e| format!("Clip not found: {}", e))?;
+    let clip = db
+        .get_clip_by_id(&id)
+        .map_err(|e| format!("Clip not found: {}", e))?;
     if clip.content.starts_with("data:image/") {
         return Ok(clip.content);
     }
@@ -2215,12 +2361,17 @@ pub fn get_image_original(id: String, db: Db) -> Result<String, String> {
 
 /// Save an edited image from the canvas as a separate file alongside the original
 #[tauri::command]
-pub fn save_edited_image(clip_id: String, base64_data: String, db: Db) -> Result<serde_json::Value, String> {
+pub fn save_edited_image(
+    clip_id: String,
+    base64_data: String,
+    db: Db,
+) -> Result<serde_json::Value, String> {
     use base64::Engine;
 
     let images_dir = db.app_data_dir.join("images");
     if !images_dir.exists() {
-        std::fs::create_dir_all(&images_dir).map_err(|e| format!("Failed to create images dir: {}", e))?;
+        std::fs::create_dir_all(&images_dir)
+            .map_err(|e| format!("Failed to create images dir: {}", e))?;
     }
 
     // Strip data URI prefix if present
@@ -2240,8 +2391,8 @@ pub fn save_edited_image(clip_id: String, base64_data: String, db: Db) -> Result
         .map_err(|e| format!("Failed to write edited image: {}", e))?;
 
     // Generate and save edited thumbnail (max 400px)
-    let img = image::load_from_memory(&image_bytes)
-        .map_err(|e| format!("Image decode error: {}", e))?;
+    let img =
+        image::load_from_memory(&image_bytes).map_err(|e| format!("Image decode error: {}", e))?;
     let max_dim = 400u32;
     let (w, h) = (img.width(), img.height());
     let thumb = if w > max_dim || h > max_dim {
@@ -2252,13 +2403,19 @@ pub fn save_edited_image(clip_id: String, base64_data: String, db: Db) -> Result
     let thumb_path = images_dir.join(format!("{}_edited_thumb.png", clip_id));
     {
         let mut buf = std::io::Cursor::new(Vec::new());
-        thumb.write_to(&mut buf, image::ImageFormat::Png)
+        thumb
+            .write_to(&mut buf, image::ImageFormat::Png)
             .map_err(|e| format!("Thumbnail encode error: {}", e))?;
         std::fs::write(&thumb_path, buf.into_inner())
             .map_err(|e| format!("Failed to write edited thumbnail: {}", e))?;
     }
 
-    eprintln!("[Clipnova] Saved edited image for clip {}: {}x{}", &clip_id[..clip_id.len().min(8)], w, h);
+    eprintln!(
+        "[Clipnova] Saved edited image for clip {}: {}x{}",
+        &clip_id[..clip_id.len().min(8)],
+        w,
+        h
+    );
     Ok(serde_json::json!({ "saved": true }))
 }
 
@@ -2339,7 +2496,12 @@ pub fn re_register_hotkey(
 // ──── OCR: Extract text from image ────
 
 #[tauri::command]
-pub async fn ocr_image(db: Db<'_>, app: tauri::AppHandle, id: String, provider: Option<String>) -> Result<String, String> {
+pub async fn ocr_image(
+    db: Db<'_>,
+    app: tauri::AppHandle,
+    id: String,
+    provider: Option<String>,
+) -> Result<String, String> {
     let clip = db.get_clip_by_id(&id).map_err(|e| e.to_string())?;
     let data_uri = resolve_image_clip_data_uri(&clip.content, &db.app_data_dir, Some(&id))?;
 
@@ -2599,11 +2761,17 @@ pub struct UpdatePackageInspection {
 struct ReleaseManifest {
     app_version: String,
     artifacts: ReleaseManifestArtifacts,
+    sha256: Option<ReleaseManifestChecksums>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
 struct ReleaseManifestArtifacts {
     updater: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct ReleaseManifestChecksums {
+    updater: Option<String>,
 }
 
 fn bootstrapper_setup_path() -> Result<std::path::PathBuf, String> {
@@ -2627,24 +2795,28 @@ fn normalize_update_package_path(path: &str) -> std::path::PathBuf {
 }
 
 fn parse_release_version_from_filename(path: &std::path::Path) -> Option<String> {
-    let file_name = path.file_name()?.to_string_lossy();
-    let matcher = regex::Regex::new(
-        r"(?i)clipnova-updater-([0-9]+(?:\.[0-9]+){1,3}(?:[-+][0-9a-z.\-]+)?)",
-    )
-    .ok()?;
-    matcher
-        .captures(&file_name)
-        .and_then(|captures| captures.get(1))
-        .map(|version| version.as_str().to_string())
+    let file_stem = path.file_stem()?.to_string_lossy();
+    let prefix = "clipnova-updater-";
+    let normalized_stem = file_stem.to_ascii_lowercase();
+    if !normalized_stem.starts_with(prefix) {
+        return None;
+    }
+
+    let mut version = file_stem[prefix.len()..].to_string();
+    for arch_suffix in ["-x64", "-x86", "-x86_64", "-arm64", "-aarch64"] {
+        if version.to_ascii_lowercase().ends_with(arch_suffix) {
+            let trimmed_len = version.len().saturating_sub(arch_suffix.len());
+            version.truncate(trimmed_len);
+            break;
+        }
+    }
+
+    let matcher = regex::Regex::new(r"^[0-9]+(?:\.[0-9]+){1,3}(?:[-+][0-9A-Za-z.\-]+)?$").ok()?;
+    matcher.is_match(version.trim()).then_some(version)
 }
 
 fn parse_version_components(version: &str) -> Option<Vec<u32>> {
-    let normalized = version
-        .trim()
-        .split(['-', '+'])
-        .next()
-        .unwrap_or("")
-        .trim();
+    let normalized = version.trim().split(['-', '+']).next().unwrap_or("").trim();
     if normalized.is_empty() {
         return None;
     }
@@ -2687,6 +2859,112 @@ fn read_release_manifest(path: &std::path::Path) -> Result<ReleaseManifest, Stri
         .map_err(|e| e.to_string())
 }
 
+fn compute_file_sha256(path: &std::path::Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    Ok(format!("{:x}", Sha256::digest(bytes)))
+}
+
+fn companion_release_manifest_for_updater(
+    updater_path: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let version = parse_release_version_from_filename(updater_path)
+        .ok_or_else(|| "Selected file is not a Clipnova updater executable".to_string())?;
+    let manifest_path = updater_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join(format!("Clipnova-Release-{}.json", version));
+    if !manifest_path.exists() {
+        return Err(
+            "Select the Clipnova release manifest JSON next to this updater so the checksum can be verified"
+                .to_string(),
+        );
+    }
+    Ok(manifest_path)
+}
+
+fn validate_release_manifest_updater(
+    manifest_path: &std::path::Path,
+    manifest: &ReleaseManifest,
+    selected_updater: Option<&std::path::Path>,
+) -> Result<std::path::PathBuf, String> {
+    let updater_path = manifest_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join(&manifest.artifacts.updater);
+
+    if !updater_path.exists() {
+        return Err(format!(
+            "The updater referenced by this release manifest is missing: {}",
+            updater_path.display()
+        ));
+    }
+
+    if let Some(selected_path) = selected_updater {
+        let selected_name = selected_path.file_name().and_then(|value| value.to_str());
+        let manifest_name = updater_path.file_name().and_then(|value| value.to_str());
+        if selected_name != manifest_name {
+            return Err(
+                "The selected updater does not match the updater referenced by the release manifest"
+                    .to_string(),
+            );
+        }
+    }
+
+    let updater_version = parse_release_version_from_filename(&updater_path).ok_or_else(|| {
+        "The release manifest does not point to a valid Clipnova updater executable".to_string()
+    })?;
+
+    if updater_version != manifest.app_version {
+        return Err(format!(
+            "The updater version ({}) does not match the release manifest version ({})",
+            updater_version, manifest.app_version
+        ));
+    }
+
+    let expected_hash = manifest
+        .sha256
+        .as_ref()
+        .and_then(|checksums| checksums.updater.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            "The release manifest is missing the updater SHA-256 checksum".to_string()
+        })?;
+
+    let actual_hash = compute_file_sha256(&updater_path)?;
+    if !actual_hash.eq_ignore_ascii_case(expected_hash) {
+        return Err(format!(
+            "The updater checksum does not match the release manifest (expected {}, got {})",
+            expected_hash, actual_hash
+        ));
+    }
+
+    Ok(updater_path)
+}
+
+fn update_launch_block_reason(
+    relation: UpdateVersionRelation,
+    current_version: &str,
+) -> Option<String> {
+    match relation {
+        UpdateVersionRelation::Newer => None,
+        UpdateVersionRelation::Same => Some(format!(
+            "This update package already matches the installed Clipnova version {}",
+            current_version
+        )),
+        UpdateVersionRelation::Older => Some(format!(
+            "This update package is older than the installed Clipnova version {}",
+            current_version
+        )),
+        UpdateVersionRelation::Unknown => Some(
+            "Clipnova could not determine whether this update package is newer than the installed version"
+                .to_string(),
+        ),
+    }
+}
+
 fn inspect_update_package_path(
     path: &std::path::Path,
     current_version: &str,
@@ -2721,30 +2999,24 @@ fn inspect_update_package_path(
                 inspection.package_version = Some(manifest.app_version.clone());
                 inspection.version_relation =
                     compare_release_versions(&manifest.app_version, current_version);
-
-                let updater_path = path
-                    .parent()
-                    .unwrap_or_else(|| std::path::Path::new("."))
-                    .join(&manifest.artifacts.updater);
-                inspection.updater_path = Some(updater_path.display().to_string());
-
-                if !updater_path.exists() {
-                    inspection.error = Some(format!(
-                        "The updater referenced by this release manifest is missing: {}",
-                        updater_path.display()
-                    ));
-                    return inspection;
+                match validate_release_manifest_updater(path, &manifest, None) {
+                    Ok(updater_path) => {
+                        inspection.updater_path = Some(updater_path.display().to_string());
+                        inspection.error = update_launch_block_reason(
+                            inspection.version_relation,
+                            current_version,
+                        );
+                        inspection.can_launch = inspection.error.is_none();
+                    }
+                    Err(error) => {
+                        let updater_path = path
+                            .parent()
+                            .unwrap_or_else(|| std::path::Path::new("."))
+                            .join(&manifest.artifacts.updater);
+                        inspection.updater_path = Some(updater_path.display().to_string());
+                        inspection.error = Some(error);
+                    }
                 }
-
-                if parse_release_version_from_filename(&updater_path).is_none() {
-                    inspection.error = Some(
-                        "The release manifest does not point to a valid Clipnova updater executable"
-                            .to_string(),
-                    );
-                    return inspection;
-                }
-
-                inspection.can_launch = true;
             }
             Err(error) => {
                 inspection.error = Some(format!("Invalid Clipnova release manifest: {}", error));
@@ -2760,8 +3032,25 @@ fn inspect_update_package_path(
         inspection.package_version = parse_release_version_from_filename(path);
 
         if let Some(package_version) = inspection.package_version.as_deref() {
-            inspection.version_relation = compare_release_versions(package_version, current_version);
-            inspection.can_launch = true;
+            inspection.version_relation =
+                compare_release_versions(package_version, current_version);
+            match companion_release_manifest_for_updater(path)
+                .and_then(|manifest_path| {
+                    read_release_manifest(&manifest_path).map(|manifest| (manifest_path, manifest))
+                })
+                .and_then(|(manifest_path, manifest)| {
+                    validate_release_manifest_updater(&manifest_path, &manifest, Some(path))
+                }) {
+                Ok(validated_updater) => {
+                    inspection.updater_path = Some(validated_updater.display().to_string());
+                    inspection.error =
+                        update_launch_block_reason(inspection.version_relation, current_version);
+                    inspection.can_launch = inspection.error.is_none();
+                }
+                Err(error) => {
+                    inspection.error = Some(error);
+                }
+            }
         } else {
             inspection.error =
                 Some("Selected file is not a Clipnova updater executable".to_string());
@@ -2787,30 +3076,13 @@ fn resolve_updater_from_package(path: &std::path::Path) -> Result<std::path::Pat
 
     if extension == "json" {
         let manifest = read_release_manifest(path)?;
-        let updater_path = path
-            .parent()
-            .unwrap_or_else(|| std::path::Path::new("."))
-            .join(&manifest.artifacts.updater);
-
-        if !updater_path.exists() {
-            return Err(format!(
-                "Updater file referenced by the release manifest is missing: {}",
-                updater_path.display()
-            ));
-        }
-
-        if parse_release_version_from_filename(&updater_path).is_none() {
-            return Err(
-                "The release manifest does not point to a valid Clipnova updater executable"
-                    .to_string(),
-            );
-        }
-
-        return Ok(updater_path);
+        return validate_release_manifest_updater(path, &manifest, None);
     }
 
     if extension == "exe" && parse_release_version_from_filename(path).is_some() {
-        return Ok(path.to_path_buf());
+        let manifest_path = companion_release_manifest_for_updater(path)?;
+        let manifest = read_release_manifest(&manifest_path)?;
+        return validate_release_manifest_updater(&manifest_path, &manifest, Some(path));
     }
 
     Err("Select a Clipnova updater EXE or release manifest JSON".to_string())
@@ -2887,8 +3159,17 @@ pub fn launch_update_package(path: String, app: tauri::AppHandle) -> Result<(), 
         return Err("Update package path is empty".to_string());
     }
 
+    let normalized_path = normalize_update_package_path(trimmed);
+    let inspection =
+        inspect_update_package_path(&normalized_path, &app.package_info().version.to_string());
+    if !inspection.can_launch {
+        return Err(inspection
+            .error
+            .unwrap_or_else(|| "This update package cannot be launched".to_string()));
+    }
+
     let install_dir = current_installation_dir(&app)?;
-    let updater_path = resolve_updater_from_package(&normalize_update_package_path(trimmed))?;
+    let updater_path = resolve_updater_from_package(&normalized_path)?;
     let working_dir = updater_path
         .parent()
         .map(std::path::Path::to_path_buf)
@@ -2939,31 +3220,30 @@ pub fn paste_and_close(
     app: tauri::AppHandle,
     content: String,
     content_type: String,
-    db: Db,
+    _db: Db,
 ) -> Result<(), String> {
-    // Set clipboard content
-    if let Ok(mut clipboard) = arboard::Clipboard::new() {
-        if content_type == "image" {
-            // For images, load the full-res original and set as image in clipboard
-            let images_dir = db.app_data_dir.join("images");
-            if let Ok(image_bytes) = resolve_image_bytes(&content, &images_dir) {
-                if let Ok(img) = image::load_from_memory(&image_bytes) {
-                    let rgba = img.into_rgba8();
-                    let (w, h) = rgba.dimensions();
-                    let img_data = arboard::ImageData {
-                        width: w as usize,
-                        height: h as usize,
-                        bytes: std::borrow::Cow::Owned(rgba.into_raw()),
-                    };
-                    let _ = clipboard.set_image(img_data);
-                } else {
-                    let _ = clipboard.set_text(&content);
-                }
-            } else {
-                let _ = clipboard.set_text(&content);
+    // Set clipboard content (skip for images — copy_image_to_clipboard already did it)
+    if content_type != "image" {
+        crate::clipboard::pause_monitor();
+
+        // Retry loop for clipboard access (monitor may hold the lock)
+        let mut wrote_clipboard = false;
+        for attempt in 0..3 {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
             }
-        } else {
-            let _ = clipboard.set_text(&content);
+            if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                if clipboard.set_text(&content).is_ok() {
+                    wrote_clipboard = true;
+                    break;
+                }
+            }
+        }
+
+        crate::clipboard::resume_monitor();
+
+        if !wrote_clipboard {
+            return Err("Failed to write content to clipboard".to_string());
         }
     }
 
@@ -2971,8 +3251,16 @@ pub fn paste_and_close(
     crate::quick_paste_window::close_popup(&app);
 
     // Wait for window to close, then simulate paste
+    let is_image_paste = content_type == "image";
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::thread::sleep(std::time::Duration::from_millis(90));
+        crate::quick_paste_window::release_modifier_keys();
+        crate::quick_paste_window::restore_target_window();
+        std::thread::sleep(std::time::Duration::from_millis(if is_image_paste {
+            140
+        } else {
+            80
+        }));
         crate::quick_paste_window::simulate_paste();
     });
 
@@ -3011,6 +3299,12 @@ pub fn show_quickpaste_window(app: tauri::AppHandle) {
     crate::quick_paste_window::open_popup(&app);
 }
 
+/// Toggle drag mode: while active, blur-to-close is suppressed so users can drag clips out
+#[tauri::command]
+pub fn set_quickpaste_drag_mode(active: bool) {
+    crate::quick_paste_window::set_drag_mode(active);
+}
+
 /// Show and focus the main window
 #[tauri::command]
 pub fn show_main_window(app: tauri::AppHandle) {
@@ -3040,21 +3334,43 @@ pub fn show_main_window_target(target: Option<String>, app: tauri::AppHandle) {
 #[tauri::command]
 pub fn copy_clip_to_clipboard(id: String, db: Db) -> Result<(), String> {
     let clip = db.get_clip_by_id(&id)?;
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
 
     if clip.content_type == "image" {
         let images_dir = db.app_data_dir.join("images");
-        let image_bytes = resolve_image_bytes(&clip.content, &images_dir)?;
+        let edited_path = images_dir.join(format!("{}_edited.png", clip.id));
+        let image_bytes = if edited_path.exists() {
+            std::fs::read(&edited_path)
+                .map_err(|e| format!("Failed to read edited image file: {}", e))?
+        } else {
+            resolve_image_bytes(&clip.content, &images_dir)?
+        };
         let image = image::load_from_memory(&image_bytes).map_err(|e| e.to_string())?;
         let rgba = image.into_rgba8();
         let (w, h) = rgba.dimensions();
-        let img_data = arboard::ImageData {
-            width: w as usize,
-            height: h as usize,
-            bytes: std::borrow::Cow::Owned(rgba.into_raw()),
+
+        crate::clipboard::pause_monitor();
+
+        let result = {
+            #[cfg(target_os = "windows")]
+            {
+                write_image_to_clipboard_win32(&image_bytes, &rgba, w, h)
+            }
+            #[cfg(not(target_os = "windows"))]
+            {
+                let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+                let img_data = arboard::ImageData {
+                    width: w as usize,
+                    height: h as usize,
+                    bytes: std::borrow::Cow::Owned(rgba.into_raw()),
+                };
+                clipboard.set_image(img_data).map_err(|e| e.to_string())
+            }
         };
-        clipboard.set_image(img_data).map_err(|e| e.to_string())?;
+
+        crate::clipboard::resume_monitor();
+        result?;
     } else {
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
         clipboard
             .set_text(&clip.content)
             .map_err(|e| e.to_string())?;
@@ -3150,6 +3466,135 @@ pub async fn apply_transform(
         privacy_sensitive.unwrap_or(false),
     )
     .await
+}
+
+// ── General Config ──
+
+#[tauri::command]
+pub fn load_general_config(
+    app: tauri::AppHandle,
+) -> Result<crate::general_config::GeneralConfig, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(crate::general_config::load_general_config(&dir))
+}
+
+fn apply_winv_runtime_policy(
+    app: &tauri::AppHandle,
+    config: &crate::general_config::GeneralConfig,
+) -> Result<(), String> {
+    if config.disable_win_clipboard_history || config.replace_win_v {
+        crate::keyboard_hook::set_windows_clipboard_history(false)?;
+    } else {
+        crate::keyboard_hook::set_windows_clipboard_history(true)?;
+    }
+
+    if config.replace_win_v {
+        crate::keyboard_hook::install_win_v_hook(app)?;
+    } else {
+        crate::keyboard_hook::uninstall_win_v_hook();
+    }
+
+    crate::hotkeys::sync_quickpaste_hotkey_policy(app, config.replace_win_v)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn save_general_config(
+    config: crate::general_config::GeneralConfig,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let current = crate::general_config::load_general_config(&dir);
+    let mut normalized = config;
+
+    if normalized.replace_win_v {
+        normalized.disable_win_clipboard_history = true;
+    }
+
+    let winv_changed = current.disable_win_clipboard_history
+        != normalized.disable_win_clipboard_history
+        || current.replace_win_v != normalized.replace_win_v;
+
+    if winv_changed {
+        apply_winv_runtime_policy(&app, &normalized)?;
+    }
+
+    crate::general_config::save_general_config(&normalized, &dir)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_win_clipboard_history_status() -> bool {
+    crate::keyboard_hook::is_windows_clipboard_history_enabled()
+}
+
+/// Returns current Win+V mode status for Settings UI.
+#[derive(serde::Serialize)]
+pub struct WinVStatus {
+    /// true if Win+V is currently configured to open ClipNova
+    pub active: bool,
+    /// true if the keyboard hook is currently installed
+    pub hook_installed: bool,
+    /// true if registry DisabledHotkeys contains 'V'
+    pub registry_configured: bool,
+}
+
+#[tauri::command]
+pub fn get_winv_status(_app: tauri::AppHandle) -> Result<WinVStatus, String> {
+    let clipboard_disabled = !crate::keyboard_hook::is_windows_clipboard_history_enabled();
+    let hook_installed = crate::keyboard_hook::is_win_v_hook_active();
+
+    Ok(WinVStatus {
+        active: hook_installed,
+        hook_installed,
+        registry_configured: clipboard_disabled,
+    })
+}
+
+/// Toggle Win+V mode: enable or disable in one atomic operation.
+/// When enabling: sets registry → restarts Explorer → installs hook → clears Alt+V hotkey.
+/// When disabling: clears registry → restarts Explorer → uninstalls hook → re-registers Alt+V.
+#[tauri::command]
+pub fn set_winv_mode(enable: bool, app: tauri::AppHandle) -> Result<WinVStatus, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let mut config = crate::general_config::load_general_config(&dir);
+
+    if enable {
+        // 1. Disable Windows Clipboard History + set DisabledHotkeys
+        crate::keyboard_hook::set_windows_clipboard_history(false)?;
+        config.disable_win_clipboard_history = true;
+
+        // 2. Restart Explorer to apply registry
+        crate::keyboard_hook::restart_explorer()?;
+
+        // 3. Install the keyboard hook
+        crate::keyboard_hook::install_win_v_hook(&app)?;
+
+        // 4. Disable Alt+V hotkey (Win+V replaces it)
+        crate::hotkeys::sync_quickpaste_hotkey_policy(&app, true)?;
+
+        config.replace_win_v = true;
+    } else {
+        // 1. Uninstall the keyboard hook
+        crate::keyboard_hook::uninstall_win_v_hook();
+
+        // 2. Re-enable Windows Clipboard History + remove DisabledHotkeys
+        crate::keyboard_hook::set_windows_clipboard_history(true)?;
+        config.disable_win_clipboard_history = false;
+
+        // 3. Restart Explorer to apply registry
+        crate::keyboard_hook::restart_explorer()?;
+
+        // 4. Re-enable Alt+V hotkey
+        crate::hotkeys::sync_quickpaste_hotkey_policy(&app, false)?;
+
+        config.replace_win_v = false;
+    }
+
+    // Persist config
+    crate::general_config::save_general_config(&config, &dir)?;
+
+    get_winv_status(app)
 }
 
 // ── Clear on Lock Config ──
@@ -4180,9 +4625,7 @@ pub fn submit_source_file_correction(
     let clip = db.get_clip_by_id(&clip_id)?;
 
     let path = std::path::Path::new(&correct_path);
-    let correct_name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string());
+    let correct_name = path.file_name().map(|n| n.to_string_lossy().to_string());
 
     let kind = if correct_path.starts_with(r"\\wsl") {
         "wsl"
@@ -4232,8 +4675,8 @@ pub fn create_clip_from_text(
     db: Db,
     app: tauri::AppHandle,
     content: String,
-) -> Result<(), String> {
-    use sha2::{Sha256, Digest};
+) -> Result<crate::database::Clip, String> {
+    use sha2::{Digest, Sha256};
 
     let id = uuid::Uuid::new_v4().to_string();
     let now = chrono::Utc::now().timestamp_millis();
@@ -4277,8 +4720,9 @@ pub fn create_clip_from_text(
     };
 
     db.insert_clip(&clip)?;
+    let _ = app.emit("clip:new", &clip);
     let _ = app.emit("clips-changed", ());
-    Ok(())
+    Ok(clip)
 }
 
 /// Approve a pending extension pairing request
@@ -4301,7 +4745,10 @@ pub fn deny_extension_pair(request_id: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn get_file_entries(db: Db, clip_id: String) -> Result<Vec<crate::database::FileEntryRow>, String> {
+pub fn get_file_entries(
+    db: Db,
+    clip_id: String,
+) -> Result<Vec<crate::database::FileEntryRow>, String> {
     db.get_file_entries(&clip_id)
 }
 
@@ -4347,7 +4794,7 @@ pub fn read_file_content(file_path: String) -> Result<serde_json::Value, String>
         }));
     }
 
-    // PDF → return path for iframe embed  
+    // PDF → return path for iframe embed
     if ext == "pdf" {
         return Ok(serde_json::json!({
             "mode": "pdf",
@@ -4357,11 +4804,48 @@ pub fn read_file_content(file_path: String) -> Result<serde_json::Value, String>
 
     // Text files → read content (max 5MB)
     let text_exts = [
-        "txt", "md", "markdown", "json", "yaml", "yml", "toml", "xml", "csv", "log",
-        "rs", "py", "js", "ts", "tsx", "jsx", "html", "css", "scss", "less",
-        "c", "cpp", "h", "hpp", "java", "kt", "go", "rb", "php", "sh", "bat", "ps1",
-        "sql", "graphql", "proto", "ini", "cfg", "conf", "env", "gitignore",
-        "dockerfile", "makefile",
+        "txt",
+        "md",
+        "markdown",
+        "json",
+        "yaml",
+        "yml",
+        "toml",
+        "xml",
+        "csv",
+        "log",
+        "rs",
+        "py",
+        "js",
+        "ts",
+        "tsx",
+        "jsx",
+        "html",
+        "css",
+        "scss",
+        "less",
+        "c",
+        "cpp",
+        "h",
+        "hpp",
+        "java",
+        "kt",
+        "go",
+        "rb",
+        "php",
+        "sh",
+        "bat",
+        "ps1",
+        "sql",
+        "graphql",
+        "proto",
+        "ini",
+        "cfg",
+        "conf",
+        "env",
+        "gitignore",
+        "dockerfile",
+        "makefile",
     ];
 
     let lang = match ext.as_str() {
@@ -4394,7 +4878,11 @@ pub fn read_file_content(file_path: String) -> Result<serde_json::Value, String>
         _ => "plaintext",
     };
 
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_lowercase();
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file")
+        .to_lowercase();
     let is_text = text_exts.contains(&ext.as_str())
         || name == "makefile"
         || name == "dockerfile"
@@ -4429,16 +4917,19 @@ pub fn read_file_content(file_path: String) -> Result<serde_json::Value, String>
 mod tests {
     use super::{
         clip_embedding_candidate, clip_snippet_source_text, cloud_ai_configured,
-        cloud_route_allowed, collect_snippet_source_content, merge_manual_clip_meta,
-        merge_restored_note_provenance, merge_workflow_auto_category_meta,
-        parse_generated_snippet_response, probe_source_file_actions_impl,
-        parse_release_version_from_filename, related_clip_embedding_input,
-        score_related_clip, compare_release_versions, AiAvailabilityTaskKind,
+        cloud_route_allowed, collect_snippet_source_content, compare_release_versions,
+        inspect_update_package_path, merge_manual_clip_meta, merge_restored_note_provenance,
+        merge_workflow_auto_category_meta, parse_generated_snippet_response,
+        parse_release_version_from_filename, probe_source_file_actions_impl,
+        related_clip_embedding_input, score_related_clip, AiAvailabilityTaskKind,
         UpdateVersionRelation,
     };
     use crate::ai::{AiClipMeta, AiConfig, AiProvider};
     use crate::database::{Clip, Note, NoteVersion};
     use crate::local_ai::{LocalAiConfig, LocalAiMode, SensitiveDataPolicy};
+    use sha2::{Digest, Sha256};
+    use std::fs;
+    use tempfile::tempdir;
 
     fn test_manual_ai_clip() -> Clip {
         Clip {
@@ -4511,6 +5002,105 @@ mod tests {
             compare_release_versions("1.2.2", "1.2.3"),
             UpdateVersionRelation::Older
         ));
+    }
+
+    #[test]
+    fn inspect_update_package_requires_matching_checksum() {
+        let temp = tempdir().expect("temp dir");
+        let updater_path = temp.path().join("Clipnova-Updater-1.2.4-x64.exe");
+        fs::write(&updater_path, b"updater-bytes").expect("write updater");
+        let updater_hash = format!("{:x}", Sha256::digest(b"updater-bytes"));
+        let manifest_path = temp.path().join("Clipnova-Release-1.2.4.json");
+        fs::write(
+            &manifest_path,
+            format!(
+                r#"{{
+  "appVersion": "1.2.4",
+  "artifacts": {{ "updater": "{}" }},
+  "sha256": {{ "updater": "{}" }}
+}}"#,
+                updater_path.file_name().unwrap().to_string_lossy(),
+                updater_hash
+            ),
+        )
+        .expect("write manifest");
+
+        let inspection = inspect_update_package_path(&manifest_path, "1.2.3");
+        assert!(inspection.can_launch, "{inspection:?}");
+        assert!(inspection.error.is_none(), "{inspection:?}");
+        assert!(matches!(
+            inspection.version_relation,
+            UpdateVersionRelation::Newer
+        ));
+    }
+
+    #[test]
+    fn inspect_update_package_rejects_checksum_mismatch() {
+        let temp = tempdir().expect("temp dir");
+        let updater_path = temp.path().join("Clipnova-Updater-1.2.4-x64.exe");
+        fs::write(&updater_path, b"actual-bytes").expect("write updater");
+        let manifest_path = temp.path().join("Clipnova-Release-1.2.4.json");
+        fs::write(
+            &manifest_path,
+            format!(
+                r#"{{
+  "appVersion": "1.2.4",
+  "artifacts": {{ "updater": "{}" }},
+  "sha256": {{ "updater": "{}" }}
+}}"#,
+                updater_path.file_name().unwrap().to_string_lossy(),
+                "deadbeef"
+            ),
+        )
+        .expect("write manifest");
+
+        let inspection = inspect_update_package_path(&manifest_path, "1.2.3");
+        assert!(!inspection.can_launch, "{inspection:?}");
+        assert!(
+            inspection
+                .error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("checksum"),
+            "{inspection:?}"
+        );
+    }
+
+    #[test]
+    fn inspect_update_package_rejects_non_newer_release() {
+        let temp = tempdir().expect("temp dir");
+        let updater_path = temp.path().join("Clipnova-Updater-1.2.3-x64.exe");
+        fs::write(&updater_path, b"same-version").expect("write updater");
+        let updater_hash = format!("{:x}", Sha256::digest(b"same-version"));
+        let manifest_path = temp.path().join("Clipnova-Release-1.2.3.json");
+        fs::write(
+            &manifest_path,
+            format!(
+                r#"{{
+  "appVersion": "1.2.3",
+  "artifacts": {{ "updater": "{}" }},
+  "sha256": {{ "updater": "{}" }}
+}}"#,
+                updater_path.file_name().unwrap().to_string_lossy(),
+                updater_hash
+            ),
+        )
+        .expect("write manifest");
+
+        let inspection = inspect_update_package_path(&manifest_path, "1.2.3");
+        assert!(!inspection.can_launch, "{inspection:?}");
+        assert!(matches!(
+            inspection.version_relation,
+            UpdateVersionRelation::Same
+        ));
+        assert!(
+            inspection
+                .error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("already matches"),
+            "{inspection:?}"
+        );
     }
 
     #[test]

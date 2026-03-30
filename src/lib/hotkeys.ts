@@ -8,6 +8,15 @@ export interface HotkeyActionMeta {
 }
 
 const MODIFIER_ORDER: Array<'Ctrl' | 'Shift' | 'Alt' | 'Meta'> = ['Ctrl', 'Shift', 'Alt', 'Meta'];
+export const STACK_HOTKEY_ACTIONS: HotkeyActionId[] = [
+  'paste_stack_next',
+  'paste_stack_previous',
+  'paste_stack_cancel',
+  'paste_stack_resume',
+  'paste_stack_restart',
+  'paste_stack_dismiss',
+];
+const STACK_HOTKEY_ACTION_SET = new Set<HotkeyActionId>(STACK_HOTKEY_ACTIONS);
 
 export const HOTKEY_ACTIONS: HotkeyActionMeta[] = [
   {
@@ -192,6 +201,8 @@ export const HOTKEY_ACTIONS: HotkeyActionMeta[] = [
   },
 ];
 
+export const VISIBLE_HOTKEY_ACTIONS = HOTKEY_ACTIONS.filter((action) => !STACK_HOTKEY_ACTION_SET.has(action.id));
+
 export const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
   bindings: {
     toggle_main_window: { enabled: true, modifiers: ['Ctrl', 'Shift'], key: 'KeyA' },
@@ -200,7 +211,7 @@ export const DEFAULT_HOTKEY_CONFIG: HotkeyConfig = {
     show_quickpaste: { enabled: true, modifiers: ['Alt'], key: 'KeyV' },
     paste_plain_text: { enabled: true, modifiers: ['Alt', 'Shift'], key: 'KeyV' },
     paste_stack_next: { enabled: false, modifiers: [], key: null },
-    paste_stack_previous: { enabled: true, modifiers: ['Alt', 'Shift'], key: 'KeyZ' },
+    paste_stack_previous: { enabled: false, modifiers: [], key: null },
     paste_stack_cancel: { enabled: false, modifiers: [], key: null },
     paste_stack_resume: { enabled: false, modifiers: [], key: null },
     paste_stack_restart: { enabled: false, modifiers: [], key: null },
@@ -235,8 +246,23 @@ function cloneBinding(binding: HotkeyBinding): HotkeyBinding {
   };
 }
 
+function cloneBindings(bindings: HotkeyConfig['bindings']): HotkeyConfig['bindings'] {
+  return Object.fromEntries(
+    HOTKEY_ACTIONS.map((action) => [action.id, cloneBinding(bindings[action.id])]),
+  ) as HotkeyConfig['bindings'];
+}
+
+function disableRetiredStackBindings(bindings: HotkeyConfig['bindings']): HotkeyConfig['bindings'] {
+  for (const actionId of STACK_HOTKEY_ACTIONS) {
+    const binding = bindings[actionId];
+    if (!binding) continue;
+    bindings[actionId] = { ...binding, enabled: false };
+  }
+  return bindings;
+}
+
 export function ensureHotkeyConfig(config: HotkeyConfig | null | undefined): HotkeyConfig {
-  const bindings = { ...DEFAULT_HOTKEY_CONFIG.bindings };
+  const bindings = cloneBindings(DEFAULT_HOTKEY_CONFIG.bindings);
   if (config?.bindings) {
     for (const action of HOTKEY_ACTIONS) {
       const next = config.bindings[action.id];
@@ -245,7 +271,7 @@ export function ensureHotkeyConfig(config: HotkeyConfig | null | undefined): Hot
       }
     }
   }
-  return { bindings };
+  return { bindings: disableRetiredStackBindings(bindings) };
 }
 
 export function cloneHotkeyConfig(config: HotkeyConfig): HotkeyConfig {
@@ -332,7 +358,7 @@ export function hotkeyConflicts(config: HotkeyConfig): Record<string, HotkeyActi
   const conflicts: Record<string, HotkeyActionId[]> = {};
   const seen = new Map<string, HotkeyActionId[]>();
 
-  for (const action of HOTKEY_ACTIONS) {
+  for (const action of VISIBLE_HOTKEY_ACTIONS) {
     const binding = config.bindings[action.id];
     if (!binding) continue;
     const signature = bindingSignature(binding);

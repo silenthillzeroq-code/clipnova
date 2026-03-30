@@ -16,6 +16,7 @@ import { useAiSessionStats } from '../../store/aiSessionStats';
 import { useAppDialogs } from '../common/AppDialogs';
 import { detectCodeLanguage } from '../../lib/syntaxHighlight';
 import { buildSaveClipPlan, saveClipToFile, type SaveClipFormatOption } from '../../lib/saveClip';
+import { resolveClipImageSource } from '../../lib/clipImage';
 import {
   buildFallbackSourceFileActions,
   buildSourceFileContext,
@@ -134,6 +135,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveFileBusy, setSaveFileBusy] = useState(false);
   const [ocrText, setOcrText] = useState<string | null>(null);
+  const [ocrDraft, setOcrDraft] = useState('');
   const sourceRef = useRef<HTMLDivElement>(null);
   const aiMetaRef = useRef<HTMLDivElement>(null);
   const aiPanelRef = useRef<HTMLDivElement>(null);
@@ -157,6 +159,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const togglePin = useClipStore((s) => s.togglePin);
   const toggleFavorite = useClipStore((s) => s.toggleFavorite);
   const deleteClip = useClipStore((s) => s.deleteClip);
+  const prependClip = useClipStore((s) => s.prependClip);
   const updateClipInList = useClipStore((s) => s.updateClipInList);
   const setActiveClip = useClipStore((s) => s.setActiveClip);
   const loadClips = useClipStore((s) => s.loadClips);
@@ -201,6 +204,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     setAiActionBusy(null);
     setAiNotice(null);
     setOcrText(null);
+    setOcrDraft('');
   }, [clip?.id, clearAiNoticeTimer]);
 
   // Load full-resolution image
@@ -208,27 +212,14 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     if (!clip || clip.content_type !== 'image') { setImageSrc(null); setHasEdited(false); return; }
     let cancelled = false;
     (async () => {
-      // Check if edited version exists
-      try {
-        const edited = await invoke<boolean>('has_edited_image', { id: clip.id });
-        if (!cancelled) setHasEdited(edited);
-      } catch { if (!cancelled) setHasEdited(false); }
-
-      // Load the appropriate version
-      const loadVersion = imageVersion;
-      try {
-        if (loadVersion === 'edited') {
-          const src = await invoke<string>('get_image_edited', { id: clip.id });
-          if (!cancelled) setImageSrc(src);
-        } else {
-          const src = await invoke<string>('get_image_original', { id: clip.id });
-          if (!cancelled) setImageSrc(src);
-        }
-      } catch {
-        try {
-          const thumb = await invoke<string>('get_image_thumbnail', { id: clip.id });
-          if (!cancelled) setImageSrc(thumb);
-        } catch { if (!cancelled) setImageSrc(null); }
+      const resolved = await resolveClipImageSource(clip.id, imageVersion);
+      if (cancelled) {
+        return;
+      }
+      setHasEdited(resolved.hasEdited);
+      setImageSrc(resolved.src);
+      if (imageVersion === 'edited' && !resolved.isEdited) {
+        setImageVersion('original');
       }
     })();
     return () => { cancelled = true; };
@@ -604,6 +595,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
 
       // Store full result for the inline OCR panel
       setOcrText(result);
+      setOcrDraft(result);
 
       // Also try to copy to clipboard
       let copiedToClipboard = false;
@@ -645,6 +637,54 @@ export function ClipDetail({ clip }: ClipDetailProps) {
       setAiActionBusy(null);
     }
   }, [aiActionBusy, beginAiAction, canUseClipOcr, clip, handleOcr, showAiNotice, t]);
+
+  const copyOcrDraft = useCallback(async () => {
+    const value = ocrDraft.trim();
+    if (!value) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(value);
+      showAiNotice({
+        kind: 'success',
+        title: 'OCR',
+        message: t('detail.ai_ocr_completed', 'Recognized text copied to the clipboard.'),
+      }, 2200);
+    } catch (error) {
+      console.error('[ClipDetail] copy OCR draft:', error);
+    }
+  }, [ocrDraft, showAiNotice, t]);
+
+  const createOcrClip = useCallback(async (openAfterCreate: boolean) => {
+    const value = ocrDraft.trim();
+    if (!value) {
+      return;
+    }
+
+    try {
+      const created = await invoke<Clip>('create_clip_from_text', { content: value });
+      prependClip(created);
+
+      if (openAfterCreate) {
+        setActiveClip(created);
+        showAiNotice({
+          kind: 'success',
+          title: 'OCR',
+          message: t('detail.ocr_opened_for_edit', 'OCR text opened in the editor.'),
+        }, 2500);
+        return;
+      }
+
+      showAiNotice({
+        kind: 'success',
+        title: 'OCR',
+        message: t('detail.ocr_saved_as_clip', 'OCR text saved as a new clip.'),
+      }, 2500);
+    } catch (error) {
+      console.error('[ClipDetail] create_clip_from_text:', error);
+    }
+  }, [ocrDraft, prependClip, setActiveClip, showAiNotice, t]);
 
   const handleOpenSourceUrl = useCallback(async (url: string) => {
     invoke('open_url_in_browser', { url }).catch((e: unknown) => console.error('open_url_in_browser:', e));
@@ -1496,43 +1536,58 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               {ocrText && (
                 <div className="cn-detail__ocr-panel">
                   <div className="cn-detail__ocr-header">
-                    <span className="cn-detail__ocr-label">OCR</span>
+                    <div className="cn-detail__ocr-headline">
+                      <span className="cn-detail__ocr-label">OCR</span>
+                      <span className="cn-detail__ocr-meta">
+                        {ocrDraft.trim().length} {t('quickpaste.preview.chars', 'chars')}
+                      </span>
+                    </div>
                     <div className="cn-detail__ocr-actions">
                       <button
                         className="cn-detail__ocr-btn"
                         onClick={() => {
-                          navigator.clipboard.writeText(ocrText).catch(() => { });
+                          void createOcrClip(true);
+                        }}
+                        title={t('actions.insert', 'Insert')}
+                      >
+                        {t('actions.insert', 'INSERT')}
+                      </button>
+                      <button
+                        className="cn-detail__ocr-btn"
+                        onClick={() => {
+                          void copyOcrDraft();
                         }}
                         title={t('actions.copy', 'Copy')}
                       >
-                        {t('actions.copy', 'КОПИРОВАТЬ')}
+                        {t('actions.copy', 'COPY')}
                       </button>
                       <button
                         className="cn-detail__ocr-btn cn-detail__ocr-btn--primary"
                         onClick={() => {
-                          void invoke('create_clip_from_text', { content: ocrText }).then(() => {
-                            void loadClips();
-                            showAiNotice({
-                              kind: 'success',
-                              title: 'OCR',
-                              message: t('detail.ocr_saved_as_clip', 'OCR text saved as a new clip.'),
-                            }, 2500);
-                          }).catch((err: unknown) => {
-                            console.error('[ClipDetail] create_clip_from_text:', err);
-                          });
+                          void createOcrClip(false);
                         }}
                         title={t('detail.save_as_clip', 'Save as clip')}
                       >
-                        {t('detail.save_as_clip', 'СОХРАНИТЬ КАК КЛИП')}
+                        {t('detail.save_as_clip', 'SAVE AS CLIP')}
                       </button>
                       <button
                         className="cn-detail__ocr-btn cn-detail__ocr-btn--close"
-                        onClick={() => setOcrText(null)}
+                        onClick={() => {
+                          setOcrText(null);
+                          setOcrDraft('');
+                        }}
                         title={t('actions.close', 'Close')}
-                      >×</button>
+                      >x</button>
                     </div>
                   </div>
-                  <pre className="cn-detail__ocr-body">{ocrText}</pre>
+                  <div className="cn-detail__ocr-body">
+                    <textarea
+                      className="cn-detail__ocr-editor"
+                      value={ocrDraft}
+                      onChange={(event) => setOcrDraft(event.target.value)}
+                      spellCheck={false}
+                    />
+                  </div>
                 </div>
               )}
             </div>

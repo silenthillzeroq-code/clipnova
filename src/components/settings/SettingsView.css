@@ -425,6 +425,11 @@
     border-color: var(--accent-1);
   }
 
+  .cn-settings__toggle:disabled {
+    cursor: default;
+    border-color: var(--text-muted);
+  }
+
   .cn-settings__toggle-dot {
     width: 12px;
     height: 12px;

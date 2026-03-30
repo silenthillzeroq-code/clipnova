@@ -46,7 +46,10 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
 
             let s = inp.trim();
             let parts: Vec<&str> = s.splitn(3, ':').collect();
-            let count = parts.first().and_then(|p| p.parse::<usize>().ok()).unwrap_or(3);
+            let count = parts
+                .first()
+                .and_then(|p| p.parse::<usize>().ok())
+                .unwrap_or(3);
             let mode = parts.get(1).copied().unwrap_or("paragraphs");
             let lang = parts.get(2).copied().unwrap_or("en");
 
@@ -234,7 +237,8 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
             match mode {
                 "words" => {
                     let count = count.min(200).max(1);
-                    let all_words: Vec<&str> = sentences.iter()
+                    let all_words: Vec<&str> = sentences
+                        .iter()
                         .flat_map(|s| s.split_whitespace())
                         .collect();
                     let mut selected: Vec<String> = Vec::with_capacity(count);
@@ -252,8 +256,14 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
                         };
                     }
                     let mut text = selected.join(" ");
-                    text = text.trim_end_matches(|c: char| c == '.' || c == ',' || c == '。').to_string();
-                    if lang == "zh" { text.push('。'); } else { text.push('.'); }
+                    text = text
+                        .trim_end_matches(|c: char| c == '.' || c == ',' || c == '。')
+                        .to_string();
+                    if lang == "zh" {
+                        text.push('。');
+                    } else {
+                        text.push('.');
+                    }
                     Ok(text)
                 }
                 "sentences" => {
@@ -964,8 +974,7 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
                 return Err("Format: /regex/ text  OR  regex|||text".to_string());
             };
 
-            let re = regex::Regex::new(&pattern)
-                .map_err(|e| format!("Invalid regex: {}", e))?;
+            let re = regex::Regex::new(&pattern).map_err(|e| format!("Invalid regex: {}", e))?;
 
             let captures: Vec<_> = re.find_iter(&text).collect();
 
@@ -994,11 +1003,7 @@ pub fn run_quick_tool(tool_id: String, input: Option<String>) -> Result<String, 
                         result.push_str(&format!("  Match #{}:\n", i + 1));
                         for g in 1..cap.len() {
                             if let Some(m) = cap.get(g) {
-                                result.push_str(&format!(
-                                    "    Group {}: \"{}\"\n",
-                                    g,
-                                    m.as_str()
-                                ));
+                                result.push_str(&format!("    Group {}: \"{}\"\n", g, m.as_str()));
                             }
                         }
                     }

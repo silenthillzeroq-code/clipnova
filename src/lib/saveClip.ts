@@ -196,6 +196,12 @@ export function formatCodeLanguageLabel(language: string | null): string {
       return 'XML';
     case 'php':
       return 'PHP';
+    case 'mermaid':
+      return 'Mermaid';
+    case 'math':
+      return 'Math';
+    case 'plaintext':
+      return 'Plain Text';
     default:
       return 'Plain Text';
   }

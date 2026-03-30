@@ -141,7 +141,8 @@ describe('ComposeBuilder', () => {
 
     render(<ComposeBuilder />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'compose.quick_two_columns' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'compose.toolbar.layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'compose.quick_two_columns' }));
 
     await waitFor(() => {
       expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
@@ -179,6 +180,7 @@ describe('ComposeBuilder', () => {
 
     render(<ComposeBuilder />);
 
+    fireEvent.click(screen.getByRole('button', { name: 'compose.toolbar.insert' }));
     fireEvent.click(screen.getByRole('button', { name: 'compose.block_types.text' }));
 
     await waitFor(() => {
@@ -201,6 +203,67 @@ describe('ComposeBuilder', () => {
     );
   });
 
+  it('adds a media block to the end of the selected row through insert target flow', async () => {
+    composeStoreState.blocks = [
+      makeBlock({ id: 'left', x: 0, y: 0 }),
+      makeBlock({ id: 'right', x: 1000, y: 0, sort_order: 1 }),
+    ];
+
+    render(<ComposeBuilder />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'compose.toolbar.insert' }));
+    fireEvent.click(screen.getByRole('button', { name: 'compose.block_types.media' }));
+
+    await waitFor(() => {
+      expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
+    });
+
+    expect(composeStoreState.pushUndo).toHaveBeenCalledTimes(1);
+    expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledWith(
+      { kind: 'cell', rowIndex: 0, columnIndex: 2 },
+      [
+        expect.objectContaining({
+          blockType: 'media',
+          content: '',
+          meta: null,
+          width: 440,
+        }),
+      ],
+      undefined,
+    );
+  });
+
+  it('adds a universal clip slot to the end of the selected row', async () => {
+    composeStoreState.blocks = [
+      makeBlock({ id: 'left', x: 0, y: 0 }),
+      makeBlock({ id: 'right', x: 1000, y: 0, sort_order: 1 }),
+    ];
+
+    render(<ComposeBuilder />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'compose.toolbar.insert' }));
+    fireEvent.click(screen.getByRole('button', { name: 'labels.clip' }));
+
+    await waitFor(() => {
+      expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
+    });
+
+    expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledWith(
+      { kind: 'cell', rowIndex: 0, columnIndex: 2 },
+      [
+        expect.objectContaining({
+          blockType: 'text',
+          content: '',
+          meta: JSON.stringify({ clipSlot: true }),
+          sourceClipId: null,
+          width: 320,
+          pinnedClipIds: null,
+        }),
+      ],
+      undefined,
+    );
+  });
+
   it('duplicates the selected row through row insertion flow', async () => {
     composeStoreState.blocks = [
       makeBlock({ id: 'row-1-a', x: 0, y: 0, content: 'Alpha' }),
@@ -210,7 +273,8 @@ describe('ComposeBuilder', () => {
 
     render(<ComposeBuilder />);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'compose.row_actions.duplicate_row' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'compose.toolbar.row' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'compose.row_actions.duplicate_row' }));
 
     await waitFor(() => {
       expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
@@ -248,7 +312,8 @@ describe('ComposeBuilder', () => {
 
     render(<ComposeBuilder />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'compose.block_types.separator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'compose.toolbar.row' }));
+    fireEvent.click(screen.getByRole('button', { name: 'compose.row_actions.insert_divider' }));
 
     await waitFor(() => {
       expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
@@ -319,5 +384,40 @@ describe('ComposeBuilder', () => {
       'top-row:1000',
     ]);
     expect(selectedId).toBe('top-row');
+  });
+
+  it('offers slide quick-start actions for empty presentation documents', async () => {
+    composeStoreState.activeDocument = makeDocument({ template: 'presentation' });
+    composeStoreState.blocks = [];
+
+    render(<ComposeBuilder />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'compose.slide_templates.title_body' }));
+
+    await waitFor(() => {
+      expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledTimes(1);
+    });
+
+    expect(composeStoreState.pushUndo).toHaveBeenCalledTimes(1);
+    expect(composeStoreState.insertBlocksAtTarget).toHaveBeenCalledWith(
+      { kind: 'row', rowIndex: 0 },
+      [
+        expect.objectContaining({
+          blockType: 'heading',
+          content: '# compose.slide_template_content.title',
+          sourceClipId: null,
+          width: 340,
+          pinnedClipIds: null,
+        }),
+        expect.objectContaining({
+          blockType: 'text',
+          content: '- compose.slide_template_content.key_points\n- \n- ',
+          sourceClipId: null,
+          width: 600,
+          pinnedClipIds: null,
+        }),
+      ],
+      undefined,
+    );
   });
 });

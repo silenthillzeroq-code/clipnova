@@ -14,16 +14,18 @@ import {
   IconNotes,
   IconPenLine,
   IconPlus,
+  IconPresentation,
   IconSearch,
   IconUsers,
 } from '../common/BrutalIcons';
 import { useComposeStore } from '../../store/composeStore';
+import { buildComposeSlideTemplateSpecs } from '../../lib/composeSlideTemplates';
 import './DocumentList.css';
 
 interface DocTemplate {
   id: string;
   icon: typeof IconNotes;
-  blocks: { type: string; content: string }[];
+  blocks: { type: string; content: string; width?: number }[];
 }
 
 const TEMPLATES: DocTemplate[] = [
@@ -101,6 +103,14 @@ const TEMPLATES: DocTemplate[] = [
       { type: 'text', content: '- ' },
     ],
   },
+  {
+    id: 'presentation',
+    icon: IconPresentation,
+    blocks: [
+      { type: 'heading', content: '# Slide Title', width: 380 },
+      { type: 'text', content: '- Key point\n- Supporting detail\n- Next step', width: 560 },
+    ],
+  },
 ];
 
 export function DocumentList() {
@@ -127,6 +137,18 @@ export function DocumentList() {
     [t],
   );
 
+  const slideTemplateLabels = useMemo(
+    () => ({
+      title: t('compose.slide_template_content.title'),
+      keyPoints: t('compose.slide_template_content.key_points'),
+      caption: t('compose.slide_template_content.caption'),
+      notes: t('compose.slide_template_content.notes'),
+      quote: t('compose.slide_template_content.quote'),
+      credit: t('compose.slide_template_content.credit'),
+    }),
+    [t],
+  );
+
   const filteredDocs = useMemo(() => {
     let result = documents.filter((doc) => doc != null && doc.id != null);
     if (searchQuery.trim()) {
@@ -144,16 +166,21 @@ export function DocumentList() {
   const handleCreateFromTemplate = useCallback(
     async (template: DocTemplate) => {
       const title = template.id === 'blank' ? t('compose.untitled') : getTemplateLabel(template.id);
+      const templateBlocks =
+        template.id === 'presentation'
+          ? buildComposeSlideTemplateSpecs('title_body', slideTemplateLabels)
+          : template.blocks.map((blockDef) => ({
+              blockType: blockDef.type,
+              content: blockDef.content,
+              width: blockDef.width,
+            }));
       const doc =
-        template.blocks.length === 0
+        templateBlocks.length === 0
           ? await createDocument(title, template.id)
           : await createDocumentFromTemplate(
               title,
               template.id,
-              template.blocks.map((blockDef) => ({
-                blockType: blockDef.type,
-                content: blockDef.content,
-              })),
+              templateBlocks,
             );
 
       if (!doc) {
@@ -162,7 +189,7 @@ export function DocumentList() {
 
       setShowTemplates(false);
     },
-    [createDocument, createDocumentFromTemplate, getTemplateLabel, t],
+    [createDocument, createDocumentFromTemplate, getTemplateLabel, slideTemplateLabels, t],
   );
 
   const handleDelete = useCallback(

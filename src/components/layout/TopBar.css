@@ -12,7 +12,6 @@
     position: relative;
     z-index: var(--z-topbar);
     padding: 0 12px;
-    -webkit-app-region: drag;
   }
 
   /* ── LEFT ZONE ───────────────────────────────── */
@@ -22,7 +21,6 @@
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
-    -webkit-app-region: no-drag;
   }
 
   /* ── CENTER ZONE — Brand + Nav ───────────────── */
@@ -34,7 +32,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    -webkit-app-region: no-drag;
   }
 
   /* ── Brand Button (CLIPNOVA + Logo + Nav) ───── */
@@ -239,7 +236,6 @@
     align-items: center;
     gap: 4px;
     flex: 0 0 auto;
-    -webkit-app-region: no-drag;
   }
 
   /* ── TopBar Buttons ─────────────────────────── */

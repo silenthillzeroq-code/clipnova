@@ -167,7 +167,10 @@
     "reveal_files": "REVEAL",
     "not_this_file": "NOT THIS FILE",
     "open_in_files": "OPEN IN FILES",
-    "fix_all": "FIX ALL"
+    "fix_all": "FIX ALL",
+    "insert": "INSERT",
+    "undo": "UNDO",
+    "redo": "REDO"
   },
   "clip_types": {
     "text": "TEXT",
@@ -198,6 +201,7 @@
   "settings": {
     "title": "SETTINGS",
     "tabs": {
+      "general": "GENERAL",
       "appearance": "APPEARANCE",
       "ai": "AI",
       "security": "SECURITY",
@@ -209,6 +213,42 @@
       "extension": "EXTENSION",
       "collections": "COLLECTIONS",
       "updates": "UPDATES"
+    },
+    "general": {
+      "startup": "STARTUP",
+      "autostart": "Launch at Windows startup",
+      "autostart_desc": "ClipNova will start automatically when you log in to Windows.",
+      "clipboard": "CLIPBOARD",
+      "clipboard_limit": "History limit",
+      "clipboard_limit_desc": "Maximum clips kept in history. 0 = unlimited.",
+      "polling_interval": "Polling interval",
+      "polling_desc": "How often clipboard is checked for changes. Lower = faster, higher = less CPU.",
+      "images": "IMAGES",
+      "max_image_size": "Max image size",
+      "max_image_size_desc": "Images larger than this (raw data) will not be saved. 0 = unlimited.",
+      "max_image_resolution": "Max resolution",
+      "max_resolution_desc": "Images wider/taller than this will be skipped. 0 = unlimited.",
+      "sounds": "SOUNDS",
+      "sounds_enabled": "Enable notification sounds",
+      "sound_on_copy": "Sound on clipboard capture",
+      "sound_on_paste": "Sound on paste action",
+      "sound_volume": "Volume",
+      "preview_sound": "PREVIEW",
+      "about": "ABOUT",
+      "version": "Version",
+      "saved": "Settings saved.",
+      "unlimited": "∞",
+      "clips_unit": "clips",
+      "ms_unit": "ms",
+      "mb_unit": "MB",
+      "px_unit": "px",
+      "winv_title": "WIN+V REPLACEMENT",
+      "disable_win_clipboard": "Disable Windows Clipboard History",
+      "disable_win_clipboard_desc": "Disables the built-in Windows Win+V clipboard panel via registry. After enabling, Win+V will do nothing — use Alt+V for ClipNova.",
+      "replace_win_v": "Replace Win+V with ClipNova (experimental)",
+      "replace_win_v_desc": "Intercepts Win+V at the OS level and opens ClipNova QuickPaste instead. Uses a low-level keyboard hook.",
+      "replace_win_v_warning": "Experimental feature. Some antivirus software may flag the keyboard hook. Automatically disables Windows Clipboard History.",
+      "winv_applying": "Applying Win+V settings... Explorer will restart."
     },
     "appearance": {
       "theme": "THEME",
@@ -1003,6 +1043,7 @@
     "blocks": "BLOCKS",
     "no_documents": "NO DOCUMENTS YET",
     "no_blocks": "DROP CLIPS OR ADD BLOCKS",
+    "drop_clip_here": "DROP CLIP HERE",
     "select_document": "SELECT OR CREATE A DOCUMENT",
     "create_first": "CREATE YOUR FIRST DOCUMENT",
     "last_opened": "LAST OPENED",
@@ -1010,9 +1051,19 @@
     "delete_block": "DELETE BLOCK",
     "back_to_list": "BACK",
     "add_block": "ADD BLOCK",
+      "toolbar": {
+        "insert": "INSERT",
+        "layout": "LAYOUT",
+        "slide": "SLIDE",
+        "slides": "SLIDES",
+        "templates": "TEMPLATES",
+        "document": "DOCUMENT",
+        "row": "ROW"
+      },
     "document_count": "DOCUMENTS",
     "block_types": {
       "text": "TEXT",
+      "media": "MEDIA",
       "code": "CODE",
       "link": "LINK",
       "image": "IMAGE",
@@ -1075,28 +1126,50 @@
       "modified": "Modified",
       "saved": "Saved"
     },
-    "templates": {
-      "blank": "BLANK",
-      "readme": "README",
-      "report": "REPORT",
-      "meeting": "MEETING NOTES",
-      "blog": "BLOG POST",
-      "changelog": "CHANGELOG"
-    },
-    "row_templates": {
-      "comparison": "COMPARE",
-      "checklist": "CHECKLIST",
-      "notes_grid": "NOTES GRID"
-    },
-    "row_template_content": {
-      "pros": "PROS",
-      "cons": "CONS",
+      "templates": {
+        "blank": "BLANK",
+        "readme": "README",
+        "report": "REPORT",
+        "meeting": "MEETING NOTES",
+        "blog": "BLOG POST",
+        "changelog": "CHANGELOG",
+        "presentation": "PRESENTATION"
+      },
+      "slide_templates": {
+        "title_body": "TITLE + POINTS",
+        "media_left": "MEDIA LEFT",
+        "media_right": "MEDIA RIGHT",
+        "compare": "COMPARE",
+        "quote": "QUOTE"
+      },
+      "row_templates": {
+        "comparison": "COMPARE",
+        "checklist": "CHECKLIST",
+        "notes_grid": "NOTES GRID"
+      },
+      "slide_template_content": {
+        "title": "Slide Title",
+        "key_points": "Key point",
+        "caption": "Caption",
+        "notes": "Notes",
+        "quote": "Key quote",
+        "credit": "Source / speaker"
+      },
+      "presentation_empty_title": "START WITH A SLIDE",
+      "presentation_empty_hint": "Choose a slide layout or drop clips to seed the first slide.",
+      "row_template_content": {
+        "pros": "PROS",
+        "cons": "CONS",
       "checklist": "CHECKLIST",
       "notes": "NOTES",
       "actions": "ACTIONS",
       "follow_up": "FOLLOW-UP"
     },
-    "text_encode_tools": "TEXT / ENCODE",
+      "text_encode_tools": "TEXT / ENCODE",
+      "menu": {
+        "structure": "STRUCTURE",
+        "analyze": "ANALYZE"
+      },
     "text_tools": {
       "uppercase": "UPPERCASE",
       "lowercase": "lowercase",
@@ -1132,9 +1205,20 @@
     "export_markdown": "EXPORT MARKDOWN",
     "export_plain_text": "EXPORT PLAIN TEXT",
     "export_powerpoint": "EXPORT POWERPOINT",
+    "export_handout_markdown": "EXPORT HANDOUT MD",
+    "export_handout_html": "EXPORT HANDOUT HTML",
+    "export_presenter_notes": "EXPORT PRESENTER NOTES",
+    "export_print_pdf": "PRINT / PDF",
+    "export_slide_prefix": "SLIDE",
+    "presenter_notes": "PRESENTER NOTES",
+    "presenter_notes_hint": "Write the talking points, reminders, and transitions for this slide.",
+    "presenter_notes_empty": "Add a slide first to write presenter notes.",
+    "slide_content": "SLIDE CONTENT",
+    "no_presenter_notes": "No presenter notes.",
     "quick_two_columns": "2 COLUMNS",
     "quick_three_columns": "3 COLUMNS",
-    "row_label": "ROW {{count}}",
+      "row_label": "ROW {{count}}",
+      "slide_label": "SLIDE {{count}}",
     "row_actions": {
       "add_text": "ADD TEXT",
       "add_code": "ADD CODE",
@@ -1150,7 +1234,8 @@
       "move_row_down": "MOVE ROW DOWN"
     },
     "quick_four_columns": "4 COLUMNS",
-    "workspace_summary": "{{blocks}} blocks · {{rows}} rows"
+      "workspace_summary": "{{blocks}} blocks · {{rows}} rows",
+      "workspace_summary_presentation": "{{blocks}} blocks · {{rows}} slides"
   },
   "tools_ui": {
     "title": "TOOLS",
@@ -1341,7 +1426,10 @@
     "dir": "DIR",
     "project": "PROJECT",
     "project_path": "PROJECT PATH",
-    "more": "more"
+    "more": "more",
+    "color": "COLOR",
+    "size": "SIZE",
+    "font_size": "FONT SIZE"
   },
   "detail": {
     "ai_ready": "AI actions are ready for this clip.",
@@ -1362,7 +1450,8 @@
     "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content.",
     "ai_ocr_completed_editor": "OCR text added to editor",
     "ocr_saved_as_clip": "OCR saved as clip",
-    "save_as_clip": "SAVE AS CLIP"
+    "save_as_clip": "SAVE AS CLIP",
+    "ocr_opened_for_edit": "OCR text opened in the editor."
   },
   "welcome": {
     "skip": "Skip intro",
@@ -1446,7 +1535,7 @@
     "hint_rmb_unpin": "RMB to unpin",
     "selected": "SELECTED",
     "sel_paste": "Paste all",
-    "sel_merge": "Merge",
+    "sel_merge": "Merge into new clip",
     "sel_copy": "Copy all",
     "sel_snippet": "Save as snippet",
     "sel_collection": "Add to collection",
@@ -1513,7 +1602,13 @@
       "icon_transform": "Transform / Paste",
       "icon_help": "This guide"
     },
-    "help_title": "GUIDE"
+    "help_title": "GUIDE",
+    "merge_created": "Merged into a new clip!",
+    "editor": {
+      "edited": "EDITED",
+      "expand_image": "EXPAND WORKSPACE",
+      "compact_image": "COMPACT WORKSPACE"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1746,7 +1841,10 @@
     "mode_semantic": "Semantic search",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "This provider does not support embeddings, so semantic search is unavailable.",
-    "ai_setup_required": "Configure AI in Settings before using semantic or smart AI search."
+    "reason_exact": "EXACT",
+    "reason_meaning": "MEANING",
+    "reason_ai": "AI",
+    "ai_setup_required": "Configure AI in Settings before using AI search."
   },
   "calendar": {
     "title": "CALENDAR",
@@ -1802,7 +1900,8 @@
   },
   "common": {
     "on": "ON",
-    "off": "OFF"
+    "off": "OFF",
+    "more": "MORE"
   },
   "tray": {
     "title": "TRAY HUB",
@@ -1923,10 +2022,33 @@
       "text": "Text",
       "crop": "Crop",
       "blur": "Blur",
-      "arrow": "Arrow"
+      "arrow": "Arrow",
+      "hand": "Pan",
+      "line": "Line",
+      "rectangle": "Rectangle",
+      "ellipse": "Ellipse"
+    },
+    "groups": {
+      "annotate": "Annotate",
+      "shapes": "Shapes",
+      "style": "Style",
+      "view": "View"
     },
     "save_success": "SAVED",
-    "save_error": "SAVE FAILED"
+    "save_error": "SAVE FAILED",
+    "controls": {
+      "zoom_out": "Zoom out",
+      "zoom_in": "Zoom in",
+      "actual_size": "Actual size",
+      "fit": "Fit"
+    },
+    "ocr": {
+      "windows": "Windows OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "UNSAVED CHANGES",
+    "unsaved_message": "Discard unsaved editor changes?",
+    "discard_changes": "DISCARD"
   },
   "clip_detail": {
     "image_original": "ORIGINAL",
@@ -2140,6 +2262,11 @@
   "ai.status.unavailable_error": "AI engine restarting…",
   "ai.status.throttled": "Rate limited — try again shortly",
   "ai.status.provider_limit": "Not supported by current provider",
+  "ai.status.cloud_ready": "Cloud AI ready",
+  "ai.status.local_ready": "Local AI ready",
+  "ai.status.hybrid_ready": "Hybrid AI ready",
+  "ai.status.needs_setup": "Needs setup",
+  "ai.status.action_download_model": "Download model",
   "ai.status.action_download": "Download model",
   "ai.status.action_add_key": "Add API key",
   "ai.status.action_change_provider": "Change provider",

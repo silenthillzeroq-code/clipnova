@@ -24,6 +24,8 @@ export function getDefaultComposeBlockWidth(blockType: string): number {
       return 540;
     case 'code':
       return 460;
+    case 'media':
+      return 440;
     case 'image':
     case 'chart':
       return 360;

@@ -1,7 +1,29 @@
 {
   "name": "clipnova",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.7",
+  "license": "GPL-3.0-only",
+  "description": "Open-source clipboard manager for Windows with AI, privacy-first workflows, 36 themes, and QuickPaste.",
+  "author": "silenthillzeroq",
+  "keywords": [
+    "clipboard",
+    "clipboard-manager",
+    "clipboard-history",
+    "quickpaste",
+    "productivity",
+    "windows",
+    "tauri",
+    "react",
+    "rust",
+    "notes",
+    "vault",
+    "local-ai"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/silenthillzeroq-code/clipnova.git"
+  },
+  "homepage": "https://github.com/silenthillzeroq-code/clipnova",
   "type": "module",
   "scripts": {
     "dev": "vite",

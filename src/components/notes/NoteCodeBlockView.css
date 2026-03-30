@@ -1,0 +1,56 @@
+@layer components {
+
+  .cn-note-code-block {
+    margin: 10px 0;
+  }
+
+  .cn-note-code-block--selected .cn-code-editor {
+    box-shadow: 6px 6px 0 var(--accent-1);
+  }
+
+  .cn-note-code-block__toolbar-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+
+  .cn-note-code-block__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-label);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cn-note-code-block__language-select {
+    min-height: 30px;
+    min-width: 170px;
+    padding: 0 10px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .cn-note-code-block__language-select:hover,
+  .cn-note-code-block__language-select:focus {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+  }
+
+}

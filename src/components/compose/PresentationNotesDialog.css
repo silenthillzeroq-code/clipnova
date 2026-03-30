@@ -1,0 +1,251 @@
+@layer components {
+
+  .cn-presentation-notes-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .cn-presentation-notes-dialog__backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg-main) 86%, transparent);
+  }
+
+  .cn-presentation-notes-dialog__panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 100%);
+    min-height: 560px;
+    max-height: calc(100vh - 48px);
+    background: var(--bg-panel);
+    border: var(--border-width) solid var(--border);
+    box-shadow: 8px 8px 0 0 var(--border);
+    overflow: hidden;
+  }
+
+  .cn-presentation-notes-dialog__header,
+  .cn-presentation-notes-dialog__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+    flex-shrink: 0;
+  }
+
+  .cn-presentation-notes-dialog__footer {
+    border-top: var(--border-width) solid var(--border);
+    border-bottom: none;
+    justify-content: flex-end;
+  }
+
+  .cn-presentation-notes-dialog__header-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-condensed);
+    font-size: var(--fs-title);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-main);
+  }
+
+  .cn-presentation-notes-dialog__close,
+  .cn-presentation-notes-dialog__btn,
+  .cn-presentation-notes-dialog__slide-btn {
+    border: var(--border-width) solid var(--border);
+    background: transparent;
+    color: var(--text-main);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-presentation-notes-dialog__close,
+  .cn-presentation-notes-dialog__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .cn-presentation-notes-dialog__btn:hover,
+  .cn-presentation-notes-dialog__close:hover,
+  .cn-presentation-notes-dialog__slide-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0 0 var(--border);
+  }
+
+  .cn-presentation-notes-dialog__btn--accent {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-presentation-notes-dialog__body {
+    display: grid;
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+    min-height: 0;
+    flex: 1;
+  }
+
+  .cn-presentation-notes-dialog__slide-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-right: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+    overflow: auto;
+  }
+
+  .cn-presentation-notes-dialog__slide-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    text-align: left;
+  }
+
+  .cn-presentation-notes-dialog__slide-btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    box-shadow: 3px 3px 0 0 var(--border);
+  }
+
+  .cn-presentation-notes-dialog__slide-index {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cn-presentation-notes-dialog__slide-label {
+    font-family: var(--font-condensed);
+    font-size: var(--fs-ui);
+    font-weight: 900;
+    text-transform: uppercase;
+    line-height: 1.3;
+  }
+
+  .cn-presentation-notes-dialog__slide-summary {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .cn-presentation-notes-dialog__slide-btn--active .cn-presentation-notes-dialog__slide-summary {
+    color: var(--accent-1-text);
+  }
+
+  .cn-presentation-notes-dialog__editor-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .cn-presentation-notes-dialog__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-main);
+  }
+
+  .cn-presentation-notes-dialog__meta-label,
+  .cn-presentation-notes-dialog__field-label {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .cn-presentation-notes-dialog__meta-value {
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--text-main);
+  }
+
+  .cn-presentation-notes-dialog__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    flex: 1;
+  }
+
+  .cn-presentation-notes-dialog__textarea {
+    width: 100%;
+    min-height: 320px;
+    height: 100%;
+    resize: none;
+    padding: 12px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--text-main);
+    font-family: var(--font-content);
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    outline: none;
+    caret-color: var(--accent-1);
+  }
+
+  .cn-presentation-notes-dialog__empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    padding: 24px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-body);
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 960px) {
+
+    .cn-presentation-notes-dialog {
+      padding: 12px;
+    }
+
+    .cn-presentation-notes-dialog__body {
+      grid-template-columns: 1fr;
+    }
+
+    .cn-presentation-notes-dialog__slide-list {
+      border-right: none;
+      border-bottom: var(--border-width) solid var(--border);
+      max-height: 220px;
+    }
+  }
+
+}

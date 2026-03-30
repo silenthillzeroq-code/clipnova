@@ -6,10 +6,15 @@ import type {
   ComposeDraftBlockSpec,
   ComposeSeededDocumentResult,
   ComposeSnapshot,
+  ComposePresentationThemeId,
 } from '../lib/types';
 import type { AiReadiness } from '../lib/aiCapabilities';
 import { getAiReadiness } from '../lib/aiCapabilities';
 import { loadAiReadinessSnapshot } from '../lib/aiReadiness';
+import {
+  DEFAULT_COMPOSE_PRESENTATION_THEME,
+  normalizeComposePresentationThemeId,
+} from '../lib/composePresentationTheme';
 import {
   buildComposeListRows,
   cloneComposeListRows,
@@ -27,6 +32,8 @@ interface ComposeStore {
   activeDocument: ComposeDocument | null;
   blocks: ComposeBlock[];
   snapshots: ComposeSnapshot[];
+  presentationThemesByDocument: Record<string, ComposePresentationThemeId>;
+  activePresentationTheme: ComposePresentationThemeId;
   aiReadiness: AiReadiness;
   selectedBlockId: string | null;
   isLoading: boolean;
@@ -49,6 +56,7 @@ interface ComposeStore {
   deselectDocument: () => void;
   deleteDocument: (id: string) => Promise<void>;
   renameDocument: (id: string, title: string) => Promise<void>;
+  setPresentationTheme: (theme: ComposePresentationThemeId) => void;
 
   // Block CRUD
   insertBlocksAtTarget: (
@@ -81,6 +89,7 @@ interface ComposeStore {
 
 const blockPersistTimers = new Map<string, ReturnType<typeof setTimeout>>();
 let composeDocumentLoadSeq = 0;
+const COMPOSE_PRESENTATION_THEME_STORAGE_KEY = 'clipnova_compose_presentation_themes_v1';
 const EMPTY_AI_READINESS = getAiReadiness({
   provider: 'openai',
   api_key: '',
@@ -93,6 +102,71 @@ const EMPTY_AI_READINESS = getAiReadiness({
 function cloneBlocks(blocks: ComposeBlock[]): ComposeBlock[] {
   return blocks.map((block) => ({ ...block }));
 }
+
+function loadComposePresentationThemes(): Record<string, ComposePresentationThemeId> {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return {};
+  }
+
+  try {
+    const raw = window.localStorage.getItem(COMPOSE_PRESENTATION_THEME_STORAGE_KEY);
+    if (!raw) {
+      return {};
+    }
+
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+
+    return Object.entries(parsed).reduce<Record<string, ComposePresentationThemeId>>(
+      (acc, [documentId, themeId]) => {
+        if (!documentId) {
+          return acc;
+        }
+
+        acc[documentId] = normalizeComposePresentationThemeId(
+          typeof themeId === 'string' ? themeId : null,
+        );
+        return acc;
+      },
+      {},
+    );
+  } catch (error) {
+    console.warn('[composeStore] failed to load presentation themes:', error);
+    return {};
+  }
+}
+
+function persistComposePresentationThemes(
+  themesByDocument: Record<string, ComposePresentationThemeId>,
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(
+      COMPOSE_PRESENTATION_THEME_STORAGE_KEY,
+      JSON.stringify(themesByDocument),
+    );
+  } catch (error) {
+    console.warn('[composeStore] failed to persist presentation themes:', error);
+  }
+}
+
+function resolveComposePresentationThemeForDocument(
+  themesByDocument: Record<string, ComposePresentationThemeId>,
+  documentId: string | null | undefined,
+): ComposePresentationThemeId {
+  if (!documentId) {
+    return DEFAULT_COMPOSE_PRESENTATION_THEME;
+  }
+
+  return normalizeComposePresentationThemeId(themesByDocument[documentId]);
+}
+
+const initialPresentationThemesByDocument = loadComposePresentationThemes();
 
 function getChangedComposeBlocks(
   currentBlocks: ComposeBlock[],
@@ -178,6 +252,8 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
   activeDocument: null,
   blocks: [],
   snapshots: [],
+  presentationThemesByDocument: initialPresentationThemesByDocument,
+  activePresentationTheme: DEFAULT_COMPOSE_PRESENTATION_THEME,
   aiReadiness: EMPTY_AI_READINESS,
   selectedBlockId: null,
   isLoading: false,
@@ -216,6 +292,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
         activeDocument: doc,
         blocks: [],
         snapshots: [],
+        activePresentationTheme: resolveComposePresentationThemeForDocument(
+          state.presentationThemesByDocument,
+          doc.id,
+        ),
         selectedBlockId: null,
         expandBlockId: null,
         undoStack: [],
@@ -254,6 +334,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
         activeDocument: doc,
         blocks: seededBlocks,
         snapshots: [],
+        activePresentationTheme: resolveComposePresentationThemeForDocument(
+          state.presentationThemesByDocument,
+          doc.id,
+        ),
         selectedBlockId: seededBlocks[0]?.id ?? null,
         expandBlockId: null,
         undoStack: [],
@@ -275,6 +359,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
       activeDocument: knownDoc,
       blocks: [],
       snapshots: [],
+      activePresentationTheme: resolveComposePresentationThemeForDocument(
+        get().presentationThemesByDocument,
+        id,
+      ),
       selectedBlockId: null,
       expandBlockId: null,
       undoStack: [],
@@ -300,6 +388,10 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
         activeDocument: doc,
         blocks: normalizedBlocks,
         snapshots,
+        activePresentationTheme: resolveComposePresentationThemeForDocument(
+          get().presentationThemesByDocument,
+          doc.id,
+        ),
         selectedBlockId: null,
         expandBlockId: null,
         undoStack: [],
@@ -323,17 +415,28 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
     try {
       await invoke('delete_compose_document', { id });
       composeDocumentLoadSeq += 1;
-      set((state) => ({
-        documents: state.documents.filter((d) => d.id !== id),
-        activeDocument: state.activeDocument?.id === id ? null : state.activeDocument,
-        blocks: state.activeDocument?.id === id ? [] : state.blocks,
-        snapshots: state.activeDocument?.id === id ? [] : state.snapshots,
-        selectedBlockId: state.activeDocument?.id === id ? null : state.selectedBlockId,
-        expandBlockId: state.activeDocument?.id === id ? null : state.expandBlockId,
-        undoStack: state.activeDocument?.id === id ? [] : state.undoStack,
-        redoStack: state.activeDocument?.id === id ? [] : state.redoStack,
-        isLoading: state.activeDocument?.id === id ? false : state.isLoading,
-      }));
+      set((state) => {
+        const nextThemes = { ...state.presentationThemesByDocument };
+        delete nextThemes[id];
+        persistComposePresentationThemes(nextThemes);
+
+        const isActiveDocument = state.activeDocument?.id === id;
+        return {
+          documents: state.documents.filter((d) => d.id !== id),
+          activeDocument: isActiveDocument ? null : state.activeDocument,
+          blocks: isActiveDocument ? [] : state.blocks,
+          snapshots: isActiveDocument ? [] : state.snapshots,
+          presentationThemesByDocument: nextThemes,
+          activePresentationTheme: isActiveDocument
+            ? DEFAULT_COMPOSE_PRESENTATION_THEME
+            : state.activePresentationTheme,
+          selectedBlockId: isActiveDocument ? null : state.selectedBlockId,
+          expandBlockId: isActiveDocument ? null : state.expandBlockId,
+          undoStack: isActiveDocument ? [] : state.undoStack,
+          redoStack: isActiveDocument ? [] : state.redoStack,
+          isLoading: isActiveDocument ? false : state.isLoading,
+        };
+      });
     } catch (error) {
       console.error('[composeStore] delete_compose_document failed:', error);
     }
@@ -551,6 +654,7 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
       activeDocument: null,
       blocks: [],
       snapshots: [],
+      activePresentationTheme: DEFAULT_COMPOSE_PRESENTATION_THEME,
       selectedBlockId: null,
       expandBlockId: null,
       undoStack: [],
@@ -573,6 +677,25 @@ export const useComposeStore = create<ComposeStore>((set, get) => ({
       console.error('[composeStore] rename_document failed:', error);
     }
   },
+
+  setPresentationTheme: (theme) =>
+    set((state) => {
+      const nextTheme = normalizeComposePresentationThemeId(theme);
+      if (!state.activeDocument) {
+        return { activePresentationTheme: nextTheme };
+      }
+
+      const nextThemes = {
+        ...state.presentationThemesByDocument,
+        [state.activeDocument.id]: nextTheme,
+      };
+      persistComposePresentationThemes(nextThemes);
+
+      return {
+        presentationThemesByDocument: nextThemes,
+        activePresentationTheme: nextTheme,
+      };
+    }),
 
   updateBlockSize: (blockId, width, height) =>
     set((state) => {

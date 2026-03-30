@@ -84,6 +84,27 @@ function makeClip(overrides: Partial<Clip> = {}): Clip {
   };
 }
 
+function makeLocalAiConfig() {
+  return {
+    mode: 'cloud_only',
+    sensitive_policy: 'allow_cloud',
+    profile_mode: 'auto',
+    selected_profile: null,
+    selected_generation_model_id: null,
+    selected_embedding_model_id: null,
+    keep_embedding_warm: false,
+    keep_generation_warm: false,
+    enable_vision_lane: false,
+    safe_mode: false,
+    crash_count_24h: 0,
+    context_size: null,
+    gpu_layers: null,
+    flash_attention: null,
+    cache_type_k: null,
+    cache_type_v: null,
+  };
+}
+
 describe('ClipDetail', () => {
   beforeEach(() => {
     vi.mocked(invoke).mockReset();
@@ -100,6 +121,9 @@ describe('ClipDetail', () => {
           auto_categorize: false,
           auto_summary: false,
         };
+      }
+      if (command === 'load_local_ai_config') {
+        return makeLocalAiConfig();
       }
       if (command === 'get_local_ai_status') {
         return null;
@@ -161,6 +185,9 @@ describe('ClipDetail', () => {
           auto_summary: false,
         };
       }
+      if (command === 'load_local_ai_config') {
+        return makeLocalAiConfig();
+      }
       if (command === 'get_local_ai_status') {
         return null;
       }
@@ -213,6 +240,9 @@ describe('ClipDetail', () => {
           auto_summary: false,
         };
       }
+      if (command === 'load_local_ai_config') {
+        return makeLocalAiConfig();
+      }
       if (command === 'get_local_ai_status') {
         return null;
       }
@@ -229,6 +259,8 @@ describe('ClipDetail', () => {
 
     render(<ClipDetail clip={makeClip()} />);
 
+    fireEvent.click(screen.getByTitle('tooltips.ai'));
+
     const summarizeButton = await screen.findByRole('button', { name: /Summarize/i });
 
     fireEvent.click(summarizeButton);
@@ -244,7 +276,7 @@ describe('ClipDetail', () => {
     transformRequest.resolve('Summarized content');
 
     await waitFor(() => {
-      expect(screen.getByText('detail.ai_action_completed')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('detail.ai_action_completed');
     });
   });
 });

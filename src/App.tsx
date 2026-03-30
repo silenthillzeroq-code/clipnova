@@ -49,6 +49,17 @@ export default function App() {
     const blockCtx = (e: MouseEvent) => e.preventDefault();
     document.addEventListener('contextmenu', blockCtx);
 
+    // Suppress Win+V in WebView: Chromium intercepts Meta+V and may trigger
+    // the system clipboard history panel even when our LL hook eats the keystroke.
+    // Prevent default so only our keyboard hook's open_popup logic runs.
+    const blockWinV = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key === 'v') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('keydown', blockWinV, true);
+
     // Detect which window we are in
     try {
       const win = getCurrentWebviewWindow();
@@ -60,6 +71,7 @@ export default function App() {
     return () => {
       document.removeEventListener('visibilitychange', syncOnVisible);
       document.removeEventListener('contextmenu', blockCtx);
+      document.removeEventListener('keydown', blockWinV, true);
     };
   }, []);
 

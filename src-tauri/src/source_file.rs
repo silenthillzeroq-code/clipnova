@@ -1112,27 +1112,21 @@ fn detect_special_source_file_from_title(
             &["Read-Only", "Только для чтения"],
         ),
         // OneNote: "note — OneNote"
-        "onenote.exe" => detect_document_app_title(
-            window_title,
-            &["OneNote", "Microsoft OneNote"],
-            &[],
-        ),
+        "onenote.exe" => {
+            detect_document_app_title(window_title, &["OneNote", "Microsoft OneNote"], &[])
+        }
         // Adobe Photoshop: "file.psd @ 100% (RGB/8) — Adobe Photoshop"
         "photoshop.exe" => detect_adobe_creative_title(window_title, "Photoshop"),
         // Adobe Illustrator: "file.ai @ 100% (CMYK) — Adobe Illustrator"
         "illustrator.exe" => detect_adobe_creative_title(window_title, "Illustrator"),
         // Adobe Premiere Pro: "project.prproj — Adobe Premiere Pro"
-        "adobe premiere pro.exe" => detect_document_app_title(
-            window_title,
-            &["Adobe Premiere Pro", "Premiere Pro"],
-            &[],
-        ),
+        "adobe premiere pro.exe" => {
+            detect_document_app_title(window_title, &["Adobe Premiere Pro", "Premiere Pro"], &[])
+        }
         // Adobe After Effects: "project.aep — Adobe After Effects"
-        "afterfx.exe" => detect_document_app_title(
-            window_title,
-            &["Adobe After Effects", "After Effects"],
-            &[],
-        ),
+        "afterfx.exe" => {
+            detect_document_app_title(window_title, &["Adobe After Effects", "After Effects"], &[])
+        }
         // GIMP: "*file.xcf-3.0 — GIMP" or "file.png — GIMP"
         "gimp-2.10.exe" | "gimp-2.99.exe" | "gimp.exe" => detect_document_app_title(
             window_title,
@@ -1140,29 +1134,15 @@ fn detect_special_source_file_from_title(
             &[],
         ),
         // Paint.NET: "file.png — paint.net"
-        "paintdotnet.exe" => detect_document_app_title(
-            window_title,
-            &["paint.net", "Paint.NET"],
-            &[],
-        ),
+        "paintdotnet.exe" => {
+            detect_document_app_title(window_title, &["paint.net", "Paint.NET"], &[])
+        }
         // Figma Desktop: "file — Figma"
-        "figma.exe" => detect_document_app_title(
-            window_title,
-            &["Figma"],
-            &[],
-        ),
+        "figma.exe" => detect_document_app_title(window_title, &["Figma"], &[]),
         // Blender: "file.blend — Blender"
-        "blender.exe" => detect_document_app_title(
-            window_title,
-            &["Blender"],
-            &[],
-        ),
+        "blender.exe" => detect_document_app_title(window_title, &["Blender"], &[]),
         // Krita: "file.kra — Krita"
-        "krita.exe" => detect_document_app_title(
-            window_title,
-            &["Krita"],
-            &[],
-        ),
+        "krita.exe" => detect_document_app_title(window_title, &["Krita"], &[]),
         // Affinity Designer: "file.afdesign — Affinity Designer 2"
         "affinitydesigner2.exe" | "affinitydesigner.exe" => detect_document_app_title(
             window_title,
@@ -1170,11 +1150,9 @@ fn detect_special_source_file_from_title(
             &[],
         ),
         // Affinity Photo: "file.afphoto — Affinity Photo 2"
-        "affinityphoto2.exe" | "affinityphoto.exe" => detect_document_app_title(
-            window_title,
-            &["Affinity Photo 2", "Affinity Photo"],
-            &[],
-        ),
+        "affinityphoto2.exe" | "affinityphoto.exe" => {
+            detect_document_app_title(window_title, &["Affinity Photo 2", "Affinity Photo"], &[])
+        }
         // AutoCAD: "file.dwg — AutoCAD"
         "acad.exe" => detect_document_app_title(
             window_title,
@@ -1234,10 +1212,7 @@ fn detect_document_app_title(
 /// Adobe Creative apps: "file.psd @ 100% (RGB/8) — Adobe Photoshop"
 /// or "file.ai @ 66.67% (CMYK/Preview) — Adobe Illustrator"
 /// The filename is before the first " @" or before the separator if no "@"
-fn detect_adobe_creative_title(
-    window_title: &str,
-    app_keyword: &str,
-) -> Option<SourceFileInfo> {
+fn detect_adobe_creative_title(window_title: &str, app_keyword: &str) -> Option<SourceFileInfo> {
     let (head, tail) = split_title_last_segment(window_title)?;
     if !tail.contains(app_keyword) {
         return None;
@@ -2140,10 +2115,7 @@ const PROJECT_SOLUTION_MARKERS: &[&str] = &[".sln", ".code-workspace"];
 /// Extract project name from window title.
 /// VS Code: "file.rs — clipnova — Visual Studio Code" → "clipnova"
 /// JetBrains: "file.ts — my-project — WebStorm" → "my-project"
-pub fn detect_project_from_title(
-    window_title: &str,
-    process_name: &str,
-) -> Option<String> {
+pub fn detect_project_from_title(window_title: &str, process_name: &str) -> Option<String> {
     if window_title.is_empty() || process_name.is_empty() {
         return None;
     }
@@ -2220,9 +2192,7 @@ pub fn resolve_project_root(file_path: &str) -> Option<SourceProjectInfo> {
         // Check for directory markers (.git, node_modules parent, etc.)
         for marker in PROJECT_MARKERS {
             if current.join(marker).exists() {
-                let project_name = current
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string());
+                let project_name = current.file_name().map(|n| n.to_string_lossy().to_string());
                 return Some(SourceProjectInfo {
                     project_name,
                     project_path: Some(current.to_string_lossy().to_string()),
@@ -2239,9 +2209,7 @@ pub fn resolve_project_root(file_path: &str) -> Option<SourceProjectInfo> {
                     .iter()
                     .any(|ext| name_str.ends_with(ext))
                 {
-                    let project_name = current
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string());
+                    let project_name = current.file_name().map(|n| n.to_string_lossy().to_string());
                     return Some(SourceProjectInfo {
                         project_name,
                         project_path: Some(current.to_string_lossy().to_string()),
@@ -2348,9 +2316,12 @@ fn parse_lnk_target(lnk_path: &std::path::Path) -> Option<String> {
         if offset + 12 > data.len() {
             return None;
         }
-        let link_info_size =
-            u32::from_le_bytes([data[offset], data[offset + 1], data[offset + 2], data[offset + 3]])
-                as usize;
+        let link_info_size = u32::from_le_bytes([
+            data[offset],
+            data[offset + 1],
+            data[offset + 2],
+            data[offset + 3],
+        ]) as usize;
         if link_info_size < 12 || offset + link_info_size > data.len() {
             return None;
         }
@@ -2443,7 +2414,10 @@ fn resolve_from_vscode_recent(file_name: &str) -> Option<String> {
 /// Decode a VS Code file URI (e.g., "file:///c%3A/path") to a normal path
 fn decode_vscode_uri(uri: &str) -> Option<String> {
     let path = uri.strip_prefix("file:///")?;
-    let decoded = path.replace("%3A", ":").replace("%20", " ").replace('/', "\\");
+    let decoded = path
+        .replace("%3A", ":")
+        .replace("%20", " ")
+        .replace('/', "\\");
     Some(decoded)
 }
 
@@ -2479,10 +2453,7 @@ fn resolve_from_jetbrains_recent(file_name: &str) -> Option<String> {
                         // Expand $USER_HOME$
                         let expanded = if project_path.starts_with("$USER_HOME$") {
                             if let Some(home) = dirs::home_dir() {
-                                project_path.replace(
-                                    "$USER_HOME$",
-                                    &home.to_string_lossy(),
-                                )
+                                project_path.replace("$USER_HOME$", &home.to_string_lossy())
                             } else {
                                 continue;
                             }
@@ -2579,7 +2550,10 @@ mod tests {
     fn test_notepad_win11_ltr_mark_russian() {
         // Win11 Notepad with Russian locale and LTR mark
         let r = detect_source_file("test.txt \u{200E}- Блокнот", "Notepad.exe", &rules());
-        assert!(r.is_some(), "Should handle LTR mark in Russian Win11 Notepad");
+        assert!(
+            r.is_some(),
+            "Should handle LTR mark in Russian Win11 Notepad"
+        );
         assert_eq!(r.unwrap().file_name, Some("test.txt".into()));
     }
 
@@ -3082,47 +3056,34 @@ EndHTML:00000160
 
     #[test]
     fn test_detect_project_vscode() {
-        let result = detect_project_from_title(
-            "source_file.rs — clipnova — Visual Studio Code",
-            "Code.exe",
-        );
+        let result =
+            detect_project_from_title("source_file.rs — clipnova — Visual Studio Code", "Code.exe");
         assert_eq!(result, Some("clipnova".to_string()));
     }
 
     #[test]
     fn test_detect_project_jetbrains() {
-        let result = detect_project_from_title(
-            "main.kt — my-project — WebStorm",
-            "webstorm64.exe",
-        );
+        let result = detect_project_from_title("main.kt — my-project — WebStorm", "webstorm64.exe");
         assert_eq!(result, Some("my-project".to_string()));
     }
 
     #[test]
     fn test_detect_project_vscode_dash() {
-        let result = detect_project_from_title(
-            "index.ts - my-app - Visual Studio Code",
-            "Code.exe",
-        );
+        let result =
+            detect_project_from_title("index.ts - my-app - Visual Studio Code", "Code.exe");
         assert_eq!(result, Some("my-app".to_string()));
     }
 
     #[test]
     fn test_detect_project_non_editor() {
-        let result = detect_project_from_title(
-            "readme.txt - Notepad",
-            "notepad.exe",
-        );
+        let result = detect_project_from_title("readme.txt - Notepad", "notepad.exe");
         assert_eq!(result, None);
     }
 
     #[test]
     fn test_detect_project_two_segments_only() {
         // Only 2 segments: file — App (no project)
-        let result = detect_project_from_title(
-            "file.rs — Visual Studio Code",
-            "Code.exe",
-        );
+        let result = detect_project_from_title("file.rs — Visual Studio Code", "Code.exe");
         assert_eq!(result, None);
     }
 
@@ -3199,99 +3160,63 @@ EndHTML:00000160
 
     #[test]
     fn test_notepad2_full_path() {
-        let r = detect_source_file(
-            r"C:\docs\readme.md - Notepad2",
-            "notepad2.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\docs\readme.md - Notepad2", "notepad2.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\docs\readme.md".into()));
     }
 
     #[test]
     fn test_emeditor() {
-        let r = detect_source_file(
-            r"C:\logs\app.log - EmEditor",
-            "emeditor.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\logs\app.log - EmEditor", "emeditor.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\logs\app.log".into()));
     }
 
     #[test]
     fn test_ultraedit() {
-        let r = detect_source_file(
-            r"[C:\data\file.csv] - UltraEdit",
-            "uedit64.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"[C:\data\file.csv] - UltraEdit", "uedit64.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\data\file.csv".into()));
     }
 
     #[test]
     fn test_editplus() {
-        let r = detect_source_file(
-            r"C:\src\main.py - EditPlus",
-            "editplus.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\src\main.py - EditPlus", "editplus.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\src\main.py".into()));
     }
 
     #[test]
     fn test_textpad() {
-        let r = detect_source_file(
-            r"C:\notes\todo.txt - TextPad",
-            "textpad.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\notes\todo.txt - TextPad", "textpad.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\notes\todo.txt".into()));
     }
 
     #[test]
     fn test_pspad() {
-        let r = detect_source_file(
-            r"C:\web\index.html - PSPad",
-            "pspad.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\web\index.html - PSPad", "pspad.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\web\index.html".into()));
     }
 
     #[test]
     fn test_akelpad() {
-        let r = detect_source_file(
-            r"C:\files\data.txt - AkelPad",
-            "akelpad.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"C:\files\data.txt - AkelPad", "akelpad.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\files\data.txt".into()));
     }
 
     #[test]
     fn test_gvim() {
-        let r = detect_source_file(
-            r"config.vim (~\dotfiles) - GVIM",
-            "gvim.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"config.vim (~\dotfiles) - GVIM", "gvim.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("config.vim".into()));
     }
 
     #[test]
     fn test_geany() {
-        let r = detect_source_file(
-            r"script.py - C:\projects\ - Geany",
-            "geany.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"script.py - C:\projects\ - Geany", "geany.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("script.py".into()));
     }
@@ -3311,11 +3236,7 @@ EndHTML:00000160
 
     #[test]
     fn test_lapce() {
-        let r = detect_source_file(
-            "main.rs — clipnova — Lapce",
-            "lapce.exe",
-            &rules(),
-        );
+        let r = detect_source_file("main.rs — clipnova — Lapce", "lapce.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("main.rs".into()));
     }
@@ -3324,22 +3245,14 @@ EndHTML:00000160
 
     #[test]
     fn test_aqua_jetbrains() {
-        let r = detect_source_file(
-            "test_login.py — my-tests — Aqua",
-            "aqua64.exe",
-            &rules(),
-        );
+        let r = detect_source_file("test_login.py — my-tests — Aqua", "aqua64.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("test_login.py".into()));
     }
 
     #[test]
     fn test_fleet_jetbrains() {
-        let r = detect_source_file(
-            "App.kt — android-app — Fleet",
-            "fleet.exe",
-            &rules(),
-        );
+        let r = detect_source_file("App.kt — android-app — Fleet", "fleet.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("App.kt".into()));
     }
@@ -3359,11 +3272,7 @@ EndHTML:00000160
 
     #[test]
     fn test_netbeans() {
-        let r = detect_source_file(
-            "App.java - NetBeans IDE 19",
-            "netbeans64.exe",
-            &rules(),
-        );
+        let r = detect_source_file("App.java - NetBeans IDE 19", "netbeans64.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("App.java".into()));
     }
@@ -3381,22 +3290,14 @@ EndHTML:00000160
 
     #[test]
     fn test_codeblocks() {
-        let r = detect_source_file(
-            "main.c - Code::Blocks 20.03",
-            "codeblocks.exe",
-            &rules(),
-        );
+        let r = detect_source_file("main.c - Code::Blocks 20.03", "codeblocks.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("main.c".into()));
     }
 
     #[test]
     fn test_devcpp() {
-        let r = detect_source_file(
-            "test.cpp - Embarcadero Dev-C++ 6.3",
-            "devcpp.exe",
-            &rules(),
-        );
+        let r = detect_source_file("test.cpp - Embarcadero Dev-C++ 6.3", "devcpp.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("test.cpp".into()));
     }
@@ -3416,44 +3317,28 @@ EndHTML:00000160
 
     #[test]
     fn test_typora() {
-        let r = detect_source_file(
-            "README.md — Typora",
-            "typora.exe",
-            &rules(),
-        );
+        let r = detect_source_file("README.md — Typora", "typora.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("README.md".into()));
     }
 
     #[test]
     fn test_marktext() {
-        let r = detect_source_file(
-            "notes.md — Mark Text",
-            "marktext.exe",
-            &rules(),
-        );
+        let r = detect_source_file("notes.md — Mark Text", "marktext.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("notes.md".into()));
     }
 
     #[test]
     fn test_joplin() {
-        let r = detect_source_file(
-            "Meeting Notes - Joplin",
-            "joplin.exe",
-            &rules(),
-        );
+        let r = detect_source_file("Meeting Notes - Joplin", "joplin.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("Meeting Notes".into()));
     }
 
     #[test]
     fn test_logseq() {
-        let r = detect_source_file(
-            "2024-01-15 - Logseq",
-            "logseq.exe",
-            &rules(),
-        );
+        let r = detect_source_file("2024-01-15 - Logseq", "logseq.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("2024-01-15".into()));
     }
@@ -3485,32 +3370,20 @@ EndHTML:00000160
 
     #[test]
     fn test_hxd() {
-        let r = detect_source_file(
-            r"[C:\data\binary.bin] - HxD",
-            "hxd.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"[C:\data\binary.bin] - HxD", "hxd.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_path, Some(r"C:\data\binary.bin".into()));
     }
 
     #[test]
     fn test_010_editor() {
-        let r = detect_source_file(
-            r"firmware.hex - 010 Editor",
-            "010editor.exe",
-            &rules(),
-        );
+        let r = detect_source_file(r"firmware.hex - 010 Editor", "010editor.exe", &rules());
         assert!(r.is_some());
     }
 
     #[test]
     fn test_imhex() {
-        let r = detect_source_file(
-            "rom.bin - ImHex",
-            "imhex.exe",
-            &rules(),
-        );
+        let r = detect_source_file("rom.bin - ImHex", "imhex.exe", &rules());
         assert!(r.is_some());
     }
 
@@ -3529,11 +3402,7 @@ EndHTML:00000160
 
     #[test]
     fn test_davinci_resolve() {
-        let r = detect_source_file(
-            "MyProject — DaVinci Resolve",
-            "resolve.exe",
-            &rules(),
-        );
+        let r = detect_source_file("MyProject — DaVinci Resolve", "resolve.exe", &rules());
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("MyProject".into()));
     }
@@ -3572,10 +3441,7 @@ EndHTML:00000160
 
     #[test]
     fn test_gimp_title() {
-        let r = detect_special_source_file_from_title(
-            "*photo.xcf-3.0 — GIMP",
-            "gimp.exe",
-        );
+        let r = detect_special_source_file_from_title("*photo.xcf-3.0 — GIMP", "gimp.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("photo.xcf-3.0".into()));
     }
@@ -3592,30 +3458,21 @@ EndHTML:00000160
 
     #[test]
     fn test_figma_title() {
-        let r = detect_special_source_file_from_title(
-            "My Design System — Figma",
-            "figma.exe",
-        );
+        let r = detect_special_source_file_from_title("My Design System — Figma", "figma.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("My Design System".into()));
     }
 
     #[test]
     fn test_blender_title() {
-        let r = detect_special_source_file_from_title(
-            "scene.blend — Blender 4.0",
-            "blender.exe",
-        );
+        let r = detect_special_source_file_from_title("scene.blend — Blender 4.0", "blender.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("scene.blend".into()));
     }
 
     #[test]
     fn test_krita_title() {
-        let r = detect_special_source_file_from_title(
-            "painting.kra — Krita",
-            "krita.exe",
-        );
+        let r = detect_special_source_file_from_title("painting.kra — Krita", "krita.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("painting.kra".into()));
     }
@@ -3644,10 +3501,7 @@ EndHTML:00000160
 
     #[test]
     fn test_autocad_title() {
-        let r = detect_special_source_file_from_title(
-            "floorplan.dwg — AutoCAD 2024",
-            "acad.exe",
-        );
+        let r = detect_special_source_file_from_title("floorplan.dwg — AutoCAD 2024", "acad.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("floorplan.dwg".into()));
     }
@@ -3656,30 +3510,21 @@ EndHTML:00000160
 
     #[test]
     fn test_wps_writer_title() {
-        let r = detect_special_source_file_from_title(
-            "document.docx — WPS Writer",
-            "wps.exe",
-        );
+        let r = detect_special_source_file_from_title("document.docx — WPS Writer", "wps.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("document.docx".into()));
     }
 
     #[test]
     fn test_wps_spreadsheets_title() {
-        let r = detect_special_source_file_from_title(
-            "budget.xlsx — WPS Spreadsheets",
-            "et.exe",
-        );
+        let r = detect_special_source_file_from_title("budget.xlsx — WPS Spreadsheets", "et.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("budget.xlsx".into()));
     }
 
     #[test]
     fn test_wps_presentation_title() {
-        let r = detect_special_source_file_from_title(
-            "slides.pptx — WPS Presentation",
-            "wpp.exe",
-        );
+        let r = detect_special_source_file_from_title("slides.pptx — WPS Presentation", "wpp.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("slides.pptx".into()));
     }
@@ -3688,10 +3533,7 @@ EndHTML:00000160
 
     #[test]
     fn test_onenote_title() {
-        let r = detect_special_source_file_from_title(
-            "Meeting Notes — OneNote",
-            "onenote.exe",
-        );
+        let r = detect_special_source_file_from_title("Meeting Notes — OneNote", "onenote.exe");
         assert!(r.is_some());
         assert_eq!(r.unwrap().file_name, Some("Meeting Notes".into()));
     }

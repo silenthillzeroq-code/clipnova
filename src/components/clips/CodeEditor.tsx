@@ -1,11 +1,19 @@
 // CodeEditor.tsx — CodeMirror 6 wrapper for code clip editing
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightSpecialChars } from '@codemirror/view';
 import { Compartment, EditorState } from '@codemirror/state';
 import { defaultKeymap, indentWithTab, history, historyKeymap, redo, undo } from '@codemirror/commands';
 import { syntaxHighlighting, defaultHighlightStyle, indentOnInput, bracketMatching, foldGutter, foldKeymap } from '@codemirror/language';
-import { search, searchKeymap, highlightSelectionMatches, openSearchPanel } from '@codemirror/search';
+import {
+  closeSearchPanel,
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+  searchPanelOpen,
+} from '@codemirror/search';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { oneDark } from '@codemirror/theme-one-dark';
 
@@ -32,6 +40,7 @@ interface CodeEditorProps {
   language?: string | null;
   onChange: (value: string) => void;
   onSave?: () => void;
+  toolbarStatus?: ReactNode;
 }
 
 const langMap: Record<string, () => unknown> = {
@@ -54,6 +63,25 @@ const langMap: Record<string, () => unknown> = {
   php: php,
 };
 
+export const SUPPORTED_CODE_LANGUAGES = Object.freeze([
+  'javascript',
+  'typescript',
+  'jsx',
+  'tsx',
+  'python',
+  'html',
+  'css',
+  'json',
+  'markdown',
+  'cpp',
+  'c',
+  'java',
+  'rust',
+  'sql',
+  'xml',
+  'php',
+] as const);
+
 function getLangExtension(lang?: string | null) {
   if (!lang) return [];
   const key = lang.toLowerCase().trim();
@@ -63,14 +91,34 @@ function getLangExtension(lang?: string | null) {
   return Array.isArray(result) ? result : [result];
 }
 
-export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProps) {
-  const { t } = useTranslation();
+function stripShortcutSuffix(label: string): string {
+  return label.replace(/\s*\([^)]*\)\s*$/u, '').trim();
+}
+
+export function CodeEditor({ value, language, onChange, onSave, toolbarStatus }: CodeEditorProps) {
+  const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const wrapCompartmentRef = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
   const [wrapEnabled, setWrapEnabled] = useState(true);
+  const [searchPanelVisible, setSearchPanelVisible] = useState(false);
+  const codeMirrorLocale = i18n.resolvedLanguage ?? i18n.language;
+
+  const searchPhrases = useMemo(() => ({
+    Find: t('tooltips.find_ph', 'Find...'),
+    Replace: t('tooltips.replace_ph', 'Replace...'),
+    next: stripShortcutSuffix(t('tooltips.next', 'Next')),
+    previous: stripShortcutSuffix(t('tooltips.previous', 'Previous')),
+    all: t('selection.all', 'ALL'),
+    'match case': t('tooltips.case_sensitive', 'Case sensitive'),
+    regexp: t('settings.collections.operators.regex', 'regex'),
+    'by word': t('status.words', 'WORDS'),
+    replace: t('tooltips.replace_current', 'Replace current'),
+    'replace all': t('tooltips.replace_all', 'Replace all'),
+    close: t('actions.close', 'CLOSE'),
+  }), [codeMirrorLocale, t]);
 
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
@@ -90,11 +138,24 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
       if (update.docChanged) {
         onChangeRef.current(update.state.doc.toString());
       }
+
+      const searchWasOpen = searchPanelOpen(update.startState);
+      const searchIsOpen = searchPanelOpen(update.state);
+      if (searchWasOpen !== searchIsOpen) {
+        setSearchPanelVisible(searchIsOpen);
+      }
     });
+
+    const searchToggleKeymap = keymap.of([{
+      key: 'Mod-f',
+      run: (view) => (searchPanelOpen(view.state) ? closeSearchPanel(view) : openSearchPanel(view)),
+      preventDefault: true,
+    }]);
 
     const state = EditorState.create({
       doc: value,
       extensions: [
+        EditorState.phrases.of(searchPhrases),
         lineNumbers(),
         highlightActiveLine(),
         highlightSpecialChars(),
@@ -116,6 +177,7 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
           ...closeBracketsKeymap,
           indentWithTab,
         ]),
+        searchToggleKeymap,
         saveKeymap,
         updateListener,
         wrapCompartmentRef.current.of(wrapEnabled ? EditorView.lineWrapping : []),
@@ -128,14 +190,16 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
     });
 
     viewRef.current = view;
+    setSearchPanelVisible(searchPanelOpen(state));
 
     return () => {
       view.destroy();
       viewRef.current = null;
+      setSearchPanelVisible(false);
     };
-    // Only recreate on language change.
+    // Recreate on syntax-language or UI-locale change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]);
+  }, [language, searchPhrases]);
 
   const lastExternalValue = useRef(value);
   useEffect(() => {
@@ -169,7 +233,11 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
   const handleSearch = () => {
     const view = viewRef.current;
     if (!view) return;
-    openSearchPanel(view);
+    if (searchPanelOpen(view.state)) {
+      closeSearchPanel(view);
+    } else {
+      openSearchPanel(view);
+    }
     view.focus();
   };
 
@@ -196,22 +264,34 @@ export function CodeEditor({ value, language, onChange, onSave }: CodeEditorProp
           <button className="cn-code-editor__tool-btn" onClick={handleRedo} title={t('tooltips.redo', 'Redo')} type="button">
             <IconRedo size={14} />
           </button>
-          <button className="cn-code-editor__tool-btn" onClick={handleSearch} title={t('tooltips.find', 'Find (Ctrl+F)')} type="button">
+          <button
+            className={`cn-code-editor__tool-btn${searchPanelVisible ? ' cn-code-editor__tool-btn--active' : ''}`}
+            onClick={handleSearch}
+            title={searchPanelVisible ? t('actions.close', 'CLOSE') : t('tooltips.find', 'Find (Ctrl+F)')}
+            type="button"
+            aria-pressed={searchPanelVisible}
+          >
             <IconSearch size={14} />
           </button>
           <button
-            className={`cn-code-editor__tool-btn${wrapEnabled ? ' cn-code-editor__tool-btn--active' : ''}`}
+            className={`cn-code-editor__tool-btn cn-code-editor__tool-btn--wide${wrapEnabled ? ' cn-code-editor__tool-btn--active' : ''}`}
             onClick={handleToggleWrap}
             title={t('tooltips.toggle_wrap', 'Toggle wrap')}
             type="button"
+            aria-pressed={wrapEnabled}
           >
             <IconWrapText size={14} />
+            <span className="cn-code-editor__tool-btn-label">
+              {t('actions.toggle_word_wrap', 'TOGGLE WORD WRAP')}
+            </span>
           </button>
         </div>
 
-        <span className="cn-code-editor__lang-badge">
-          {formatCodeLanguageLabel(language ?? null)}
-        </span>
+        {toolbarStatus ?? (
+          <span className="cn-code-editor__lang-badge">
+            {formatCodeLanguageLabel(language ?? null)}
+          </span>
+        )}
       </div>
 
       <div ref={containerRef} className="cn-code-editor__surface" />

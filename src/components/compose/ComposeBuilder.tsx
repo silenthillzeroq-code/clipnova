@@ -3,13 +3,18 @@ import { useTranslation } from 'react-i18next';
 import {
   IconArrowDown,
   IconArrowUp,
+  IconBookOpen,
   IconCode2,
   IconColumns,
   IconCopy,
   IconHeading1,
+  IconImageIcon,
   IconLayers,
   IconMinus,
+  IconPanelRight,
   IconPlus,
+  IconPresentation,
+  IconSplit,
   IconTable,
   IconWarning,
 } from '../common/BrutalIcons';
@@ -17,6 +22,9 @@ import { ComposeBlock } from './ComposeBlock';
 import { BlockSearch } from './BlockSearch';
 import { useComposeStore } from '../../store/composeStore';
 import { useDragClipStore } from '../../store/dragClipStore';
+import { createComposeClipSlotSpec } from '../../lib/composeClipBlocks';
+import { buildComposeDropInsertionPlan } from '../../lib/composeDropLayouts';
+import { createComposeMediaBlockSpec } from '../../lib/composeMedia';
 import {
   buildComposeListRows,
   cloneComposeListRows,
@@ -27,6 +35,10 @@ import {
   reflowComposeListRows,
   type ComposeListDropTarget,
 } from '../../lib/composeListLayout';
+import {
+  buildComposeSlideTemplateSpecs,
+  type ComposeSlideTemplateId,
+} from '../../lib/composeSlideTemplates';
 import type { Clip, ComposeBlock as ComposeBlockType } from '../../lib/types';
 import './ComposeBuilder.css';
 
@@ -111,9 +123,52 @@ export function ComposeBuilder() {
   const [showSearchReplace, setShowSearchReplace] = useState(false);
   const [draggingBlockId, setDraggingBlockId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<ComposeListDropTarget | null>(null);
+  const [openRowMenu, setOpenRowMenu] = useState<string | null>(null);
 
   const rows = useMemo(() => buildComposeListRows(blocks), [blocks]);
   const orderedBlocks = useMemo(() => rows.flatMap((row) => row.blocks), [rows]);
+  const isPresentationDocument = activeDocument?.template === 'presentation';
+  const slideTemplateLabels = useMemo(
+    () => ({
+      title: t('compose.slide_template_content.title'),
+      keyPoints: t('compose.slide_template_content.key_points'),
+      caption: t('compose.slide_template_content.caption'),
+      notes: t('compose.slide_template_content.notes'),
+      quote: t('compose.slide_template_content.quote'),
+      credit: t('compose.slide_template_content.credit'),
+    }),
+    [t],
+  );
+  const slideTemplateItems = useMemo(
+    () => [
+      {
+        key: 'title_body' as const,
+        label: t('compose.slide_templates.title_body'),
+        icon: IconPresentation,
+      },
+      {
+        key: 'media_left' as const,
+        label: t('compose.slide_templates.media_left'),
+        icon: IconImageIcon,
+      },
+      {
+        key: 'media_right' as const,
+        label: t('compose.slide_templates.media_right'),
+        icon: IconPanelRight,
+      },
+      {
+        key: 'compare' as const,
+        label: t('compose.slide_templates.compare'),
+        icon: IconSplit,
+      },
+      {
+        key: 'quote' as const,
+        label: t('compose.slide_templates.quote'),
+        icon: IconBookOpen,
+      },
+    ],
+    [t],
+  );
 
   const scrollSelectedBlockIntoView = useCallback((blockId: string) => {
     window.requestAnimationFrame(() => {
@@ -211,17 +266,37 @@ export function ComposeBuilder() {
         return;
       }
 
+      const insertionPlan = buildComposeDropInsertionPlan(target, clips, isPresentationDocument);
+      if (insertionPlan.length === 0) {
+        return;
+      }
+
+      pushUndo();
+      for (const step of insertionPlan) {
+        await createBlocksAtTarget(step.target, step.specs);
+      }
+    },
+    [createBlocksAtTarget, isPresentationDocument, pushUndo],
+  );
+
+  const appendClipSlotToRow = useCallback(
+    async (rowIndex: number) => {
+      const row = rows[rowIndex];
+      if (!row) {
+        return;
+      }
+
       pushUndo();
       await createBlocksAtTarget(
-        target,
-        clips.map((clip) => ({
-          blockType: clip.content_type ?? 'text',
-          content: clip.content ?? '',
-          sourceClipId: clip.id,
-        })),
+        {
+          kind: 'cell',
+          rowIndex,
+          columnIndex: row.blocks.length,
+        },
+        [createComposeClipSlotSpec()],
       );
     },
-    [createBlocksAtTarget, pushUndo],
+    [createBlocksAtTarget, pushUndo, rows],
   );
 
   const duplicateSelectedBlock = useCallback(async () => {
@@ -271,12 +346,14 @@ export function ComposeBuilder() {
           rowIndex,
           columnIndex: row.blocks.length,
         },
-        [
-          {
-            blockType,
-            content: getComposeDefaultContent(blockType, t('compose.untitled')),
-          },
-        ],
+        blockType === 'media'
+          ? [createComposeMediaBlockSpec()]
+          : [
+              {
+                blockType,
+                content: getComposeDefaultContent(blockType, t('compose.untitled')),
+              },
+            ],
       );
     },
     [createBlocksAtTarget, pushUndo, rows, t],
@@ -299,6 +376,45 @@ export function ComposeBuilder() {
       );
     },
     [createBlocksAtTarget, pushUndo, t],
+  );
+
+  const buildSlideTemplatePayload = useCallback(
+    (templateId: ComposeSlideTemplateId) =>
+      buildComposeSlideTemplateSpecs(templateId, slideTemplateLabels).map((spec) => ({
+        blockType: spec.blockType,
+        content: spec.content,
+        meta: spec.meta,
+        sourceClipId: spec.sourceClipId ?? null,
+        width: spec.width ?? getDefaultComposeBlockWidth(spec.blockType),
+        height: spec.height,
+        pinnedClipIds: spec.pinnedClipIds ?? null,
+      })),
+    [slideTemplateLabels],
+  );
+
+  const insertSlideTemplateAtRow = useCallback(
+    async (rowIndex: number, templateId: ComposeSlideTemplateId) => {
+      pushUndo();
+      await createBlocksAtTarget(
+        {
+          kind: 'row',
+          rowIndex,
+        },
+        buildSlideTemplatePayload(templateId),
+      );
+    },
+    [buildSlideTemplatePayload, createBlocksAtTarget, pushUndo],
+  );
+
+  const insertSlideTemplate = useCallback(
+    async (
+      rowIndex: number,
+      position: 'above' | 'below',
+      templateId: ComposeSlideTemplateId,
+    ) => {
+      await insertSlideTemplateAtRow(position === 'above' ? rowIndex : rowIndex + 1, templateId);
+    },
+    [insertSlideTemplateAtRow],
   );
 
   const insertSeparatorBelowRow = useCallback(
@@ -433,6 +549,25 @@ export function ComposeBuilder() {
       setDropTarget(null);
     }
   }, [draggingBlockId, isClipDragActive]);
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) {
+        setOpenRowMenu(null);
+        return;
+      }
+
+      if (target.closest('.cn-compose-builder__row-menu-group')) {
+        return;
+      }
+
+      setOpenRowMenu(null);
+    };
+
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => window.removeEventListener('mousedown', handlePointerDown);
+  }, []);
 
   useEffect(() => {
     const handleMouseUp = () => {
@@ -646,6 +781,62 @@ export function ComposeBuilder() {
     [dropTarget, handleInternalDrop, setTargetIfDragging],
   );
 
+  const runRowMenuAction = useCallback((action: () => void | Promise<void>) => {
+    void Promise.resolve(action()).finally(() => {
+      setOpenRowMenu(null);
+    });
+  }, []);
+
+  const renderRowMenu = useCallback(
+    (
+      rowIndex: number,
+      menuId: 'insert' | 'layout' | 'row',
+      label: string,
+      Icon: typeof IconPlus,
+      items: Array<{
+        key: string;
+        label: string;
+        icon: typeof IconPlus;
+        disabled?: boolean;
+        onSelect: () => void | Promise<void>;
+      }>,
+    ) => {
+      const menuKey = `${rowIndex}:${menuId}`;
+      const isOpen = openRowMenu === menuKey;
+
+      return (
+        <div key={menuKey} className="cn-compose-builder__row-menu-group">
+          <button
+            className={`cn-compose-builder__row-tool${isOpen ? ' cn-compose-builder__row-tool--active' : ''}`}
+            onClick={() => setOpenRowMenu((prev) => (prev === menuKey ? null : menuKey))}
+            title={label}
+            type="button"
+          >
+            <Icon size={12} />
+            <span>{label}</span>
+          </button>
+          {isOpen && (
+            <div className="cn-compose-builder__row-menu">
+              {items.map(({ key, label: itemLabel, icon: ItemIcon, disabled, onSelect }) => (
+                <button
+                  key={key}
+                  className="cn-compose-builder__row-menu-item"
+                  onClick={() => runRowMenuAction(onSelect)}
+                  disabled={disabled}
+                  type="button"
+                >
+                  <ItemIcon size={12} />
+                  <span>{itemLabel}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    },
+    [openRowMenu, runRowMenuAction],
+  );
+
   if (!activeDocument) {
     return null;
   }
@@ -674,13 +865,46 @@ export function ComposeBuilder() {
           onDrop={handleInternalDrop(emptyTarget)}
         >
           <div className="cn-compose-builder__empty">
-            <IconLayers size={32} />
-            <span>{t('compose.no_blocks')}</span>
+            {isPresentationDocument ? <IconPresentation size={32} /> : <IconLayers size={32} />}
+            {isPresentationDocument ? (
+              <>
+                <span className="cn-compose-builder__empty-eyebrow">
+                  {t('compose.toolbar.slides')}
+                </span>
+                <span className="cn-compose-builder__empty-title">
+                  {t('compose.presentation_empty_title')}
+                </span>
+                <span className="cn-compose-builder__empty-copy">
+                  {t('compose.presentation_empty_hint')}
+                </span>
+                <div className="cn-compose-builder__empty-grid">
+                  {slideTemplateItems.map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      className="cn-compose-builder__empty-template"
+                      onClick={() => {
+                        void insertSlideTemplateAtRow(0, key);
+                      }}
+                      type="button"
+                    >
+                      <Icon size={16} />
+                      <span className="cn-compose-builder__empty-template-label">{label}</span>
+                    </button>
+                  ))}
+                </div>
+                <span className="cn-compose-builder__empty-drop-hint">
+                  {t('compose.drop_clip_here')}
+                </span>
+              </>
+            ) : (
+              <span>{t('compose.no_blocks')}</span>
+            )}
             <button
               className="cn-compose-builder__empty-add"
               onClick={() => {
                 document.dispatchEvent(new CustomEvent('compose:add-block'));
               }}
+              type="button"
             >
               <IconPlus size={14} />
               <span>{t('compose.add_block')}</span>
@@ -728,181 +952,219 @@ export function ComposeBuilder() {
                   }}
                   type="button"
                 >
-                  {t('compose.row_label', { count: rowIndex + 1, defaultValue: `ROW ${rowIndex + 1}` })}
+                  {t(
+                    activeDocument.template === 'presentation'
+                      ? 'compose.slide_label'
+                      : 'compose.row_label',
+                    {
+                      count: rowIndex + 1,
+                      defaultValue:
+                        activeDocument.template === 'presentation'
+                          ? `SLIDE ${rowIndex + 1}`
+                          : `ROW ${rowIndex + 1}`,
+                    },
+                  )}
                 </button>
-                <div className="cn-compose-builder__row-tool-group">
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void appendBlockToRow(rowIndex, 'text');
-                    }}
-                    title={t('compose.row_actions.add_text')}
-                    type="button"
-                  >
-                    <IconPlus size={12} />
-                    <span>{t('compose.block_types.text')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void appendBlockToRow(rowIndex, 'code');
-                    }}
-                    title={t('compose.row_actions.add_code')}
-                    type="button"
-                  >
-                    <IconCode2 size={12} />
-                    <span>{t('compose.block_types.code')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void appendBlockToRow(rowIndex, 'table');
-                    }}
-                    title={t('compose.row_actions.add_table')}
-                    type="button"
-                  >
-                    <IconTable size={12} />
-                    <span>{t('compose.block_types.table')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void appendBlockToRow(rowIndex, 'heading');
-                    }}
-                    title={t('compose.row_actions.add_heading')}
-                    type="button"
-                  >
-                    <IconHeading1 size={12} />
-                    <span>{t('compose.block_types.heading')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void appendBlockToRow(rowIndex, 'callout');
-                    }}
-                    title={t('compose.row_actions.add_callout')}
-                    type="button"
-                  >
-                    <IconWarning size={12} />
-                    <span>{t('compose.block_types.callout')}</span>
-                  </button>
-                </div>
+                <div className="cn-compose-builder__row-controls">
+                  {renderRowMenu(
+                    rowIndex,
+                    'insert',
+                    t('compose.toolbar.insert'),
+                    IconPlus,
+                    [
+                      {
+                        key: 'clip',
+                        label: t('labels.clip', 'CLIP'),
+                        icon: IconCopy,
+                        onSelect: () => appendClipSlotToRow(rowIndex),
+                      },
+                      {
+                        key: 'text',
+                        label: t('compose.block_types.text'),
+                        icon: IconPlus,
+                        onSelect: () => appendBlockToRow(rowIndex, 'text'),
+                      },
+                      {
+                        key: 'media',
+                        label: t('compose.block_types.media'),
+                        icon: IconImageIcon,
+                        onSelect: () => appendBlockToRow(rowIndex, 'media'),
+                      },
+                      {
+                        key: 'code',
+                        label: t('compose.block_types.code'),
+                        icon: IconCode2,
+                        onSelect: () => appendBlockToRow(rowIndex, 'code'),
+                      },
+                      {
+                        key: 'table',
+                        label: t('compose.block_types.table'),
+                        icon: IconTable,
+                        onSelect: () => appendBlockToRow(rowIndex, 'table'),
+                      },
+                      {
+                        key: 'heading',
+                        label: t('compose.block_types.heading'),
+                        icon: IconHeading1,
+                        onSelect: () => appendBlockToRow(rowIndex, 'heading'),
+                      },
+                      {
+                        key: 'callout',
+                        label: t('compose.block_types.callout'),
+                        icon: IconWarning,
+                        onSelect: () => appendBlockToRow(rowIndex, 'callout'),
+                      },
+                    ],
+                  )}
 
-                <div className="cn-compose-builder__row-tool-group">
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertPresetRow(rowIndex, 'above');
-                    }}
-                    title={t('compose.row_actions.insert_above')}
-                    type="button"
-                  >
-                    <IconArrowUp size={12} />
-                    <span>{t('compose.row_actions.insert_above')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertPresetRow(rowIndex, 'below');
-                    }}
-                    title={t('compose.row_actions.insert_below')}
-                    type="button"
-                  >
-                    <IconArrowDown size={12} />
-                    <span>{t('compose.row_actions.insert_below')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertPresetRow(rowIndex, 'below', 2);
-                    }}
-                    title={t('compose.quick_two_columns')}
-                    type="button"
-                  >
-                    <IconColumns size={12} />
-                    <span>{t('compose.quick_two_columns')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertPresetRow(rowIndex, 'below', 3);
-                    }}
-                    title={t('compose.quick_three_columns')}
-                    type="button"
-                  >
-                    <IconColumns size={12} />
-                    <span>{t('compose.quick_three_columns')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertPresetRow(rowIndex, 'below', 4);
-                    }}
-                    title={t('compose.quick_four_columns')}
-                    type="button"
-                  >
-                    <IconColumns size={12} />
-                    <span>{t('compose.quick_four_columns')}</span>
-                  </button>
-                </div>
+                  {renderRowMenu(
+                    rowIndex,
+                    'layout',
+                    isPresentationDocument ? t('compose.toolbar.slides') : t('compose.toolbar.layout'),
+                    isPresentationDocument ? IconPresentation : IconColumns,
+                    isPresentationDocument
+                      ? [
+                          {
+                            key: 'title-body',
+                            label: t('compose.slide_templates.title_body'),
+                            icon: IconPresentation,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'title_body'),
+                          },
+                          {
+                            key: 'media-left',
+                            label: t('compose.slide_templates.media_left'),
+                            icon: IconImageIcon,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'media_left'),
+                          },
+                          {
+                            key: 'media-right',
+                            label: t('compose.slide_templates.media_right'),
+                            icon: IconPanelRight,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'media_right'),
+                          },
+                          {
+                            key: 'compare',
+                            label: t('compose.slide_templates.compare'),
+                            icon: IconSplit,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'compare'),
+                          },
+                          {
+                            key: 'quote',
+                            label: t('compose.slide_templates.quote'),
+                            icon: IconBookOpen,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'quote'),
+                          },
+                        ]
+                      : [
+                          {
+                            key: 'two-columns',
+                            label: t('compose.quick_two_columns'),
+                            icon: IconColumns,
+                            onSelect: () => insertPresetRow(rowIndex, 'below', 2),
+                          },
+                          {
+                            key: 'three-columns',
+                            label: t('compose.quick_three_columns'),
+                            icon: IconColumns,
+                            onSelect: () => insertPresetRow(rowIndex, 'below', 3),
+                          },
+                          {
+                            key: 'four-columns',
+                            label: t('compose.quick_four_columns'),
+                            icon: IconColumns,
+                            onSelect: () => insertPresetRow(rowIndex, 'below', 4),
+                          },
+                          {
+                            key: 'equalize',
+                            label: t('compose.row_actions.equalize'),
+                            icon: IconColumns,
+                            disabled: row.blocks.length <= 1,
+                            onSelect: () => equalizeRow(rowIndex),
+                          },
+                        ],
+                  )}
 
-                <div className="cn-compose-builder__row-tool-group">
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void equalizeRow(rowIndex);
-                    }}
-                    title={t('compose.row_actions.equalize')}
-                    disabled={row.blocks.length <= 1}
-                    type="button"
-                  >
-                    <IconColumns size={12} />
-                    <span>{t('compose.row_actions.equalize')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void duplicateRow(rowIndex);
-                    }}
-                    title={t('compose.row_actions.duplicate_row')}
-                    type="button"
-                  >
-                    <IconCopy size={12} />
-                    <span>{t('compose.row_actions.duplicate_row')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool"
-                    onClick={() => {
-                      void insertSeparatorBelowRow(rowIndex);
-                    }}
-                    title={t('compose.row_actions.insert_divider')}
-                    type="button"
-                  >
-                    <IconMinus size={12} />
-                    <span>{t('compose.block_types.separator')}</span>
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool cn-compose-builder__row-tool--icon"
-                    onClick={() => {
-                      void moveRowByIndex(rowIndex, 'up');
-                    }}
-                    title={t('compose.row_actions.move_row_up')}
-                    disabled={rowIndex === 0}
-                    type="button"
-                  >
-                    <IconArrowUp size={12} />
-                  </button>
-                  <button
-                    className="cn-compose-builder__row-tool cn-compose-builder__row-tool--icon"
-                    onClick={() => {
-                      void moveRowByIndex(rowIndex, 'down');
-                    }}
-                    title={t('compose.row_actions.move_row_down')}
-                    disabled={rowIndex === rows.length - 1}
-                    type="button"
-                  >
-                    <IconArrowDown size={12} />
-                  </button>
+                  {renderRowMenu(
+                    rowIndex,
+                    'row',
+                    isPresentationDocument ? t('compose.toolbar.slide') : t('compose.toolbar.row'),
+                    IconLayers,
+                    isPresentationDocument
+                      ? [
+                          {
+                            key: 'above',
+                            label: t('compose.row_actions.insert_above'),
+                            icon: IconArrowUp,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'above', 'title_body'),
+                          },
+                          {
+                            key: 'below',
+                            label: t('compose.row_actions.insert_below'),
+                            icon: IconArrowDown,
+                            onSelect: () => insertSlideTemplate(rowIndex, 'below', 'title_body'),
+                          },
+                          {
+                            key: 'duplicate',
+                            label: t('compose.row_actions.duplicate_row'),
+                            icon: IconCopy,
+                            onSelect: () => duplicateRow(rowIndex),
+                          },
+                          {
+                            key: 'move-up',
+                            label: t('compose.row_actions.move_row_up'),
+                            icon: IconArrowUp,
+                            disabled: rowIndex === 0,
+                            onSelect: () => moveRowByIndex(rowIndex, 'up'),
+                          },
+                          {
+                            key: 'move-down',
+                            label: t('compose.row_actions.move_row_down'),
+                            icon: IconArrowDown,
+                            disabled: rowIndex === rows.length - 1,
+                            onSelect: () => moveRowByIndex(rowIndex, 'down'),
+                          },
+                        ]
+                      : [
+                          {
+                            key: 'above',
+                            label: t('compose.row_actions.insert_above'),
+                            icon: IconArrowUp,
+                            onSelect: () => insertPresetRow(rowIndex, 'above'),
+                          },
+                          {
+                            key: 'below',
+                            label: t('compose.row_actions.insert_below'),
+                            icon: IconArrowDown,
+                            onSelect: () => insertPresetRow(rowIndex, 'below'),
+                          },
+                          {
+                            key: 'divider',
+                            label: t('compose.row_actions.insert_divider'),
+                            icon: IconMinus,
+                            onSelect: () => insertSeparatorBelowRow(rowIndex),
+                          },
+                          {
+                            key: 'duplicate',
+                            label: t('compose.row_actions.duplicate_row'),
+                            icon: IconCopy,
+                            onSelect: () => duplicateRow(rowIndex),
+                          },
+                          {
+                            key: 'move-up',
+                            label: t('compose.row_actions.move_row_up'),
+                            icon: IconArrowUp,
+                            disabled: rowIndex === 0,
+                            onSelect: () => moveRowByIndex(rowIndex, 'up'),
+                          },
+                          {
+                            key: 'move-down',
+                            label: t('compose.row_actions.move_row_down'),
+                            icon: IconArrowDown,
+                            disabled: rowIndex === rows.length - 1,
+                            onSelect: () => moveRowByIndex(rowIndex, 'down'),
+                          },
+                        ],
+                  )}
                 </div>
               </div>
               <div className="cn-compose-builder__list-row">

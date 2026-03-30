@@ -402,34 +402,28 @@ async fn handle_connection(
 
     let auth_result: Result<(), &'static str> =
         match tokio::time::timeout(Duration::from_secs(5), receiver.next()).await {
-        Ok(Some(Ok(Message::Text(text)))) => {
-            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
-                let msg_type = json.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                let token = json.get("token").and_then(|v| v.as_str()).unwrap_or("");
-                if msg_type == "AUTH" && token == expected_token {
-                    eprintln!("[Clipnova WS] AUTH accepted");
-                    Ok(())
+            Ok(Some(Ok(Message::Text(text)))) => {
+                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                    let msg_type = json.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                    let token = json.get("token").and_then(|v| v.as_str()).unwrap_or("");
+                    if msg_type == "AUTH" && token == expected_token {
+                        eprintln!("[Clipnova WS] AUTH accepted");
+                        Ok(())
+                    } else {
+                        Err("wrong token or type")
+                    }
                 } else {
-                    Err("wrong token or type")
+                    Err("invalid JSON")
                 }
-            } else {
-                Err("invalid JSON")
             }
-        }
-        Ok(Some(Ok(_))) => {
-            Err("non-text message")
-        }
-        Ok(Some(Err(e))) => {
-            eprintln!("[Clipnova WS] AUTH read error: {}", e);
-            Err("read error")
-        }
-        Ok(None) => {
-            Err("connection closed")
-        }
-        Err(_) => {
-            Err("timeout")
-        }
-    };
+            Ok(Some(Ok(_))) => Err("non-text message"),
+            Ok(Some(Err(e))) => {
+                eprintln!("[Clipnova WS] AUTH read error: {}", e);
+                Err("read error")
+            }
+            Ok(None) => Err("connection closed"),
+            Err(_) => Err("timeout"),
+        };
 
     if let Err(reason) = auth_result {
         let fail_msg = serde_json::json!({ "type": "AUTH_FAILED" });
@@ -1131,7 +1125,10 @@ mod tests {
         assert!(first.contains("wrong token or type"));
 
         let second = state.record_auth_failure("wrong token or type");
-        assert!(second.is_none(), "duplicate auth failures should be throttled");
+        assert!(
+            second.is_none(),
+            "duplicate auth failures should be throttled"
+        );
 
         state.auth_failure_log_window_started_at =
             Some(Instant::now() - AUTH_FAILURE_LOG_WINDOW - Duration::from_secs(1));

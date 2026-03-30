@@ -243,6 +243,15 @@ describe('clipStore', () => {
   // ==================== Selection ====================
 
   describe('selection', () => {
+    it('setSelectedClipIds replaces the selection set', () => {
+      useClipStore.getState().setSelectedClipIds(['c1', 'c3']);
+
+      const selected = useClipStore.getState().selectedClipIds;
+      expect(selected.has('c1')).toBe(true);
+      expect(selected.has('c3')).toBe(true);
+      expect(selected.size).toBe(2);
+    });
+
     it('toggleClipSelection adds and removes', () => {
       useClipStore.getState().toggleClipSelection('c1');
       expect(useClipStore.getState().selectedClipIds.has('c1')).toBe(true);

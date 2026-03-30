@@ -131,7 +131,10 @@
     "reveal_files": "REVELAR",
     "not_this_file": "NO ES ESTE ARCHIVO",
     "open_in_files": "ABRIR EN ARCHIVOS",
-    "fix_all": "CORREGIR TODO"
+    "fix_all": "CORREGIR TODO",
+    "insert": "INSERTAR",
+    "undo": "DESHACER",
+    "redo": "REHACER"
   },
   "clip_types": {
     "text": "TEXTO",
@@ -162,6 +165,7 @@
   "settings": {
     "title": "AJUSTES",
     "tabs": {
+      "general": "GENERAL",
       "appearance": "APARIENCIA",
       "ai": "IA",
       "security": "SEGURIDAD",
@@ -173,6 +177,42 @@
       "extension": "EXTENSIÓN",
       "collections": "COLECCIONES",
       "updates": "ACTUALIZACIONES"
+    },
+    "general": {
+      "startup": "INICIO",
+      "autostart": "Iniciar con Windows",
+      "autostart_desc": "ClipNova se iniciará automáticamente al iniciar sesión en Windows.",
+      "clipboard": "PORTAPAPELES",
+      "clipboard_limit": "Límite del historial",
+      "clipboard_limit_desc": "Máximo de clips en el historial. 0 = ilimitado.",
+      "polling_interval": "Intervalo de sondeo",
+      "polling_desc": "Frecuencia de verificación del portapapeles. Menor = más rápido, mayor = menos CPU.",
+      "images": "IMÁGENES",
+      "max_image_size": "Tamaño máx. de imagen",
+      "max_image_size_desc": "Las imágenes más grandes no se guardarán. 0 = ilimitado.",
+      "max_image_resolution": "Resolución máxima",
+      "max_resolution_desc": "Las imágenes más anchas/altas se omitirán. 0 = ilimitado.",
+      "sounds": "SONIDOS",
+      "sounds_enabled": "Activar sonidos de notificación",
+      "sound_on_copy": "Sonido al copiar",
+      "sound_on_paste": "Sonido al pegar",
+      "sound_volume": "Volumen",
+      "preview_sound": "PREESCUCHAR",
+      "about": "ACERCA DE",
+      "version": "Versión",
+      "saved": "Configuración guardada.",
+      "unlimited": "∞",
+      "clips_unit": "clips",
+      "ms_unit": "ms",
+      "mb_unit": "MB",
+      "px_unit": "px",
+      "winv_title": "REEMPLAZO DE WIN+V",
+      "disable_win_clipboard": "Desactivar el historial del portapapeles de Windows",
+      "disable_win_clipboard_desc": "Desactiva el panel Win+V integrado a través del registro. Después de activarlo, Win+V no hará nada — usa Alt+V para ClipNova.",
+      "replace_win_v": "Reemplazar Win+V con ClipNova (experimental)",
+      "replace_win_v_desc": "Intercepta Win+V a nivel del SO y abre ClipNova QuickPaste en su lugar. Utiliza un hook de teclado de bajo nivel.",
+      "replace_win_v_warning": "Función experimental. Algunos antivirus pueden detectar el hook de teclado. Desactiva automáticamente el historial del portapapeles de Windows.",
+      "winv_applying": "Aplicando la configuración de Win+V... Explorer se reiniciará."
     },
     "appearance": {
       "theme": "TEMA",
@@ -967,6 +1007,7 @@
     "blocks": "BLOQUES",
     "no_documents": "AÚN NO HAY DOCUMENTOS",
     "no_blocks": "ARRASTRA CLIPS O AÑADE BLOQUES",
+    "drop_clip_here": "SUELTA EL CLIP AQUÍ",
     "select_document": "SELECCIONA O CREA UN DOCUMENTO",
     "create_first": "CREA TU PRIMER DOCUMENTO",
     "last_opened": "VISTO ÚLTIMA VEZ",
@@ -974,9 +1015,19 @@
     "delete_block": "ELIMINAR BLOQUE",
     "back_to_list": "ATRÁS",
     "add_block": "AÑADIR BLOQUE",
+    "toolbar": {
+      "insert": "INSERTAR",
+      "layout": "DISEÑO",
+      "templates": "PLANTILLAS",
+      "document": "DOCUMENTO",
+      "row": "FILA",
+      "slide": "DIAPOSITIVA",
+      "slides": "DIAPOSITIVAS"
+    },
     "document_count": "DOCUMENTOS",
     "block_types": {
       "text": "TEXTO",
+      "media": "MULTIMEDIA",
       "code": "CÓDIGO",
       "link": "ENLACE",
       "image": "IMAGEN",
@@ -1044,9 +1095,27 @@
       "readme": "README",
       "report": "INFORME",
       "meeting": "NOTAS DE LA REUNIÓN",
-      "blog": "ENTRADA DE BLOG",
-      "changelog": "REGISTRO DE CAMBIOS"
+        "blog": "ENTRADA DE BLOG",
+        "changelog": "REGISTRO DE CAMBIOS",
+        "presentation": "PRESENTACIÓN"
     },
+    "slide_templates": {
+      "title_body": "TÍTULO + PUNTOS",
+      "media_left": "MULTIMEDIA IZQUIERDA",
+      "media_right": "MULTIMEDIA DERECHA",
+      "compare": "COMPARAR",
+      "quote": "CITA"
+    },
+    "slide_template_content": {
+      "title": "Título de la diapositiva",
+      "key_points": "Punto clave",
+      "caption": "Leyenda",
+      "notes": "Notas",
+      "quote": "Cita clave",
+      "credit": "Fuente / ponente"
+    },
+    "presentation_empty_title": "EMPIEZA CON UNA DIAPOSITIVA",
+    "presentation_empty_hint": "Elige un diseño de diapositiva o arrastra clips para crear la primera.",
     "row_templates": {
       "comparison": "COMPARAR",
       "checklist": "CHECKLIST",
@@ -1060,7 +1129,11 @@
       "actions": "ACCIONES",
       "follow_up": "SEGUIMIENTO"
     },
-    "text_encode_tools": "TEXTO / CODIFICAR",
+      "text_encode_tools": "TEXTO / CODIFICAR",
+      "menu": {
+        "structure": "ESTRUCTURA",
+        "analyze": "ANÁLISIS"
+      },
     "text_tools": {
       "uppercase": "MAYÚSCULAS",
       "lowercase": "minúscula",
@@ -1096,9 +1169,20 @@
     "export_markdown": "EXPORTAR MARKDOWN",
     "export_plain_text": "EXPORTAR TEXTO",
     "export_powerpoint": "EXPORTAR POWERPOINT",
+    "export_handout_markdown": "EXPORTAR HANDOUT MD",
+    "export_handout_html": "EXPORTAR HANDOUT HTML",
+    "export_presenter_notes": "EXPORTAR NOTAS DEL PRESENTADOR",
+    "export_print_pdf": "IMPRIMIR / PDF",
+    "export_slide_prefix": "DIAPOSITIVA",
+    "presenter_notes": "NOTAS DEL PRESENTADOR",
+    "presenter_notes_hint": "Escribe los puntos clave, recordatorios y transiciones para esta diapositiva.",
+    "presenter_notes_empty": "Agrega primero una diapositiva para escribir notas del presentador.",
+    "slide_content": "CONTENIDO DE LA DIAPOSITIVA",
+    "no_presenter_notes": "No hay notas del presentador.",
     "quick_two_columns": "2 COLUMNAS",
     "quick_three_columns": "3 COLUMNAS",
-    "row_label": "FILA {{count}}",
+      "row_label": "FILA {{count}}",
+      "slide_label": "DIAPOSITIVA {{count}}",
     "row_actions": {
       "add_text": "AGREGAR TEXTO",
       "add_code": "AGREGAR CÓDIGO",
@@ -1114,7 +1198,8 @@
       "move_row_down": "BAJAR FILA"
     },
     "quick_four_columns": "4 COLUMNAS",
-    "workspace_summary": "{{blocks}} bloques · {{rows}} filas"
+      "workspace_summary": "{{blocks}} bloques · {{rows}} filas",
+      "workspace_summary_presentation": "{{blocks}} bloques · {{rows}} diapositivas"
   },
   "tools_ui": {
     "title": "HERRAMIENTAS",
@@ -1305,7 +1390,10 @@
     "dir": "DIRECTORIO",
     "project": "PROYECTO",
     "project_path": "RUTA DEL PROYECTO",
-    "more": "más"
+    "more": "más",
+    "color": "COLOR",
+    "size": "TAMAÑO",
+    "font_size": "TAMAÑO DE FUENTE"
   },
   "welcome": {
     "skip": "Saltar",
@@ -1388,7 +1476,7 @@
     "hint_rmb_unpin": "Click dcho. desvincular",
     "selected": "SELECCIONADO",
     "sel_paste": "Pegar todo",
-    "sel_merge": "Combinar",
+    "sel_merge": "Combinar en un clip nuevo",
     "sel_copy": "Copiar todo",
     "sel_snippet": "Guardar como fragmento",
     "sel_collection": "Añadir a colección",
@@ -1456,7 +1544,13 @@
       "icon_help": "Esta guía"
     },
     "help_title": "GUÍA",
-    "ai_setup_required": "Configura la IA en Ajustes para usar transformaciones con IA."
+    "ai_setup_required": "Configura la IA en Ajustes para usar transformaciones con IA.",
+    "merge_created": "Se creó un clip combinado nuevo.",
+    "editor": {
+      "edited": "EDITADA",
+      "expand_image": "AMPLIAR LIENZO",
+      "compact_image": "REDUCIR LIENZO"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1689,7 +1783,10 @@
     "mode_semantic": "SEM?NTICA",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "El proveedor de IA actual no admite b?squeda sem?ntica.",
-    "ai_setup_required": "Configura la IA en Ajustes para usar b?squeda inteligente y sem?ntica."
+    "reason_exact": "EXACTA",
+    "reason_meaning": "SENTIDO",
+    "reason_ai": "IA",
+    "ai_setup_required": "Configura la IA en Ajustes antes de usar la búsqueda con IA."
   },
   "calendar": {
     "title": "CALENDARIO",
@@ -1745,7 +1842,8 @@
   },
   "common": {
     "on": "EN",
-    "off": "APAGADO"
+    "off": "APAGADO",
+    "more": "MÁS"
   },
   "tray": {
     "title": "TRAY HUB",
@@ -1866,10 +1964,33 @@
       "text": "Texto",
       "crop": "Cultivo",
       "blur": "Difuminar",
-      "arrow": "Flecha"
+      "arrow": "Flecha",
+      "hand": "Mover",
+      "line": "Línea",
+      "rectangle": "Rectángulo",
+      "ellipse": "Elipse"
+    },
+    "groups": {
+      "annotate": "Anotar",
+      "shapes": "Formas",
+      "style": "Estilo",
+      "view": "Vista"
     },
     "save_success": "GUARDADO",
-    "save_error": "ERROR AL GUARDAR"
+    "save_error": "ERROR AL GUARDAR",
+    "controls": {
+      "zoom_out": "ALEJAR",
+      "zoom_in": "ACERCAR",
+      "actual_size": "TAMAÑO REAL",
+      "fit": "AJUSTAR"
+    },
+    "ocr": {
+      "windows": "OCR DE WINDOWS",
+      "ai": "OCR CON IA"
+    },
+    "unsaved_title": "CAMBIOS SIN GUARDAR",
+    "unsaved_message": "¿Descartar cambios no guardados?",
+    "discard_changes": "DESCARTAR"
   },
   "clip_detail": {
     "image_original": "ORIGINAL",
@@ -1947,7 +2068,8 @@
     "save_clip_hint": "ClipNova pedir? el destino a continuaci?n. Se exporta el contenido actual del editor.",
     "ai_ocr_completed_editor": "Texto OCR añadido al editor",
     "ocr_saved_as_clip": "OCR guardado como clip",
-    "save_as_clip": "GUARDAR COMO CLIP"
+    "save_as_clip": "GUARDAR COMO CLIP",
+    "ocr_opened_for_edit": "Texto OCR abierto en el editor."
   },
   "stack": {
     "title": "Pila de pegado",

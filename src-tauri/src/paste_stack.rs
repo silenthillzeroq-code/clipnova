@@ -93,7 +93,6 @@ fn ensure_indicator_window(app: &tauri::AppHandle) {
 
     if let Some(win) = app.get_webview_window("stack-indicator") {
         let _ = win.show();
-        let _ = win.set_focus();
         return;
     }
 
@@ -105,7 +104,9 @@ fn ensure_indicator_window(app: &tauri::AppHandle) {
         .skip_taskbar(true)
         .inner_size(340.0, 72.0)
         .transparent(true)
+        .focused(false)
         .resizable(false)
+        .visible(false)
         .build();
 }
 
@@ -185,6 +186,8 @@ pub fn do_stack_next(app_handle: &tauri::AppHandle) {
     if should_paste {
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(50));
+            crate::quick_paste_window::restore_target_window();
+            std::thread::sleep(std::time::Duration::from_millis(60));
             simulate_paste();
         });
     }
@@ -246,6 +249,7 @@ pub fn stack_start(
 
     // Close the quick paste popup
     crate::quick_paste_window::close_popup(&app);
+    crate::quick_paste_window::restore_target_window();
 
     ensure_indicator_window(&app);
 

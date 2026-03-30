@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
@@ -302,6 +302,41 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
     } catch { /* dev mode fallback */ }
   }, []);
 
+  const handleTopBarMouseDown = useCallback(async (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-no-drag="true"], button, input, textarea, select, a, [role="button"]')) {
+      return;
+    }
+
+    try {
+      await getCurrentWindow().startDragging();
+    } catch { /* dev mode fallback */ }
+  }, []);
+
+  const handleTopBarDoubleClick = useCallback(async (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('[data-no-drag="true"], button, input, textarea, select, a, [role="button"]')) {
+      return;
+    }
+
+    try {
+      const win = getCurrentWindow();
+      if (await win.isMaximized()) {
+        await win.unmaximize();
+      } else {
+        await win.maximize();
+      }
+    } catch { /* dev mode fallback */ }
+  }, []);
+
   const sortOptions: { key: SortKey; label: string }[] = [
     { key: 'newest', label: t('topbar.sort.newest', 'NEWEST FIRST') },
     { key: 'oldest', label: t('topbar.sort.oldest', 'OLDEST FIRST') },
@@ -411,9 +446,9 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
   }, [setDateRange]);
 
   return (
-    <header className="cn-topbar">
+    <header className="cn-topbar" onMouseDown={handleTopBarMouseDown} onDoubleClick={handleTopBarDoubleClick}>
       {/* ── LEFT ZONE ──────────────────────────── */}
-      <div className="cn-topbar__left">
+      <div className="cn-topbar__left" data-no-drag="true">
         <div ref={searchWrapRef} className="cn-topbar__search-wrapper">
           <button
             className="cn-topbar__btn cn-topbar__btn--icon"
@@ -663,7 +698,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
       </div>
 
       {/* ── CENTER ZONE — Brand + Nav Menu ───── */}
-      <div className="cn-topbar__center">
+      <div className="cn-topbar__center" data-no-drag="true">
         <div ref={navRef} className="cn-topbar__dropdown-wrapper">
           <button
             className={`cn-topbar__brand-btn${navOpen ? ' cn-topbar__brand-btn--open' : ''}`}
@@ -723,7 +758,7 @@ export function TopBar({ activeSection, onActivateSection, onCollapseSection, on
       </div>
 
       {/* ── RIGHT ZONE — Window Controls ─────── */}
-      <div className="cn-topbar__right">
+      <div className="cn-topbar__right" data-no-drag="true">
         <div className="cn-topbar__window-controls">
           <button className="cn-topbar__window-btn" onClick={handleWindowMinimize}>
             <IconMinus size={14} />

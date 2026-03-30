@@ -9,6 +9,12 @@
     margin: -4px;
   }
 
+  .cn-clip-wrapper--drag-enabled,
+  .cn-clip-wrapper--drag-enabled * {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
   .cn-clip-visual {
     border: var(--border-width) solid var(--border);
     background: var(--bg-panel);

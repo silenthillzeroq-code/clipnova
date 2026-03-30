@@ -1,5 +1,5 @@
 // NotesView.tsx — Single-panel Notes: Grid ↔ Editor with Error Boundary
-import { useEffect, useMemo, useCallback, useState, Component } from 'react';
+import { useEffect, useMemo, useCallback, useState, Component, lazy, Suspense } from 'react';
 import type { ReactNode, ErrorInfo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,8 +7,12 @@ import {
   IconClock, IconChevronRight, IconWarning,
 } from '../common/BrutalIcons';
 import { useNoteStore } from '../../store/noteStore';
-import { NoteEditor } from './NoteEditor';
 import './NotesView.css';
+
+const LazyNoteEditor = lazy(async () => {
+  const module = await import('./NoteEditor');
+  return { default: module.NoteEditor };
+});
 
 /* ── Error Boundary ── */
 interface EBProps {
@@ -138,7 +142,9 @@ export function NotesView() {
         actionLabel={t('notes.back_to_notes', 'BACK TO NOTES')}
         unknownError={t('notes.unknown_error', 'Unknown error')}
       >
-        <NoteEditor />
+        <Suspense fallback={<div className="cn-notes-view__editor-loading">{t('status.loading', 'LOADING...')}</div>}>
+          <LazyNoteEditor />
+        </Suspense>
       </EditorErrorBoundary>
     );
   }

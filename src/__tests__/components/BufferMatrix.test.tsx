@@ -23,6 +23,13 @@ const clipStoreState = vi.hoisted(() => ({
   toggleFavorite: vi.fn(),
   togglePrivacy: vi.fn(),
   updateTags: vi.fn(),
+  selectedClipIds: new Set<string>(),
+  setSelectedClipIds: vi.fn((ids: Iterable<string>) => {
+    clipStoreState.selectedClipIds = new Set(ids);
+  }),
+  clearSelection: vi.fn(() => {
+    clipStoreState.selectedClipIds = new Set<string>();
+  }),
 }));
 
 const appDialogsState = vi.hoisted(() => ({
@@ -32,19 +39,20 @@ const appDialogsState = vi.hoisted(() => ({
 }));
 
 const composeStoreState = vi.hoisted(() => ({
-  activeDocument: null,
+  activeDocument: null as null | { id: string },
   appendRowFromSpecs: vi.fn().mockResolvedValue([]),
 }));
 
 const dragClipStoreState = vi.hoisted(() => ({
   startDrag: vi.fn(),
+  cancelDrag: vi.fn(),
   wasDropped: false,
   clearDropFlag: vi.fn(),
 }));
 
 const noteStoreState = vi.hoisted(() => ({
-  activeNote: null,
-  editorInsertClip: null,
+  activeNote: null as null | { id: string },
+  editorInsertClip: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../store/clipStore', () => ({
@@ -154,10 +162,17 @@ describe('BufferMatrix', () => {
     clipStoreState.filterKeys = new Set(['all']);
     clipStoreState.dateFrom = null;
     clipStoreState.dateTo = null;
+    clipStoreState.selectedClipIds = new Set<string>();
+    clipStoreState.setSelectedClipIds.mockClear();
+    clipStoreState.clearSelection.mockClear();
     appDialogsState.showAlert.mockReset();
     appDialogsState.showConfirm.mockReset();
     appDialogsState.showPrompt.mockReset();
     appDialogsState.showPrompt.mockResolvedValue(null);
+    dragClipStoreState.startDrag.mockClear();
+    dragClipStoreState.cancelDrag.mockClear();
+    noteStoreState.activeNote = null;
+    noteStoreState.editorInsertClip.mockClear();
     vi.mocked(invoke).mockReset();
     vi.mocked(invoke).mockImplementation(async (command: string) => {
       if (command === 'load_ai_config') {
@@ -200,6 +215,30 @@ describe('BufferMatrix', () => {
 
     expect(screen.getByText('empty_state.no_clips')).toBeInTheDocument();
     expect(container.querySelector('.cn-buffer-header__count')?.textContent?.trim()).toBe('0');
+  });
+
+  it('opens the clip on plain click in compose mode instead of toggling hidden selection', () => {
+    const clip = makeClip();
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([clip]);
+    composeStoreState.activeDocument = { id: 'doc-1' };
+    const onClipClick = vi.fn();
+    const { container } = render(
+      <BufferMatrix
+        clips={[clip]}
+        activeClipId={null}
+        onClipClick={onClipClick}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+        isComposeActive
+      />,
+    );
+
+    const card = container.querySelector('.cn-clip-wrapper');
+    expect(card).not.toBeNull();
+    fireEvent.click(card!);
+
+    expect(onClipClick).toHaveBeenCalledWith(clip);
+    expect(clipStoreState.setSelectedClipIds).not.toHaveBeenCalled();
   });
 
   it('shows only honest source-file context actions in the clip context menu', async () => {
@@ -361,5 +400,65 @@ describe('BufferMatrix', () => {
     await waitFor(() => {
       expect(clipStoreState.updateTags).toHaveBeenCalledWith('clip-tags', ['alpha', 'beta']);
     });
+  });
+
+  it('in notes mode inserts on simple click without starting drag', async () => {
+    const noteClip = makeClip({ id: 'clip-note', content: 'Insert me once' });
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([noteClip]);
+    noteStoreState.activeNote = { id: 'note-1' };
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[noteClip]}
+        activeClipId={null}
+        onClipClick={vi.fn()}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+        isNotesActive
+      />,
+    );
+
+    const card = container.querySelector('.cn-clip-wrapper');
+    expect(card).not.toBeNull();
+
+    fireEvent.mouseDown(card!, { button: 0, clientX: 20, clientY: 20 });
+    fireEvent.click(card!, { button: 0 });
+
+    await waitFor(() => {
+      expect(noteStoreState.editorInsertClip).toHaveBeenCalledWith(noteClip);
+    });
+
+    expect(dragClipStoreState.startDrag).not.toHaveBeenCalled();
+    expect(dragClipStoreState.cancelDrag).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts drag in notes mode only after explicit selection and pointer move', async () => {
+    const noteClip = makeClip({ id: 'clip-drag', content: 'Drag me intentionally' });
+    (clipStoreState.getDisplayClips as Mock).mockReturnValue([noteClip]);
+    noteStoreState.activeNote = { id: 'note-1' };
+
+    const { container } = render(
+      <BufferMatrix
+        clips={[noteClip]}
+        activeClipId={null}
+        onClipClick={vi.fn()}
+        viewMode="matrix"
+        onViewModeChange={vi.fn()}
+        isNotesActive
+      />,
+    );
+
+    const card = container.querySelector('.cn-clip-wrapper');
+    expect(card).not.toBeNull();
+
+    fireEvent.click(card!, { ctrlKey: true });
+    fireEvent.mouseDown(card!, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(window, { clientX: 24, clientY: 24 });
+
+    await waitFor(() => {
+      expect(dragClipStoreState.startDrag).toHaveBeenCalledTimes(1);
+    });
+
+    expect(noteStoreState.editorInsertClip).not.toHaveBeenCalled();
   });
 });

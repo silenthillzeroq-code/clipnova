@@ -9,7 +9,17 @@ import {
   IconListOrdered, IconListIcon, IconCheckSquare, IconQuote,
 } from '../common/BrutalIcons';
 import type { ComposeBlock } from '../../lib/types';
-import { buildComposeListRows } from '../../lib/composeListLayout';
+import { buildComposeListRows, getDefaultComposeBlockWidth } from '../../lib/composeListLayout';
+import {
+  buildComposePresentationSlides,
+  getComposePresentationBlockWidth,
+} from '../../lib/composePresentation';
+import {
+  resolveComposeMediaCaption,
+  resolveComposeMediaInlineImage,
+  stripComposeMediaText,
+} from '../../lib/composeMedia';
+import { COMPOSE_PRESENTATION_THEME_IDS } from '../../lib/composePresentationTheme';
 import { useComposeStore } from '../../store/composeStore';
 import { CodeHighlight } from './CodeHighlight';
 import './PreviewPanel.css';
@@ -17,6 +27,8 @@ import './CodeHighlight.css';
 
 type PreviewMode = 'document' | 'outline' | 'presentation';
 type BlockRow = ReturnType<typeof buildComposeListRows>[number];
+type ComposePresentationCellKind = 'visual' | 'code' | 'text';
+type ComposePresentationSlideVariant = 'single' | 'visual' | 'mixed' | 'code' | 'text';
 
 function escapeHtmlAttr(value: string): string {
   return value
@@ -35,15 +47,70 @@ function sanitizePreviewUrl(value: string): string {
   return trimmed;
 }
 
+function getComposePresentationCellKind(block: ComposeBlock): ComposePresentationCellKind {
+  if (block.block_type === 'image' || block.block_type === 'media') {
+    return 'visual';
+  }
 
+  if (block.block_type === 'code' || block.block_type === 'table') {
+    return 'code';
+  }
+
+  return 'text';
+}
+
+function getComposePresentationSlideVariant(
+  slide: ReturnType<typeof buildComposePresentationSlides>[number],
+): ComposePresentationSlideVariant {
+  if (slide.blocks.length <= 1) {
+    return 'single';
+  }
+
+  const kinds = new Set(slide.blocks.map((block) => getComposePresentationCellKind(block)));
+  if (kinds.has('visual') && (kinds.has('text') || kinds.has('code'))) {
+    return 'mixed';
+  }
+
+  if (kinds.has('visual')) {
+    return 'visual';
+  }
+
+  if (kinds.has('code')) {
+    return 'code';
+  }
+
+  return 'text';
+}
+
+function getComposePreviewSnippet(block: ComposeBlock): string {
+  if (block.block_type === 'media') {
+    return [resolveComposeMediaCaption(block.meta), stripComposeMediaText(block.content)]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+  }
+
+  return block.content || '';
+}
 
 /** Resolves file:// clip image references via Tauri get_image_thumbnail */
-function ComposePreviewImage({ content }: { content: string }) {
+function ComposePreviewImage({
+  content,
+  sourceClipId,
+}: {
+  content: string;
+  sourceClipId?: string | null;
+}) {
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
     const trimmed = (content || '').trim();
-    if (!trimmed) return;
+    const clipId = trimmed.startsWith('file://')
+      ? trimmed.replace('file://', '')
+      : sourceClipId;
+    let cancelled = false;
+
+    setSrc(null);
 
     // Already a displayable URL
     if (/^data:image\//i.test(trimmed) || /^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
@@ -51,10 +118,7 @@ function ComposePreviewImage({ content }: { content: string }) {
       return;
     }
 
-    // file:// reference — load via Tauri
-    if (trimmed.startsWith('file://')) {
-      const clipId = trimmed.replace('file://', '');
-      let cancelled = false;
+    if (clipId) {
       invoke<string>('get_image_thumbnail', { id: clipId })
         .then((data) => { if (!cancelled) setSrc(data); })
         .catch(() => { if (!cancelled) setSrc(null); });
@@ -62,17 +126,42 @@ function ComposePreviewImage({ content }: { content: string }) {
     }
 
     setSrc(null);
-  }, [content]);
+    return undefined;
+  }, [content, sourceClipId]);
 
   if (!src) {
     return (
       <div className="cn-preview-block__image-placeholder">
-        <span>{content}</span>
+        <span>{content || sourceClipId || 'IMAGE'}</span>
       </div>
     );
   }
 
   return <img className="cn-preview-block__image" src={src} alt="" />;
+}
+
+function ComposePreviewMedia({
+  block,
+  placeholderText,
+}: {
+  block: ComposeBlock;
+  placeholderText: string;
+}) {
+  const inlineImage = resolveComposeMediaInlineImage(block.meta) || '';
+  const caption = resolveComposeMediaCaption(block.meta);
+  const note = stripComposeMediaText(block.content);
+
+  return (
+    <div className="cn-preview-block__media">
+      <ComposePreviewImage content={inlineImage} sourceClipId={block.source_clip_id} />
+      {caption ? (
+        <span className="cn-preview-block__media-caption">{caption}</span>
+      ) : null}
+      <div className={`cn-preview-block__media-note${note ? '' : ' cn-preview-block__media-note--empty'}`}>
+        {note || placeholderText}
+      </div>
+    </div>
+  );
 }
 
 // ── Simple markdown-to-HTML renderer for text blocks ──
@@ -128,9 +217,12 @@ export function PreviewPanel() {
   const { t } = useTranslation();
 
   const blocks = useComposeStore((s) => s.blocks);
+  const activeDocument = useComposeStore((s) => s.activeDocument);
   const selectedBlockId = useComposeStore((s) => s.selectedBlockId);
   const selectBlock = useComposeStore((s) => s.selectBlock);
   const updateBlock = useComposeStore((s) => s.updateBlock);
+  const previewTheme = useComposeStore((s) => s.activePresentationTheme);
+  const setPresentationTheme = useComposeStore((s) => s.setPresentationTheme);
 
   const [mode, setMode] = useState<PreviewMode>('document');
   const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
@@ -138,13 +230,24 @@ export function PreviewPanel() {
   const [showSettings, setShowSettings] = useState(false);
   const [fontSize, setFontSize] = useState(1.0);
   const [maxWidth, setMaxWidth] = useState(700);
-  const [previewTheme, setPreviewTheme] = useState<'default' | 'light' | 'dark' | 'sepia'>('default');
   const [printPreview, setPrintPreview] = useState(false);
 
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const previewModeButtons = useMemo(
+    () => ([
+      { id: 'document' as const, icon: IconEye, label: t('tooltips.document') },
+      { id: 'outline' as const, icon: IconList, label: t('tooltips.outline') },
+      { id: 'presentation' as const, icon: IconPresentation, label: t('tooltips.presentation') },
+    ]),
+    [t],
+  );
 
   // ── Row-grouped blocks for document mode ────
   const blockRows = useMemo(() => buildComposeListRows(blocks), [blocks]);
+  const presentationSlides = useMemo(
+    () => buildComposePresentationSlides(blocks),
+    [blocks],
+  );
 
   // Sort blocks for non-row modes
   const sortedBlocks = useMemo(() => {
@@ -170,6 +273,15 @@ export function PreviewPanel() {
     return map;
   }, [footnotes]);
 
+  useEffect(() => {
+    if (activeDocument?.template === 'presentation') {
+      setMode('presentation');
+      return;
+    }
+
+    setMode('document');
+  }, [activeDocument?.id, activeDocument?.template]);
+
   // ── Inline editing ──────────────────────────
   const handleBlockClick = useCallback(
     (block: ComposeBlock) => {
@@ -180,7 +292,7 @@ export function PreviewPanel() {
 
   const handleBlockDoubleClick = useCallback(
     (block: ComposeBlock) => {
-      if (block.block_type === 'separator') return;
+      if (block.block_type === 'separator' || block.block_type === 'media') return;
       setEditingBlockId(block.id);
       setEditContent(block.content || '');
     },
@@ -499,7 +611,10 @@ export function PreviewPanel() {
         );
 
       case 'image':
-        return <ComposePreviewImage content={content} />;
+        return <ComposePreviewImage content={content} sourceClipId={block.source_clip_id} />;
+
+      case 'media':
+        return <ComposePreviewMedia block={block} placeholderText={t('compose.type_here')} />;
 
       case 'separator':
         return <hr className="cn-preview-block__separator" />;
@@ -523,13 +638,17 @@ export function PreviewPanel() {
             </div>
           );
         }
-        // Inject footnote tooltips: [^n] → hoverable span
+        // Inject footnote tooltips in document mode only.
         let html = renderMarkdownInline(content);
-        html = html.replace(/\[\^(\d+)\]/g, (_match, num) => {
-          const fnContent = footnoteMap[parseInt(num)] || '';
-          const escaped = escapeHtmlAttr(fnContent);
-          return `<span class="cn-preview-footnote-ref" title="${escaped}">[^${num}]</span>`;
-        });
+        if (mode === 'presentation') {
+          html = html.replace(/\[\^(\d+)\]/g, '');
+        } else {
+          html = html.replace(/\[\^(\d+)\]/g, (_match, num) => {
+            const fnContent = footnoteMap[parseInt(num)] || '';
+            const escaped = escapeHtmlAttr(fnContent);
+            return `<span class="cn-preview-footnote-ref" title="${escaped}">[^${num}]</span>`;
+          });
+        }
         return (
           <div
             className="cn-preview-block__text"
@@ -583,6 +702,11 @@ export function PreviewPanel() {
       return renderBlock(row.blocks[0]);
     }
 
+    const totalWidth = row.blocks.reduce(
+      (sum, block) => sum + (block.width || getDefaultComposeBlockWidth(block.block_type)),
+      0,
+    ) || row.blocks.length;
+
     // Multiple blocks — side-by-side with equal widths
     return (
       <div key={`row-${rowIdx}`} className="cn-preview-row">
@@ -590,11 +714,52 @@ export function PreviewPanel() {
           <div
             key={block.id}
             className="cn-preview-row__cell"
-            style={{ flex: `1 1 ${100 / row.blocks.length}%` }}
+            style={{
+              flex: `0 0 ${((block.width || getDefaultComposeBlockWidth(block.block_type)) / totalWidth) * 100}%`,
+            }}
           >
             {renderBlock(block)}
           </div>
         ))}
+      </div>
+    );
+  };
+
+  const renderPresentationSlide = (
+    slide: ReturnType<typeof buildComposePresentationSlides>[number],
+    slideIndex: number,
+  ) => {
+    const isActive = slide.blocks.some((block) => block.id === selectedBlockId);
+    const totalWidth = slide.totalWidth || slide.blocks.length;
+    const slideVariant = getComposePresentationSlideVariant(slide);
+    const slideSummary = slide.summary && slide.summary !== slide.label ? slide.summary : '';
+
+    return (
+      <div
+        key={slide.key}
+        className={`cn-preview-panel__slide cn-preview-panel__slide--${slideVariant}${isActive ? ' cn-preview-panel__slide--active' : ''}`}
+        onClick={() => selectBlock(slide.blocks[0]?.id ?? null)}
+      >
+        <span className="cn-preview-panel__slide-num">{slideIndex + 1}</span>
+        <div className="cn-preview-panel__slide-head">
+          <span className="cn-preview-panel__slide-title">{slide.label}</span>
+          {slideSummary ? (
+            <span className="cn-preview-panel__slide-summary">{slideSummary}</span>
+          ) : null}
+        </div>
+        <div className={`cn-preview-panel__slide-grid cn-preview-panel__slide-grid--${slideVariant}`}>
+          {slide.blocks.map((block) => (
+            <div
+              key={block.id}
+              className={`cn-preview-panel__slide-cell cn-preview-panel__slide-cell--${getComposePresentationCellKind(block)}`}
+              style={{
+                flex: `0 0 ${((getComposePresentationBlockWidth(block) / totalWidth) * 100).toFixed(2)}%`,
+              }}
+            >
+              {renderBlock(block)}
+            </div>
+          ))}
+        </div>
       </div>
     );
   };
@@ -605,33 +770,28 @@ export function PreviewPanel() {
       <div className="cn-preview-panel__header">
         <span className="cn-preview-panel__title">{t('compose.preview', 'PREVIEW')}</span>
         <div className="cn-preview-panel__spacer" />
+        <div className="cn-preview-panel__mode-group">
+          {previewModeButtons.map(({ id, icon: Icon, label }) => (
+            <button
+              key={id}
+              className={`cn-preview-panel__mode-btn cn-preview-panel__mode-btn--wide${mode === id ? ' cn-preview-panel__mode-btn--active' : ''}`}
+              onClick={() => setMode(id)}
+              title={label}
+              type="button"
+            >
+              <Icon size={13} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
         <button
-          className={`cn-preview-panel__mode-btn${mode === 'document' ? ' cn-preview-panel__mode-btn--active' : ''}`}
-          onClick={() => setMode('document')}
-          title={t('tooltips.document')}
-        >
-          <IconEye size={13} />
-        </button>
-        <button
-          className={`cn-preview-panel__mode-btn${mode === 'outline' ? ' cn-preview-panel__mode-btn--active' : ''}`}
-          onClick={() => setMode('outline')}
-          title={t('tooltips.outline')}
-        >
-          <IconList size={13} />
-        </button>
-        <button
-          className={`cn-preview-panel__mode-btn${mode === 'presentation' ? ' cn-preview-panel__mode-btn--active' : ''}`}
-          onClick={() => setMode('presentation')}
-          title={t('tooltips.presentation')}
-        >
-          <IconPresentation size={13} />
-        </button>
-        <button
-          className={`cn-preview-panel__mode-btn${showSettings ? ' cn-preview-panel__mode-btn--active' : ''}`}
+          className={`cn-preview-panel__settings-toggle${showSettings ? ' cn-preview-panel__settings-toggle--active' : ''}`}
           onClick={() => setShowSettings(!showSettings)}
           title={t('tooltips.visual_settings')}
+          type="button"
         >
           <IconSettings size={13} />
+          <span>{t('tooltips.visual_settings')}</span>
         </button>
       </div>
 
@@ -641,11 +801,11 @@ export function PreviewPanel() {
           {/* Theme selector */}
           <div className="cn-preview-panel__settings-group">
             <span className="cn-preview-panel__settings-label-text">{t('compose.settings_theme', 'THEME')}</span>
-            {(['default', 'light', 'dark', 'sepia'] as const).map((th) => (
+            {COMPOSE_PRESENTATION_THEME_IDS.map((th) => (
               <button
                 key={th}
                 className={`cn-preview-panel__theme-btn${previewTheme === th ? ' cn-preview-panel__theme-btn--active' : ''} cn-preview-panel__theme-btn--${th}`}
-                onClick={() => setPreviewTheme(th)}
+                onClick={() => setPresentationTheme(th)}
                 title={t(`compose.themes.${th}_full`, th.charAt(0).toUpperCase() + th.slice(1))}
               >
                 {t(`compose.themes.${th}`, th === 'default' ? 'APP' : th.slice(0, 3).toUpperCase())}
@@ -725,18 +885,7 @@ export function PreviewPanel() {
           </div>
         ) : mode === 'presentation' ? (
           <div className="cn-preview-panel__presentation">
-            {sortedBlocks.filter((b) => b.block_type !== 'separator').map((block, idx) => (
-              <div
-                key={block.id}
-                className={`cn-preview-panel__slide${selectedBlockId === block.id ? ' cn-preview-panel__slide--active' : ''}`}
-                onClick={() => selectBlock(block.id)}
-              >
-                <span className="cn-preview-panel__slide-num">{idx + 1}</span>
-                <div className="cn-preview-panel__slide-content">
-                  {renderBlockContent(block)}
-                </div>
-              </div>
-            ))}
+            {presentationSlides.map((slide, idx) => renderPresentationSlide(slide, idx))}
           </div>
         ) : (
           <div className="cn-preview-panel__outline">
@@ -750,8 +899,8 @@ export function PreviewPanel() {
                   {t(`compose.block_types.${block.block_type}`).toUpperCase()}
                 </span>
                 <span>
-                  {(block.content || t('compose.type_here')).slice(0, 50)}
-                  {(block.content || '').length > 50 ? '…' : ''}
+                  {(getComposePreviewSnippet(block) || t('compose.type_here')).slice(0, 50)}
+                  {(getComposePreviewSnippet(block) || '').length > 50 ? '…' : ''}
                 </span>
               </button>
             ))}

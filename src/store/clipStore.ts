@@ -102,6 +102,7 @@ interface ClipStore {
   getDisplayClips: () => Clip[];
   /** Multi-select for clip insertion into Notes */
   selectedClipIds: Set<string>;
+  setSelectedClipIds: (ids: Iterable<string>) => void;
   toggleClipSelection: (id: string) => void;
   clearSelection: () => void;
 }
@@ -408,6 +409,11 @@ export const useClipStore = create<ClipStore>((set, get) => ({
         clips: state.clips.filter((c) => c.id !== id),
         clipCount: state.clipCount - 1,
         activeClip: state.activeClip?.id === id ? null : state.activeClip,
+        selectedClipIds: (() => {
+          const next = new Set(state.selectedClipIds);
+          next.delete(id);
+          return next;
+        })(),
       }));
     } catch (error) {
       console.error('[clipStore] delete_clip failed:', error);
@@ -524,6 +530,7 @@ export const useClipStore = create<ClipStore>((set, get) => ({
   },
 
   selectedClipIds: new Set<string>(),
+  setSelectedClipIds: (ids) => set({ selectedClipIds: new Set(ids) }),
   toggleClipSelection: (id) => set((state) => {
     const next = new Set(state.selectedClipIds);
     if (next.has(id)) next.delete(id); else next.add(id);

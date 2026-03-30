@@ -110,6 +110,8 @@ export interface ComposeSnapshot {
   created_at: string;
 }
 
+export type ComposePresentationThemeId = 'default' | 'light' | 'dark' | 'sepia';
+
 export interface ComposeDraftBlockSpec {
   blockType: string;
   content: string | null;
@@ -764,7 +766,22 @@ export interface TextExpander {
 }
 
 export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections' | 'vault' | 'files';
+
+export interface GeneralConfig {
+  max_history_clips: number;
+  max_image_bytes: number;
+  max_image_resolution: number;
+  polling_interval_ms: number;
+  sounds_enabled: boolean;
+  sound_on_copy: boolean;
+  sound_on_paste: boolean;
+  sound_volume: number;
+  disable_win_clipboard_history: boolean;
+  replace_win_v: boolean;
+}
+
 export type SettingsTabId =
+  | 'general'
   | 'appearance'
   | 'language'
   | 'ai'

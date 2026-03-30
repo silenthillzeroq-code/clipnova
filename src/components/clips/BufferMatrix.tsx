@@ -12,6 +12,7 @@ import { canUseAiTask } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { shouldLoadBufferAiReadiness } from '../../lib/bufferAiReadiness';
 import { getMasonryColumnCount, masonryColumns } from '../../lib/layout';
+import { clipToComposeDraftSpec } from '../../lib/composeClipBlocks';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { buildFallbackSourceFileActions, buildSourceFileContext, probeSourceFileActions } from '../../lib/sourceContext';
 import { buildSourceFileGroups, type SourceFileGroup } from '../../lib/sourceSearch';
@@ -74,6 +75,7 @@ interface BufferMatrixProps {
 }
 
 const PAGE_SIZE = 200;
+const CLIP_DRAG_THRESHOLD_PX = 6;
 
 export function BufferMatrix({
   clips,
@@ -103,17 +105,29 @@ export function BufferMatrix({
   const [ctxSourceFileActions, setCtxSourceFileActions] = useState<SourceFileActionProbe | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const groupMenuRef = useRef<HTMLDivElement>(null);
+  const pendingDragRef = useRef<{ clip: Clip; startX: number; startY: number } | null>(null);
+  const dragStartedRef = useRef(false);
 
-  // Compose-mode multi-select
-  const [selectedClipIds, setSelectedClipIds] = useState<Set<string>>(new Set());
+  // Shared clip selection: BufferMatrix and NoteEditor use the same source of truth
+  const selectedClipIds = useClipStore((s) => s.selectedClipIds);
+  const setSelectedClipIds = useClipStore((s) => s.setSelectedClipIds);
+  const clearSelectedClips = useClipStore((s) => s.clearSelection);
   const hasActiveDocument = useComposeStore((s) => s.activeDocument !== null);
   const appendRowFromSpecs = useComposeStore((s) => s.appendRowFromSpecs);
   const startDrag = useDragClipStore((s) => s.startDrag);
+  const cancelDrag = useDragClipStore((s) => s.cancelDrag);
   const wasDropped = useDragClipStore((s) => s.wasDropped);
   const clearDropFlag = useDragClipStore((s) => s.clearDropFlag);
 
   // Track whether we just finished a drag to suppress click
   const dragJustEndedRef = useRef(false);
+
+  const suppressClickAfterDrag = useCallback(() => {
+    dragJustEndedRef.current = true;
+    window.setTimeout(() => {
+      dragJustEndedRef.current = false;
+    }, 100);
+  }, []);
 
   // Notes mode: noteStore integration
   const hasActiveNote = useNoteStore((s) => s.activeNote !== null);
@@ -129,20 +143,18 @@ export function BufferMatrix({
   // Reset selection when leaving integration mode
   useEffect(() => {
     if (!integrationMode) {
-      setSelectedClipIds(new Set());
+      clearSelectedClips();
     }
-  }, [integrationMode]);
+  }, [clearSelectedClips, integrationMode]);
 
   // Clear selection after successful drop
   useEffect(() => {
     if (wasDropped) {
-      setSelectedClipIds(new Set());
+      clearSelectedClips();
       clearDropFlag();
-      dragJustEndedRef.current = true;
-      // Reset flag after a short delay so the click event is suppressed
-      setTimeout(() => { dragJustEndedRef.current = false; }, 100);
+      suppressClickAfterDrag();
     }
-  }, [wasDropped, clearDropFlag]);
+  }, [clearDropFlag, clearSelectedClips, suppressClickAfterDrag, wasDropped]);
 
   // Store actions
   const togglePin = useClipStore((s) => s.togglePin);
@@ -442,63 +454,69 @@ export function BufferMatrix({
       if (dragJustEndedRef.current) return;
 
       if (notesMode && !e?.ctrlKey && !e?.metaKey && !e?.shiftKey) {
+        if (selectedClipIds.size > 0) {
+          if (selectedClipIds.has(clip.id)) {
+            return;
+          }
+          clearSelectedClips();
+        }
+
         // Notes mode: single click = instant insert into editor
+        cancelDrag();
         editorInsertClip?.(clip);
         return;
       }
 
-      // Multi-select mode (Ctrl+Click or Shift+Click, or compose mode click)
-      setSelectedClipIds((prev) => {
-        const next = new Set(prev);
-        if (e?.shiftKey && prev.size > 0) {
-          // Shift+Click: select range
-          const allIds = visibleClips.map((c) => c.id);
-          const lastSelected = Array.from(prev).pop()!;
-          const lastIdx = allIds.indexOf(lastSelected);
-          const curIdx = allIds.indexOf(clip.id);
-          const [start, end] = lastIdx < curIdx ? [lastIdx, curIdx] : [curIdx, lastIdx];
-          for (let i = start; i <= end; i++) {
-            next.add(allIds[i]);
-          }
-        } else {
-          // Regular click: toggle this clip
-          if (next.has(clip.id)) {
-            next.delete(clip.id);
-          } else {
-            next.add(clip.id);
-          }
+      if (composeMode && !e?.ctrlKey && !e?.metaKey && !e?.shiftKey) {
+        if (selectedClipIds.size > 0) {
+          clearSelectedClips();
         }
-        return next;
-      });
-    } else if (e?.ctrlKey || e?.metaKey) {
-      // Normal mode + Ctrl/Cmd: multi-select for bulk actions
-      setSelectedClipIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(clip.id)) next.delete(clip.id); else next.add(clip.id);
-        return next;
-      });
-    } else if (e?.shiftKey && selectedClipIds.size > 0) {
-      // Normal mode + Shift: range select
-      setSelectedClipIds((prev) => {
-        const next = new Set(prev);
+        onClipClick(clip);
+        return;
+      }
+
+      // Intentional multi-select mode (Ctrl/Cmd/Shift click)
+      const next = new Set(selectedClipIds);
+      if (e?.shiftKey && selectedClipIds.size > 0) {
         const allIds = visibleClips.map((c) => c.id);
-        const lastSelected = Array.from(prev).pop()!;
+        const lastSelected = Array.from(selectedClipIds).pop()!;
         const lastIdx = allIds.indexOf(lastSelected);
         const curIdx = allIds.indexOf(clip.id);
         const [start, end] = lastIdx < curIdx ? [lastIdx, curIdx] : [curIdx, lastIdx];
         for (let i = start; i <= end; i++) {
           next.add(allIds[i]);
         }
-        return next;
-      });
+      } else if (next.has(clip.id)) {
+        next.delete(clip.id);
+      } else {
+        next.add(clip.id);
+      }
+      setSelectedClipIds(next);
+    } else if (e?.ctrlKey || e?.metaKey) {
+      // Normal mode + Ctrl/Cmd: multi-select for bulk actions
+      const next = new Set(selectedClipIds);
+      if (next.has(clip.id)) next.delete(clip.id); else next.add(clip.id);
+      setSelectedClipIds(next);
+    } else if (e?.shiftKey && selectedClipIds.size > 0) {
+      // Normal mode + Shift: range select
+      const next = new Set(selectedClipIds);
+      const allIds = visibleClips.map((c) => c.id);
+      const lastSelected = Array.from(selectedClipIds).pop()!;
+      const lastIdx = allIds.indexOf(lastSelected);
+      const curIdx = allIds.indexOf(clip.id);
+      const [start, end] = lastIdx < curIdx ? [lastIdx, curIdx] : [curIdx, lastIdx];
+      for (let i = start; i <= end; i++) {
+        next.add(allIds[i]);
+      }
+      setSelectedClipIds(next);
     } else {
       // Normal click: open in FOCUS_AREA, clear any selection
       if (selectedClipIds.size > 0) {
-        setSelectedClipIds(new Set());
+        clearSelectedClips();
       }
       onClipClick(clip);
     }
-  }, [clipIndexById, integrationMode, notesMode, editorInsertClip, onClipClick, visibleClips, selectedClipIds]);
+  }, [cancelDrag, clearSelectedClips, clipIndexById, composeMode, integrationMode, notesMode, editorInsertClip, onClipClick, selectedClipIds, setSelectedClipIds, visibleClips]);
 
   // ── Wrap click for matrix cards ─────────────
   const handleCardClick = useCallback((clip: Clip, e: React.MouseEvent) => {
@@ -513,16 +531,12 @@ export function BufferMatrix({
     for (let index = 0; index < selectedClips.length; index += 3) {
       const rowClips = selectedClips.slice(index, index + 3);
       await appendRowFromSpecs(
-        rowClips.map((clip) => ({
-          blockType: clip.content_type ?? 'text',
-          content: clip.content ?? '',
-          sourceClipId: clip.id,
-        })),
+        rowClips.map((clip) => clipToComposeDraftSpec(clip)),
       );
     }
 
-    setSelectedClipIds(new Set());
-  }, [appendRowFromSpecs, selectedClipIds, visibleClips]);
+    clearSelectedClips();
+  }, [appendRowFromSpecs, clearSelectedClips, selectedClipIds, visibleClips]);
 
   // ── Add selected clips to note ──────────────
   const handleAddToNote = useCallback(async () => {
@@ -531,8 +545,8 @@ export function BufferMatrix({
     for (const clip of selectedClips) {
       await editorInsertClip(clip);
     }
-    setSelectedClipIds(new Set());
-  }, [editorInsertClip, selectedClipIds, visibleClips]);
+    clearSelectedClips();
+  }, [clearSelectedClips, editorInsertClip, selectedClipIds, visibleClips]);
 
   const closeSelectionWorkflow = useCallback(() => {
     if (selectionWorkflowBusyMode !== null) return;
@@ -554,7 +568,7 @@ export function BufferMatrix({
     try {
       const result = await callback(ids, mode);
       if (result !== false) {
-        setSelectedClipIds(new Set());
+        clearSelectedClips();
         setSelectionWorkflowKind(null);
       }
     } catch (error) {
@@ -566,29 +580,102 @@ export function BufferMatrix({
     } finally {
       setSelectionWorkflowBusyMode(null);
     }
-  }, [onCreateComposeFromClips, onCreateNoteFromClips, selectedClipIds, selectionWorkflowKind, showAlert, t]);
+  }, [clearSelectedClips, onCreateComposeFromClips, onCreateNoteFromClips, selectedClipIds, selectionWorkflowKind, showAlert, t]);
 
-  // ── Start custom drag (mousedown on selected clip) ──
-  const handleStartDrag = useCallback((clip: Clip, e: React.MouseEvent) => {
-    if (!integrationMode) return;
-    e.preventDefault();
-    // Collect all selected clips + always include the one being dragged
+  const canStartDragForClip = useCallback((clip: Clip) => {
+    if (!integrationMode) {
+      return false;
+    }
+
+    if (composeMode) {
+      return true;
+    }
+
+    if (!notesMode) {
+      return false;
+    }
+
+    return selectedClipIds.size > 0 && selectedClipIds.has(clip.id);
+  }, [composeMode, integrationMode, notesMode, selectedClipIds]);
+
+  const startClipDrag = useCallback((clip: Clip, clientX: number, clientY: number) => {
     const ids = new Set(selectedClipIds);
-    ids.add(clip.id);
-    const clips = visibleClips.filter((c) => ids.has(c.id));
+    if (ids.size === 0 || !ids.has(clip.id)) {
+      ids.clear();
+      ids.add(clip.id);
+    }
+
+    const dragClips = visibleClips.filter((entry) => ids.has(entry.id));
+    if (dragClips.length === 0) {
+      return;
+    }
+
     startDrag(
-      clips.map((c) => ({ id: c.id, content: c.content, content_type: c.content_type })),
-      e.clientX,
-      e.clientY,
+      dragClips.map((entry) => ({ id: entry.id, content: entry.content, content_type: entry.content_type })),
+      clientX,
+      clientY,
     );
-  }, [integrationMode, selectedClipIds, visibleClips, startDrag]);
+  }, [selectedClipIds, startDrag, visibleClips]);
+
+  // ── Queue custom drag until the pointer actually moves ──
+  const handleStartDrag = useCallback((clip: Clip, e: React.MouseEvent) => {
+    if (e.button !== 0 || !canStartDragForClip(clip)) {
+      return;
+    }
+
+    e.preventDefault();
+
+    pendingDragRef.current = {
+      clip,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+  }, [canStartDragForClip]);
+
+  useEffect(() => {
+    const handleWindowMouseMove = (event: MouseEvent) => {
+      const pending = pendingDragRef.current;
+      if (!pending) {
+        return;
+      }
+
+      const distance = Math.hypot(
+        event.clientX - pending.startX,
+        event.clientY - pending.startY,
+      );
+      if (distance < CLIP_DRAG_THRESHOLD_PX) {
+        return;
+      }
+
+      dragStartedRef.current = true;
+      pendingDragRef.current = null;
+      startClipDrag(pending.clip, event.clientX, event.clientY);
+    };
+
+    const handleWindowMouseUp = () => {
+      pendingDragRef.current = null;
+      if (!dragStartedRef.current) {
+        return;
+      }
+
+      dragStartedRef.current = false;
+      suppressClickAfterDrag();
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+    };
+  }, [startClipDrag, suppressClickAfterDrag]);
 
   // ── IconCopy clip to clipboard ─────────────────
   const handleCopy = useCallback(async (clip: Clip) => {
     try {
       if (clip.content_type === 'image') {
-        const base64 = await invoke<string>('get_image_original', { id: clip.id });
-        await invoke('copy_image_to_clipboard', { base64Data: base64 });
+        await invoke('copy_clip_to_clipboard', { id: clip.id });
       } else {
         await navigator.clipboard.writeText(clip.content);
       }
@@ -888,7 +975,7 @@ export function BufferMatrix({
       isActive={clip.id === activeClipId}
       isSelected={selectedClipIds.has(clip.id)}
       isFocused={clipIndexById.get(clip.id) === focusedIndex}
-      isComposeMode={integrationMode}
+      canStartDrag={canStartDragForClip(clip)}
       canUseOcr={canUseAiTask(bufferAiReadiness, 'ocr', { sensitive: clip.privacy_flag })}
       focusIndex={clipIndexById.get(clip.id)}
       highlightQuery={searchSnippets.has(clip.id) ? searchQuery : undefined}
@@ -906,7 +993,7 @@ export function BufferMatrix({
     activeClipId,
     selectedClipIds,
     focusedIndex,
-    integrationMode,
+    canStartDragForClip,
     clipIndexById,
     bufferAiReadiness,
     searchSnippets,
@@ -949,7 +1036,7 @@ export function BufferMatrix({
         onClick={(e) => handleClipClick(clip, e)}
         onContextMenu={(e) => { e.preventDefault(); handleContextMenu(e, clip); }}
         onMouseDown={(e) => {
-          if (e.button === 0 && integrationMode) {
+          if (canStartDragForClip(clip)) {
             handleStartDrag(clip, e);
           }
         }}
@@ -1014,7 +1101,7 @@ export function BufferMatrix({
     handleDelete,
     handlePin,
     handleStartDrag,
-    integrationMode,
+    canStartDragForClip,
     searchQuery,
     searchSnippets,
     selectedClipIds,
@@ -1250,13 +1337,13 @@ export function BufferMatrix({
           onAddToCollection={() => {
             const ids = Array.from(selectedClipIds);
             onAddClipsToCollection?.(ids);
-            setSelectedClipIds(new Set());
+            clearSelectedClips();
           }}
           onGenerateSnippet={async () => {
             if (selectedClipIds.size === 0) return;
             try {
               await invoke('generate_snippet_from_clips', { clipIds: Array.from(selectedClipIds) });
-              setSelectedClipIds(new Set());
+              clearSelectedClips();
             } catch (e) {
               console.error('[BufferMatrix] generate_snippet failed:', e);
             }
@@ -1265,7 +1352,7 @@ export function BufferMatrix({
             if (selectedClipIds.size < 2) return;
             try {
               await invoke('merge_clips', { clipIds: Array.from(selectedClipIds), separator: '\n\n' });
-              setSelectedClipIds(new Set());
+              clearSelectedClips();
               useClipStore.getState().loadClips();
             } catch (e) {
               console.error('[BufferMatrix] merge failed:', e);
@@ -1287,9 +1374,9 @@ export function BufferMatrix({
             for (const id of selectedClipIds) {
               await deleteClipStore(id);
             }
-            setSelectedClipIds(new Set());
+            clearSelectedClips();
           }}
-          onClear={() => setSelectedClipIds(new Set())}
+          onClear={clearSelectedClips}
           onSelectAll={() => {
             const allIds = new Set(visibleClips.map((c) => c.id));
             setSelectedClipIds(allIds);

@@ -2,6 +2,7 @@ import { Fragment, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { enable as enableAutostart, disable as disableAutostart, isEnabled as isAutostartEnabled } from '@tauri-apps/plugin-autostart';
 import { IconShield, IconDelete, IconPlus, IconCheck, IconClose, IconCopy, IconRefresh } from '../common/BrutalIcons';
 import { useAppDialogs } from '../common/AppDialogs';
 import i18n from '../../i18n';
@@ -17,8 +18,6 @@ import type {
   LocalAiModelCatalog,
   LocalAiModelCatalogEntry,
   LocalAiModelDownloadStatus,
-  LocalAiQueueJobStatus,
-  LocalAiQueueErrorType,
   LocalAiQueueStatus,
   LocalAiRuntimeCatalog,
   LocalAiRuntimeCatalogEntry,
@@ -33,6 +32,7 @@ import type {
   SyncConfig,
   UpdateOverview,
   UpdatePackageInspection,
+  GeneralConfig,
 } from '../../lib/types';
 import { getAiReadiness, getFeatureStatus } from '../../lib/aiCapabilities';
 import { useAiSessionStats } from '../../store/aiSessionStats';
@@ -40,16 +40,11 @@ import { AiWelcomeWizard } from './AiWelcomeWizard';
 import { notifyAiConfigChanged } from '../../lib/aiReadiness';
 import {
   effectiveSensitivePolicy,
-  hasBenchmarkResult,
   localAiFallbackProfileDescription,
   localAiFallbackProfileLabel,
-  localAiBenchmarkPhaseKey,
-  localAiBenchmarkRunStateKey,
   LOCAL_AI_LANES,
   LOCAL_AI_MODES,
   LOCAL_AI_POLICIES,
-  localAiBenchmarkStateKey,
-  localAiDownloadStateKey,
   localAiEngineStatusKey,
   localAiLaneLabelKey,
   localAiModelStateKey,
@@ -60,18 +55,16 @@ import {
   localAiProfileDescriptionKey,
   localAiGuidedProfileOptions,
   localAiProfileLabelKey,
-  localAiQueueErrorTypeKey,
   localAiQueueKindKey,
   localAiQueuePriorityKey,
   localAiRuntimeBackendKey,
-  localAiRuntimeDownloadStateKey,
   localAiRuntimeInstallStateKey,
   localAiRuntimeStateKey,
   shouldShowSensitivePolicy,
 } from '../../lib/localAi';
 import {
-  HOTKEY_ACTIONS,
   DEFAULT_HOTKEY_CONFIG,
+  VISIBLE_HOTKEY_ACTIONS,
   bindingDisplay,
   captureHotkeyFromEvent,
   cloneHotkeyConfig,
@@ -80,11 +73,12 @@ import {
   hotkeyConflicts,
   normalizeHotkeyBinding,
 } from '../../lib/hotkeys';
+import { setSoundEnabled, setSoundVolume, previewCopySound, playCopySound } from '../../lib/sounds';
 import './SettingsView.css';
 
 export type SettingsTab = SettingsTabId;
 
-const TABS: SettingsTab[] = ['appearance', 'language', 'ai', 'security', 'hotkeys', 'storage', 'updates', 'sync', 'excluded_apps', 'collections', 'extension'];
+const TABS: SettingsTab[] = ['general', 'appearance', 'language', 'ai', 'security', 'hotkeys', 'storage', 'updates', 'sync', 'excluded_apps', 'collections', 'extension'];
 const UPDATE_PACKAGE_PATH_KEY = 'clipnova_update_package_path';
 
 const THEMES: { id: string; name: string; colors: string[]; category?: string }[] = [
@@ -328,7 +322,29 @@ interface SettingsViewProps {
 export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const { t } = useTranslation();
   const { showConfirm } = useAppDialogs();
-  const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab ?? 'appearance');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(requestedTab ?? 'general');
+  type WinVStatus = {
+    active: boolean;
+    hook_installed: boolean;
+    registry_configured: boolean;
+  };
+
+  // General config state
+  const [generalConfig, setGeneralConfig] = useState<GeneralConfig>({
+    max_history_clips: 5000,
+    max_image_bytes: 10 * 1024 * 1024,
+    max_image_resolution: 8192,
+    polling_interval_ms: 800,
+    sounds_enabled: false,
+    sound_on_copy: true,
+    sound_on_paste: true,
+    sound_volume: 0.5,
+    disable_win_clipboard_history: false,
+    replace_win_v: false,
+  });
+  const [autostartEnabled, setAutostartEnabled] = useState(false);
+  const [generalNotice, setGeneralNotice] = useState('');
+  const [winvToggling, setWinvToggling] = useState(false);
 
   // AI state
   const [aiProvider, setAiProvider] = useState('openai');
@@ -874,10 +890,6 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     [localAiConfig.profile_mode, localAiConfig.selected_profile, localAiStatus],
   );
 
-  const localAiSelectedProfile = useMemo(
-    () => localAiStatus?.profiles.find((profile) => profile.id === localAiSelectedProfileId) ?? null,
-    [localAiSelectedProfileId, localAiStatus],
-  );
   const localAiActiveModelIds = useMemo(
     () => ({
       generation: localAiConfig.selected_generation_model_id ?? localAiSetupPlan?.generation_model?.model_id ?? null,
@@ -958,123 +970,11 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     return t(localAiQueueKindKey(kind));
   }, [t]);
 
-  const localAiQueueErrorTypeLabel = useCallback((errorType: LocalAiQueueErrorType | null | undefined) => {
-    if (!errorType) {
-      return '';
-    }
-    return t(localAiQueueErrorTypeKey(errorType), {
-      defaultValue: errorType.replace(/_/g, ' ').toUpperCase(),
-    });
-  }, [t]);
-
-  const formatLocalAiTimestamp = useCallback((value: string | null | undefined) => {
-    if (!value) {
-      return '-';
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-    return new Intl.DateTimeFormat(i18n.language, {
-      month: 'short',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
-  }, [i18n.language]);
-
-  const localAiQueuePreview = useMemo<LocalAiQueueJobStatus[]>(
-    () => localAiQueueStatus?.pending.slice(0, 5) ?? [],
-    [localAiQueueStatus],
-  );
-
   const localAiBenchmarkRunning = localAiBenchmarkStatus.state === 'running';
-  const localAiBenchmarkProgress = localAiBenchmarkStatus.progress !== null && localAiBenchmarkStatus.progress !== undefined
-    ? `${Math.round(localAiBenchmarkStatus.progress * 100)}%`
-    : null;
-  const localAiBenchmarkBackendLabel = localAiBenchmarkStatus.backend
-    ? t(localAiRuntimeBackendKey(localAiBenchmarkStatus.backend as 'cpu' | 'vulkan' | 'cuda'), {
-      defaultValue: localAiBenchmarkStatus.backend.toUpperCase(),
-    })
-    : null;
   const localAiPreferredBackendLabel =
     localAiStatus?.benchmark_cache.best_backend?.toUpperCase()
     ?? localAiStatus?.hardware.best_backend_hint?.toUpperCase()
     ?? 'CPU';
-
-  const localAiRuntimeById = useMemo(
-    () => new Map((localAiRuntimeCatalog?.runtimes ?? []).map((runtime) => [runtime.id, runtime])),
-    [localAiRuntimeCatalog],
-  );
-
-  const localAiModelById = useMemo(
-    () => new Map((localAiCatalog?.models ?? []).map((model) => [model.id, model])),
-    [localAiCatalog],
-  );
-
-  const localAiSetupDownloadItems = useMemo(() => {
-    const items: Array<{ id: string; label: string; sizeBytes: number; kind: 'runtime' | 'model' }> = [];
-
-    const runtimeEntry = localAiSetupPlan?.runtime
-      ? (localAiRuntimeById.get(localAiSetupPlan.runtime.runtime_id) ?? null)
-      : null;
-    const generationEntry = localAiSetupPlan?.generation_model
-      ? (localAiModelById.get(localAiSetupPlan.generation_model.model_id) ?? null)
-      : null;
-    const embeddingEntry = localAiSetupPlan?.embedding_model
-      ? (localAiModelById.get(localAiSetupPlan.embedding_model.model_id) ?? null)
-      : null;
-
-    if (
-      localAiSetupPlan?.runtime
-      && !localAiSetupPlan.runtime_ready
-      && !(runtimeEntry?.installed ?? localAiSetupPlan.runtime.installed)
-    ) {
-      items.push({
-        id: localAiSetupPlan.runtime.runtime_id,
-        label: runtimeEntry?.label ?? localAiSetupPlan.runtime.label,
-        sizeBytes: runtimeEntry?.archives.reduce((sum, archive) => sum + archive.size_bytes, 0) ?? 0,
-        kind: 'runtime',
-      });
-    }
-
-    if (
-      localAiSetupPlan?.generation_model
-      && !localAiSetupPlan.generation_ready
-      && !(generationEntry?.installed_path ?? localAiSetupPlan.generation_model.installed_path)
-    ) {
-      items.push({
-        id: localAiSetupPlan.generation_model.model_id,
-        label: generationEntry?.name ?? localAiSetupPlan.generation_model.name,
-        sizeBytes: generationEntry?.size_bytes ?? 0,
-        kind: 'model',
-      });
-    }
-
-    if (
-      localAiSetupPlan?.embedding_model
-      && !localAiSetupPlan.embedding_ready
-      && !(embeddingEntry?.installed_path ?? localAiSetupPlan.embedding_model.installed_path)
-    ) {
-      items.push({
-        id: localAiSetupPlan.embedding_model.model_id,
-        label: embeddingEntry?.name ?? localAiSetupPlan.embedding_model.name,
-        sizeBytes: embeddingEntry?.size_bytes ?? 0,
-        kind: 'model',
-      });
-    }
-
-    return items;
-  }, [
-    localAiModelById,
-    localAiRuntimeById,
-    localAiSetupPlan,
-  ]);
-
-  const localAiSetupDownloadBytes = useMemo(
-    () => localAiSetupDownloadItems.reduce((sum, item) => sum + item.sizeBytes, 0),
-    [localAiSetupDownloadItems],
-  );
 
   const localAiResolvedRuntimeDownload = localAiRuntimeCatalog?.download ?? localAiRuntimeDownloadStatus;
   const localAiResolvedModelDownload = localAiCatalog?.download ?? localAiModelDownloadStatus;
@@ -1286,7 +1186,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   }, [hotkeyConflictsMap]);
 
   const hotkeyGroups = useMemo(() => {
-    const groups: Record<'window' | 'quickpaste' | 'sections' | 'settings' | 'system', Array<(typeof HOTKEY_ACTIONS)[number]>> = {
+    const groups: Record<'window' | 'quickpaste' | 'sections' | 'settings' | 'system', Array<(typeof VISIBLE_HOTKEY_ACTIONS)[number]>> = {
       window: [],
       quickpaste: [],
       sections: [],
@@ -1294,7 +1194,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       system: [],
     };
 
-    for (const action of HOTKEY_ACTIONS) {
+    for (const action of VISIBLE_HOTKEY_ACTIONS) {
       groups[action.group].push(action);
     }
 
@@ -1337,9 +1237,9 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   }, [hotkeyGroups, hotkeySearch, t]);
 
   const hotkeyStats = useMemo(() => ({
-    total: HOTKEY_ACTIONS.length,
-    assigned: HOTKEY_ACTIONS.filter((action) => hasHotkey(hotkeyConfig.bindings[action.id])).length,
-    enabled: HOTKEY_ACTIONS.filter((action) => hotkeyConfig.bindings[action.id]?.enabled).length,
+    total: VISIBLE_HOTKEY_ACTIONS.length,
+    assigned: VISIBLE_HOTKEY_ACTIONS.filter((action) => hasHotkey(hotkeyConfig.bindings[action.id])).length,
+    enabled: VISIBLE_HOTKEY_ACTIONS.filter((action) => hotkeyConfig.bindings[action.id]?.enabled).length,
     conflicts: Object.keys(hotkeyConflictsMap).length,
   }), [hotkeyConfig, hotkeyConflictsMap]);
 
@@ -3961,6 +3861,42 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     };
   }, [activeTab, inspectSelectedUpdatePackage, updatePackagePath]);
 
+  // Load general config + autostart when tab opens
+  const syncGeneralConfigState = useCallback(async () => {
+    try {
+      const [cfg, winvStatus] = await Promise.all([
+        invoke<GeneralConfig>('load_general_config', {}),
+        invoke<WinVStatus>('get_winv_status', {}),
+      ]);
+
+      setGeneralConfig({
+        ...cfg,
+        replace_win_v: winvStatus.active,
+        disable_win_clipboard_history: winvStatus.active || winvStatus.registry_configured,
+      });
+      setSoundEnabled(cfg.sounds_enabled);
+      setSoundVolume(cfg.sound_volume);
+    } catch (e) {
+      console.error('[Settings] sync general config:', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'general') {
+      void syncGeneralConfigState();
+      isAutostartEnabled().then(setAutostartEnabled).catch(() => { });
+    }
+  }, [activeTab, syncGeneralConfigState]);
+
+  // Listen for sound:copy events from backend
+  useEffect(() => {
+    let unlisten: UnlistenFn | null = null;
+    listen<number>('sound:copy', (e) => {
+      playCopySound(e.payload);
+    }).then((u) => { unlisten = u; });
+    return () => { unlisten?.(); };
+  }, []);
+
   // Load extension data when tab is selected
   useEffect(() => {
     if (activeTab === 'extension') {
@@ -3976,6 +3912,249 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       invoke<{ total_sessions: number; domains: { domain: string; count: number; last_saved: number }[] }>('form_memory_stats', {}).then(setFmStats).catch(() => { });
     }
   }, [activeTab, loadExtensionStatus, loadAutoTagRules]);
+
+  const handleSaveGeneralConfig = useCallback(async (cfg: GeneralConfig) => {
+    try {
+      await invoke('save_general_config', { config: cfg });
+      await syncGeneralConfigState();
+      setGeneralNotice(t('settings.general.saved'));
+      setTimeout(() => setGeneralNotice(''), 2000);
+    } catch (e) {
+      console.error('[Settings] save general config:', e);
+    }
+  }, [syncGeneralConfigState, t]);
+
+  const handleToggleAutostart = useCallback(async () => {
+    try {
+      if (autostartEnabled) {
+        await disableAutostart();
+      } else {
+        await enableAutostart();
+      }
+      const enabled = await isAutostartEnabled();
+      setAutostartEnabled(enabled);
+    } catch (e) {
+      console.error('[Settings] toggle autostart:', e);
+    }
+  }, [autostartEnabled]);
+
+  const updateGeneralField = useCallback(<K extends keyof GeneralConfig>(key: K, value: GeneralConfig[K]) => {
+    const next = { ...generalConfig, [key]: value };
+    setGeneralConfig(next);
+    void handleSaveGeneralConfig(next);
+  }, [generalConfig, handleSaveGeneralConfig]);
+
+  const renderGeneral = () => (
+    <>
+      {/* Startup */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.startup')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.autostart')}</span>
+          <button
+            className={`cn-settings__toggle${autostartEnabled ? ' cn-settings__toggle--on' : ''}`}
+            onClick={handleToggleAutostart}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.autostart_desc')}</span>
+      </div>
+
+      {/* Clipboard */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.clipboard')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.clipboard_limit')}</span>
+          <input
+            className="cn-settings__input cn-settings__input--compact"
+            type="number"
+            min={0}
+            max={50000}
+            step={100}
+            value={generalConfig.max_history_clips}
+            onChange={(e) => updateGeneralField('max_history_clips', parseInt(e.target.value, 10) || 0)}
+          />
+          <span className="cn-settings__hint cn-settings__hint--inline">
+            {generalConfig.max_history_clips === 0 ? t('settings.general.unlimited') : t('settings.general.clips_unit')}
+          </span>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.clipboard_limit_desc')}</span>
+
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.polling_interval')}</span>
+          <input
+            className="cn-settings__input cn-settings__input--compact"
+            type="number"
+            min={200}
+            max={2000}
+            step={100}
+            value={generalConfig.polling_interval_ms}
+            onChange={(e) => updateGeneralField('polling_interval_ms', parseInt(e.target.value, 10) || 800)}
+          />
+          <span className="cn-settings__hint cn-settings__hint--inline">{t('settings.general.ms_unit')}</span>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.polling_desc')}</span>
+      </div>
+
+      {/* Images */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.images')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.max_image_size')}</span>
+          <input
+            className="cn-settings__input cn-settings__input--compact"
+            type="number"
+            min={0}
+            max={200}
+            step={1}
+            value={Math.round(generalConfig.max_image_bytes / (1024 * 1024))}
+            onChange={(e) => updateGeneralField('max_image_bytes', (parseInt(e.target.value, 10) || 0) * 1024 * 1024)}
+          />
+          <span className="cn-settings__hint cn-settings__hint--inline">
+            {generalConfig.max_image_bytes === 0 ? t('settings.general.unlimited') : t('settings.general.mb_unit')}
+          </span>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.max_image_size_desc')}</span>
+
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.max_image_resolution')}</span>
+          <input
+            className="cn-settings__input cn-settings__input--compact"
+            type="number"
+            min={0}
+            max={16384}
+            step={512}
+            value={generalConfig.max_image_resolution}
+            onChange={(e) => updateGeneralField('max_image_resolution', parseInt(e.target.value, 10) || 0)}
+          />
+          <span className="cn-settings__hint cn-settings__hint--inline">
+            {generalConfig.max_image_resolution === 0 ? t('settings.general.unlimited') : t('settings.general.px_unit')}
+          </span>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.max_resolution_desc')}</span>
+      </div>
+
+      {/* Sounds */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.sounds')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.sounds_enabled')}</span>
+          <button
+            className={`cn-settings__toggle${generalConfig.sounds_enabled ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => updateGeneralField('sounds_enabled', !generalConfig.sounds_enabled)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        {generalConfig.sounds_enabled && (
+          <>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.general.sound_on_copy')}</span>
+              <button
+                className={`cn-settings__toggle${generalConfig.sound_on_copy ? ' cn-settings__toggle--on' : ''}`}
+                onClick={() => updateGeneralField('sound_on_copy', !generalConfig.sound_on_copy)}
+              >
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.general.sound_on_paste')}</span>
+              <button
+                className={`cn-settings__toggle${generalConfig.sound_on_paste ? ' cn-settings__toggle--on' : ''}`}
+                onClick={() => updateGeneralField('sound_on_paste', !generalConfig.sound_on_paste)}
+              >
+                <div className="cn-settings__toggle-dot" />
+              </button>
+            </div>
+            <div className="cn-settings__row">
+              <span className="cn-settings__label">{t('settings.general.sound_volume')}</span>
+              <input
+                className="cn-settings__input cn-settings__input--compact"
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={generalConfig.sound_volume}
+                onChange={(e) => updateGeneralField('sound_volume', parseFloat(e.target.value))}
+              />
+              <span className="cn-settings__hint cn-settings__hint--inline">
+                {Math.round(generalConfig.sound_volume * 100)}%
+              </span>
+            </div>
+            <div className="cn-settings__actions">
+              <button className="cn-settings__btn" onClick={() => previewCopySound(generalConfig.sound_volume)}>
+                <span>{t('settings.general.preview_sound')}</span>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Win+V */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.winv_title')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.disable_win_clipboard')}</span>
+          <button
+            className={`cn-settings__toggle${generalConfig.disable_win_clipboard_history ? ' cn-settings__toggle--on' : ''}`}
+            disabled={winvToggling || generalConfig.replace_win_v}
+            onClick={() => updateGeneralField('disable_win_clipboard_history', !generalConfig.disable_win_clipboard_history)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.disable_win_clipboard_desc')}</span>
+
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.replace_win_v')}</span>
+          <button
+            className={`cn-settings__toggle${generalConfig.replace_win_v ? ' cn-settings__toggle--on' : ''}`}
+            disabled={winvToggling}
+            onClick={async () => {
+              setWinvToggling(true);
+              try {
+                await invoke<WinVStatus>('set_winv_mode', { enable: !generalConfig.replace_win_v });
+                await syncGeneralConfigState();
+              } catch (e) {
+                console.error('[Settings] set_winv_mode:', e);
+              } finally {
+                setWinvToggling(false);
+              }
+            }}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.replace_win_v_desc')}</span>
+        {winvToggling && (
+          <span className="cn-settings__badge">
+            <span>{t('settings.general.winv_applying')}</span>
+          </span>
+        )}
+        {generalConfig.replace_win_v && !winvToggling && (
+          <span className="cn-settings__badge cn-settings__badge--warning">
+            <span>⚠️ {t('settings.general.replace_win_v_warning')}</span>
+          </span>
+        )}
+      </div>
+
+      {/* About */}
+      <div className="cn-settings__group cn-settings__group--panel">
+        <div className="cn-settings__group-title">{t('settings.general.about')}</div>
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.version')}</span>
+          <span className="cn-settings__value cn-settings__value--mono">CLIPNOVA v0.2.1</span>
+        </div>
+      </div>
+
+      {generalNotice && (
+        <span className="cn-settings__badge cn-settings__badge--ok">
+          <span>{generalNotice}</span>
+        </span>
+      )}
+    </>
+  );
 
   const renderExtension = () => (
     <>
@@ -4213,6 +4392,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   );
 
   const TAB_RENDERERS: Record<SettingsTab, () => React.ReactNode> = {
+    general: renderGeneral,
     appearance: renderAppearance,
     language: renderLanguage,
     ai: renderAi,

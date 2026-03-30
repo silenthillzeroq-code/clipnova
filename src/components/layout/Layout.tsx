@@ -19,6 +19,7 @@ import {
   parseAiDocumentToComposeBlocks,
   renderAiTextToNoteHtml,
 } from '../../lib/selectionWorkflow';
+import { clipToComposeDraftSpec } from '../../lib/composeClipBlocks';
 import { useClipStore } from '../../store/clipStore';
 import { useNoteStore } from '../../store/noteStore';
 import { useComposeStore } from '../../store/composeStore';
@@ -26,6 +27,7 @@ import { useCollectionStore } from '../../store/collectionStore';
 import { useClipEvents } from '../../lib/useClipEvents';
 import type {
   Clip,
+  ComposeDraftBlockSpec,
   SectionId,
   SettingsTabId,
   CollectionInfo,
@@ -364,12 +366,7 @@ export function Layout() {
 
   const createSelectionComposeDocument = useCallback(async (
     title: string,
-    drafts: Array<{
-      blockType: string;
-      content: string;
-      sourceClipId?: string | null;
-      pinnedClipIds?: string | null;
-    }>,
+    drafts: ComposeDraftBlockSpec[],
   ) => {
     const doc = await createComposeDocument(title);
     if (!doc) {
@@ -381,6 +378,9 @@ export function Layout() {
         {
           blockType: draft.blockType,
           content: draft.content,
+          meta: draft.meta ?? null,
+          width: draft.width,
+          height: draft.height,
           sourceClipId: draft.sourceClipId ?? null,
           pinnedClipIds: draft.pinnedClipIds ?? null,
         },
@@ -491,11 +491,7 @@ export function Layout() {
 
     try {
       if (mode === 'plain') {
-        const drafts = selected.map((clip) => ({
-          blockType: clip.content_type ?? 'text',
-          content: clip.content ?? '',
-          sourceClipId: clip.id,
-        }));
+        const drafts = selected.map((clip) => clipToComposeDraftSpec(clip));
         return await createSelectionComposeDocument(title, drafts);
       }
 

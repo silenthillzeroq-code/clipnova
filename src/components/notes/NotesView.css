@@ -270,4 +270,16 @@
     color: var(--text-muted);
     font-family: var(--font-data);
   }
+
+  .cn-notes-view__editor-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 24px;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-size: var(--fs-body);
+    text-transform: uppercase;
+  }
 }

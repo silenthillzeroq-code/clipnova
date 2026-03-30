@@ -29,7 +29,7 @@ interface ClipCardProps {
   isActive: boolean;
   isSelected?: boolean;
   isFocused?: boolean;
-  isComposeMode?: boolean;
+  canStartDrag?: boolean;
   canUseOcr?: boolean;
   focusIndex?: number;
   /** Query used to build a safe highlighted preview from clip.content */
@@ -96,7 +96,7 @@ export function ClipCard({
   isActive,
   isSelected = false,
   isFocused = false,
-  isComposeMode = false,
+  canStartDrag = false,
   canUseOcr = true,
   focusIndex,
   highlightQuery,
@@ -287,8 +287,9 @@ export function ClipCard({
     if (isActive) cls += ' cn-clip-wrapper--active';
     if (isSelected) cls += ' cn-clip-wrapper--selected';
     if (isFocused) cls += ' cn-clip-wrapper--focused';
+    if (canStartDrag) cls += ' cn-clip-wrapper--drag-enabled';
     return cls;
-  }, [isActive, isFocused, isSelected]);
+  }, [canStartDrag, isActive, isFocused, isSelected]);
 
   if (!isVisible) {
     return (
@@ -307,8 +308,7 @@ export function ClipCard({
       data-focus-idx={focusIndex}
       onClick={(e) => onClick(clip, e)}
       onMouseDown={(e) => {
-        // Left button + compose mode → start drag immediately
-        if (e.button === 0 && isComposeMode && onStartDrag) {
+        if (e.button === 0 && canStartDrag && onStartDrag) {
           onStartDrag(clip, e);
         }
       }}

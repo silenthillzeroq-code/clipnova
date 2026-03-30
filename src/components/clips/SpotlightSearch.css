@@ -320,6 +320,32 @@
     font-size: 9px;
   }
 
+  .cn-spotlight__card-reason {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 5px;
+    border: 1px solid currentColor;
+    font-family: var(--font-ui);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .cn-spotlight__card-reason--exact {
+    color: var(--accent-4);
+  }
+
+  .cn-spotlight__card-reason--meaning {
+    color: var(--accent-3);
+  }
+
+  .cn-spotlight__card-reason--ai {
+    color: var(--accent-2);
+  }
+
   .cn-spotlight__card-time {
     margin-left: auto;
     flex-shrink: 0;

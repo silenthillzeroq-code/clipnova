@@ -9,20 +9,33 @@ import {
   IconHash, IconKey, IconClock, IconCalculator, IconLayoutGrid, IconList,
   IconType, IconNotes, IconBinary, IconLink, IconPalette, IconArrowUpDown,
   IconLanguages, IconBraces, IconRegex, IconCalendar, IconImageIcon,
-  IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck, IconBrain,
+  IconCopy, IconEye, IconEyeOff, IconPlus, IconLight, IconCollection, IconCheck, IconBrain, IconPencil,
 } from '../common/BrutalIcons';
 import type { Clip, Snippet, TransformInfo } from '../../lib/types';
 import { canUseAiTask, getFeatureStatus, navigateToAiSetup, splitTransforms } from '../../lib/aiCapabilities';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { localAiModeLabelKey } from '../../lib/localAi';
 import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { isImagePayloadUsable, resolveClipImageSource } from '../../lib/clipImage';
 import VaultTab from './VaultTab';
+import { TextEditor } from '../clips/TextEditor';
+import { CodeEditor } from '../clips/CodeEditor';
+import { ImageEditor } from '../clips/ImageEditor';
+import { useAppDialogs } from '../common/AppDialogs';
 
 type QpTab = 'recent' | 'pinned' | 'smart' | 'snippets' | 'vault';
 type QpMode = 'clips' | 'tools';
 type QpView = 'list' | 'grid';
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
 type TransformPanelMode = 'all' | 'ai';
+
+function canInlineEditClip(clip: Clip | null): clip is Clip {
+  if (!clip) return false;
+  return clip.content_type === 'text'
+    || clip.content_type === 'code'
+    || clip.content_type === 'link'
+    || clip.content_type === 'image';
+}
 
 const TOOL_LIST = [
   { id: 'uuid', name: 'UUID', icon: IconHash, needsInput: false },
@@ -147,6 +160,7 @@ function QpThumb({ clipId }: { clipId: string }) {
 
 export function QuickPaste() {
   const { t } = useTranslation();
+  const { showConfirm } = useAppDialogs();
 
   // ── State ──────────────────────────────────
   const [mode, setMode] = useState<QpMode>('clips');
@@ -166,6 +180,11 @@ export function QuickPaste() {
 
   // Preview panel
   const [previewClip, setPreviewClip] = useState<Clip | null>(null);
+  const [editorClip, setEditorClip] = useState<Clip | null>(null);
+  const [editorContent, setEditorContent] = useState('');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [editorImageSrc, setEditorImageSrc] = useState<string | null>(null);
+  const [editorHasEditedImage, setEditorHasEditedImage] = useState(false);
 
   // Transform popup
   const [transformClip, setTransformClip] = useState<Clip | null>(null);
@@ -195,14 +214,55 @@ export function QuickPaste() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const editorImageExportRef = useRef<(() => string | null) | null>(null);
+  const editorClipRef = useRef<Clip | null>(null);
+  const editorDirtyRef = useRef(false);
   const quickPasteAiDetail =
     transformClip !== null
+      || editorClip !== null
       || (ctxClip !== null && ctxClip.content_type !== 'image')
       ? 'full'
       : 'basic';
   const { readiness: aiReadiness } = useAiReadiness({ detail: quickPasteAiDetail });
   const groupedTransforms = useMemo(() => splitTransforms(transforms), [transforms]);
+
+  const resetEditorState = useCallback(() => {
+    setEditorClip(null);
+    setEditorContent('');
+    setEditorDirty(false);
+    setEditorImageSrc(null);
+    setEditorHasEditedImage(false);
+    editorImageExportRef.current = null;
+  }, []);
   const canUseQuickPasteOcr = canUseAiTask(aiReadiness, 'ocr');
+
+  useEffect(() => {
+    editorClipRef.current = editorClip;
+    editorDirtyRef.current = editorDirty;
+  }, [editorClip, editorDirty]);
+
+  const confirmDiscardEditorChanges = useCallback(async () => {
+    if (!editorClip || !editorDirty) {
+      return true;
+    }
+
+    return showConfirm({
+      title: t('image_editor.unsaved_title', 'UNSAVED CHANGES'),
+      message: t('image_editor.unsaved_message', 'Discard unsaved editor changes?'),
+      confirmLabel: t('image_editor.discard_changes', 'DISCARD'),
+      dangerous: true,
+    });
+  }, [editorClip, editorDirty, showConfirm, t]);
+
+  const closeEditorPanel = useCallback(async () => {
+    const confirmed = await confirmDiscardEditorChanges();
+    if (!confirmed) {
+      return false;
+    }
+
+    resetEditorState();
+    return true;
+  }, [confirmDiscardEditorChanges, resetEditorState]);
 
   // ── Load data ──────────────────────────────
 
@@ -269,10 +329,13 @@ export function QuickPaste() {
       setContentFilter('all');
       setCtxClip(null);
       setPreviewClip(null);
+      resetEditorState();
       setTransformClip(null);
       setTransformMode('all');
       setToolInputId(null);
       setOcrStatus(null);
+      setSelectedIds(new Set());
+      setShowCollections(false);
       loadClips();
       setTimeout(() => searchRef.current?.focus(), 50);
     })
@@ -287,7 +350,25 @@ export function QuickPaste() {
     };
     document.addEventListener('visibilitychange', syncTheme);
     return () => { unlistenFn?.(); document.removeEventListener('visibilitychange', syncTheme); };
-  }, [loadClips]);
+  }, [loadClips, resetEditorState]);
+
+  // Blur-to-close: close QuickPaste when the window loses OS-level focus.
+  // DOM 'blur' does NOT fire when clicking outside a Tauri window.
+  // Tauri's onFocusChanged wraps native WM_KILLFOCUS which is reliable.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    import('@tauri-apps/api/window').then(({ getCurrentWindow }) => {
+      getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+        if (!focused) {
+          if (editorClipRef.current && editorDirtyRef.current) {
+            return;
+          }
+          invoke('close_quickpaste').catch(() => {});
+        }
+      }).then(fn => { unlisten = fn; });
+    }).catch(() => {});
+    return () => { unlisten?.(); };
+  }, []);
 
   // Listen for clip updates
   useEffect(() => {
@@ -320,18 +401,64 @@ export function QuickPaste() {
     return () => window.removeEventListener('click', close);
   }, [ctxClip]);
 
+  useEffect(() => {
+    if (!editorClip || editorClip.content_type === 'image') {
+      setEditorContent('');
+      setEditorDirty(false);
+      return;
+    }
+
+    setEditorContent(editorClip.content);
+    setEditorDirty(false);
+  }, [editorClip?.id, editorClip?.content, editorClip?.content_type]);
+
+  useEffect(() => {
+    if (!editorClip || editorClip.content_type !== 'image') {
+      setEditorImageSrc(null);
+      setEditorHasEditedImage(false);
+      setEditorDirty(false);
+      editorImageExportRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    setEditorImageSrc(null);
+    setEditorDirty(false);
+
+    (async () => {
+      const resolved = await resolveClipImageSource(editorClip.id, 'auto');
+      if (cancelled) return;
+      setEditorHasEditedImage(resolved.isEdited);
+      setEditorImageSrc(resolved.src);
+    })();
+
+    return () => { cancelled = true; };
+  }, [editorClip?.id, editorClip?.content_type]);
+
   // ── Actions ────────────────────────────────
 
+  const pasteImageData = useCallback(async (clipId: string, base64Data: string) => {
+    if (!isImagePayloadUsable(base64Data)) {
+      throw new Error('Image payload is empty or invalid');
+    }
+
+    await invoke('copy_image_to_clipboard', { base64Data });
+    await invoke('paste_and_close', { content: clipId, contentType: 'image' });
+  }, []);
+
   const pasteClip = async (clip: Clip) => {
+    if (editorClip && editorDirty && editorClip.id !== clip.id) {
+      const confirmed = await confirmDiscardEditorChanges();
+      if (!confirmed) {
+        return;
+      }
+    }
+
     try {
       if (clip.content_type === 'image') {
-        // For images: get original as base64 → copy to clipboard → paste
-        const base64 = await invoke<string>('get_image_original', { id: clip.id });
-        await invoke('copy_image_to_clipboard', { base64Data: base64 });
-        await invoke('paste_as_plain_text', {});
-        await invoke('close_quickpaste', {});
+        await invoke('copy_clip_to_clipboard', { id: clip.id });
+        await invoke('paste_and_close', { content: clip.id, contentType: 'image' });
       } else if (clip.content_type === 'files') {
-        // For files: re-copy actual files to clipboard
         try {
           const data = JSON.parse(clip.content);
           const paths = (data.files || []).map((f: { path: string }) => f.path);
@@ -380,6 +507,9 @@ export function QuickPaste() {
       await invoke('delete_clip', { id: clip.id });
       setClips(prev => prev.filter(c => c.id !== clip.id));
       if (previewClip?.id === clip.id) setPreviewClip(null);
+      if (editorClip?.id === clip.id) {
+        resetEditorState();
+      }
     } catch (e) {
       console.error('[QuickPaste] delete failed:', e);
     }
@@ -390,6 +520,7 @@ export function QuickPaste() {
       const updated = await invoke<Clip>('toggle_pin', { id: clip.id });
       setClips(prev => prev.map(c => c.id === clip.id ? updated : c));
       if (previewClip?.id === clip.id) setPreviewClip(updated);
+      if (editorClip?.id === clip.id) setEditorClip(updated);
     } catch (e) {
       console.error('[QuickPaste] pin failed:', e);
     }
@@ -400,6 +531,7 @@ export function QuickPaste() {
       const updated = await invoke<Clip>('toggle_favorite', { id: clip.id });
       setClips(prev => prev.map(c => c.id === clip.id ? updated : c));
       if (previewClip?.id === clip.id) setPreviewClip(updated);
+      if (editorClip?.id === clip.id) setEditorClip(updated);
     } catch (e) {
       console.error('[QuickPaste] fav failed:', e);
     }
@@ -431,13 +563,111 @@ export function QuickPaste() {
     }
   };
 
-  const runOcr = async (clip: Clip) => {
+  const openEditor = async (clip: Clip) => {
+    if (!canInlineEditClip(clip)) return;
+    if (editorClip?.id === clip.id) return;
+
+    if (editorClip && editorDirty) {
+      const confirmed = await confirmDiscardEditorChanges();
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    setCtxClip(null);
+    setPreviewClip(null);
+    setTransformClip(null);
+    setTransformMode('all');
+    setToolInputId(null);
+    setShowCollections(false);
+    clearSelection();
+    setEditorClip(clip);
+  };
+
+  const handleEditorChange = useCallback((value: string) => {
+    setEditorContent(value);
+    setEditorDirty(true);
+  }, []);
+
+  const saveEditorClip = useCallback(async () => {
+    if (!editorClip || editorClip.content_type === 'image' || !editorDirty) {
+      return;
+    }
+
+    try {
+      const updated = await invoke<Clip>('update_clip_content', { id: editorClip.id, content: editorContent });
+      setEditorClip(updated);
+      setPreviewClip((current) => current?.id === updated.id ? updated : current);
+      setClips((prev) => prev.map((clip) => clip.id === updated.id ? updated : clip));
+      setEditorContent(updated.content);
+      setEditorDirty(false);
+
+      if (search.trim() || tab === 'smart') {
+        await loadClips();
+      }
+    } catch (e) {
+      console.error('[QuickPaste] save editor failed:', e);
+    }
+  }, [editorClip, editorContent, editorDirty, loadClips, search, tab]);
+
+  const handleEditorImageSaved = useCallback(async () => {
+    if (!editorClip || editorClip.content_type !== 'image') return;
+
+    try {
+      const resolved = await resolveClipImageSource(editorClip.id, 'edited');
+      setEditorHasEditedImage(resolved.isEdited);
+      setEditorImageSrc(resolved.src);
+      setEditorDirty(false);
+    } catch (e) {
+      console.error('[QuickPaste] load edited image failed:', e);
+    }
+  }, [editorClip]);
+
+  const saveEditorImage = useCallback(async () => {
+    if (!editorClip || editorClip.content_type !== 'image') return;
+
+    try {
+      const liveImageData = editorImageExportRef.current?.();
+      if (!isImagePayloadUsable(liveImageData)) {
+        return;
+      }
+
+      await invoke('save_edited_image', { clipId: editorClip.id, base64Data: liveImageData });
+      await handleEditorImageSaved();
+    } catch (e) {
+      console.error('[QuickPaste] save editor image failed:', e);
+    }
+  }, [editorClip, handleEditorImageSaved]);
+
+  const pasteEditorClip = useCallback(async () => {
+    if (!editorClip) return;
+
+    try {
+      if (editorClip.content_type === 'image') {
+        const liveImageData = editorImageExportRef.current?.();
+        if (isImagePayloadUsable(liveImageData)) {
+          await pasteImageData(editorClip.id, liveImageData);
+        } else if (isImagePayloadUsable(editorImageSrc)) {
+          await pasteImageData(editorClip.id, editorImageSrc);
+        } else {
+          await pasteClip(editorClip);
+        }
+        return;
+      }
+
+      await invoke('paste_and_close', { content: editorContent, contentType: editorClip.content_type });
+    } catch (e) {
+      console.error('[QuickPaste] editor paste failed:', e);
+    }
+  }, [editorClip, editorContent, editorImageSrc, pasteClip, pasteImageData]);
+
+  const runOcr = async (clip: Clip, provider: 'windows' | 'ai' = 'windows') => {
     if (!canUseQuickPasteOcr) {
       return;
     }
     try {
       setOcrStatus(t('quickpaste.ocr_processing'));
-      const text = await invoke<string>('ocr_image', { id: clip.id, provider: 'windows' });
+      const text = await invoke<string>('ocr_image', { id: clip.id, provider });
       await invoke('paste_and_close', { content: text, contentType: 'text' });
     } catch (e) {
       console.error('[QuickPaste] OCR failed:', e);
@@ -480,7 +710,10 @@ export function QuickPaste() {
   // ── Multi-select handlers ──────────────────
 
   const toggleSelect = (clipId: string, e: React.MouseEvent) => {
-    if (e.ctrlKey || e.metaKey) {
+    // On Windows, QuickPaste often opens from Win+V, so treating `metaKey`
+    // as additive selection makes a normal click behave like multi-select.
+    // Keep multi-select on the standard desktop modifiers only.
+    if (e.ctrlKey) {
       setSelectedIds(prev => {
         const next = new Set(prev);
         if (next.has(clipId)) next.delete(clipId); else next.add(clipId);
@@ -509,7 +742,14 @@ export function QuickPaste() {
     try {
       const ids = selectedClips.map(c => c.id);
       const merged = await invoke<Clip>('merge_clips', { clipIds: ids, separator: '\n' });
-      await invoke('paste_and_close', { content: merged.content, contentType: merged.content_type });
+      clearSelection();
+      setCtxClip(null);
+      setShowCollections(false);
+      setPreviewClip(merged);
+      await loadClips();
+      const message = t('quickpaste.merge_created');
+      setOcrStatus(message);
+      setTimeout(() => setOcrStatus((current) => current === message ? null : current), 2000);
     } catch (e) {
       console.error('[QuickPaste] merge failed:', e);
     }
@@ -533,25 +773,16 @@ export function QuickPaste() {
     }
   };
 
-  const startStack = async () => {
-    const ids = selectedClips.map(c => c.id);
-    if (ids.length === 0) return;
-    try {
-      await invoke('stack_start', { clipIds: ids });
-    } catch (e) {
-      console.error('[QuickPaste] stack start failed:', e);
-    }
-  };
-
   const copySelected = () => {
     const combined = selectedClips.map(c => c.content).join('\n');
     navigator.clipboard.writeText(combined);
     clearSelection();
   };
 
-  const showSnippetCreatedStatus = useCallback(() => {
-    setOcrStatus(t('quickpaste.snippet_created'));
-    setTimeout(() => setOcrStatus(null), 2000);
+  const showQuickPasteStatus = useCallback((key: string) => {
+    const message = t(key);
+    setOcrStatus(message);
+    setTimeout(() => setOcrStatus((current) => current === message ? null : current), 2000);
   }, [t]);
 
   const refreshSnippetsIfVisible = useCallback(async () => {
@@ -566,7 +797,7 @@ export function QuickPaste() {
         clipIds: [clip.id],
       });
       await refreshSnippetsIfVisible();
-      showSnippetCreatedStatus();
+      showQuickPasteStatus('quickpaste.snippet_created');
     } catch (e) {
       console.error('[QuickPaste] create snippet failed:', e);
     }
@@ -579,7 +810,7 @@ export function QuickPaste() {
         clipIds: selectedClips.map((clip) => clip.id),
       });
       await refreshSnippetsIfVisible();
-      showSnippetCreatedStatus();
+      showQuickPasteStatus('quickpaste.snippet_created');
       clearSelection();
     } catch (e) {
       console.error('[QuickPaste] create snippet failed:', e);
@@ -603,8 +834,7 @@ export function QuickPaste() {
     setShowCollections(false);
     clearSelection();
     setCtxClip(null);
-    setOcrStatus(t('quickpaste.added_to_collection'));
-    setTimeout(() => setOcrStatus(null), 2000);
+    showQuickPasteStatus('quickpaste.added_to_collection');
   };
 
   // ── Context Menu ──────────────────────────
@@ -626,11 +856,18 @@ export function QuickPaste() {
       // Close overlays first
       if (e.key === 'Escape') {
         if (transformClip) { setTransformClip(null); return; }
+        if (editorClip) {
+          e.preventDefault();
+          void closeEditorPanel();
+          return;
+        }
         if (previewClip) { setPreviewClip(null); return; }
         if (ctxClip) { setCtxClip(null); return; }
         if (toolInputId) { setToolInputId(null); return; }
         e.preventDefault(); closePopup(); return;
       }
+
+      if (editorClip) return;
 
       // Backtick toggles mode
       if (e.key === '`') { e.preventDefault(); setMode(m => m === 'clips' ? 'tools' : 'clips'); return; }
@@ -705,7 +942,7 @@ export function QuickPaste() {
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [mode, tab, clips, snippets, activeIdx, maxIdx, search, previewClip, transformClip, ctxClip, toolInputId]);
+  }, [mode, tab, clips, snippets, activeIdx, maxIdx, search, previewClip, editorClip, transformClip, ctxClip, toolInputId, closeEditorPanel]);
 
   // Scroll active into view
   useEffect(() => {
@@ -726,6 +963,7 @@ export function QuickPaste() {
   const renderClipRow = (clip: Clip, i: number) => {
     const isPrivate = clip.privacy_flag;
     const isSelected = selectedIds.has(clip.id);
+    const canEdit = canInlineEditClip(clip);
     const highlightedSnippet = !isPrivate && search.trim()
       ? buildHighlightedSnippet(clip.content, search)
       : null;
@@ -733,8 +971,10 @@ export function QuickPaste() {
       <div
         key={clip.id}
         className={`qp__row ${i === activeIdx ? 'qp__row--active' : ''} ${isSelected ? 'qp__row--selected' : ''}`}
-        onClick={e => toggleSelect(clip.id, e)}
-        onMouseEnter={() => setActiveIdx(i)}
+        onClick={e => {
+          setActiveIdx(i);
+          toggleSelect(clip.id, e);
+        }}
         onContextMenu={e => handleContextMenu(e, clip)}
       >
         <span className="qp__row-num">{i < 9 ? i + 1 : ''}</span>
@@ -768,14 +1008,16 @@ export function QuickPaste() {
           <span className="qp__row-source">{appName(clip.source_app)}</span>
         </span>
         <span className="qp__row-actions">
+          {canEdit && (
+              <button className="qp__row-action" onClick={e => { e.stopPropagation(); void openEditor(clip); }} title={t('actions.edit')}>
+              <IconPencil size={12} />
+            </button>
+          )}
           <button className="qp__row-action" onClick={e => { e.stopPropagation(); togglePin(clip); }} title={t('actions.pin')}>
             <IconPin size={12} />
           </button>
           <button className="qp__row-action" onClick={e => { e.stopPropagation(); toggleFav(clip); }} title={t('actions.favorite')}>
             <IconStar size={12} />
-          </button>
-          <button className="qp__row-action" onClick={e => { e.stopPropagation(); deleteClip(clip); }} title={t('actions.delete')}>
-            <IconDelete size={12} />
           </button>
         </span>
       </div>
@@ -785,6 +1027,7 @@ export function QuickPaste() {
   const renderClipCard = (clip: Clip, i: number) => {
     const isPrivate = clip.privacy_flag;
     const isSelected = selectedIds.has(clip.id);
+    const canEdit = canInlineEditClip(clip);
     const highlightedSnippet = !isPrivate && search.trim()
       ? buildHighlightedSnippet(clip.content, search, 28)
       : null;
@@ -792,10 +1035,19 @@ export function QuickPaste() {
       <div
         key={clip.id}
         className={`qp__grid-card ${i === activeIdx ? 'qp__grid-card--active' : ''} ${isSelected ? 'qp__grid-card--selected' : ''}`}
-        onClick={e => toggleSelect(clip.id, e)}
-        onMouseEnter={() => setActiveIdx(i)}
+        onClick={e => {
+          setActiveIdx(i);
+          toggleSelect(clip.id, e);
+        }}
         onContextMenu={e => handleContextMenu(e, clip)}
       >
+        {canEdit && (
+          <div className="qp__grid-card__actions">
+              <button className="qp__grid-card__action" onClick={e => { e.stopPropagation(); void openEditor(clip); }} title={t('actions.edit')}>
+              <IconPencil size={12} />
+            </button>
+          </div>
+        )}
         {clip.content_type === 'image' && !isPrivate ? (
           <div className="qp__grid-card__image">
             <QpThumb clipId={clip.id} />
@@ -829,8 +1081,12 @@ export function QuickPaste() {
 
   // ── Render ─────────────────────────────────
 
+  const panelClip = editorClip ?? previewClip;
+  const panelIsEditor = editorClip !== null;
+  const previewExpanded = panelIsEditor;
+
   return (
-    <div className="qp">
+    <div className={`qp${previewExpanded ? ' qp--editor-focus' : ''}`}>
       {/* Header */}
       <div className="qp__header">
         <div className="qp__header-left">
@@ -968,8 +1224,10 @@ export function QuickPaste() {
               <div
                 key={s.id}
                 className={`qp__snippet-row ${i === activeIdx ? 'qp__row--active' : ''}`}
-                onClick={() => pasteSnippet(s)}
-                onMouseEnter={() => setActiveIdx(i)}
+                onClick={() => {
+                  setActiveIdx(i);
+                  pasteSnippet(s);
+                }}
               >
                 <span className="qp__row-num">{i < 9 ? i + 1 : ''}</span>
                 <span className="qp__snippet-title">{s.title}</span>
@@ -995,66 +1253,143 @@ export function QuickPaste() {
         )}
 
         {/* ── Preview Panel (side overlay) ── */}
-        {previewClip && (
-          <div className="qp__preview">
+        {panelClip && (
+          <div className={`qp__preview${panelIsEditor ? ' qp__preview--editor' : ''}${previewExpanded ? ' qp__preview--expanded' : ''}`}>
             <div className="qp__preview-header">
-              <span className="qp__preview-title">{t('quickpaste.preview.title')}</span>
-              <button className="qp__icon-btn" onClick={() => setPreviewClip(null)}>
-                <IconClose size={12} />
-              </button>
+              <div className="qp__preview-heading">
+                <span className="qp__preview-title">
+                  {panelIsEditor ? t('actions.edit') : t('quickpaste.preview.title')}
+                </span>
+                <span className="qp__preview-subtitle">
+                  {badgeLabel(panelClip.content_type, t as any)}
+                  {panelIsEditor && editorDirty ? ' • *' : ''}
+                  {panelClip.source_app ? ` • ${appName(panelClip.source_app)}` : ''}
+                  {panelIsEditor && panelClip.content_type === 'image' && editorHasEditedImage ? ` • ${t('quickpaste.editor.edited')}` : ''}
+                </span>
+              </div>
+              <div className="qp__preview-header-actions">
+                <button
+                  className="qp__icon-btn"
+                  onClick={() => {
+                    if (panelIsEditor) {
+                      void closeEditorPanel();
+                    } else {
+                      setPreviewClip(null);
+                    }
+                  }}
+                >
+                  <IconClose size={12} />
+                </button>
+              </div>
             </div>
-            <div className="qp__preview-body">
-              {previewClip.content_type === 'image' ? (
+            <div className={`qp__preview-body${panelIsEditor ? ' qp__preview-body--editor' : ''}`}>
+              {panelIsEditor ? (
+                editorClip?.content_type === 'image' ? (
+                  editorImageSrc ? (
+                    <ImageEditor
+                      key={`${editorClip.id}:${editorHasEditedImage ? 'edited' : 'original'}`}
+                      imageSrc={editorImageSrc}
+                      clipId={editorClip.id}
+                      onOcr={(provider) => runOcr(editorClip, provider)}
+                      hasAiOcr={canUseQuickPasteOcr}
+                      onSaved={handleEditorImageSaved}
+                      onDirtyChange={setEditorDirty}
+                      registerExportImage={(exportImage) => { editorImageExportRef.current = exportImage; }}
+                    />
+                  ) : (
+                    <div className="qp__preview-empty">{t('status.loading')}</div>
+                  )
+                ) : editorClip?.content_type === 'code' ? (
+                  <CodeEditor
+                    key={editorClip.id}
+                    value={editorContent}
+                    language={editorClip.code_language}
+                    onChange={handleEditorChange}
+                    onSave={saveEditorClip}
+                  />
+                ) : (
+                  <TextEditor
+                    key={editorClip?.id}
+                    value={editorContent}
+                    onChange={handleEditorChange}
+                    onSave={saveEditorClip}
+                  />
+                )
+              ) : panelClip.content_type === 'image' ? (
                 <div className="qp__preview-image">
-                  <QpThumb clipId={previewClip.id} />
+                  <QpThumb clipId={panelClip.id} />
                 </div>
               ) : (
                 <pre className="qp__preview-text">
-                  {previewClip.privacy_flag ? t('quickpaste.private_content') : previewClip.content}
+                  {panelClip.privacy_flag ? t('quickpaste.private_content') : panelClip.content}
                 </pre>
               )}
             </div>
-            <div className="qp__preview-meta">
-              {previewClip.content_type !== 'image' && !previewClip.privacy_flag && (
-                <div className="qp__preview-stats">
-                  <span>{previewClip.content.length} {t('quickpaste.preview.chars')}</span>
-                  <span>{previewClip.content.split('\n').length} {t('quickpaste.preview.lines')}</span>
-                  <span>{previewClip.content.split(/\s+/).filter(Boolean).length} {t('quickpaste.preview.words')}</span>
-                </div>
-              )}
-              {previewClip.source_app && (
+            {!panelIsEditor && (
+              <div className="qp__preview-meta">
+                {panelClip.content_type !== 'image' && !panelClip.privacy_flag && (
+                  <div className="qp__preview-stats">
+                    <span>{panelClip.content.length} {t('quickpaste.preview.chars')}</span>
+                    <span>{panelClip.content.split('\n').length} {t('quickpaste.preview.lines')}</span>
+                    <span>{panelClip.content.split(/\s+/).filter(Boolean).length} {t('quickpaste.preview.words')}</span>
+                  </div>
+                )}
+                {panelClip.source_app && (
+                  <div className="qp__preview-row">
+                    <span className="qp__preview-label">{t('quickpaste.preview.source')}</span>
+                    <span>{appName(panelClip.source_app)}</span>
+                  </div>
+                )}
                 <div className="qp__preview-row">
-                  <span className="qp__preview-label">{t('quickpaste.preview.source')}</span>
-                  <span>{appName(previewClip.source_app)}</span>
+                  <span className="qp__preview-label">{t('quickpaste.preview.created')}</span>
+                  <span>{new Date(panelClip.created_at).toLocaleString()}</span>
                 </div>
-              )}
-              <div className="qp__preview-row">
-                <span className="qp__preview-label">{t('quickpaste.preview.created')}</span>
-                <span>{new Date(previewClip.created_at).toLocaleString()}</span>
+                {panelClip.tags.length > 0 && (
+                  <div className="qp__preview-row">
+                    <span className="qp__preview-label">{t('quickpaste.preview.tags')}</span>
+                    <span>{panelClip.tags.join(', ')}</span>
+                  </div>
+                )}
               </div>
-              {previewClip.tags.length > 0 && (
-                <div className="qp__preview-row">
-                  <span className="qp__preview-label">{t('quickpaste.preview.tags')}</span>
-                  <span>{previewClip.tags.join(', ')}</span>
-                </div>
-              )}
-            </div>
-            <div className="qp__preview-actions">
-              <button className="qp__preview-btn" onClick={() => pasteClip(previewClip)}>
-                {t('quickpaste.context.paste')}
-              </button>
-              <button className="qp__preview-btn" onClick={() => pastePlainText(previewClip)}>
-                {t('quickpaste.context.paste_plain')}
-              </button>
-              {previewClip.content_type === 'image' && canUseQuickPasteOcr && (
-                <button className="qp__preview-btn" onClick={() => runOcr(previewClip)}>
-                  {t('quickpaste.context.ocr')}
-                </button>
-              )}
-              {previewClip.content_type !== 'image' && (
-                <button className="qp__preview-btn" onClick={() => openTransform(previewClip)}>
-                  {t('quickpaste.context.transform')}
-                </button>
+            )}
+            <div className={`qp__preview-actions${panelIsEditor ? ' qp__preview-actions--editor' : ''}`}>
+              {panelIsEditor ? (
+                <>
+                  <button className="qp__preview-btn" onClick={pasteEditorClip}>
+                    {t('quickpaste.context.paste')}
+                  </button>
+                  <button
+                    className="qp__preview-btn"
+                    onClick={editorClip?.content_type === 'image' ? saveEditorImage : saveEditorClip}
+                    disabled={!editorDirty}
+                  >
+                    {t('actions.save')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="qp__preview-btn" onClick={() => pasteClip(panelClip)}>
+                    {t('quickpaste.context.paste')}
+                  </button>
+                  <button className="qp__preview-btn" onClick={() => pastePlainText(panelClip)}>
+                    {t('quickpaste.context.paste_plain')}
+                  </button>
+                  {canInlineEditClip(panelClip) && (
+                    <button className="qp__preview-btn" onClick={() => { void openEditor(panelClip); }}>
+                      {t('actions.edit')}
+                    </button>
+                  )}
+                  {panelClip.content_type === 'image' && canUseQuickPasteOcr && (
+                    <button className="qp__preview-btn" onClick={() => runOcr(panelClip)}>
+                      {t('quickpaste.context.ocr')}
+                    </button>
+                  )}
+                  {panelClip.content_type !== 'image' && (
+                    <button className="qp__preview-btn" onClick={() => openTransform(panelClip)}>
+                      {t('quickpaste.context.transform')}
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -1070,15 +1405,9 @@ export function QuickPaste() {
               <IconZap size={11} />
             </button>
             {selectedIds.size >= 2 && (
-              <>
-                <button className="qp__sel-btn" onClick={mergeSelected} title={t('quickpaste.sel_merge')}>
-                  <IconPlus size={11} />
-                </button>
-                <button className="qp__sel-btn qp__sel-btn--stack" onClick={startStack} title={t('stack.start')}>
-                  <IconZap size={11} />
-                  <span style={{ fontSize: 9, marginLeft: 2 }}>{t('stack.label', 'STACK')}</span>
-                </button>
-              </>
+              <button className="qp__sel-btn" onClick={mergeSelected} title={t('quickpaste.sel_merge')}>
+                <IconPlus size={11} />
+              </button>
             )}
             <button className="qp__sel-btn" onClick={copySelected} title={t('quickpaste.sel_copy')}>
               <IconCopy size={11} />
@@ -1167,6 +1496,11 @@ export function QuickPaste() {
           <button className="qp__ctx-item" onClick={() => { navigator.clipboard.writeText(ctxClip.content); setCtxClip(null); }}>
             <IconCopy size={12} /> {t('quickpaste.context.copy')}
           </button>
+          {canInlineEditClip(ctxClip) && (
+            <button className="qp__ctx-item" onClick={() => { void openEditor(ctxClip); setCtxClip(null); }}>
+              <IconPencil size={12} /> {t('actions.edit')}
+            </button>
+          )}
           <div className="qp__ctx-separator" />
           <button className="qp__ctx-item" onClick={() => { togglePin(ctxClip); setCtxClip(null); }}>
             <IconPin size={12} /> {ctxClip.pinned ? t('quickpaste.context.unpin') : t('quickpaste.context.pin')}
@@ -1203,9 +1537,6 @@ export function QuickPaste() {
             <>
               <button className="qp__ctx-item" onClick={() => { runOcr(ctxClip); setCtxClip(null); }}>
                 <IconEye size={12} /> {t('quickpaste.context.ocr')}
-              </button>
-              <button className="qp__ctx-item" onClick={() => { openMainWindow(ctxClip.id); setCtxClip(null); }}>
-                <IconImageIcon size={12} /> {t('quickpaste.context.edit_image')}
               </button>
             </>
           )}

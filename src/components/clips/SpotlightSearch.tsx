@@ -11,8 +11,10 @@ import { localAiModeDescriptionKey, localAiPolicyDescriptionKey } from '../../li
 import './SpotlightSearch.css';
 
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
-type SearchMode = 'fts' | 'semantic' | 'ai';
+type SearchMode = 'search' | 'ai';
+type SearchReason = 'exact' | 'meaning' | 'ai';
 type SearchResult = Clip & { snippet: string | null };
+type SpotlightClip = Clip & { searchReason: SearchReason | null };
 
 interface SpotlightSearchProps {
   isOpen: boolean;
@@ -23,6 +25,27 @@ interface SpotlightSearchProps {
 }
 
 const FILTERS: ContentFilter[] = ['all', 'text', 'code', 'link', 'image', 'file'];
+
+function mergeUniqueClips<T extends Clip>(primary: T[], secondary: T[]): T[] {
+  if (secondary.length === 0) {
+    return primary;
+  }
+
+  const merged = [...primary];
+  const seen = new Set(primary.map((clip) => clip.id));
+  for (const clip of secondary) {
+    if (seen.has(clip.id)) {
+      continue;
+    }
+    seen.add(clip.id);
+    merged.push(clip);
+  }
+  return merged;
+}
+
+function withSearchReason(clips: Clip[], reason: SearchReason): SpotlightClip[] {
+  return clips.map((clip) => ({ ...clip, searchReason: reason }));
+}
 
 export function SpotlightSearch({
   isOpen,
@@ -36,7 +59,7 @@ export function SpotlightSearch({
   const gridRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Clip[]>([]);
+  const [results, setResults] = useState<SpotlightClip[]>([]);
   const [snippets, setSnippets] = useState<Map<string, string>>(new Map());
   const [highlightQuery, setHighlightQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -44,9 +67,12 @@ export function SpotlightSearch({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
-  const [searchMode, setSearchMode] = useState<SearchMode>('fts');
+  const [searchMode, setSearchMode] = useState<SearchMode>('search');
   const [modeNotice, setModeNotice] = useState<string | null>(null);
   const { readiness: aiReadiness } = useAiReadiness({ enabled: isOpen, detail: 'full' });
+  const searchModeRef = useRef<SearchMode>('search');
+  const doSearchRef = useRef<(q: string, modeOverride?: SearchMode) => Promise<void>>(async () => {});
+  const searchRequestRef = useRef(0);
 
   const canUseSensitiveSemanticSearch = useMemo(
     () => canUseAiTask(aiReadiness, 'semantic_search', { sensitive: true }),
@@ -89,6 +115,19 @@ export function SpotlightSearch({
     }
   }, [t]);
 
+  const getSearchReasonLabel = useCallback((reason: SearchReason | null) => {
+    switch (reason) {
+      case 'exact':
+        return t('spotlight.reason_exact', 'EXACT');
+      case 'meaning':
+        return t('spotlight.reason_meaning', 'MEANING');
+      case 'ai':
+        return t('spotlight.reason_ai', 'AI');
+      default:
+        return null;
+    }
+  }, [t]);
+
   // Debounced search
   const debounceRef = useRef<number>(0);
 
@@ -107,18 +146,24 @@ export function SpotlightSearch({
   }, [aiReadiness, t]);
 
   const doSearch = useCallback(async (q: string, modeOverride?: SearchMode) => {
-    const activeMode = modeOverride ?? searchMode;
+    const activeMode = modeOverride ?? searchModeRef.current;
+    const requestId = ++searchRequestRef.current;
     setModeNotice(null);
 
     if (!q.trim()) {
       // Show recent clips when empty
       try {
         const clips = await invoke<Clip[]>('get_clips', { limit: 100 });
-        setResults(clips);
+        if (requestId !== searchRequestRef.current) {
+          return;
+        }
+        setResults(clips.map((clip) => ({ ...clip, searchReason: null })));
         setSnippets(new Map());
         setHighlightQuery('');
       } catch { setResults([]); }
-      setIsSearching(false);
+      if (requestId === searchRequestRef.current) {
+        setIsSearching(false);
+      }
       return;
     }
 
@@ -134,53 +179,60 @@ export function SpotlightSearch({
 
     setIsSearching(true);
     try {
-      let clips: Clip[];
+      let clips: SpotlightClip[] = [];
+      let nextSnippets = new Map<string, string>();
 
-      if (activeMode === 'semantic' && actualQuery.trim()) {
-        if (!canUseSensitiveSemanticSearch) {
-          setResults([]);
-          setSnippets(new Map());
-          setModeNotice(getBlockedNotice('semantic_search'));
-          setIsSearching(false);
-          return;
-        }
-        clips = await invoke<Clip[]>('semantic_search', {
-          query: actualQuery,
-          privacySensitive: true,
-        });
-        setSnippets(new Map());
-      } else if (activeMode === 'ai' && actualQuery.trim()) {
+      if (activeMode === 'ai' && actualQuery.trim()) {
         if (!canUseSensitiveSmartSearch) {
-          setResults([]);
-          setSnippets(new Map());
-          setModeNotice(getBlockedNotice('smart_search'));
-          setIsSearching(false);
+          if (requestId === searchRequestRef.current) {
+            setResults([]);
+            setSnippets(new Map());
+            setModeNotice(getBlockedNotice('smart_search'));
+            setIsSearching(false);
+          }
           return;
         }
-        // AI-powered search
-        clips = await invoke<Clip[]>('ai_smart_search', {
+        const aiClips = await invoke<Clip[]>('ai_smart_search', {
           query: actualQuery,
           privacySensitive: true,
         });
-        setSnippets(new Map());
+        clips = withSearchReason(aiClips, 'ai');
       } else if (actualQuery.trim()) {
-        // Standard FTS search
+        // Regular search always starts with deterministic full-text matches.
+        let ftsClips: Clip[] = [];
         try {
           const raw = await invoke<SearchResult[]>('search_clips_highlighted', { query: actualQuery, limit: 100 });
-          clips = raw.map(({ snippet: _s, ...clip }) => clip as Clip);
+          ftsClips = raw.map(({ snippet: _s, ...clip }) => clip as Clip);
           const snipMap = new Map<string, string>();
           for (const r of raw) {
             if (r.snippet) snipMap.set(r.id, r.snippet);
           }
-          setSnippets(snipMap);
+          nextSnippets = snipMap;
         } catch {
-          clips = await invoke<Clip[]>('search_clips', { query: actualQuery, limit: 100 });
-          setSnippets(new Map());
+          ftsClips = await invoke<Clip[]>('search_clips', { query: actualQuery, limit: 100 });
+        }
+        clips = withSearchReason(ftsClips, 'exact');
+
+        // When semantic search is available, enrich normal search with meaning-based matches.
+        if (canUseSensitiveSemanticSearch) {
+          try {
+            const semanticClips = await invoke<Clip[]>('semantic_search', {
+              query: actualQuery,
+              privacySensitive: true,
+            });
+            clips = mergeUniqueClips(clips, withSearchReason(semanticClips, 'meaning'));
+          } catch {
+            // Keep the deterministic full-text results if semantic search fails.
+          }
         }
       } else {
         // No text query — just show all clips (source filter will apply)
-        clips = await invoke<Clip[]>('get_clips', { limit: 100 });
-        setSnippets(new Map());
+        const recentClips = await invoke<Clip[]>('get_clips', { limit: 100 });
+        clips = recentClips.map((clip) => ({ ...clip, searchReason: null }));
+      }
+
+      if (requestId !== searchRequestRef.current) {
+        return;
       }
 
       // Apply source filter if present
@@ -193,25 +245,44 @@ export function SpotlightSearch({
       }
 
       setResults(clips);
+      setSnippets(nextSnippets);
     } catch {
-      setResults([]);
-      setSnippets(new Map());
+      if (requestId === searchRequestRef.current) {
+        setResults([]);
+        setSnippets(new Map());
+      }
     }
-    setIsSearching(false);
+
+    if (requestId === searchRequestRef.current) {
+      setIsSearching(false);
+    }
   }, [
     canUseSensitiveSemanticSearch,
     canUseSensitiveSmartSearch,
     getBlockedNotice,
-    searchMode,
   ]);
+
+  useEffect(() => {
+    searchModeRef.current = searchMode;
+  }, [searchMode]);
+
+  useEffect(() => {
+    doSearchRef.current = doSearch;
+  }, [doSearch]);
 
   // Handle input change with debounce
   const handleInput = useCallback((val: string) => {
     setQuery(val);
     setFocusedIdx(-1);
     clearTimeout(debounceRef.current);
-    debounceRef.current = window.setTimeout(() => doSearch(val), 200);
+    debounceRef.current = window.setTimeout(() => {
+      void doSearchRef.current(val);
+    }, 200);
   }, [doSearch]);
+
+  useEffect(() => () => {
+    clearTimeout(debounceRef.current);
+  }, []);
 
   // Filter results client-side
   const filteredResults = useMemo(() => {
@@ -221,21 +292,28 @@ export function SpotlightSearch({
 
   // Focus input on open
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setResults([]);
-      setSnippets(new Map());
-      setHighlightQuery('');
-      setModeNotice(null);
-      setSelectedIds(new Set());
-      setFocusedIdx(-1);
-      setActiveFilter('all');
-      setSearchMode('fts');
-      // Load recent clips
-      doSearch('');
-      setTimeout(() => inputRef.current?.focus(), 100);
+    if (!isOpen) {
+      clearTimeout(debounceRef.current);
+      return undefined;
     }
-  }, [isOpen, doSearch]);
+
+    setQuery('');
+    setResults([]);
+    setSnippets(new Map());
+    setHighlightQuery('');
+    setModeNotice(null);
+    setSelectedIds(new Set());
+    setFocusedIdx(-1);
+    setActiveFilter('all');
+    searchModeRef.current = 'search';
+    setSearchMode('search');
+    void doSearchRef.current('', 'search');
+
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 100);
+    return () => {
+      window.clearTimeout(focusTimer);
+    };
+  }, [isOpen]);
 
   // Load thumbnails for visible image clips
   useEffect(() => {
@@ -436,31 +514,20 @@ export function SpotlightSearch({
             <span className="cn-spotlight__filter-divider" />
             <div className="cn-spotlight__mode-buttons">
               <button
-                className={`cn-spotlight__filter${searchMode === 'fts' ? ' cn-spotlight__filter--active' : ''}`}
-                onClick={() => { setSearchMode('fts'); if (query) void doSearch(query, 'fts'); }}
-                title={t('spotlight.mode_fts', 'FULL TEXT')}
+                className={`cn-spotlight__filter${searchMode === 'search' ? ' cn-spotlight__filter--active' : ''}`}
+                onClick={() => { setSearchMode('search'); if (query) void doSearch(query, 'search'); }}
+                title={t('actions.search', 'SEARCH')}
               >
-                <span>{t('spotlight.mode_fts_short', 'FTS')}</span>
+                <span>{t('actions.search', 'SEARCH')}</span>
               </button>
-              {aiReadiness.mode !== 'no_ai' && (
-                <>
-                  <button
-                    className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'semantic' ? 'cn-spotlight__filter--active' : ''}`}
-                    onClick={() => { setSearchMode('semantic'); if (query) void doSearch(query, 'semantic'); }}
-                    title={t('spotlight.mode_semantic', 'SEMANTIC')}
-                  >
-                    <span>{t('spotlight.mode_semantic_short', 'SEM')}</span>
-                  </button>
-                  <button
-                    className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
-                    onClick={() => { setSearchMode('ai'); if (query) void doSearch(query, 'ai'); }}
-                    title={t('spotlight.ai_search', 'AI SEARCH')}
-                  >
-                    <IconBrain size={12} />
-                    <span>{t('labels.ai', 'AI')}</span>
-                  </button>
-                </>
-              )}
+              <button
+                className={`cn-spotlight__filter cn-spotlight__filter--ai ${searchMode === 'ai' ? 'cn-spotlight__filter--active' : ''}`}
+                onClick={() => { setSearchMode('ai'); if (query) void doSearch(query, 'ai'); }}
+                title={t('spotlight.ai_search', 'AI SEARCH')}
+              >
+                <IconBrain size={12} />
+                <span>{t('labels.ai', 'AI')}</span>
+              </button>
             </div>
           </div>
 
@@ -506,6 +573,14 @@ export function SpotlightSearch({
                       <span className="cn-spotlight__card-badge">
                         {getContentTypeLabel(clip.content_type)}
                       </span>
+                      {clip.searchReason && (
+                        <span
+                          className={`cn-spotlight__card-reason cn-spotlight__card-reason--${clip.searchReason}`}
+                          title={getSearchReasonLabel(clip.searchReason) ?? undefined}
+                        >
+                          {getSearchReasonLabel(clip.searchReason)}
+                        </span>
+                      )}
                       {clip.source_app && (
                         <span className="cn-spotlight__card-source">{clip.source_app}</span>
                       )}

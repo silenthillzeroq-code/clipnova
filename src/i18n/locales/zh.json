@@ -131,7 +131,10 @@
     "reveal_files": "显示",
     "not_this_file": "不是此文件",
     "open_in_files": "在文件中打开",
-    "fix_all": "全部修复"
+    "fix_all": "全部修复",
+    "insert": "插入",
+    "undo": "撤销",
+    "redo": "重做"
   },
   "clip_types": {
     "text": "文本",
@@ -162,6 +165,7 @@
   "settings": {
     "title": "设置",
     "tabs": {
+      "general": "通用",
       "appearance": "外观",
       "ai": "人工智能",
       "security": "安全",
@@ -173,6 +177,42 @@
       "extension": "浏览器扩展",
       "collections": "集合",
       "updates": "更新"
+    },
+    "general": {
+      "startup": "启动",
+      "autostart": "Windows 启动时运行",
+      "autostart_desc": "ClipNova 将在登录 Windows 时自动启动。",
+      "clipboard": "剪贴板",
+      "clipboard_limit": "历史记录上限",
+      "clipboard_limit_desc": "历史记录中最大剪贴数。0 = 无限制。",
+      "polling_interval": "轮询间隔",
+      "polling_desc": "检查剪贴板的频率。越低 = 越快，越高 = 越少CPU。",
+      "images": "图片",
+      "max_image_size": "最大图片大小",
+      "max_image_size_desc": "超过此大小的图片不会保存。0 = 无限制。",
+      "max_image_resolution": "最大分辨率",
+      "max_resolution_desc": "超过此宽度/高度的图片将被跳过。0 = 无限制。",
+      "sounds": "声音",
+      "sounds_enabled": "启用通知音效",
+      "sound_on_copy": "复制时发出声音",
+      "sound_on_paste": "粘贴时发出声音",
+      "sound_volume": "音量",
+      "preview_sound": "预览",
+      "about": "关于",
+      "version": "版本",
+      "saved": "设置已保存。",
+      "unlimited": "∞",
+      "clips_unit": "条",
+      "ms_unit": "毫秒",
+      "mb_unit": "MB",
+      "px_unit": "像素",
+      "winv_title": "替换 WIN+V",
+      "disable_win_clipboard": "禁用 Windows 剪贴板历史记录",
+      "disable_win_clipboard_desc": "通过注册表禁用内置的 Win+V 剪贴板面板。启用后 Win+V 将不起作用 — 请使用 Alt+V 打开 ClipNova。",
+      "replace_win_v": "用 ClipNova 替换 Win+V（实验性）",
+      "replace_win_v_desc": "在操作系统级别拦截 Win+V 并打开 ClipNova QuickPaste。使用低级键盘钩子。",
+      "replace_win_v_warning": "实验性功能。某些防病毒软件可能会检测到键盘钩子。自动禁用 Windows 剪贴板历史记录。",
+      "winv_applying": "正在应用 Win+V 设置... 资源管理器将重新启动。"
     },
     "appearance": {
       "theme": "дё»йў",
@@ -967,6 +1007,7 @@
     "blocks": "区块",
     "no_documents": "没有文档",
     "no_blocks": "请在这里拖入剪贴板元素",
+    "drop_clip_here": "将剪贴拖到这里",
     "select_document": "选择一项白板文档",
     "create_first": "请建立新文档",
     "last_opened": "最后打开",
@@ -974,9 +1015,19 @@
     "delete_block": "移除此块",
     "back_to_list": "返回列表",
     "add_block": "增加区块元素",
+    "toolbar": {
+      "insert": "插入",
+      "layout": "布局",
+      "templates": "模板",
+      "document": "文档",
+      "row": "行",
+      "slide": "幻灯片",
+      "slides": "幻灯片"
+    },
     "document_count": "文档数",
     "block_types": {
       "text": "普通文本",
+      "media": "媒体",
       "code": "代码",
       "link": "外部链接",
       "image": "图像元素",
@@ -1044,9 +1095,27 @@
       "readme": "README",
       "report": "报告",
       "meeting": "会议记录",
-      "blog": "博客文章",
-      "changelog": "еЏж›ґж—Ґеї—"
+        "blog": "博客文章",
+        "changelog": "еЏж›ґж—Ґеї—",
+        "presentation": "演示文稿"
     },
+    "slide_templates": {
+      "title_body": "标题 + 要点",
+      "media_left": "媒体居左",
+      "media_right": "媒体居右",
+      "compare": "对比",
+      "quote": "引用"
+    },
+    "slide_template_content": {
+      "title": "幻灯片标题",
+      "key_points": "要点",
+      "caption": "说明",
+      "notes": "备注",
+      "quote": "关键引语",
+      "credit": "来源 / 讲者"
+    },
+    "presentation_empty_title": "从一张幻灯片开始",
+    "presentation_empty_hint": "选择幻灯片布局，或拖入剪贴内容来生成第一张幻灯片。",
     "row_templates": {
       "comparison": "??",
       "checklist": "??",
@@ -1060,7 +1129,11 @@
       "actions": "ACTIONS",
       "follow_up": "??"
     },
-    "text_encode_tools": "文本/编码",
+      "text_encode_tools": "文本/编码",
+      "menu": {
+        "structure": "结构",
+        "analyze": "分析"
+      },
     "text_tools": {
       "uppercase": "大写",
       "lowercase": "小写",
@@ -1096,9 +1169,20 @@
     "export_markdown": "?? MARKDOWN",
     "export_plain_text": "EXPORT PLAIN TEXT",
     "export_powerpoint": "?? POWERPOINT",
+    "export_handout_markdown": "导出讲义 MD",
+    "export_handout_html": "导出讲义 HTML",
+    "export_presenter_notes": "导出演讲备注",
+    "export_print_pdf": "打印 / PDF",
+    "export_slide_prefix": "幻灯片",
+    "presenter_notes": "演讲备注",
+    "presenter_notes_hint": "为这一页写下讲解要点、提醒和过渡提示。",
+    "presenter_notes_empty": "请先添加一张幻灯片，再编写演讲备注。",
+    "slide_content": "幻灯片内容",
+    "no_presenter_notes": "没有演讲备注。",
     "quick_two_columns": "2 列",
     "quick_three_columns": "3 列",
-    "row_label": "第 {{count}} 行",
+      "row_label": "第 {{count}} 行",
+      "slide_label": "幻灯片 {{count}}",
     "row_actions": {
       "add_text": "添加文本",
       "add_code": "添加代码",
@@ -1114,7 +1198,8 @@
       "move_row_down": "MOVE ROW DOWN"
     },
     "quick_four_columns": "4 列",
-    "workspace_summary": "{{blocks}} 个块 · {{rows}} 行"
+      "workspace_summary": "{{blocks}} 个块 · {{rows}} 行",
+      "workspace_summary_presentation": "{{blocks}} 个块 · {{rows}} 张幻灯片"
   },
   "tools_ui": {
     "title": "开发工具箱",
@@ -1305,7 +1390,10 @@
     "dir": "目录",
     "project": "项目",
     "project_path": "项目路径",
-    "more": "更多"
+    "more": "更多",
+    "color": "颜色",
+    "size": "大小",
+    "font_size": "字体大小"
   },
   "welcome": {
     "skip": "略过向导",
@@ -1388,7 +1476,7 @@
     "hint_rmb_unpin": "йј еЏій’®ж‘жЋ‰",
     "selected": "已挑选的",
     "sel_paste": "整体释放到输入框",
-    "sel_merge": "混合揉在一起",
+    "sel_merge": "合并为新剪辑",
     "sel_copy": "复印它们回本身",
     "sel_snippet": "当作永远固定常用的话",
     "sel_collection": "放到箱子内分类好",
@@ -1456,7 +1544,13 @@
       "icon_help": "能看到这条的真理之书导航器"
     },
     "help_title": "指南",
-    "ai_setup_required": "Configure AI in Settings to use AI transforms before paste."
+    "ai_setup_required": "Configure AI in Settings to use AI transforms before paste.",
+    "merge_created": "已创建新的合并剪贴。",
+    "editor": {
+      "edited": "已编辑",
+      "expand_image": "扩大编辑区",
+      "compact_image": "缩小编辑区"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1689,7 +1783,10 @@
     "mode_semantic": "??",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "This provider does not support embeddings, so semantic search is unavailable.",
-    "ai_setup_required": "Configure AI in Settings before using semantic or smart AI search."
+    "reason_exact": "精确",
+    "reason_meaning": "语义",
+    "reason_ai": "AI",
+    "ai_setup_required": "在使用 AI 搜索前，请先在设置中配置 AI。"
   },
   "calendar": {
     "title": "日历",
@@ -1745,7 +1842,8 @@
   },
   "common": {
     "on": "在",
-    "off": "离开"
+    "off": "离开",
+    "more": "更多"
   },
   "tray": {
     "title": "ж‰з›дё­еїѓ",
@@ -1866,10 +1964,33 @@
       "text": "文本",
       "crop": "庄稼",
       "blur": "模糊",
-      "arrow": "箭"
+      "arrow": "箭",
+      "hand": "平移",
+      "line": "直线",
+      "rectangle": "矩形",
+      "ellipse": "椭圆"
+    },
+    "groups": {
+      "annotate": "标注",
+      "shapes": "形状",
+      "style": "样式",
+      "view": "视图"
     },
     "save_success": "已保存",
-    "save_error": "保存失败"
+    "save_error": "保存失败",
+    "controls": {
+      "zoom_out": "缩小",
+      "zoom_in": "放大",
+      "actual_size": "100% 大小",
+      "fit": "适应窗口"
+    },
+    "ocr": {
+      "windows": "Windows OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "未保存的更改",
+    "unsaved_message": "要放弃未保存的更改吗？",
+    "discard_changes": "放弃"
   },
   "clip_detail": {
     "image_original": "原始",
@@ -1947,7 +2068,8 @@
     "save_clip_hint": "ClipNova will ask for the destination next. The exported file uses the current editor content.",
     "ai_ocr_completed_editor": "OCR文本已添加到编辑器",
     "ocr_saved_as_clip": "OCR已保存为剪贴",
-    "save_as_clip": "保存为剪贴"
+    "save_as_clip": "保存为剪贴",
+    "ocr_opened_for_edit": "OCR 文本已在编辑器中打开。"
   },
   "stack": {
     "title": "зІиґґе †ж €",

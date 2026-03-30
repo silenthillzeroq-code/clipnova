@@ -1,185 +1,346 @@
-<div align="center">
-  <img src="public/icons/128x128@2x.png" width="128" alt="Clipnova Logo">
-  <h1>Clipnova</h1>
-  <p><b>A heavy-duty, locally-first clipboard manager, spatial document composer, and developer multi-tool.</b></p>
-  
-  <a href="https://github.com/your-username/clipnova/releases/latest">
-    <img src="https://img.shields.io/github/v/release/your-username/clipnova?style=for-the-badge&color=blue" alt="Latest Release">
-  </a>
-  <a href="https://github.com/your-username/clipnova/releases">
-    <img src="https://img.shields.io/badge/platform-Windows-0078d7?style=for-the-badge&logo=windows" alt="Platform: Windows">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL_v3-blue.svg?style=for-the-badge" alt="License: GPL v3">
-  </a>
-</div>
+<p align="center">
+  <img src="app-icon.svg" width="80" alt="ClipNova icon" />
+</p>
 
-<br/>
+<h1 align="center">ClipNova</h1>
 
-**Clipnova** goes far beyond saving text. It's a complete local-first productivity suite for Windows that tracks your clipboard, automatically categorizes content with AI, lets you spatially compose documents from your copied snippets via an infinite canvas, and includes a full toolkit of developer utilities. 
+<p align="center">
+  Open-source clipboard manager for Windows with QuickPaste, Notes, Compose, Vault, AI, and deep customization.<br/>
+  Built with <a href="https://v2.tauri.app">Tauri 2</a> + React + Rust.
+</p>
 
-> [!NOTE]
-> 📥 **[Download the Windows Installer Setup](https://github.com/your-username/clipnova/releases/latest)**
+<p align="center">
+  <a href="#features">Features</a> •
+  <a href="#screenshots">Screenshots</a> •
+  <a href="#install">Install</a> •
+  <a href="#build-from-source">Build</a> •
+  <a href="#roadmap">Roadmap</a> •
+  <a href="#contributing">Contributing</a> •
+  <a href="#tech-stack">Tech Stack</a> •
+  <a href="#license">License</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License" />
+  <img src="https://img.shields.io/badge/version-0.2.7-green" alt="Version" />
+  <img src="https://img.shields.io/badge/status-in%20development-orange" alt="Status" />
+</p>
 
 ---
 
-## 🚀 Quick Look
+> [!NOTE]
+> **ClipNova is under active development.** Features are being polished and new ones are added regularly.
+> The public repository contains the desktop app, browser extension, and Local AI sidecar source.
+> Private packaging/bootstrapper tooling stays outside the public repo; finished installers are published as release assets.
 
-<!-- TODO: INSERT DEMO VIDEO MP4 URL HERE -->
-<div align="center">
-  <video src="https://github.com/user-attachments/assets/DEMO_VIDEO_ID.mp4" width="100%" controls autoplay loop muted></video>
-  <p><em>Clipnova in action: Tracking clips, quick paste popup, and visual canvas composition.</em></p>
-</div>
+---
 
-<div align="center">
-  <table>
-    <tr>
-      <td width="50%">
-        <!-- TODO: INSERT MAIN SCREENSHOT URL HERE -->
-        <img src="https://via.placeholder.com/600x400?text=The+Buffer+Matrix" alt="Buffer Matrix View">
-        <br><em>The Buffer Matrix: Masonry grid of your recent clips</em>
-      </td>
-      <td width="50%">
-        <!-- TODO: INSERT COMPOSE SCREENSHOT URL HERE -->
-        <img src="https://via.placeholder.com/600x400?text=Clipnova+Compose" alt="Compose Canvas">
-        <br><em>Clipnova Compose: Infinite canvas to organize snippets</em>
-      </td>
-    </tr>
-  </table>
-</div>
+<p align="center">
+  <img src="screenshots/main-workspace.png" alt="ClipNova main workspace" />
+</p>
 
-## ⚡ Why Clipnova?
+<p align="center">
+  Buffer Matrix + Focus Area workflow for reviewing, searching, editing, and reusing clipboard history.
+</p>
 
-While standard clipboard managers just keep a linear history of text, **Clipnova** acts as an engine for your daily workflow:
-- **It’s local and private:** Data never leaves your PC unless you configure BYOK (Bring-Your-Own-Key) AI features.
-- **It handles all types of data:** Images, code blocks, links, and rich text are automatically recognized and formatted.
-- **It’s an active workspace:** You can merge, edit, filter, and compose complex markdown documents right from your clipboard history.
-- **It protects your secrets:** Equipped with Vault Mode, PIN protection, automatic sensitive data expiry, and Windows session-lock wipe.
+---
 
-## ✨ Key Features
+## At a Glance
+
+| Area | What you get |
+| --- | --- |
+| Clipboard | Automatic history for text, code, links, images, and file paths. |
+| Quick access | QuickPaste overlay for pasting recent clips without leaving the current app. |
+| Search | Exact, semantic, and AI-assisted search across clipboard history. |
+| Writing | Notes with rich formatting, code blocks, images, spellcheck, and version history. |
+| Layouts | Compose workspace for building documents, handouts, and presentations from clips. |
+| Security | Vault, PIN flows, sensitive clip handling, and optional Win+V replacement. |
+| Customization | 36 built-in themes, 8 languages, and configurable hotkeys. |
+| AI | Cloud providers plus a local sidecar-based foundation for privacy-first workflows. |
+
+---
+
+## Features
 
 <details>
-<summary><b>📋 Heavy-Duty Clipboard Monitoring</b></summary>
-Tracks text, code, links, files, and images. Automatically deduplicates content, detects programming languages, and extracts source app data. Soft-deletes prevent accidental loss, and performance holds steady up to thousands of clips.
+<summary><strong>Workspaces & tools (click to expand)</strong></summary>
+
+### Notes
+Full TipTap WYSIWYG editor with formatting, images, spellcheck, version history, and markdown support.
+Create notes from selected clips — plain, AI summary, AI structured, or AI report.
+
+### Compose
+Block-based document builder for reports, notes, and presentations.
+Drag clips into a canvas, rearrange rows and blocks, preview the result, and export to Markdown, HTML, TXT, handouts, or PowerPoint.
+AI transforms include summarize, rewrite, structure, explain, and report-style generation.
+
+### Collections
+Group clips into named collections for quick access.
+
+### Vault
+Encrypted password manager. Detects password-like content in clipboard and offers to save it.
+Master password, PIN lock, auto-expire for sensitive clips.
+
+### Quick Tools
+17 built-in utilities: UUID generator, password generator, calculator, date tools, Lorem Ipsum,
+color picker, Base64, hash, timestamp converter, counter, case converter, URL encoder,
+unit converter, date calculator, transliteration, JSON formatter, regex tester.
+
+### File Browser
+Browse local files without leaving the app. Preview text files, copy paths, see which clips came from a file.
+
+### Stats & Analytics
+Weekly stats, daily activity heatmap, content type breakdown, insights.
+
 </details>
 
 <details>
-<summary><b>🖼️ Clipnova Compose (Spatial Canvas)</b></summary>
-A visual node-based editor. Drag and drop your clips onto an infinite canvas. Link them visually with arrows (flow, relates, contains). Edit markdown inline, add footnotes, apply AI transforms, and export the entire layout as a Markdown, HTML, or PDF document.
+<summary><strong>AI integration (click to expand)</strong></summary>
+
+### Cloud AI
+Supports **OpenAI**, **Google Gemini**, **Anthropic Claude**, and **Ollama** (local).
+Auto-categorization, auto-summary, smart search, AI transforms, OCR for images.
+
+### Local AI (Foundation)
+Privacy-first local inference via bundled sidecar worker (`llama.cpp`).
+Model catalog, runtime catalog, background queue, hardware-aware profiles, benchmark system.
+No data leaves your device.
+
+### Hybrid mode
+Route tasks to local or cloud AI based on sensitivity policy.
+Sensitive data can be forced to stay local.
+
 </details>
 
 <details>
-<summary><b>🤖 Bring-Your-Own-Key AI Integrations</b></summary>
-Plug in your OpenAI, Gemini, Anthropic, or local Ollama API keys. Clipnova will auto-categorize incoming clips, generate summaries, allow semantic local searches, and perform complex text transformations (translation, report structuring, tone shift).
+<summary><strong>Customization (click to expand)</strong></summary>
+
+### 36 themes
+From dark classics to creative skins — see the [theme gallery](#themes) below.
+
+### 8 languages
+English, Русский, Українська, Deutsch, Español, Français, Polski, 中文.
+
+### Configurable hotkeys
+Remap any global shortcut. Record, detect conflicts, enable/disable individually.
+
+### Win+V replacement
+Optionally intercept the native Win+V shortcut and open ClipNova instead.
+
 </details>
 
 <details>
-<summary><b>🛠️ Developer Tools Suite</b></summary>
-Built-in utilities so you don't have to open web tools:
-<ul>
-  <li>Color Picker & Converter (HEX/RGB/HSL)</li>
-  <li>Timestamp Calculator & Date Formatters</li>
-  <li>UUID & Secure Password Generator</li>
-  <li>Base64 / URL Encode / Decode</li>
-  <li>JSON Formatter & Validator</li>
-  <li>Regex Tester & Hash Calculator</li>
-</ul>
+<summary><strong>Browser extension (click to expand)</strong></summary>
+
+Companion browser extension for Chrome, Edge, and Firefox for:
+- Saving browser selections to ClipNova
+- Form memory (auto-fill saved form data)
+- Link previews
+- Theme sync with the desktop app
+
+Source code included in the `extension/` directory.
+
 </details>
+
+---
+
+## Screenshots
+
+Quick tour of the main surfaces:
+
+| Main Workspace | Notes |
+| --- | --- |
+| ![Main workspace](screenshots/main-workspace.png) | ![Notes editor](screenshots/notes-editor.png) |
+| Buffer Matrix + Focus Area for fast review, preview, and editing of clips. | Rich note editing with formatting, code blocks, and mixed content. |
+
+| Compose | QuickPaste |
+| --- | --- |
+| ![Compose builder](screenshots/compose-builder.png) | ![QuickPaste grid](screenshots/quickpaste-grid.png) |
+| Block-based document and presentation builder with drag-and-drop composition. | Fast overlay for browsing and pasting recent clips without leaving the current app. |
+
+| Tools | Themes |
+| --- | --- |
+| ![Tools password generator](screenshots/tools-password-generator.png) | ![Settings themes](screenshots/settings-themes.png) |
+| Built-in utilities such as password generation, converters, formatting, and helpers. | Theme browser with multiple visual styles, including light, dark, and low-fatigue options. |
+
+More screenshots will be added over time as the public release materials are polished.
+
+---
+
+## Themes
+
+ClipNova ships with **36 built-in themes** — dark, light, low-fatigue, and creative.
 
 <details>
-<summary><b>📝 Markdown Notes & Text Expander</b></summary>
-A fully functional markdown notebook with version history and rollback capabilities. Plus, a built-in text expander for quick typing shortcuts (e.g., typing <code>;email</code> expands to your address, with support for dynamic variables like <code>{date}</code>).
+<summary><strong>Theme list (click to expand)</strong></summary>
+
+| Dark | Light | Special | Low-Fatigue |
+|------|-------|---------|-------------|
+| Dark Default | Light Default | Cyberpunk | E-Ink |
+| Dracula | Paper | Synthwave | Newspaper |
+| Monokai | Sepia | Blood Red | Cardboard |
+| Nord | Catppuccin Latte | Terminal Green | Manila Folder |
+| Tokyo Night | | Terminal Amber | Thermal Paper |
+| Deep Space | | Phosphor Fade | Tracing Paper |
+| Obsidian | | VGA Silt | Concrete |
+| Midnight Blue | | Blueprint | |
+| Catppuccin Mocha | | | |
+| Catppuccin Macchiato | | | |
+| Catppuccin Frappé | | | |
+| Coffee | | | |
+| Forest | | | |
+| Rose Quartz | | | |
+| Arctic | | | |
+| Submarine | | | |
+| High Contrast | | | |
+
 </details>
 
-<details>
-<summary><b>🔒 Vault Mode & Privacy First</b></summary>
-Set a PIN to lock the app or specific sensitive clips. Automatically expires sensitive data after a set number of hours. Configure it to wipe the clipboard whenever your Windows session locks.
-</details>
+---
 
-## 📸 Interface Gallery
+## Install
 
-<details>
-<summary><b>Click to expand screenshots</b></summary>
+Windows installers are published on the GitHub Releases page:
 
-<div align="center">
-  <p><b>QuickPaste Popup (Alt+V)</b></p>
-  <!-- TODO: INSERT QUICK PASTE SCREENSHOT URL -->
-  <img src="https://via.placeholder.com/600x400?text=QuickPaste+Popup" width="80%">
+- [Latest Releases](https://github.com/silenthillzeroq-code/clipnova/releases)
+- Expected asset names: `Clipnova-Installer-...exe` and, when applicable, `Clipnova-Updater-...exe`
 
-  <p><b>Theme Studio & Dark Mode</b></p>
-  <!-- TODO: INSERT THEME STUDIO SCREENSHOT URL -->
-  <img src="https://via.placeholder.com/600x400?text=Theme+Studio" width="80%">
+If the Releases page is empty, the first public installer has not been published yet.
+In that case, use the source build steps below.
 
-  <p><b>Developer Tools & Stats Dashboard</b></p>
-  <!-- TODO: INSERT TOOLS/STATS SCREENSHOT URL -->
-  <img src="https://via.placeholder.com/600x400?text=Stats+Dashboard" width="80%">
-</div>
-</details>
+## Build from source
 
-## 💻 Installation
+### Prerequisites
 
-Clipnova is currently available for **Windows**. 
+- [Node.js](https://nodejs.org/) 18+
+- [Rust](https://rustup.rs/) (stable)
+- [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) (WebView2, Visual Studio Build Tools)
 
-1. Go to the [Releases page](https://github.com/your-username/clipnova/releases).
-2. Download the latest `Clipnova-Setup.exe`.
-3. Run the installer.
-4. Open the app and press `Ctrl+Shift+A` to bring up the main interface, or `Ctrl+Shift+V` to open the QuickPaste popup.
+### Desktop app
 
-*(Note: Windows SmartScreen might flag the installer as unrecognized since it is not currently signed with an EV certificate. You can safely click "More info" -> "Run anyway".)*
+```bash
+git clone https://github.com/silenthillzeroq-code/clipnova.git
+cd clipnova
+npm install
+npm run tauri dev
+```
 
-## 🛠️ Build from Source
+### Production build
 
-If you want to compile Clipnova yourself locally:
+```bash
+npm run tauri build
+```
 
-### Prerequisites:
-1. **Node.js** (v18+) and `npm`
-2. **Rust** (Install via [rustup](https://rustup.rs/))
-3. **C++ Build Tools** for Windows (Visual Studio Build Tools)
+### Local AI sidecar
 
-### Steps:
-1. Clone the repository:
-   ```cmd
-   git clone https://github.com/your-username/clipnova.git
-   cd clipnova
-   ```
-2. Install frontend dependencies:
-   ```cmd
-   npm install
-   ```
-3. Run locally in Dev Mode (with hot-reload):
-   ```cmd
-   npm run tauri dev
-   ```
-4. Build the production installer (NSIS):
-   ```cmd
-   npm run tauri build
-   ```
-   The `.exe` installer will be generated in `src-tauri/target/release/bundle/nsis/`.
+The Local AI worker source is included in the repo at `src-tauri/sidecar/clipnova-ai-worker`.
+The compiled worker binary is intentionally **not** versioned in Git.
 
-## 🛠⚙️ How it works (Under the hood)
+For local AI in packaged builds, build the worker and sync it into `src-tauri/binaries` before running the production build:
 
-Clipnova's frontend is built with **React, TypeScript, and Zustand**, styled using a robust vanilla CSS system (Spatial Brutalism). 
-The backend rests entirely on **Tauri (Rust)**:
-- **Storage:** Local SQLite database with FTS5 search indexing and Write-Ahead Logging.
-- **Clipboard Polling:** A dedicated Rust thread securely polls the Windows clipboard API.
-- **Window Management:** Uses native Win32 APIs for the eyedropper, QuickPaste cursor alignment, and session lock detection.
-- **Network:** Only reaches out to the internet if you explicitly configure cloud AI providers or fetch link previews.
+```powershell
+cargo build --release --manifest-path src-tauri/sidecar/clipnova-ai-worker/Cargo.toml
+New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+Copy-Item `
+  src-tauri/sidecar/clipnova-ai-worker/target/release/clipnova-ai-worker.exe `
+  src-tauri/binaries/clipnova-ai-worker-x86_64-pc-windows-msvc.exe `
+  -Force
+npm run tauri build
+```
 
-## 🚧 Status & Limitations
+For normal UI development, `npm run tauri dev` is enough.
+For Local AI development, build the sidecar once so the app can discover it from the sidecar target directory.
 
-Clipnova is fully functional and actively used, however, there are a few areas currently being polished:
-- **Browser Extension:** The companion Chrome extension is currently manual-install only (developer mode).
-- **AI Constraints:** Semantic search requires an active embedding setup.
-- **Platform:** At this time, it is highly optimized for Windows. MacOS/Linux support is theoretically possible via Tauri but strictly unsupported right now due to heavily applied Windows specific APIs (`GetForegroundWindow`, session lock listeners).
+---
 
-## 🗺️ Roadmap
-- 📱 Mobile Companion App (Android/iOS)
-- 🔄 Universal cross-device Clipboard Sync (P2P/Relay)
-- 🎨 Community Themes Marketplace
-- 🧩 Custom Plugin System
+## Roadmap
 
-## ⚖️ License
+The short-term focus is not on chasing a huge feature list.
 
-**Licensed under GPL v3. Third-party licenses: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).**
+Right now the priority is:
 
-See the [LICENSE](LICENSE) file for full details about the GNU General Public License v3.
+- collecting feedback from real users
+- polishing stability, performance, and everyday workflows
+- improving the rough edges in larger areas like Compose, Notes, QuickPaste, and search
+
+New features will be added when they solve a real user need, not just to make the roadmap longer.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Framework | [Tauri 2](https://v2.tauri.app) |
+| Frontend | React 19, TypeScript, Vite 7 |
+| Backend | Rust |
+| Database | SQLite (via rusqlite) |
+| Editor | TipTap (Notes), CodeMirror (code) |
+| AI | OpenAI / Gemini / Anthropic / Ollama + local llama.cpp sidecar |
+| Styling | Vanilla CSS with CSS custom properties, 36 theme files |
+| i18n | i18next (8 languages) |
+| Icons | Lucide React |
+
+---
+
+## Public Repo Scope
+
+This public repository includes:
+
+- desktop application source
+- browser extension source
+- Local AI sidecar source
+- themes, dictionaries, and assets needed to build the app
+
+This public repository does **not** include:
+
+- private installer/bootstrapper project sources
+- private packaging scripts
+- local databases, logs, screenshots-in-progress, or personal workspace files
+
+---
+
+## Contributing
+
+Pull requests are welcome.
+
+For major changes, please open an issue first so the direction can be discussed before a larger implementation starts.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, expectations, and local setup notes.
+
+---
+
+## Project Structure
+
+```
+clipnova/
+├── src/                    # React frontend
+│   ├── components/         # UI components
+│   ├── styles/themes/      # 36 theme CSS files
+│   ├── i18n/locales/       # 8 language files
+│   ├── store/              # Zustand state management
+│   └── lib/                # Utilities, types, helpers
+├── src-tauri/              # Rust backend
+│   ├── src/                # Tauri commands, clipboard monitor, AI, vault, etc.
+│   ├── sidecar/            # Local AI worker (llama.cpp bridge)
+│   └── crates/             # Internal Rust crates
+├── extension/              # Browser extension sources
+└── public/                 # Static assets, dictionaries
+```
+
+---
+
+## License
+
+ClipNova is licensed under the [GNU General Public License v3.0](LICENSE).
+
+Third-party dependency licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+---
+
+<p align="center">
+  <a href="https://ko-fi.com/clipnova">
+    <img src="https://img.shields.io/badge/☕_Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi" />
+  </a>
+</p>

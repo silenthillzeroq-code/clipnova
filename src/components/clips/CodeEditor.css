@@ -45,6 +45,22 @@
       transform var(--t-snap);
   }
 
+  .cn-code-editor__tool-btn--wide {
+    width: auto;
+    min-width: 30px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .cn-code-editor__tool-btn-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-label);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
   .cn-code-editor__tool-btn:hover,
   .cn-code-editor__tool-btn--active {
     background: var(--accent-1);
@@ -129,6 +145,7 @@
     background: var(--bg-panel);
   }
 
+  .cn-code-editor .cm-panel.cm-search,
   .cn-code-editor .cm-search {
     display: flex;
     flex-wrap: wrap;
@@ -137,8 +154,19 @@
     padding: 8px 10px;
     color: var(--text-main);
     font-family: var(--font-ui);
+    background: var(--bg-panel);
   }
 
+  .cn-code-editor .cm-panel.cm-search br,
+  .cn-code-editor .cm-search br {
+    flex-basis: 100%;
+    height: 0;
+    content: "";
+  }
+
+  .cn-code-editor .cm-panel.cm-search input,
+  .cn-code-editor .cm-panel.cm-search button,
+  .cn-code-editor .cm-panel.cm-search select,
   .cn-code-editor .cm-search input,
   .cn-code-editor .cm-search button,
   .cn-code-editor .cm-search select {
@@ -148,17 +176,48 @@
     color: var(--text-main);
     font-family: var(--font-ui);
     font-size: var(--fs-body);
+    margin: 0 !important;
   }
 
+  .cn-code-editor .cm-panel.cm-search input::placeholder,
+  .cn-code-editor .cm-search input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .cn-code-editor .cm-panel.cm-search input,
+  .cn-code-editor .cm-panel.cm-search select,
   .cn-code-editor .cm-search input,
   .cn-code-editor .cm-search select {
     padding: 6px 8px;
     outline: none;
   }
 
-  .cn-code-editor .cm-search button {
-    padding: 6px 10px;
-    cursor: pointer;
+  .cn-code-editor .cm-panel.cm-search input.cm-textfield,
+  .cn-code-editor .cm-search input.cm-textfield {
+    min-width: 164px;
+  }
+
+  .cn-code-editor .cm-panel.cm-search .cm-button,
+  .cn-code-editor .cm-panel.cm-search button[name="close"],
+  .cn-code-editor .cm-search .cm-button,
+  .cn-code-editor .cm-search button[name="close"] {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    border-radius: 0 !important;
+    background-image: none !important;
+    background-color: var(--bg-editor) !important;
+    border: var(--border-width) solid var(--border) !important;
+    color: var(--text-main) !important;
+    font-family: var(--font-ui) !important;
+    font-size: var(--fs-label) !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    line-height: 1 !important;
+    text-transform: uppercase !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    padding: 6px 10px !important;
+    cursor: pointer !important;
     transition:
       background var(--t-snap),
       color var(--t-snap),
@@ -167,20 +226,59 @@
       transform var(--t-snap);
   }
 
-  .cn-code-editor .cm-search button:hover {
-    background: var(--accent-1);
-    color: var(--accent-1-text);
-    border-color: var(--accent-1-text);
-    box-shadow: 4px 4px 0px 0px var(--border);
+  .cn-code-editor .cm-panel.cm-search .cm-button:hover,
+  .cn-code-editor .cm-panel.cm-search .cm-button:focus-visible,
+  .cn-code-editor .cm-panel.cm-search button[name="close"]:hover,
+  .cn-code-editor .cm-panel.cm-search button[name="close"]:focus-visible,
+  .cn-code-editor .cm-search .cm-button:hover,
+  .cn-code-editor .cm-search .cm-button:focus-visible,
+  .cn-code-editor .cm-search button[name="close"]:hover,
+  .cn-code-editor .cm-search button[name="close"]:focus-visible {
+    background: var(--accent-1) !important;
+    color: var(--accent-1-text) !important;
+    border-color: var(--accent-1-text) !important;
+    box-shadow: 4px 4px 0px 0px var(--border) !important;
     transform: translate(-2px, -2px);
   }
 
+  .cn-code-editor .cm-panel.cm-search label,
   .cn-code-editor .cm-search label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: var(--fs-label);
+    min-height: 30px;
+    padding: 0 8px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
     color: var(--text-muted);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    margin: 0 !important;
+  }
+
+  .cn-code-editor .cm-panel.cm-search label:focus-within,
+  .cn-code-editor .cm-search label:focus-within {
+    border-color: var(--accent-1);
+    color: var(--accent-1);
+  }
+
+  .cn-code-editor .cm-panel.cm-search input[type="checkbox"],
+  .cn-code-editor .cm-search input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--accent-1);
+  }
+
+  .cn-code-editor .cm-panel.cm-search button[name="close"],
+  .cn-code-editor .cm-search button[name="close"] {
+    margin-left: auto;
+    width: 30px;
+    min-width: 30px;
+    padding: 0 !important;
+    font-size: 16px;
+    line-height: 1;
   }
 
 }

@@ -567,7 +567,10 @@ pub fn clear_model_override(config: &mut LocalAiConfig, model_id: &str) -> bool 
     changed
 }
 
-pub fn clear_model_override_for_app(app: &tauri::AppHandle, model_id: &str) -> Result<bool, String> {
+pub fn clear_model_override_for_app(
+    app: &tauri::AppHandle,
+    model_id: &str,
+) -> Result<bool, String> {
     let storage_dir = local_ai_storage_dir(app)?;
     let mut config = load_config(&storage_dir);
     let changed = clear_model_override(&mut config, model_id);
@@ -1886,9 +1889,9 @@ fn select_setup_model(
     };
 
     if let Some(model_id) = override_model_id {
-        let entry = models
-            .iter()
-            .find(|entry| entry.model.id == model_id && entry.model.lane == lane && !entry.revoked)?;
+        let entry = models.iter().find(|entry| {
+            entry.model.id == model_id && entry.model.lane == lane && !entry.revoked
+        })?;
         let installed_path = entry.installed_path.clone();
         let loaded_on_lane = installed_path
             .as_deref()
@@ -1932,10 +1935,10 @@ fn select_setup_model(
     candidates.sort_by_key(|(score, entry)| (*score, entry.model.size_bytes));
     let entry = candidates.first()?.1;
     let installed_path = entry.installed_path.clone();
-        let loaded_on_lane = installed_path
-            .as_deref()
-            .zip(loaded_model_path)
-            .map(|(installed, loaded)| installed == loaded)
+    let loaded_on_lane = installed_path
+        .as_deref()
+        .zip(loaded_model_path)
+        .map(|(installed, loaded)| installed == loaded)
         .unwrap_or(false);
 
     Some(LocalAiSetupPlanModel {
@@ -2560,11 +2563,17 @@ mod tests {
             selected_profile: Some(LocalAiProfileId::Performance8Gb),
             selected_generation_model_id: Some("qwen3_4b_instruct_2507_q4_k_m".to_string()),
             selected_embedding_model_id: Some("nomic_embed_text_v2_moe_q4_0".to_string()),
+            selected_vision_model_id: Some("qwen2_5_vl_3b_q4_k_m".to_string()),
             keep_embedding_warm: true,
             keep_generation_warm: true,
             enable_vision_lane: true,
             safe_mode: false,
             crash_count_24h: 2,
+            context_size: Some(4096),
+            gpu_layers: Some(32),
+            flash_attention: Some(true),
+            cache_type_k: Some("q8_0".to_string()),
+            cache_type_v: Some("q8_0".to_string()),
         };
 
         save_config(&config, dir.path()).expect("save");
@@ -2591,7 +2600,8 @@ mod tests {
             ..LocalAiConfig::default()
         };
 
-        let error = validate_config(&config).expect_err("generation lane should reject embedding model");
+        let error =
+            validate_config(&config).expect_err("generation lane should reject embedding model");
         assert!(error.contains("does not belong to the 'generation' lane"));
     }
 
@@ -2786,6 +2796,10 @@ mod tests {
                         min_system_ram_gb: 8,
                         min_vram_gb: Some(4),
                         recommended_profiles: vec![LocalAiProfileId::Baseline6Gb],
+                        mmproj_file_name: None,
+                        mmproj_download_url: None,
+                        mmproj_sha256: None,
+                        mmproj_size_bytes: None,
                     },
                     state: LocalAiModelInstallState::Downloaded,
                     installed_path: Some("phi.gguf".to_string()),
@@ -2809,6 +2823,10 @@ mod tests {
                         min_system_ram_gb: 12,
                         min_vram_gb: Some(6),
                         recommended_profiles: vec![LocalAiProfileId::Baseline6Gb],
+                        mmproj_file_name: None,
+                        mmproj_download_url: None,
+                        mmproj_sha256: None,
+                        mmproj_size_bytes: None,
                     },
                     state: LocalAiModelInstallState::NotDownloaded,
                     installed_path: None,
@@ -2851,6 +2869,10 @@ mod tests {
                     min_system_ram_gb: 8,
                     min_vram_gb: Some(4),
                     recommended_profiles: vec![LocalAiProfileId::Dgpu4Gb],
+                    mmproj_file_name: None,
+                    mmproj_download_url: None,
+                    mmproj_sha256: None,
+                    mmproj_size_bytes: None,
                 },
                 state: LocalAiModelInstallState::Downloaded,
                 installed_path: Some("phi.gguf".to_string()),
@@ -2874,6 +2896,10 @@ mod tests {
                     min_system_ram_gb: 12,
                     min_vram_gb: Some(6),
                     recommended_profiles: vec![LocalAiProfileId::Baseline6Gb],
+                    mmproj_file_name: None,
+                    mmproj_download_url: None,
+                    mmproj_sha256: None,
+                    mmproj_size_bytes: None,
                 },
                 state: LocalAiModelInstallState::Downloaded,
                 installed_path: Some("qwen.gguf".to_string()),

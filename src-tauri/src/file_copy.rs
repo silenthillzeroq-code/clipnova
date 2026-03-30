@@ -55,35 +55,30 @@ pub fn classify_file_type(ext: &str) -> FileType {
     match ext.to_lowercase().as_str() {
         // Documents
         "docx" | "doc" | "pdf" | "xlsx" | "xls" | "pptx" | "ppt" | "odt" | "ods" | "odp"
-        | "rtf" | "txt" | "md" | "csv" | "epub" | "pages" | "numbers" | "key" => {
-            FileType::Document
-        }
+        | "rtf" | "txt" | "md" | "csv" | "epub" | "pages" | "numbers" | "key" => FileType::Document,
         // Images
         "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "bmp" | "ico" | "tiff" | "tif"
         | "psd" | "ai" | "raw" | "heic" | "heif" | "avif" => FileType::Image,
         // Video
-        "mp4" | "avi" | "mkv" | "mov" | "webm" | "wmv" | "flv" | "m4v" | "mpg" | "mpeg"
-        | "3gp" => FileType::Video,
-        // Audio
-        "mp3" | "wav" | "flac" | "ogg" | "aac" | "wma" | "m4a" | "opus" | "aiff" => {
-            FileType::Audio
+        "mp4" | "avi" | "mkv" | "mov" | "webm" | "wmv" | "flv" | "m4v" | "mpg" | "mpeg" | "3gp" => {
+            FileType::Video
         }
+        // Audio
+        "mp3" | "wav" | "flac" | "ogg" | "aac" | "wma" | "m4a" | "opus" | "aiff" => FileType::Audio,
         // Archives
         "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "zst" | "cab" | "iso" => {
             FileType::Archive
         }
         // Code
-        "rs" | "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "java" | "cpp" | "c" | "h"
-        | "hpp" | "cs" | "rb" | "php" | "swift" | "kt" | "kts" | "scala" | "lua" | "r"
-        | "dart" | "zig" | "v" | "nim" | "ex" | "exs" | "erl" | "hs" | "ml" | "clj"
-        | "sql" | "sh" | "bash" | "ps1" | "bat" | "cmd" | "html" | "htm" | "css" | "scss"
-        | "sass" | "less" | "vue" | "svelte" | "astro" | "wasm" | "glsl" | "hlsl" => {
-            FileType::Code
-        }
+        "rs" | "ts" | "tsx" | "js" | "jsx" | "py" | "go" | "java" | "cpp" | "c" | "h" | "hpp"
+        | "cs" | "rb" | "php" | "swift" | "kt" | "kts" | "scala" | "lua" | "r" | "dart" | "zig"
+        | "v" | "nim" | "ex" | "exs" | "erl" | "hs" | "ml" | "clj" | "sql" | "sh" | "bash"
+        | "ps1" | "bat" | "cmd" | "html" | "htm" | "css" | "scss" | "sass" | "less" | "vue"
+        | "svelte" | "astro" | "wasm" | "glsl" | "hlsl" => FileType::Code,
         // Config
         "json" | "yaml" | "yml" | "toml" | "xml" | "env" | "ini" | "cfg" | "conf"
-        | "properties" | "lock" | "editorconfig" | "gitignore" | "dockerignore"
-        | "dockerfile" | "makefile" | "cmake" => FileType::Config,
+        | "properties" | "lock" | "editorconfig" | "gitignore" | "dockerignore" | "dockerfile"
+        | "makefile" | "cmake" => FileType::Config,
         _ => FileType::Other,
     }
 }
@@ -168,12 +163,10 @@ pub fn build_file_clip_content_hash(data: &FileClipData) -> String {
     for f in &data.files {
         hasher.update(f.path.as_bytes());
     }
-    hasher.update(
-        match data.operation {
-            FileOperation::Copy => b"copy" as &[u8],
-            FileOperation::Cut => b"cut",
-        },
-    );
+    hasher.update(match data.operation {
+        FileOperation::Copy => b"copy" as &[u8],
+        FileOperation::Cut => b"cut",
+    });
     hex::encode(hasher.finalize())
 }
 
@@ -335,10 +328,7 @@ unsafe fn read_file_copy_from_open_clipboard() -> Option<FileClipData> {
     let operation = read_drop_effect().unwrap_or(FileOperation::Copy);
 
     // Collect metadata for each file
-    let files: Vec<FileEntry> = paths
-        .iter()
-        .filter_map(|p| collect_file_entry(p))
-        .collect();
+    let files: Vec<FileEntry> = paths.iter().filter_map(|p| collect_file_entry(p)).collect();
 
     if files.is_empty() {
         return None;
@@ -402,7 +392,10 @@ pub fn re_copy_files_to_clipboard(paths: &[String]) -> Result<(), String> {
     }
 
     // Verify at least one file exists
-    let existing: Vec<&String> = paths.iter().filter(|p| std::path::Path::new(p).exists()).collect();
+    let existing: Vec<&String> = paths
+        .iter()
+        .filter(|p| std::path::Path::new(p).exists())
+        .collect();
     if existing.is_empty() {
         return Err("None of the specified files exist".to_string());
     }
@@ -456,11 +449,7 @@ unsafe fn write_hdrop_to_open_clipboard(paths: &[&String]) -> Result<(), String>
     let mut offset = DROPFILES_HEADER_SIZE;
     for wide in &mut wide_paths {
         let byte_len = wide.len() * 2;
-        std::ptr::copy_nonoverlapping(
-            wide.as_ptr() as *const u8,
-            ptr.add(offset),
-            byte_len,
-        );
+        std::ptr::copy_nonoverlapping(wide.as_ptr() as *const u8, ptr.add(offset), byte_len);
         offset += byte_len;
     }
     // Final double-null terminator (already zeroed by GMEM_ZEROINIT)
@@ -504,11 +493,15 @@ pub fn check_pending_moves(db: &std::sync::Arc<crate::database::Database>) -> us
         }
 
         // Check if any source file is gone (move completed)
-        let any_missing = entries.iter().any(|e| !std::path::Path::new(&e.path).exists());
+        let any_missing = entries
+            .iter()
+            .any(|e| !std::path::Path::new(&e.path).exists());
 
         if any_missing {
             // All source files gone → move completed
-            let all_missing = entries.iter().all(|e| !std::path::Path::new(&e.path).exists());
+            let all_missing = entries
+                .iter()
+                .all(|e| !std::path::Path::new(&e.path).exists());
             let new_status = if all_missing {
                 "source_deleted"
             } else {

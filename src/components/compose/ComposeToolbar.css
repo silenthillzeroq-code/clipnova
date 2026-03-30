@@ -2,15 +2,39 @@
 @layer components {
 
   .cn-compose-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
+    display: grid;
+    grid-template-columns: minmax(240px, 1.2fr) minmax(360px, 1fr) auto;
+    align-items: start;
+    gap: 10px 12px;
+    padding: 8px 12px;
     border-bottom: var(--border-width) solid var(--border);
     background: var(--bg-panel);
-    min-height: 40px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    min-height: 56px;
+  }
+
+  .cn-compose-toolbar__primary,
+  .cn-compose-toolbar__actions,
+  .cn-compose-toolbar__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .cn-compose-toolbar__primary {
+    grid-column: 1;
+  }
+
+  .cn-compose-toolbar__actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .cn-compose-toolbar__meta {
+    grid-column: 3;
+    justify-content: flex-end;
+    justify-self: end;
   }
 
   /* ── Breadcrumb ─────────────────────────── */
@@ -19,6 +43,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    flex-wrap: wrap;
     min-width: 0;
   }
 
@@ -70,12 +95,20 @@
     caret-color: var(--accent-1);
   }
 
-  /* ── Divider ────────────────────────────── */
-
-  .cn-compose-toolbar__divider {
-    width: 1px;
-    height: 20px;
-    background: var(--border);
+  .cn-compose-toolbar__template-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 0 8px;
+    border: var(--border-width) solid var(--border);
+    background: var(--bg-editor);
+    color: var(--accent-1);
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     flex-shrink: 0;
   }
 
@@ -104,6 +137,10 @@
       box-shadow var(--t-snap);
   }
 
+  .cn-compose-toolbar__btn-text {
+    white-space: nowrap;
+  }
+
   .cn-compose-toolbar__btn:hover {
     transform: translate(-1px, -1px);
     box-shadow: 2px 2px 0px 0px var(--border);
@@ -128,13 +165,6 @@
     box-shadow: 3px 3px 0px 0px var(--border);
   }
 
-  .cn-compose-toolbar__spacer {
-    flex: 1;
-    min-width: 8px;
-  }
-
-  /* ── Zoom controls ──────────────────────── */
-
   /* ── Info badges ─────────────────────────── */
 
   .cn-compose-toolbar__info {
@@ -143,16 +173,13 @@
     color: var(--text-muted);
     flex-shrink: 0;
   }
-  /* ── Export dropdown ────────────────────── */
-
-  .cn-compose-toolbar__dropdown-wrapper {
+  .cn-compose-toolbar__menu-group {
     position: relative;
   }
 
-  .cn-compose-toolbar__export-menu {
+  .cn-compose-toolbar__menu {
     position: absolute;
     top: calc(100% + 4px);
-    right: 0;
     z-index: 100;
     min-width: 200px;
     background: var(--bg-panel);
@@ -161,7 +188,11 @@
     padding: 4px 0;
   }
 
-  .cn-compose-toolbar__export-item {
+  .cn-compose-toolbar__menu--right {
+    right: 0;
+  }
+
+  .cn-compose-toolbar__menu-item {
     display: block;
     width: 100%;
     padding: 7px 14px;
@@ -177,15 +208,72 @@
     transition: background 0.1s, color 0.1s;
   }
 
-  .cn-compose-toolbar__export-item:hover {
+  .cn-compose-toolbar__menu-item:hover:not(:disabled) {
     background: var(--accent-1);
     color: var(--accent-1-text);
   }
 
-  .cn-compose-toolbar__export-divider {
+  .cn-compose-toolbar__menu-item:disabled {
+    color: var(--text-muted);
+    cursor: default;
+  }
+
+  .cn-compose-toolbar__menu-divider {
     height: 1px;
     background: var(--border);
     margin: 3px 0;
+  }
+
+  @media (max-width: 1540px) {
+
+    .cn-compose-toolbar {
+      grid-template-columns: minmax(240px, 1fr) auto;
+    }
+
+    .cn-compose-toolbar__actions {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .cn-compose-toolbar__meta {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: start;
+    }
+  }
+
+  @media (max-width: 1380px) {
+
+    .cn-compose-toolbar__info {
+      display: none;
+    }
+
+    .cn-compose-toolbar__btn:not(.cn-compose-toolbar__btn--accent) .cn-compose-toolbar__btn-text {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1180px) {
+
+    .cn-compose-toolbar {
+      grid-template-columns: 1fr;
+    }
+
+    .cn-compose-toolbar__primary,
+    .cn-compose-toolbar__actions,
+    .cn-compose-toolbar__meta {
+      grid-column: 1;
+      justify-self: stretch;
+      justify-content: flex-start;
+    }
+
+    .cn-compose-toolbar__meta {
+      margin-left: 0;
+    }
+
+    .cn-compose-toolbar__btn .cn-compose-toolbar__btn-text {
+      display: none;
+    }
   }
 
   .cn-compose-toolbar__ai-backdrop {

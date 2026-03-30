@@ -334,7 +334,8 @@ impl Database {
         );
 
         // File entries table — per-file metadata for file copy clips
-        conn.execute_batch("
+        conn.execute_batch(
+            "
             CREATE TABLE IF NOT EXISTS file_entries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 clip_id TEXT NOT NULL,
@@ -351,10 +352,13 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_file_entries_clip ON file_entries(clip_id);
             CREATE INDEX IF NOT EXISTS idx_file_entries_name ON file_entries(name);
             CREATE INDEX IF NOT EXISTS idx_file_entries_path ON file_entries(path);
-        ").map_err(|e| e.to_string())?;
+        ",
+        )
+        .map_err(|e| e.to_string())?;
 
         // Source corrections table — user feedback on wrong source file detection
-        conn.execute_batch("
+        conn.execute_batch(
+            "
             CREATE TABLE IF NOT EXISTS source_corrections (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 clip_id TEXT NOT NULL,
@@ -368,7 +372,9 @@ impl Database {
             );
             CREATE INDEX IF NOT EXISTS idx_source_corrections_clip ON source_corrections(clip_id);
             CREATE INDEX IF NOT EXISTS idx_source_corrections_app ON source_corrections(app_name);
-        ").map_err(|e| e.to_string())?;
+        ",
+        )
+        .map_err(|e| e.to_string())?;
 
         let _ = conn.execute(
             "ALTER TABLE notes ADD COLUMN privacy_flag INTEGER DEFAULT 0",
@@ -710,11 +716,7 @@ impl Database {
     }
 
     /// Update move status of a file clip and optionally set current_path on file entries.
-    pub fn update_file_move_status(
-        &self,
-        clip_id: &str,
-        status: &str,
-    ) -> Result<(), String> {
+    pub fn update_file_move_status(&self, clip_id: &str, status: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         conn.execute(
             "UPDATE clips SET move_status = ?1, updated_at = ?2 WHERE id = ?3",
@@ -1251,6 +1253,38 @@ impl Database {
         Ok(affected)
     }
 
+    /// Soft-delete oldest non-pinned, non-favorited clips when total exceeds `max_clips`.
+    /// Returns the number of clips pruned.
+    pub fn prune_excess_clips(&self, max_clips: u32) -> Result<i64, String> {
+        if max_clips == 0 {
+            return Ok(0);
+        }
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM clips WHERE deleted = 0", [], |r| {
+                r.get(0)
+            })
+            .map_err(|e| e.to_string())?;
+        let excess = total - max_clips as i64;
+        if excess <= 0 {
+            return Ok(0);
+        }
+        let now = chrono::Utc::now().timestamp_millis();
+        let affected = conn
+            .execute(
+                "UPDATE clips SET deleted = 1, updated_at = ?1
+                 WHERE id IN (
+                     SELECT id FROM clips
+                     WHERE deleted = 0 AND pinned = 0 AND favorited = 0
+                     ORDER BY created_at ASC
+                     LIMIT ?2
+                 )",
+                params![now, excess],
+            )
+            .map_err(|e| e.to_string())? as i64;
+        Ok(affected)
+    }
+
     pub fn find_duplicates(&self) -> Result<Vec<Clip>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         // Qualify all column names with 'c.' to avoid ambiguity with the subquery
@@ -1460,10 +1494,7 @@ impl Database {
     }
 
     /// List AI actions for a specific clip (spec §13.3).
-    pub fn list_clip_ai_actions(
-        &self,
-        clip_id: &str,
-    ) -> Result<Vec<serde_json::Value>, String> {
+    pub fn list_clip_ai_actions(&self, clip_id: &str) -> Result<Vec<serde_json::Value>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare(

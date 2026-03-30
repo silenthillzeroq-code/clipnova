@@ -1,5 +1,29 @@
-# Logs
-logs
+# ── Build artifacts ──
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+
+# ── Stray root-level images ──
+/*.png
+screenshots/Снимок экрана *.png
+src-tauri/sidecar/clipnova-ai-worker/target/
+src-tauri/binaries/clipnova-ai-worker*
+
+# ── Database & user data ──
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+
+# ── Environment & secrets ──
+.env*
+!.env.example
+
+# ── Logs ──
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,47 +31,50 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# ── Editor / IDE ──
+.vscode/
+.idea/
+*.code-workspace
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.local
 
-# Clipnova Security & Data Ignores
-src-tauri/target/
-src-tauri/sidecar/clipnova-ai-worker/target/
-src-tauri/binaries/clipnova-ai-worker*
-src-tauri/data/
-clipnova.db*
-*.db
-*.sqlite
-*.sqlite3
-*.db-shm
-*.db-wal
+# ── Private sub-projects (stay local, separate repos) ──
+ANDROID/
+bootstrapper/
 
-# Environment Variables (Keep API keys out!)
-.env*
-!.env.example
-
-# Internal Spec & Dev Files (Do not publish)
-screenshots/
-скрины/
-update.md
-COMPOSE_SPEC.md
+# ── Internal specs & design docs (AI agent instructions, not public) ──
+AGENTS.md
 BACKEND_AUDIT.md
 DESIGN_SYSTEM_v2.md
 UI_LAYOUT_v2.md
-ROADMAP.md
+COMPOSE_SPEC.md
 THEMES_v1.md
-AGENTS.md
+AI_MODES_SPEC.md
+LOCAL_AI_SPEC.md
+FEATURES.md
+feature_analysis.md
+roadmap-3.0.md
+update.md
+COMPOSE_REWORK_PLAN.md
+
+# ── Scratch / junk ──
+.разное/
+скрины/
+docs/
+scripts/
+stack-indicator.html
 *.py
+
+# ── Gemini / AI agent temp files ──
+.gemini*
+
+# ── Built extension archives ──
+extension/*.zip
+
+# ── One-off scratch scripts in project root ──
+*.cjs

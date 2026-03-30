@@ -133,10 +133,10 @@ pub async fn process_clip(
                     let generated = match ai::parse_ai_response(&raw) {
                         Ok(meta) => Some(meta),
                         Err(error) => {
-                        eprintln!(
-                            "[Clipnova Local AI] Failed to parse local clip metadata JSON: {}",
-                            error
-                        );
+                            eprintln!(
+                                "[Clipnova Local AI] Failed to parse local clip metadata JSON: {}",
+                                error
+                            );
                             None
                         }
                     };
@@ -200,10 +200,7 @@ pub async fn ocr_text_from_data_uri(
             match try_local_vision_ocr(app, plan, data_uri).await {
                 Ok(text) => return Ok(text),
                 Err(error) => {
-                    eprintln!(
-                        "[Clipnova Local AI] Local vision OCR failed: {}",
-                        error
-                    );
+                    eprintln!("[Clipnova Local AI] Local vision OCR failed: {}", error);
                 }
             }
         }
@@ -244,7 +241,8 @@ async fn try_local_vision_ocr(
     let app_handle = app.clone();
 
     tauri::async_runtime::spawn_blocking(move || {
-        let runtime_state = app_handle.state::<std::sync::Mutex<crate::local_ai_runtime::LocalAiRuntimeManager>>();
+        let runtime_state =
+            app_handle.state::<std::sync::Mutex<crate::local_ai_runtime::LocalAiRuntimeManager>>();
         crate::local_ai_runtime::run_vision_ocr_with_model(
             &runtime_state,
             &app_handle,
@@ -497,7 +495,10 @@ fn classify_category_from_embeddings(
 
 fn merge_tags(mut primary: Vec<String>, fallback: &[String]) -> Vec<String> {
     for tag in fallback {
-        if !primary.iter().any(|existing| existing.eq_ignore_ascii_case(tag)) {
+        if !primary
+            .iter()
+            .any(|existing| existing.eq_ignore_ascii_case(tag))
+        {
             primary.push(tag.clone());
         }
     }
@@ -516,7 +517,9 @@ fn merge_clip_meta(
     if meta.summary.is_none() {
         meta.summary = offline.summary.clone();
     }
-    meta.category = embedding_category.or(meta.category).or(offline.category.clone());
+    meta.category = embedding_category
+        .or(meta.category)
+        .or(offline.category.clone());
     meta.suggested_tags = merge_tags(meta.suggested_tags, &offline.suggested_tags);
     meta
 }
@@ -622,7 +625,10 @@ async fn classify_text_category_with_local_embeddings(
         let prototypes = CATEGORY_PROTOTYPES
             .iter()
             .zip(vectors.into_iter())
-            .map(|((category, _), embedding)| CategoryPrototypeEmbedding { category, embedding })
+            .map(|((category, _), embedding)| CategoryPrototypeEmbedding {
+                category,
+                embedding,
+            })
             .collect::<Vec<_>>();
 
         CATEGORY_PROTOTYPE_CACHE
@@ -960,8 +966,8 @@ mod tests {
     use super::{
         build_image_meta_from_ocr_text, classify_category_from_embeddings,
         cloud_image_processing_allowed, cloud_model_label, cloud_ocr_allowed, merge_clip_meta,
-        prefer_local_ocr_first, runtime_backend_to_string,
-        should_use_embedding_categorization, CategoryPrototypeEmbedding, LocalAiRoutePlan,
+        prefer_local_ocr_first, runtime_backend_to_string, should_use_embedding_categorization,
+        CategoryPrototypeEmbedding, LocalAiRoutePlan,
     };
     use crate::ai::{AiClipMeta, AiConfig, AiProvider};
     use crate::local_ai::{LocalAiConfig, LocalAiMode, LocalAiProfileId};

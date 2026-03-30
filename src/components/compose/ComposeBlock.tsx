@@ -1,5 +1,5 @@
 // ComposeBlock.tsx — Builder block with drag, resize, and inline edit
-import { useCallback, useRef, useState, useEffect } from 'react';
+import { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -7,7 +7,9 @@ import {
   IconClose, IconGripVertical, IconInfo, IconHeading1, IconMinus, IconDelete,
   IconCode2, IconLink, IconImageIcon, IconType, IconWarning, IconTable, IconMaximize2,
   IconLight, IconBookOpen, IconAlertCircle, IconExternalLink, IconPin,
-  IconSparkles, IconSplit, IconSigma, IconStats,
+  IconSparkles, IconSplit, IconSigma, IconStats, IconCopy, IconChevronRight,
+  IconMenu,
+  IconArrowLeft,
 } from '../common/BrutalIcons';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
@@ -17,11 +19,19 @@ import {
   buildComposeListRows,
   getDefaultComposeBlockWidth,
 } from '../../lib/composeListLayout';
+import {
+  materializeClipsIntoComposeMediaBlock,
+  resolveComposeMediaCaption,
+  resolveComposeMediaInlineImage,
+  stripComposeMediaText,
+} from '../../lib/composeMedia';
 import { isComposeBlockPrivacySensitive } from '../../lib/privacySignals';
-import type { ComposeBlock as ComposeBlockType } from '../../lib/types';
+import type { Clip, ComposeBlock as ComposeBlockType } from '../../lib/types';
 import { COMPOSE_BLOCK_AI_ACTIONS, TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
+import { clipToComposeDraftSpec, isComposeClipSlot, materializeClipIntoComposeBlock } from '../../lib/composeClipBlocks';
 import { useComposeStore } from '../../store/composeStore';
 import { useClipStore } from '../../store/clipStore';
+import { useDragClipStore } from '../../store/dragClipStore';
 import { BlockEditor } from './BlockEditor';
 import { CodeHighlight } from './CodeHighlight';
 import './ComposeBlock.css';
@@ -34,6 +44,7 @@ interface ComposeBlockProps {
 
 const TYPE_ICONS: Record<string, typeof IconType> = {
   text: IconType,
+  media: IconImageIcon,
   code: IconCode2,
   link: IconLink,
   image: IconImageIcon,
@@ -44,6 +55,26 @@ const TYPE_ICONS: Record<string, typeof IconType> = {
   equation: IconSigma,
   chart: IconStats,
 };
+
+type ComposeBlockMenuView =
+  | 'root'
+  | 'structure'
+  | 'analyze'
+  | 'ai'
+  | 'translate'
+  | 'text-encode'
+  | 'code'
+  | 'table';
+
+interface ComposeBlockMenuItem {
+  id: string;
+  label: string;
+  icon?: typeof IconType;
+  disabled?: boolean;
+  danger?: boolean;
+  view?: ComposeBlockMenuView;
+  onSelect?: () => void | Promise<void>;
+}
 
 export function ComposeBlock({ block }: ComposeBlockProps) {
   const { t } = useTranslation();
@@ -58,28 +89,37 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
   const pushUndo = useComposeStore((s) => s.pushUndo);
   const aiReadiness = useComposeStore((s) => s.aiReadiness);
   const clips = useClipStore((s) => s.clips);
+  const isExternalClipDragActive = useDragClipStore((s) => s.isDragging);
 
   const blockRef = useRef<HTMLDivElement>(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(block.content || '');
   const [showContextMenu, setShowContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenuView, setContextMenuView] = useState<ComposeBlockMenuView>('root');
+  const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const [showExpanded, setShowExpanded] = useState(false);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [linkPreview, setLinkPreview] = useState<{ title?: string; description?: string; image?: string; favicon?: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [showSideCard, setShowSideCard] = useState(false);
   const [showPinnedCards, setShowPinnedCards] = useState(false);
+  const [isClipDropTarget, setIsClipDropTarget] = useState(false);
   const editRef = useRef<HTMLTextAreaElement>(null);
+  const contextMenuRef = useRef<HTMLDivElement>(null);
 
   const isSelected = selectedBlockId === block.id;
-  const TypeIcon = TYPE_ICONS[block.block_type] || IconType;
+  const isClipSlot = isComposeClipSlot(block);
+  const isMediaBlock = block.block_type === 'media';
+  const TypeIcon = isClipSlot ? IconCopy : (TYPE_ICONS[block.block_type] || IconType);
   const blockIsPrivacySensitive = isComposeBlockPrivacySensitive(
     block.source_clip_id,
     block.pinned_clip_ids,
     clips,
   );
   const canUseComposeAi = canUseAiTask(aiReadiness, 'compose', { sensitive: blockIsPrivacySensitive });
+  const mediaCaption = useMemo(() => resolveComposeMediaCaption(block.meta), [block.meta]);
+  const mediaTextPreview = useMemo(() => stripComposeMediaText(block.content), [block.content]);
 
   // Listen for expand trigger from keyboard shortcut (Enter key)
   const expandBlockId = useComposeStore((s) => s.expandBlockId);
@@ -100,9 +140,30 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
 
   // ── Load image thumbnail for image blocks ───
   useEffect(() => {
-    if (block.block_type !== 'image') return;
+    if (block.block_type !== 'image' && block.block_type !== 'media') {
+      setImageSrc(null);
+      return;
+    }
+
+    if (block.block_type === 'media') {
+      const inlineMediaImage = resolveComposeMediaInlineImage(block.meta);
+      if (inlineMediaImage) {
+        setImageSrc(inlineMediaImage);
+        return;
+      }
+    }
+
+    if (block.content?.startsWith('data:image/')) {
+      setImageSrc(block.content);
+      return;
+    }
+
     const clipId = block.source_clip_id;
-    if (!clipId) return;
+    if (!clipId) {
+      setImageSrc(null);
+      return;
+    }
+
     let cancelled = false;
     (async () => {
       try {
@@ -110,10 +171,11 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         if (!cancelled) setImageSrc(src);
       } catch (e) {
         console.error('[ComposeBlock] image load failed:', e);
+        if (!cancelled) setImageSrc(null);
       }
     })();
     return () => { cancelled = true; };
-  }, [block.block_type, block.source_clip_id]);
+  }, [block.block_type, block.content, block.meta, block.source_clip_id]);
 
   // ── Fetch link preview for link blocks ───────
   useEffect(() => {
@@ -172,6 +234,10 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
     (e: React.MouseEvent) => {
       if (block.block_type === 'separator') return;
       e.stopPropagation();
+      if (block.block_type === 'media') {
+        setShowExpanded(true);
+        return;
+      }
       setIsEditing(true);
       setTimeout(() => editRef.current?.focus(), 0);
     },
@@ -233,12 +299,87 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
     [block.id, blocks, insertBlocksAtTarget],
   );
 
-  const handleDelete = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation();
-      deleteBlock(block.id);
+  useEffect(() => {
+    if (!isExternalClipDragActive) {
+      setIsClipDropTarget(false);
+    }
+  }, [isExternalClipDragActive]);
+
+  const handleClipDragEnter = useCallback(() => {
+    if (!isExternalClipDragActive) {
+      return;
+    }
+
+    setIsClipDropTarget(true);
+  }, [isExternalClipDragActive]);
+
+  const handleClipDragLeave = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    const relatedTarget = event.relatedTarget;
+    if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) {
+      return;
+    }
+
+    setIsClipDropTarget(false);
+  }, []);
+
+  const handleExternalClipDrop = useCallback(async () => {
+    const dragStore = useDragClipStore.getState();
+    if (!dragStore.isDragging) {
+      return;
+    }
+
+    const draggedClips = dragStore.endDrag() as Clip[];
+    setIsClipDropTarget(false);
+
+    if (draggedClips.length === 0) {
+      return;
+    }
+
+    pushUndo();
+
+    if (isClipSlot) {
+      const [firstClip, ...restClips] = draggedClips;
+      await updateBlock(materializeClipIntoComposeBlock(block, firstClip));
+
+      if (restClips.length > 0) {
+        await insertGeneratedBlocks(restClips.map((clip) => clipToComposeDraftSpec(clip)), block.id);
+      }
+      return;
+    }
+
+    if (isMediaBlock) {
+      const materialized = materializeClipsIntoComposeMediaBlock(block, draggedClips);
+      if (materialized.consumedClipIds.length > 0) {
+        await updateBlock(materialized.block);
+      }
+
+      const remainingClips = draggedClips.filter(
+        (clip) => !materialized.consumedClipIds.includes(clip.id),
+      );
+
+      if (remainingClips.length > 0) {
+        await insertGeneratedBlocks(remainingClips.map((clip) => clipToComposeDraftSpec(clip)), block.id);
+      }
+      return;
+    }
+
+    await insertGeneratedBlocks(draggedClips.map((clip) => clipToComposeDraftSpec(clip)), block.id);
+  }, [block, insertGeneratedBlocks, isClipSlot, isMediaBlock, pushUndo, updateBlock]);
+
+  const closeContextMenu = useCallback(() => {
+    setShowContextMenu(null);
+    setContextMenuPosition(null);
+    setContextMenuView('root');
+  }, []);
+
+  const openContextMenuAt = useCallback(
+    (x: number, y: number) => {
+      selectBlock(block.id);
+      setShowContextMenu({ x, y });
+      setContextMenuPosition({ x, y });
+      setContextMenuView('root');
     },
-    [block.id, deleteBlock],
+    [block.id, selectBlock],
   );
 
   // ── Right-click context menu ────────────────
@@ -246,10 +387,19 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
     (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      selectBlock(block.id);
-      setShowContextMenu({ x: e.clientX, y: e.clientY });
+      openContextMenuAt(e.clientX, e.clientY);
     },
-    [block.id, selectBlock],
+    [openContextMenuAt],
+  );
+
+  const handleOpenContextMenuFromButton = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      openContextMenuAt(rect.left, rect.bottom + 6);
+    },
+    [openContextMenuAt],
   );
 
   const handleDuplicate = useCallback(async () => {
@@ -265,373 +415,744 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         pinnedClipIds: block.pinned_clip_ids,
       },
     ]);
-    setShowContextMenu(null);
-  }, [block, insertGeneratedBlocks, pushUndo]);
+    closeContextMenu();
+  }, [block, closeContextMenu, insertGeneratedBlocks, pushUndo]);
 
   // Close context menu on outside click
   useEffect(() => {
     if (!showContextMenu) return;
-    const handler = () => setShowContextMenu(null);
+    const handler = () => closeContextMenu();
     window.addEventListener('mousedown', handler);
     return () => window.removeEventListener('mousedown', handler);
-  }, [showContextMenu]);
+  }, [closeContextMenu, showContextMenu]);
 
-  const typeLabel = t(`compose.block_types.${block.block_type}`, block.block_type.toUpperCase());
+  useEffect(() => {
+    if (!showContextMenu) {
+      return;
+    }
+
+    const reposition = () => {
+      const menuEl = contextMenuRef.current;
+      if (!menuEl) {
+        return;
+      }
+
+      const rect = menuEl.getBoundingClientRect();
+      const padding = 12;
+      const nextX = Math.max(
+        padding,
+        Math.min(showContextMenu.x, window.innerWidth - rect.width - padding),
+      );
+      const nextY = Math.max(
+        padding,
+        Math.min(showContextMenu.y, window.innerHeight - rect.height - padding),
+      );
+
+      setContextMenuPosition((prev) => {
+        if (prev?.x === nextX && prev?.y === nextY) {
+          return prev;
+        }
+
+        return { x: nextX, y: nextY };
+      });
+    };
+
+    const rafId = window.requestAnimationFrame(reposition);
+    window.addEventListener('resize', reposition);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', reposition);
+    };
+  }, [contextMenuView, showContextMenu]);
+
+  const aiStatus = getFeatureStatus(aiReadiness, 'compose');
+  const hasParagraphSplit = block.block_type === 'text' && !!block.content && block.content.includes('\n\n');
+  const canConvertToTable = block.block_type === 'text' && !!block.content && /[,\t]/.test(block.content);
+  const canManageTable = block.block_type === 'table' && !!block.content;
+  const canAnalyzeText = !!block.content && (block.block_type === 'text' || block.block_type === 'code');
+
+  const readBlockMeta = useCallback(() => {
+    try {
+      return JSON.parse(block.meta || '{}') as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }, [block.meta]);
+
+  const handleDeleteFromMenu = useCallback(async () => {
+    await deleteBlock(block.id);
+    closeContextMenu();
+  }, [block.id, closeContextMenu, deleteBlock]);
+
+  const handleSplitParagraphs = useCallback(async () => {
+    if (!block.content) {
+      closeContextMenu();
+      return;
+    }
+
+    const paragraphs = block.content.split('\n\n').filter(Boolean);
+    if (paragraphs.length < 2) {
+      closeContextMenu();
+      return;
+    }
+
+    pushUndo();
+    await updateBlock({ ...block, content: paragraphs[0] });
+    await insertGeneratedBlocks(
+      paragraphs.slice(1).map((paragraph) => ({
+        blockType: block.block_type,
+        content: paragraph,
+      })),
+    );
+    closeContextMenu();
+  }, [block, closeContextMenu, insertGeneratedBlocks, pushUndo, updateBlock]);
+
+  const handleAiTransform = useCallback(
+    async (actionId: string) => {
+      if (!block.content) {
+        closeContextMenu();
+        return;
+      }
+
+      setAiLoading(true);
+      try {
+        const result = await invoke<string>('compose_ai_transform', {
+          action: actionId,
+          content: block.content,
+          privacySensitive: blockIsPrivacySensitive,
+        });
+        await updateBlock({ ...block, content: result });
+        useAiSessionStats.getState().recordAction(aiReadiness.routeKind, blockIsPrivacySensitive);
+      } catch (error) {
+        console.error('[ComposeBlock] compose_ai_transform failed:', error);
+      }
+      setAiLoading(false);
+      closeContextMenu();
+    },
+    [aiReadiness.routeKind, block, blockIsPrivacySensitive, closeContextMenu, updateBlock],
+  );
+
+  const handleApplyContentTransform = useCallback(
+    async (transform: (value: string) => string) => {
+      useComposeStore.getState().pushUndo();
+      await updateBlock({ ...block, content: transform(block.content || '') });
+      closeContextMenu();
+    },
+    [block, closeContextMenu, updateBlock],
+  );
+
+  const typeLabel = isClipSlot
+    ? t('labels.clip', 'CLIP')
+    : t(`compose.block_types.${block.block_type}`, block.block_type.toUpperCase());
 
   let className = 'cn-compose-block cn-compose-block--list';
   if (isSelected) className += ' cn-compose-block--selected';
   if (block.block_type === 'heading') className += ' cn-compose-block--heading';
   if (block.block_type === 'separator') className += ' cn-compose-block--separator';
+  if (isClipSlot) className += ' cn-compose-block--clip-slot';
+  if (isClipDropTarget) className += ' cn-compose-block--clip-drop-target';
+
+  const structureMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    const items: ComposeBlockMenuItem[] = [];
+
+    if (hasParagraphSplit) {
+      items.push({
+        id: 'split',
+        label: t('actions.split', 'SPLIT'),
+        icon: IconSplit,
+        onSelect: handleSplitParagraphs,
+      });
+    }
+
+    if (canConvertToTable) {
+      items.push({
+        id: 'convert-table',
+        label: t('compose.convert_to_table', 'AS TABLE'),
+        icon: IconTable,
+        onSelect: async () => {
+          useComposeStore.getState().pushUndo();
+          await updateBlock({ ...block, block_type: 'table' });
+          closeContextMenu();
+        },
+      });
+    }
+
+    if (canManageTable) {
+      items.push({
+        id: 'convert-text',
+        label: t('compose.convert_to_csv_text', 'AS CSV TEXT'),
+        icon: IconType,
+        onSelect: async () => {
+          useComposeStore.getState().pushUndo();
+          await updateBlock({ ...block, block_type: 'text' });
+          closeContextMenu();
+        },
+      });
+    }
+
+    if (block.content && block.source_clip_id) {
+      items.push({
+        id: 'footnote',
+        label: t('actions.pin_as_footnote', 'PIN AS FOOTNOTE'),
+        icon: IconPin,
+        onSelect: async () => {
+          const nextMeta = readBlockMeta();
+          nextMeta.footnote = true;
+          delete nextMeta.footnoteRef;
+          await updateBlock({ ...block, meta: JSON.stringify(nextMeta) });
+          closeContextMenu();
+        },
+      });
+    }
+
+    return items;
+  }, [
+    block,
+    canConvertToTable,
+    canManageTable,
+    closeContextMenu,
+    hasParagraphSplit,
+    handleSplitParagraphs,
+    readBlockMeta,
+    t,
+    updateBlock,
+  ]);
+
+  const analyzeMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    if (!canAnalyzeText) {
+      return [];
+    }
+
+    const items: ComposeBlockMenuItem[] = [
+      {
+        id: 'word-count',
+        label: t('compose.word_count_summary', {
+          count: (block.content || '').trim().split(/\s+/).filter(Boolean).length,
+          defaultValue: `WORD COUNT: ${(block.content || '').trim().split(/\s+/).filter(Boolean).length}w`,
+        }),
+        icon: IconStats,
+        onSelect: async () => {
+          const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
+          const readMins = Math.max(1, Math.ceil(words / 200));
+          const chars = (block.content || '').length;
+          await updateBlock({ ...block, meta: JSON.stringify({ words, readMins, chars }) });
+          closeContextMenu();
+        },
+      },
+      {
+        id: 'reading-time',
+        label: t('compose.reading_time_summary', {
+          count: Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200)),
+          defaultValue: `READING TIME: ~${Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200))}m`,
+        }),
+        icon: IconBookOpen,
+        onSelect: async () => {
+          const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
+          const readMins = Math.max(1, Math.ceil(words / 200));
+          const nextMeta = readBlockMeta();
+          nextMeta.readingTime = `${readMins}m`;
+          await updateBlock({ ...block, meta: JSON.stringify(nextMeta) });
+          closeContextMenu();
+        },
+      },
+      {
+        id: 'extract-links',
+        label: t('compose.extract_links_summary', {
+          count: ((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length,
+          defaultValue: `EXTRACT LINKS (${((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length})`,
+        }),
+        icon: IconLink,
+        onSelect: async () => {
+          const urls = (block.content || '').match(/https?:\/\/[^\s)]+/g);
+          if (urls && urls.length > 0) {
+            pushUndo();
+            await insertGeneratedBlocks(
+              urls.map((url) => ({
+                blockType: 'link',
+                content: url,
+                width: getDefaultComposeBlockWidth('link'),
+              })),
+            );
+          }
+          closeContextMenu();
+        },
+      },
+    ];
+
+    if ((block.content || '').includes('```')) {
+      items.push({
+        id: 'extract-code',
+        label: t('actions.extract_code', 'EXTRACT CODE'),
+        icon: IconCode2,
+        onSelect: async () => {
+          const regex = /```([\w-]*)\n([\s\S]*?)```/g;
+          const codeBlocks: Array<{ blockType: string; content: string }> = [];
+          let match: RegExpExecArray | null;
+          while ((match = regex.exec(block.content || '')) !== null) {
+            codeBlocks.push({
+              blockType: 'code',
+              content: match[2].trim(),
+            });
+          }
+          if (codeBlocks.length > 0) {
+            pushUndo();
+            await insertGeneratedBlocks(codeBlocks);
+          }
+          closeContextMenu();
+        },
+      });
+    }
+
+    if (block.block_type === 'text') {
+      items.push({
+        id: 'flatten',
+        label: t('compose.flatten_markdown', 'FLATTEN (STRIP MD)'),
+        icon: IconMinus,
+        onSelect: async () => {
+          const flat = (block.content || '')
+            .replace(/(\*\*|__)(.*?)\1/g, '$2')
+            .replace(/(\*|_)(.*?)\1/g, '$2')
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/^#{1,6}\s+/gm, '')
+            .replace(/^>\s+/gm, '')
+            .replace(/~~(.*?)~~/g, '$1')
+            .trim();
+          await updateBlock({ ...block, content: flat });
+          closeContextMenu();
+        },
+      });
+    }
+
+    return items;
+  }, [
+    block,
+    canAnalyzeText,
+    closeContextMenu,
+    insertGeneratedBlocks,
+    pushUndo,
+    readBlockMeta,
+    t,
+    updateBlock,
+  ]);
+
+  const textEncodeMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    if (!canAnalyzeText) {
+      return [];
+    }
+
+    return ([
+      [t('compose.text_tools.uppercase', 'UPPERCASE'), (s: string) => s.toUpperCase()],
+      [t('compose.text_tools.lowercase', 'lowercase'), (s: string) => s.toLowerCase()],
+      [t('compose.text_tools.title_case', 'Title Case'), (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())],
+      [t('compose.text_tools.trim', 'Trim'), (s: string) => s.split('\n').map((line) => line.trim()).join('\n')],
+      [t('compose.text_tools.sort_lines', 'Sort Lines'), (s: string) => s.split('\n').sort().join('\n')],
+      [t('compose.text_tools.dedup_lines', 'Dedup Lines'), (s: string) => [...new Set(s.split('\n'))].join('\n')],
+      [t('compose.text_tools.base64_encode', 'Base64 Enc'), (s: string) => btoa(unescape(encodeURIComponent(s)))],
+      [t('compose.text_tools.base64_decode', 'Base64 Dec'), (s: string) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } }],
+      [t('compose.text_tools.url_encode', 'URL Encode'), (s: string) => encodeURIComponent(s)],
+      [t('compose.text_tools.url_decode', 'URL Decode'), (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }],
+    ] as [string, (value: string) => string][]).map(([label, transform]) => ({
+      id: label,
+      label,
+      icon: IconType,
+      onSelect: () => handleApplyContentTransform(transform),
+    }));
+  }, [canAnalyzeText, handleApplyContentTransform, t]);
+
+  const codeMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    if (block.block_type !== 'code') {
+      return [];
+    }
+
+    return [
+      {
+        id: 'toggle-line-numbers',
+        label: t('actions.toggle_line_numbers', 'TOGGLE LINE NUMBERS'),
+        icon: IconCode2,
+        onSelect: async () => {
+          const nextMeta = readBlockMeta();
+          nextMeta.showLineNumbers = nextMeta.showLineNumbers === false;
+          await updateBlock({ ...block, meta: JSON.stringify(nextMeta) });
+          closeContextMenu();
+        },
+      },
+      {
+        id: 'toggle-word-wrap',
+        label: t('actions.toggle_word_wrap', 'TOGGLE WORD WRAP'),
+        icon: IconCode2,
+        onSelect: async () => {
+          const nextMeta = readBlockMeta();
+          nextMeta.wordWrap = !nextMeta.wordWrap;
+          await updateBlock({ ...block, meta: JSON.stringify(nextMeta) });
+          closeContextMenu();
+        },
+      },
+      {
+        id: 'format-json',
+        label: t('actions.format_json', 'FORMAT JSON'),
+        icon: IconCode2,
+        onSelect: async () => {
+          try {
+            const parsed = JSON.parse(block.content || '');
+            await updateBlock({ ...block, content: JSON.stringify(parsed, null, 2) });
+          } catch {
+            // ignore invalid json and close the menu
+          }
+          closeContextMenu();
+        },
+      },
+      {
+        id: 'minify-json',
+        label: t('actions.minify_json', 'MINIFY JSON'),
+        icon: IconCode2,
+        onSelect: async () => {
+          try {
+            const parsed = JSON.parse(block.content || '');
+            await updateBlock({ ...block, content: JSON.stringify(parsed) });
+          } catch {
+            // ignore invalid json and close the menu
+          }
+          closeContextMenu();
+        },
+      },
+    ];
+  }, [block, closeContextMenu, readBlockMeta, t, updateBlock]);
+
+  const tableMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    const items: ComposeBlockMenuItem[] = [];
+
+    if (canConvertToTable) {
+      items.push({
+        id: 'table-from-text',
+        label: t('compose.convert_to_table', 'AS TABLE'),
+        icon: IconTable,
+        onSelect: async () => {
+          useComposeStore.getState().pushUndo();
+          await updateBlock({ ...block, block_type: 'table' });
+          closeContextMenu();
+        },
+      });
+    }
+
+    if (canManageTable) {
+      items.push(
+        {
+          id: 'table-to-text',
+          label: t('compose.convert_to_csv_text', 'AS CSV TEXT'),
+          icon: IconType,
+          onSelect: async () => {
+            useComposeStore.getState().pushUndo();
+            await updateBlock({ ...block, block_type: 'text' });
+            closeContextMenu();
+          },
+        },
+        {
+          id: 'table-export-csv',
+          label: t('actions.export_csv', 'EXPORT CSV'),
+          icon: IconExternalLink,
+          onSelect: () => {
+            const blob = new Blob([block.content || ''], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `table-${block.id.slice(0, 6)}.csv`;
+            anchor.click();
+            URL.revokeObjectURL(url);
+            closeContextMenu();
+          },
+        },
+        {
+          id: 'table-import-csv',
+          label: t('actions.import_csv', 'IMPORT CSV'),
+          icon: IconExternalLink,
+          onSelect: () => {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.csv,.tsv,.txt';
+            input.onchange = () => {
+              const file = input.files?.[0];
+              if (!file) {
+                return;
+              }
+
+              const reader = new FileReader();
+              reader.onload = () => {
+                const csv = reader.result as string;
+                if (!csv.trim()) {
+                  return;
+                }
+
+                useComposeStore.getState().pushUndo();
+                void updateBlock({ ...block, content: csv.trim() });
+              };
+              reader.readAsText(file);
+            };
+            input.click();
+            closeContextMenu();
+          },
+        },
+      );
+    }
+
+    return items;
+  }, [block, canConvertToTable, canManageTable, closeContextMenu, t, updateBlock]);
+
+  const aiMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    if (aiReadiness.mode === 'no_ai') {
+      return [];
+    }
+
+    return [
+      ...COMPOSE_BLOCK_AI_ACTIONS.map((action) => ({
+        id: action.id,
+        label: t(action.labelKey, action.defaultLabel),
+        icon: IconSparkles,
+        disabled: aiLoading || !canUseComposeAi,
+        onSelect: () => handleAiTransform(action.id),
+      })),
+      {
+        id: 'translate',
+        label: t('compose.ai_actions.translate', 'TRANSLATE'),
+        icon: IconLink,
+        disabled: aiLoading || !canUseComposeAi,
+        view: 'translate' as const,
+      },
+    ];
+  }, [aiLoading, aiReadiness.mode, canUseComposeAi, handleAiTransform, t]);
+
+  const translateMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    if (aiReadiness.mode === 'no_ai') {
+      return [];
+    }
+
+    return TRANSLATE_LANGUAGES.map((lang) => ({
+      id: lang.code,
+      label: `${lang.flag} ${t(lang.labelKey, lang.defaultLabel)}`,
+      icon: IconLink,
+      disabled: aiLoading || !canUseComposeAi,
+      onSelect: () => handleAiTransform(`translate:${lang.code}`),
+    }));
+  }, [aiLoading, aiReadiness.mode, canUseComposeAi, handleAiTransform, t]);
+
+  const rootMenuItems = useMemo<ComposeBlockMenuItem[]>(() => {
+    const items: ComposeBlockMenuItem[] = [
+      {
+        id: 'duplicate',
+        label: t('actions.duplicate', 'DUPLICATE'),
+        icon: IconCopy,
+        onSelect: handleDuplicate,
+      },
+    ];
+
+    if (structureMenuItems.length > 0) {
+      items.push({
+        id: 'structure',
+        label: t('compose.menu.structure', 'STRUCTURE'),
+        icon: IconSplit,
+        view: 'structure',
+      });
+    }
+
+    if (analyzeMenuItems.length > 0) {
+      items.push({
+        id: 'analyze',
+        label: t('compose.menu.analyze', 'ANALYZE'),
+        icon: IconStats,
+        view: 'analyze',
+      });
+    }
+
+    if (aiMenuItems.length > 0) {
+      items.push({
+        id: 'ai',
+        label: t('labels.ai', 'AI'),
+        icon: IconSparkles,
+        view: 'ai',
+      });
+    }
+
+    if (textEncodeMenuItems.length > 0) {
+      items.push({
+        id: 'text-encode',
+        label: t('compose.text_encode_tools', 'TEXT / ENCODE'),
+        icon: IconType,
+        view: 'text-encode',
+      });
+    }
+
+    if (codeMenuItems.length > 0) {
+      items.push({
+        id: 'code',
+        label: t('compose.block_types.code'),
+        icon: IconCode2,
+        view: 'code',
+      });
+    }
+
+    if (tableMenuItems.length > 0) {
+      items.push({
+        id: 'table',
+        label: t('compose.block_types.table'),
+        icon: IconTable,
+        view: 'table',
+      });
+    }
+
+    items.push({
+      id: 'delete',
+      label: t('compose.delete_block'),
+      icon: IconDelete,
+      danger: true,
+      onSelect: handleDeleteFromMenu,
+    });
+
+    return items;
+  }, [
+    aiMenuItems.length,
+    analyzeMenuItems.length,
+    codeMenuItems.length,
+    handleDeleteFromMenu,
+    handleDuplicate,
+    structureMenuItems.length,
+    t,
+    tableMenuItems.length,
+    textEncodeMenuItems.length,
+  ]);
+
+  const currentMenuItems = useMemo(() => {
+    switch (contextMenuView) {
+      case 'structure':
+        return structureMenuItems;
+      case 'analyze':
+        return analyzeMenuItems;
+      case 'ai':
+        return aiMenuItems;
+      case 'translate':
+        return translateMenuItems;
+      case 'text-encode':
+        return textEncodeMenuItems;
+      case 'code':
+        return codeMenuItems;
+      case 'table':
+        return tableMenuItems;
+      default:
+        return rootMenuItems;
+    }
+  }, [
+    aiMenuItems,
+    analyzeMenuItems,
+    codeMenuItems,
+    contextMenuView,
+    rootMenuItems,
+    structureMenuItems,
+    tableMenuItems,
+    textEncodeMenuItems,
+    translateMenuItems,
+  ]);
+
+  const currentMenuTitle = useMemo(() => {
+    switch (contextMenuView) {
+      case 'structure':
+        return t('compose.menu.structure', 'STRUCTURE');
+      case 'analyze':
+        return t('compose.menu.analyze', 'ANALYZE');
+      case 'ai':
+        return t('labels.ai', 'AI');
+      case 'translate':
+        return t('compose.ai_actions.translate', 'TRANSLATE');
+      case 'text-encode':
+        return t('compose.text_encode_tools', 'TEXT / ENCODE');
+      case 'code':
+        return t('compose.block_types.code');
+      case 'table':
+        return t('compose.block_types.table');
+      default:
+        return typeLabel;
+    }
+  }, [contextMenuView, t, typeLabel]);
+
+  const handleContextMenuItem = useCallback((item: ComposeBlockMenuItem) => {
+    if (item.view) {
+      setContextMenuView(item.view);
+      return;
+    }
+
+    if (item.onSelect) {
+      void item.onSelect();
+    }
+  }, []);
 
   // ── Context menu portal (rendered at body level to escape CSS transform) ──
-  const contextMenuEl = showContextMenu
+  const contextMenuEl = showContextMenu && contextMenuPosition
     ? createPortal(
       <div
+        ref={contextMenuRef}
         className="cn-compose-block-menu"
         style={{
           position: 'fixed',
-          left: showContextMenu.x,
-          top: showContextMenu.y,
+          left: contextMenuPosition.x,
+          top: contextMenuPosition.y,
           zIndex: 10000,
         }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(event) => event.stopPropagation()}
       >
-        <span className="cn-compose-block-menu__title">{typeLabel}</span>
-        <div className="cn-compose-block-menu__divider" />
-        <button className="cn-compose-block-menu__btn" onClick={handleDuplicate}>
-          <span>{t("actions.duplicate", "DUPLICATE")}</span>
-        </button>
-        {aiReadiness.mode !== 'no_ai' ? (
-          <>
-            <div className="cn-compose-block-menu__divider" />
-            <span
-              className={`cn-compose-block-menu__section-label${!canUseComposeAi ? ' cn-compose-block-menu__section-label--actionable' : ''}`}
-              title={!canUseComposeAi && getFeatureStatus(aiReadiness, 'compose').actionKey ? t(getFeatureStatus(aiReadiness, 'compose').actionKey!) : undefined}
-              onClick={!canUseComposeAi ? navigateToAiSetup : undefined}
-              style={!canUseComposeAi ? { cursor: 'pointer', textDecoration: 'underline' } : undefined}
+        <div className="cn-compose-block-menu__header">
+          {contextMenuView !== 'root' ? (
+            <button
+              className="cn-compose-block-menu__back"
+              onClick={() => setContextMenuView('root')}
+              type="button"
             >
-              <IconSparkles size={10} /> {getFeatureStatus(aiReadiness, 'compose').badge} {t('labels.ai', 'AI')}
+              <IconArrowLeft size={12} />
+              <span>{t('compose.back_to_list')}</span>
+            </button>
+          ) : (
+            <span className="cn-compose-block-menu__title">{typeLabel}</span>
+          )}
+          {contextMenuView !== 'root' && (
+            <span className="cn-compose-block-menu__title">{currentMenuTitle}</span>
+          )}
+        </div>
+
+        {contextMenuView === 'ai' && (
+          <div className="cn-compose-block-menu__notice">
+            <span className="cn-compose-block-menu__notice-label">
+              <IconSparkles size={11} />
+              <span>{aiStatus.badge}</span>
             </span>
-            {COMPOSE_BLOCK_AI_ACTIONS.map((action) => (
+            {!canUseComposeAi && aiStatus.actionKey && (
               <button
-                key={action.id}
-                className="cn-compose-block-menu__btn"
-                disabled={aiLoading || !canUseComposeAi}
-                onClick={async () => {
-                  if (!block.content) return;
-                  setAiLoading(true);
-                  try {
-                    const result = await invoke<string>('compose_ai_transform', {
-                      action: action.id,
-                      content: block.content,
-                      privacySensitive: blockIsPrivacySensitive,
-                    });
-                    updateBlock({ ...block, content: result });
-                    useAiSessionStats.getState().recordAction(aiReadiness.routeKind, blockIsPrivacySensitive);
-                  } catch (e) {
-                    console.error('[ComposeBlock] AI transform failed:', e);
-                  }
-                  setAiLoading(false);
-                  setShowContextMenu(null);
+                className="cn-compose-block-menu__notice-action"
+                onClick={() => {
+                  navigateToAiSetup();
+                  closeContextMenu();
                 }}
+                type="button"
               >
-                <span>{t(action.labelKey, action.defaultLabel)}</span>
+                {t(aiStatus.actionKey)}
               </button>
-            ))}
-            <div className="cn-compose-block-menu__divider" />
-            <span className="cn-compose-block-menu__section-label">
-              {t('compose.ai_actions.translate', 'TRANSLATE')}
-            </span>
-            {TRANSLATE_LANGUAGES.map((lang) => (
+            )}
+          </div>
+        )}
+
+        <div className="cn-compose-block-menu__body">
+          {currentMenuItems.map((item) => {
+            const ItemIcon = item.icon;
+            return (
               <button
-                key={lang.code}
-                className="cn-compose-block-menu__btn"
-                disabled={aiLoading || !canUseComposeAi}
-                onClick={async () => {
-                  if (!block.content) return;
-                  setAiLoading(true);
-                  try {
-                    const result = await invoke<string>('compose_ai_transform', {
-                      action: `translate:${lang.code}`,
-                      content: block.content,
-                      privacySensitive: blockIsPrivacySensitive,
-                    });
-                    updateBlock({ ...block, content: result });
-                    useAiSessionStats.getState().recordAction(aiReadiness.routeKind, blockIsPrivacySensitive);
-                  } catch (e) {
-                    console.error('[ComposeBlock] AI translate failed:', e);
-                  }
-                  setAiLoading(false);
-                  setShowContextMenu(null);
-                }}
+                key={item.id}
+                className={`cn-compose-block-menu__btn${item.danger ? ' cn-compose-block-menu__btn--danger' : ''}`}
+                disabled={item.disabled}
+                onClick={() => handleContextMenuItem(item)}
+                type="button"
               >
-                <span>{lang.flag} {t(lang.labelKey, lang.defaultLabel)}</span>
+                {ItemIcon && <ItemIcon size={12} />}
+                <span className="cn-compose-block-menu__btn-label">{item.label}</span>
+                {item.view && <IconChevronRight size={12} className="cn-compose-block-menu__btn-arrow" />}
               </button>
-            ))}
-          </>
-        ) : null}
-        {/* Split */}
-        {block.block_type === 'text' && block.content && block.content.includes('\n\n') && (
-          <>
-            <div className="cn-compose-block-menu__divider" />
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              if (!block.content) return;
-              const paragraphs = block.content.split('\n\n').filter(Boolean);
-              if (paragraphs.length < 2) return;
-              pushUndo();
-              updateBlock({ ...block, content: paragraphs[0] });
-              void insertGeneratedBlocks(
-                paragraphs.slice(1).map((paragraph) => ({
-                  blockType: block.block_type,
-                  content: paragraph,
-                })),
-              ).finally(() => {
-                setShowContextMenu(null);
-              });
-            }}>
-              <IconSplit size={12} />
-              <span>{t("actions.split", "SPLIT")}</span>
-            </button>
-          </>
-        )}
-        {/* Script tools */}
-        {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
-          <>
-            <div className="cn-compose-block-menu__divider" />
-            <span className="cn-compose-block-menu__section-label">
-              {t('sections.tools', 'TOOLS')}
-            </span>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
-              const readMins = Math.max(1, Math.ceil(words / 200));
-              const chars = (block.content || '').length;
-              updateBlock({ ...block, meta: JSON.stringify({ words, readMins, chars }) });
-              setShowContextMenu(null);
-            }}>
-              <span>
-                {t('compose.word_count_summary', {
-                  count: (block.content || '').trim().split(/\s+/).filter(Boolean).length,
-                  defaultValue: `WORD COUNT: ${(block.content || '').trim().split(/\s+/).filter(Boolean).length}w`,
-                })}
-              </span>
-            </button>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              const words = (block.content || '').trim().split(/\s+/).filter(Boolean).length;
-              const readMins = Math.max(1, Math.ceil(words / 200));
-              updateBlock({ ...block, meta: JSON.stringify({ ...JSON.parse(block.meta || '{}'), readingTime: `${readMins}m` }) });
-              setShowContextMenu(null);
-            }}>
-              <span>
-                {t('compose.reading_time_summary', {
-                  count: Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200)),
-                  defaultValue: `READING TIME: ~${Math.max(1, Math.ceil((block.content || '').trim().split(/\s+/).filter(Boolean).length / 200))}m`,
-                })}
-              </span>
-            </button>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              const urls = (block.content || '').match(/https?:\/\/[^\s)]+/g);
-              if (urls && urls.length > 0) {
-                pushUndo();
-                void insertGeneratedBlocks(
-                  urls.map((url) => ({
-                    blockType: 'link',
-                    content: url,
-                    width: getDefaultComposeBlockWidth('link'),
-                  })),
-                );
-              }
-              setShowContextMenu(null);
-            }}>
-              <span>
-                {t('compose.extract_links_summary', {
-                  count: ((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length,
-                  defaultValue: `EXTRACT LINKS (${((block.content || '').match(/https?:\/\/[^\s)]+/g) || []).length})`,
-                })}
-              </span>
-            </button>
-            {/* Extract Code */}
-            {block.content && block.content.includes('```') && (
-              <button className="cn-compose-block-menu__btn" onClick={() => {
-                const regex = /```([\w-]*)\n([\s\S]*?)```/g;
-                const codeBlocks: Array<{ blockType: string; content: string }> = [];
-                let match;
-                while ((match = regex.exec(block.content!)) !== null) {
-                  const code = match[2].trim();
-                  codeBlocks.push({
-                    blockType: 'code',
-                    content: code,
-                  });
-                }
-                if (codeBlocks.length > 0) {
-                  pushUndo();
-                  void insertGeneratedBlocks(codeBlocks);
-                }
-                setShowContextMenu(null);
-              }}>
-                <span>{t("actions.extract_code", "EXTRACT CODE")}</span>
-              </button>
-            )}
-            {/* Flatten */}
-            {block.block_type === 'text' && (
-              <button className="cn-compose-block-menu__btn" onClick={() => {
-                const flat = (block.content || '')
-                  .replace(/(\*\*|__)(.*?)\1/g, '$2')
-                  .replace(/(\*|_)(.*?)\1/g, '$2')
-                  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-                  .replace(/^#{1,6}\s+/gm, '')
-                  .replace(/^>\s+/gm, '')
-                  .replace(/~~(.*?)~~/g, '$1')
-                  .trim();
-                updateBlock({ ...block, content: flat });
-                setShowContextMenu(null);
-              }}>
-                <span>{t('compose.flatten_markdown', 'FLATTEN (STRIP MD)')}</span>
-              </button>
-            )}
-            {/* Code formatters */}
-            {block.block_type === 'code' && (
-              <>
-                <button className="cn-compose-block-menu__btn" onClick={() => {
-                  const m = JSON.parse(block.meta || '{}');
-                  m.showLineNumbers = m.showLineNumbers === false ? true : false;
-                  updateBlock({ ...block, meta: JSON.stringify(m) });
-                  setShowContextMenu(null);
-                }}>
-                  <span>{t("actions.toggle_line_numbers", "TOGGLE LINE NUMBERS")}</span>
-                </button>
-                <button className="cn-compose-block-menu__btn" onClick={() => {
-                  const m = JSON.parse(block.meta || '{}');
-                  m.wordWrap = !m.wordWrap;
-                  updateBlock({ ...block, meta: JSON.stringify(m) });
-                  setShowContextMenu(null);
-                }}>
-                  <span>{t("actions.toggle_word_wrap", "TOGGLE WORD WRAP")}</span>
-                </button>
-                <button className="cn-compose-block-menu__btn" onClick={() => {
-                  try {
-                    const parsed = JSON.parse(block.content || '');
-                    updateBlock({ ...block, content: JSON.stringify(parsed, null, 2) });
-                  } catch { /* ignore */ }
-                  setShowContextMenu(null);
-                }}>
-                  <span>{t("actions.format_json", "FORMAT JSON")}</span>
-                </button>
-                <button className="cn-compose-block-menu__btn" onClick={() => {
-                  try {
-                    const parsed = JSON.parse(block.content || '');
-                    updateBlock({ ...block, content: JSON.stringify(parsed) });
-                  } catch { /* ignore */ }
-                  setShowContextMenu(null);
-                }}>
-                  <span>{t("actions.minify_json", "MINIFY JSON")}</span>
-                </button>
-              </>
-            )}
-          </>
-        )}
-        {/* Table CSV conversion */}
-        {block.content && block.block_type === 'text' && /[,\t]/.test(block.content) && (
-          <button className="cn-compose-block-menu__btn" onClick={() => {
-            useComposeStore.getState().pushUndo();
-            updateBlock({ ...block, block_type: 'table' });
-            setShowContextMenu(null);
-          }}>
-            <span>{t('compose.convert_to_table', 'AS TABLE')}</span>
-          </button>
-        )}
-        {block.content && block.block_type === 'table' && (
-          <>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              useComposeStore.getState().pushUndo();
-              updateBlock({ ...block, block_type: 'text' });
-              setShowContextMenu(null);
-            }}>
-              <span>{t('compose.convert_to_csv_text', 'AS CSV TEXT')}</span>
-            </button>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              // Export: download as .csv file
-              const blob = new Blob([block.content || ''], { type: 'text/csv;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `table-${block.id.slice(0, 6)}.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
-              setShowContextMenu(null);
-            }}>
-              <span>{t("actions.export_csv", "EXPORT CSV")}</span>
-            </button>
-            <button className="cn-compose-block-menu__btn" onClick={() => {
-              // Import: file picker → replace table content
-              const input = document.createElement('input');
-              input.type = 'file';
-              input.accept = '.csv,.tsv,.txt';
-              input.onchange = () => {
-                const file = input.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => {
-                  const csv = reader.result as string;
-                  if (csv.trim()) {
-                    useComposeStore.getState().pushUndo();
-                    updateBlock({ ...block, content: csv.trim() });
-                  }
-                };
-                reader.readAsText(file);
-              };
-              input.click();
-              setShowContextMenu(null);
-            }}>
-              <span>{t("actions.import_csv", "IMPORT CSV")}</span>
-            </button>
-          </>
-        )}
-        {/* Pin as Footnote */}
-        {block.content && block.source_clip_id && (
-          <button className="cn-compose-block-menu__btn" onClick={() => {
-            const meta = JSON.parse(block.meta || '{}');
-            meta.footnote = true;
-            delete meta.footnoteRef;
-            updateBlock({ ...block, meta: JSON.stringify(meta) });
-            setShowContextMenu(null);
-          }}>
-            <span>{t("actions.pin_as_footnote", "PIN AS FOOTNOTE")}</span>
-          </button>
-        )}
-        {/* Text & Encode tools */}
-        {block.content && (block.block_type === 'text' || block.block_type === 'code') && (
-          <>
-            <div className="cn-compose-block-menu__divider" />
-            <span className="cn-compose-block-menu__section-label">
-              {t('compose.text_encode_tools', 'TEXT / ENCODE')}
-            </span>
-            {([
-              [t('compose.text_tools.uppercase', 'UPPERCASE'), (s: string) => s.toUpperCase()],
-              [t('compose.text_tools.lowercase', 'lowercase'), (s: string) => s.toLowerCase()],
-              [t('compose.text_tools.title_case', 'Title Case'), (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())],
-              [t('compose.text_tools.trim', 'Trim'), (s: string) => s.split('\n').map((l) => l.trim()).join('\n')],
-              [t('compose.text_tools.sort_lines', 'Sort Lines'), (s: string) => s.split('\n').sort().join('\n')],
-              [t('compose.text_tools.dedup_lines', 'Dedup Lines'), (s: string) => [...new Set(s.split('\n'))].join('\n')],
-              [t('compose.text_tools.base64_encode', 'Base64 Enc'), (s: string) => btoa(unescape(encodeURIComponent(s)))],
-              [t('compose.text_tools.base64_decode', 'Base64 Dec'), (s: string) => { try { return decodeURIComponent(escape(atob(s))); } catch { return s; } }],
-              [t('compose.text_tools.url_encode', 'URL Encode'), (s: string) => encodeURIComponent(s)],
-              [t('compose.text_tools.url_decode', 'URL Decode'), (s: string) => { try { return decodeURIComponent(s); } catch { return s; } }],
-            ] as [string, (s: string) => string][]).map(([label, fn]) => (
-              <button key={label} className="cn-compose-block-menu__btn" onClick={() => {
-                useComposeStore.getState().pushUndo();
-                updateBlock({ ...block, content: fn(block.content || '') });
-                setShowContextMenu(null);
-              }}>
-                <span>{label}</span>
-              </button>
-            ))}
-          </>
-        )}
-        <div className="cn-compose-block-menu__divider" />
-        <button className="cn-compose-block-menu__btn cn-compose-block-menu__btn--danger" onClick={handleDelete}>
-          <IconDelete size={12} />
-          <span>{t('compose.delete_block')}</span>
-        </button>
+            );
+          })}
+        </div>
       </div>,
       document.body,
     )
@@ -648,15 +1169,20 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
         onClick={(e) => { e.stopPropagation(); selectBlock(block.id); }}
-      >
-        <div className="cn-compose-block-visual">
-          <div className="cn-compose-block__separator-line" />
-          {isSelected && (
-            <button className="cn-compose-block__delete-btn" onClick={handleDelete} title={t('compose.delete_block')}>
-              <IconClose size={12} />
-            </button>
-          )}
-        </div>
+        >
+          <div className="cn-compose-block-visual">
+            <div className="cn-compose-block__separator-line" />
+            {isSelected && (
+              <button
+                className="cn-compose-block__menu-btn"
+                onClick={handleOpenContextMenuFromButton}
+                title={t('common.more', 'MORE')}
+                type="button"
+              >
+                <IconMenu size={12} />
+              </button>
+            )}
+          </div>
         <div className="cn-compose-block__resize-handle cn-compose-block__resize-handle--list" onMouseDown={handleResizeStart} />
         {contextMenuEl}
       </div>
@@ -674,6 +1200,9 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         minHeight: block.height || 120,
       }}
       onMouseDown={handleMouseDown}
+      onMouseEnter={handleClipDragEnter}
+      onMouseLeave={handleClipDragLeave}
+      onMouseUp={() => { void handleExternalClipDrop(); }}
       onDoubleClick={handleDoubleClick}
       onContextMenu={handleContextMenu}
     >
@@ -756,18 +1285,24 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
               </span>
             );
           })()}
-          <div className="cn-compose-block__header-spacer" />
-          <button
-            className="cn-compose-block__expand-btn"
-            onClick={(e) => { e.stopPropagation(); setShowExpanded(true); }}
-            title={t('tooltips.expand')}
-          >
-            <IconMaximize2 size={11} />
-          </button>
-          <button className="cn-compose-block__delete-btn" onClick={handleDelete} title={t('compose.delete_block')}>
-            <IconClose size={12} />
-          </button>
-        </div>
+            <div className="cn-compose-block__header-spacer" />
+            <button
+              className="cn-compose-block__expand-btn"
+              onClick={(e) => { e.stopPropagation(); setShowExpanded(true); }}
+              title={t('tooltips.expand')}
+              type="button"
+            >
+              <IconMaximize2 size={11} />
+            </button>
+            <button
+              className="cn-compose-block__menu-btn"
+              onClick={handleOpenContextMenuFromButton}
+              title={t('common.more', 'MORE')}
+              type="button"
+            >
+              <IconMenu size={12} />
+            </button>
+          </div>
 
         {/* Block Expander */}
         {showExpanded && (
@@ -775,13 +1310,42 @@ export function ComposeBlock({ block }: ComposeBlockProps) {
         )}
 
         {/* Content */}
-        <div className={`cn-compose-block__content${block.block_type === 'code' ? ' cn-compose-block__content--code' : ''}${block.block_type === 'heading' ? ' cn-compose-block__content--heading' : ''}${block.block_type === 'image' ? ' cn-compose-block__content--image' : ''}${block.block_type === 'callout' ? ' cn-compose-block__content--callout' : ''}${block.block_type === 'link' ? ' cn-compose-block__content--link' : ''}${block.block_type === 'table' ? ' cn-compose-block__content--table' : ''}`}>
-          {block.block_type === 'image' ? (
+        <div className={`cn-compose-block__content${block.block_type === 'code' ? ' cn-compose-block__content--code' : ''}${block.block_type === 'heading' ? ' cn-compose-block__content--heading' : ''}${block.block_type === 'image' ? ' cn-compose-block__content--image' : ''}${block.block_type === 'media' ? ' cn-compose-block__content--media' : ''}${block.block_type === 'callout' ? ' cn-compose-block__content--callout' : ''}${block.block_type === 'link' ? ' cn-compose-block__content--link' : ''}${block.block_type === 'table' ? ' cn-compose-block__content--table' : ''}`}>
+          {isClipSlot && !isEditing ? (
+            <div className="cn-compose-block__clip-slot">
+              <span className="cn-compose-block__clip-slot-title">{t('labels.clip', 'CLIP')}</span>
+              <span className="cn-compose-block__clip-slot-hint">{t('compose.drop_clip_here', 'DROP CLIP HERE')}</span>
+            </div>
+          ) : block.block_type === 'image' ? (
             imageSrc ? (
               <img className="cn-compose-block__image" src={imageSrc} alt="" />
             ) : (
               <span className="cn-compose-block__text">{t('status.loading', 'LOADING...')}</span>
             )
+          ) : block.block_type === 'media' ? (
+            <div className="cn-compose-block__media">
+              {imageSrc ? (
+                <img className="cn-compose-block__media-image" src={imageSrc} alt="" />
+              ) : (
+                <div className="cn-compose-block__media-placeholder">
+                  <IconImageIcon size={18} />
+                  <span className="cn-compose-block__media-placeholder-title">
+                    {t('compose.block_types.image')}
+                  </span>
+                  <span className="cn-compose-block__media-placeholder-hint">
+                    {t('compose.drop_clip_here')}
+                  </span>
+                </div>
+              )}
+              {mediaCaption ? (
+                <span className="cn-compose-block__media-caption">{mediaCaption}</span>
+              ) : null}
+              <span className={`cn-compose-block__media-note${mediaTextPreview ? '' : ' cn-compose-block__media-note--empty'}`}>
+                {mediaTextPreview
+                  ? (mediaTextPreview.length > 220 ? `${mediaTextPreview.slice(0, 220)}...` : mediaTextPreview)
+                  : t('compose.type_here')}
+              </span>
+            </div>
           ) : block.block_type === 'code' && !isEditing ? (
             /* ── Code block: syntax highlighting ── */
             <div className="cn-compose-block__code-wrap">

@@ -72,7 +72,9 @@ export async function loadAiReadinessSnapshot(
 
   try {
     localAiStatus = await invoke<LocalAiStatus>('get_local_ai_status', {});
-    localAiConfig = localAiStatus.config;
+    if (localAiStatus?.config) {
+      localAiConfig = localAiStatus.config;
+    }
   } catch (error) {
     console.error('[aiReadiness] get_local_ai_status failed:', error);
   }

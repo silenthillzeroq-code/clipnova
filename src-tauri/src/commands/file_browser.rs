@@ -14,7 +14,7 @@ pub struct DirEntry {
     pub is_dir: bool,
     pub is_symlink: bool,
     pub size: u64,
-    pub modified: i64,   // unix millis
+    pub modified: i64, // unix millis
     pub extension: String,
 }
 
@@ -105,10 +105,7 @@ pub fn list_directory(path: String) -> Result<Vec<DirEntry>, String> {
             Err(_) => continue,
         };
 
-        let is_symlink = entry
-            .file_type()
-            .map(|ft| ft.is_symlink())
-            .unwrap_or(false);
+        let is_symlink = entry.file_type().map(|ft| ft.is_symlink()).unwrap_or(false);
 
         let de = DirEntry {
             name,

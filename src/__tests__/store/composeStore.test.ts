@@ -3,7 +3,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { useComposeStore } from '../../store/composeStore';
 import { getAiReadiness } from '../../lib/aiCapabilities';
-import type { ComposeBlock, ComposeDocument, ComposeSnapshot } from '../../lib/types';
+import type {
+  ComposeBlock,
+  ComposeDocument,
+  ComposePresentationThemeId,
+  ComposeSnapshot,
+} from '../../lib/types';
 
 const invokeMock = vi.mocked(invoke);
 const EMPTY_AI_READINESS = getAiReadiness({
@@ -81,6 +86,8 @@ describe('composeStore', () => {
       activeDocument: null,
       blocks: [],
       snapshots: [],
+      presentationThemesByDocument: {},
+      activePresentationTheme: 'default' as ComposePresentationThemeId,
       aiReadiness: EMPTY_AI_READINESS,
       selectedBlockId: null,
       isLoading: false,
@@ -442,6 +449,23 @@ describe('composeStore', () => {
       expect(state.activeDocument).toBeNull();
       expect(state.blocks).toEqual([]);
       expect(state.selectedBlockId).toBeNull();
+    });
+  });
+
+  describe('presentation themes', () => {
+    it('stores the active presentation theme per document', () => {
+      useComposeStore.setState({
+        activeDocument: makeDocument({ id: 'doc-theme' }),
+        activePresentationTheme: 'default',
+        presentationThemesByDocument: {},
+      });
+
+      useComposeStore.getState().setPresentationTheme('dark');
+
+      expect(useComposeStore.getState().activePresentationTheme).toBe('dark');
+      expect(useComposeStore.getState().presentationThemesByDocument).toMatchObject({
+        'doc-theme': 'dark',
+      });
     });
   });
 

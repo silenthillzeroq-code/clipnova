@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import {
   IconCollectionAdd, IconDelete, IconEdit, IconArrowLeft, IconClose,
-  IconCopy, IconSearch, IconCollection, IconImage,
+  IconCopy, IconSearch, IconCollection, IconImage, IconStar, IconPin,
+  IconNotes, IconLight, IconGlobe, IconTools,
 } from '../common/BrutalIcons';
 import { IconCheck } from '../common/BrutalIcons';
 import type { Clip } from '../../lib/types';
@@ -12,13 +13,89 @@ import { useCollectionStore } from '../../store/collectionStore';
 import { useAppDialogs } from '../common/AppDialogs';
 import './CollectionsView.css';
 
-/* ── Icon Picker Palette ── */
-const ICON_OPTIONS = [
-  '📁', '📂', '⭐', '❤️', '🔥', '💡', '🎯', '🚀',
-  '📌', '🔖', '📎', '🏷️', '💻', '🎨', '📝', '🔧',
-  '📊', '🌐', '🎵', '📚', '🛒', '💬', '📷', '🔑',
-  '🏠', '✈️', '🎮', '🧪', '📦', '🍕', '☕', '🎉',
+type CollectionIconId =
+  | 'collection'
+  | 'star'
+  | 'pin'
+  | 'notes'
+  | 'light'
+  | 'globe'
+  | 'tools'
+  | 'image';
+
+const ICON_OPTIONS: Array<{ id: CollectionIconId; icon: typeof IconCollection }> = [
+  { id: 'collection', icon: IconCollection },
+  { id: 'star', icon: IconStar },
+  { id: 'pin', icon: IconPin },
+  { id: 'notes', icon: IconNotes },
+  { id: 'light', icon: IconLight },
+  { id: 'globe', icon: IconGlobe },
+  { id: 'tools', icon: IconTools },
+  { id: 'image', icon: IconImage },
 ];
+
+const LEGACY_ICON_ALIASES: Record<string, CollectionIconId> = {
+  '📁': 'collection',
+  '📂': 'collection',
+  '⭐': 'star',
+  '❤️': 'star',
+  '🔥': 'light',
+  '💡': 'light',
+  '🎯': 'pin',
+  '🚀': 'pin',
+  '📌': 'pin',
+  '🔖': 'pin',
+  '📎': 'collection',
+  '🏷️': 'pin',
+  '💻': 'tools',
+  '🎨': 'image',
+  '📝': 'notes',
+  '🔧': 'tools',
+  '📊': 'collection',
+  '🌐': 'globe',
+  '🎵': 'notes',
+  '📚': 'notes',
+  '🛒': 'collection',
+  '💬': 'notes',
+  '📷': 'image',
+  '🔑': 'pin',
+  '🏠': 'collection',
+  '✈️': 'globe',
+  '🎮': 'tools',
+  '🧪': 'light',
+  '📦': 'collection',
+  '🍕': 'collection',
+  '☕': 'light',
+  '🎉': 'star',
+};
+
+function normalizeCollectionIcon(value: string | null | undefined): CollectionIconId {
+  if (!value) {
+    return 'collection';
+  }
+
+  const normalized = value.toLowerCase() as CollectionIconId;
+  if (ICON_OPTIONS.some((entry) => entry.id === normalized)) {
+    return normalized;
+  }
+
+  return LEGACY_ICON_ALIASES[value] ?? 'collection';
+}
+
+function CollectionIconGlyph({
+  icon,
+  className,
+  size = 18,
+}: {
+  icon: string | null | undefined;
+  className?: string;
+  size?: number;
+}) {
+  const iconId = normalizeCollectionIcon(icon);
+  const entry = ICON_OPTIONS.find((option) => option.id === iconId) ?? ICON_OPTIONS[0];
+  const Icon = entry.icon;
+  return <Icon size={size} className={className} />;
+}
 
 /* ── Tiny thumbnail for image clips ── */
 function ClipThumb({ clipId }: { clipId: string }) {
@@ -54,7 +131,7 @@ export function CollectionsView() {
   // Local UI state
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
-  const [newIcon, setNewIcon] = useState('📁');
+  const [newIcon, setNewIcon] = useState<CollectionIconId>('collection');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [showIconPicker, setShowIconPicker] = useState<string | null>(null);
@@ -69,7 +146,7 @@ export function CollectionsView() {
     if (!newName.trim()) return;
     await createCollection(newName.trim(), newIcon);
     setNewName('');
-    setNewIcon('📁');
+    setNewIcon('collection');
     setShowCreate(false);
   }, [newName, newIcon, createCollection]);
 
@@ -104,8 +181,7 @@ export function CollectionsView() {
   const handleCopyClip = useCallback(async (clip: Clip) => {
     try {
       if (clip.content_type === 'image') {
-        const base64 = await invoke<string>('get_image_original', { id: clip.id });
-        await invoke('copy_image_to_clipboard', { base64Data: base64 });
+        await invoke('copy_clip_to_clipboard', { id: clip.id });
       } else {
         await navigator.clipboard.writeText(clip.content);
       }
@@ -140,7 +216,7 @@ export function CollectionsView() {
             <IconArrowLeft size={14} />
           </button>
           <span className="cn-coll__header-icon">
-            {activeCollection.icon || '📁'}
+            <CollectionIconGlyph icon={activeCollection.icon} className="cn-coll__icon-glyph" size={18} />
           </span>
           <span className="cn-coll__header-title">{activeCollection.name}</span>
           <span className="cn-coll__header-count">{collectionClips.length}</span>
@@ -236,17 +312,17 @@ export function CollectionsView() {
             className="cn-coll__icon-picker-trigger"
             onClick={() => setShowIconPicker(showIconPicker === 'create' ? null : 'create')}
           >
-            {newIcon}
+            <CollectionIconGlyph icon={newIcon} className="cn-coll__icon-glyph" size={18} />
           </button>
           {showIconPicker === 'create' && (
             <div className="cn-coll__icon-palette">
-              {ICON_OPTIONS.map((ico) => (
+              {ICON_OPTIONS.map(({ id, icon: Icon }) => (
                 <button
-                  key={ico}
-                  className={`cn-coll__icon-option${ico === newIcon ? ' cn-coll__icon-option--active' : ''}`}
-                  onClick={() => { setNewIcon(ico); setShowIconPicker(null); }}
+                  key={id}
+                  className={`cn-coll__icon-option${id === newIcon ? ' cn-coll__icon-option--active' : ''}`}
+                  onClick={() => { setNewIcon(id); setShowIconPicker(null); }}
                 >
-                  {ico}
+                  <Icon size={16} />
                 </button>
               ))}
             </div>
@@ -295,19 +371,19 @@ export function CollectionsView() {
                   setShowIconPicker(showIconPicker === coll.id ? null : coll.id);
                 }}
               >
-                {coll.icon || '📁'}
+                <CollectionIconGlyph icon={coll.icon} className="cn-coll__icon-glyph" size={18} />
               </span>
 
               {/* Icon Picker */}
               {showIconPicker === coll.id && (
                 <div className="cn-coll__icon-palette cn-coll__icon-palette--inline" onClick={(e) => e.stopPropagation()}>
-                  {ICON_OPTIONS.map((ico) => (
+                  {ICON_OPTIONS.map(({ id, icon: Icon }) => (
                     <button
-                      key={ico}
-                      className={`cn-coll__icon-option${ico === (coll.icon || '📁') ? ' cn-coll__icon-option--active' : ''}`}
-                      onClick={() => { updateIcon(coll.id, ico); setShowIconPicker(null); }}
+                      key={id}
+                      className={`cn-coll__icon-option${id === normalizeCollectionIcon(coll.icon) ? ' cn-coll__icon-option--active' : ''}`}
+                      onClick={() => { updateIcon(coll.id, id); setShowIconPicker(null); }}
                     >
-                      {ico}
+                      <Icon size={16} />
                     </button>
                   ))}
                 </div>

@@ -589,7 +589,13 @@ pub fn find_vision_capable_model(
         .collect();
 
     // Prefer dedicated Vision-lane models over Generation models with mmproj addon
-    candidates.sort_by_key(|e| if e.lane == LocalAiModelLane::Vision { 0 } else { 1 });
+    candidates.sort_by_key(|e| {
+        if e.lane == LocalAiModelLane::Vision {
+            0
+        } else {
+            1
+        }
+    });
 
     for entry in candidates {
         let model_path = final_model_path(&models_root, entry);

@@ -39,8 +39,15 @@
   }
 
   .cn-coll__header-icon {
-    font-size: 18px;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+  }
+
+  .cn-coll__icon-glyph {
+    flex-shrink: 0;
   }
 
   .cn-coll__header-title {
@@ -101,8 +108,7 @@
   }
 
   .cn-coll__icon-picker-trigger {
-    font-size: 20px;
-    background: var(--surface);
+    background: var(--bg-editor);
     border: 1px solid var(--border);
     width: 32px;
     height: 32px;
@@ -144,7 +150,6 @@
   .cn-coll__icon-option {
     width: 30px;
     height: 30px;
-    font-size: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -156,7 +161,7 @@
   }
 
   .cn-coll__icon-option:hover {
-    background: var(--surface);
+    background: var(--bg-editor);
     border-color: var(--border);
   }
 
@@ -167,7 +172,7 @@
 
   .cn-coll__create-input {
     flex: 1;
-    background: var(--surface);
+    background: var(--bg-editor);
     border: 1px solid var(--border);
     color: var(--text-main);
     font-family: var(--font-ui);
@@ -239,7 +244,6 @@
   }
 
   .cn-coll__item-icon {
-    font-size: 20px;
     flex-shrink: 0;
     cursor: pointer;
     width: 28px;
@@ -263,7 +267,7 @@
 
   .cn-coll__rename-input {
     flex: 1;
-    background: var(--surface);
+    background: var(--bg-editor);
     border: 1px solid var(--accent-1);
     color: var(--text-main);
     font-family: var(--font-ui);
@@ -274,7 +278,7 @@
   }
 
   .cn-coll__item-count {
-    background: var(--surface);
+    background: var(--bg-editor);
     border: 1px solid var(--border);
     font-family: var(--font-ui);
     font-size: 10px;

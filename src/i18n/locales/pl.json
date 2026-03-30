@@ -131,7 +131,10 @@
     "reveal_files": "POKAŻ",
     "not_this_file": "NIE TEN PLIK",
     "open_in_files": "OTWÓRZ W PLIKACH",
-    "fix_all": "NAPRAW WSZYSTKO"
+    "fix_all": "NAPRAW WSZYSTKO",
+    "insert": "WSTAW",
+    "undo": "COFNIJ",
+    "redo": "PONÓW"
   },
   "clip_types": {
     "text": "TEKST",
@@ -162,6 +165,7 @@
   "settings": {
     "title": "USTAWIENIA",
     "tabs": {
+      "general": "OGÓLNE",
       "appearance": "WYGLĄD",
       "ai": "SI",
       "security": "BEZPIECZEŃSTWO",
@@ -173,6 +177,42 @@
       "extension": "ROZSZERZENIE",
       "collections": "KOLEKCJE",
       "updates": "AKTUALIZACJE"
+    },
+    "general": {
+      "startup": "URUCHAMIANIE",
+      "autostart": "Uruchom przy starcie Windows",
+      "autostart_desc": "ClipNova uruchomi się automatycznie po zalogowaniu do Windows.",
+      "clipboard": "SCHOWEK",
+      "clipboard_limit": "Limit historii",
+      "clipboard_limit_desc": "Maksymalna liczba klipów w historii. 0 = bez limitu.",
+      "polling_interval": "Interwał odpytywania",
+      "polling_desc": "Jak często sprawdzany jest schowek. Niżej = szybciej, wyżej = mniej CPU.",
+      "images": "OBRAZY",
+      "max_image_size": "Maks. rozmiar obrazu",
+      "max_image_size_desc": "Obrazy większe niż ta wartość nie zostaną zapisane. 0 = bez limitu.",
+      "max_image_resolution": "Maks. rozdzielczość",
+      "max_resolution_desc": "Obrazy szersze/wyższe zostaną pominięte. 0 = bez limitu.",
+      "sounds": "DŹWIĘKI",
+      "sounds_enabled": "Włącz dźwięki powiadomień",
+      "sound_on_copy": "Dźwięk przy kopiowaniu",
+      "sound_on_paste": "Dźwięk przy wklejaniu",
+      "sound_volume": "Głośność",
+      "preview_sound": "PODGLĄD",
+      "about": "O PROGRAMIE",
+      "version": "Wersja",
+      "saved": "Ustawienia zapisane.",
+      "unlimited": "∞",
+      "clips_unit": "klipów",
+      "ms_unit": "ms",
+      "mb_unit": "MB",
+      "px_unit": "px",
+      "winv_title": "ZAMIANA WIN+V",
+      "disable_win_clipboard": "Wyłącz historię schowka Windows",
+      "disable_win_clipboard_desc": "Wyłącza wbudowany panel Win+V przez rejestr. Po włączeniu Win+V nie zrobi nic — użyj Alt+V dla ClipNova.",
+      "replace_win_v": "Zamień Win+V na ClipNova (eksperymentalne)",
+      "replace_win_v_desc": "Przechwytuje Win+V na poziomie systemu i otwiera ClipNova QuickPaste zamiast systemowego. Używa niskopoziomowego hooka klawiatury.",
+      "replace_win_v_warning": "Funkcja eksperymentalna. Niektóre antywirusy mogą wykryć hook klawiatury. Automatycznie wyłącza historię schowka Windows.",
+      "winv_applying": "Stosowanie ustawień Win+V... Eksplorator zostanie ponownie uruchomiony."
     },
     "appearance": {
       "theme": "MOTYW",
@@ -967,6 +1007,7 @@
     "blocks": "BLOKI",
     "no_documents": "BRAK DOKUMENTÓW",
     "no_blocks": "PRZECIĄGNIJ KLIPY LUB DODAJ BLOKI",
+    "drop_clip_here": "UPUŚĆ KLIP TUTAJ",
     "select_document": "WYBIERZ DOKUMENT",
     "create_first": "UTWÓRZ PIERWSZY DOKUMENT",
     "last_opened": "OSTATNIO OTWIERANE",
@@ -974,9 +1015,19 @@
     "delete_block": "USUŃ BLOK",
     "back_to_list": "WRÓĆ",
     "add_block": "DODAJ BLOK",
+    "toolbar": {
+      "insert": "WSTAW",
+      "layout": "UKŁAD",
+      "templates": "SZABLONY",
+      "document": "DOKUMENT",
+      "row": "WIERSZ",
+      "slide": "SLAJD",
+      "slides": "SLAJDY"
+    },
     "document_count": "DOKUMENTY",
     "block_types": {
       "text": "TEKST",
+      "media": "MEDIA",
       "code": "KOD",
       "link": "POŁĄCZYĆ",
       "image": "OBRAZ",
@@ -1044,9 +1095,27 @@
       "readme": "README",
       "report": "RAPORT",
       "meeting": "NOTATKI ZE SPOTKANIA",
-      "blog": "WPIS NA BLOGU",
-      "changelog": "LOG ZMIAN"
+        "blog": "WPIS NA BLOGU",
+        "changelog": "LOG ZMIAN",
+        "presentation": "PREZENTACJA"
     },
+    "slide_templates": {
+      "title_body": "TYTUŁ + PUNKTY",
+      "media_left": "MEDIA PO LEWEJ",
+      "media_right": "MEDIA PO PRAWEJ",
+      "compare": "PORÓWNANIE",
+      "quote": "CYTAT"
+    },
+    "slide_template_content": {
+      "title": "Tytuł slajdu",
+      "key_points": "Kluczowy punkt",
+      "caption": "Podpis",
+      "notes": "Notatki",
+      "quote": "Kluczowy cytat",
+      "credit": "Źródło / mówca"
+    },
+    "presentation_empty_title": "ZACZNIJ OD SLAJDU",
+    "presentation_empty_hint": "Wybierz układ slajdu albo przeciągnij klipy, aby zbudować pierwszy slajd.",
     "row_templates": {
       "comparison": "POR?WNANIE",
       "checklist": "CHECKLISTA",
@@ -1060,7 +1129,11 @@
       "actions": "DZIA?ANIA",
       "follow_up": "DALEJ"
     },
-    "text_encode_tools": "TEKST / KODOWANIE",
+      "text_encode_tools": "TEKST / KODOWANIE",
+      "menu": {
+        "structure": "STRUKTURA",
+        "analyze": "ANALIZA"
+      },
     "text_tools": {
       "uppercase": "WIELKIE LITERY",
       "lowercase": "małe litery",
@@ -1096,9 +1169,20 @@
     "export_markdown": "EKSPORT MARKDOWN",
     "export_plain_text": "EKSPORT TEKSTU",
     "export_powerpoint": "EKSPORT POWERPOINT",
+    "export_handout_markdown": "EKSPORT HANDOUT MD",
+    "export_handout_html": "EKSPORT HANDOUT HTML",
+    "export_presenter_notes": "EKSPORT NOTATEK PREZENTERA",
+    "export_print_pdf": "DRUK / PDF",
+    "export_slide_prefix": "SLAJD",
+    "presenter_notes": "NOTATKI PREZENTERA",
+    "presenter_notes_hint": "Zapisz punkty do omówienia, przypomnienia i przejścia dla tego slajdu.",
+    "presenter_notes_empty": "Najpierw dodaj slajd, aby pisać notatki prezentera.",
+    "slide_content": "TREŚĆ SLAJDU",
+    "no_presenter_notes": "Brak notatek prezentera.",
     "quick_two_columns": "2 KOLUMNY",
     "quick_three_columns": "3 KOLUMNY",
-    "row_label": "WIERSZ {{count}}",
+      "row_label": "WIERSZ {{count}}",
+      "slide_label": "SLAJD {{count}}",
     "row_actions": {
       "add_text": "DODAJ TEKST",
       "add_code": "DODAJ KOD",
@@ -1114,7 +1198,8 @@
       "move_row_down": "PRZESU? WIERSZ W D??"
     },
     "quick_four_columns": "4 KOLUMNY",
-    "workspace_summary": "{{blocks}} bloków · {{rows}} wierszy"
+      "workspace_summary": "{{blocks}} bloków · {{rows}} wierszy",
+      "workspace_summary_presentation": "{{blocks}} bloków · {{rows}} slajdów"
   },
   "tools_ui": {
     "title": "NARZДDZIA",
@@ -1305,7 +1390,10 @@
     "dir": "KATALOG",
     "project": "PROJEKT",
     "project_path": "ŚCIEŻKA PROJEKTU",
-    "more": "więcej"
+    "more": "więcej",
+    "color": "KOLOR",
+    "size": "ROZMIAR",
+    "font_size": "ROZMIAR CZCIONKI"
   },
   "welcome": {
     "skip": "Pomiń tę część",
@@ -1388,7 +1476,7 @@
     "hint_rmb_unpin": "Prawek odczepia",
     "selected": "DOTKNIДTO WRAZ:",
     "sel_paste": "Połącz całą bazę na zewnątrz",
-    "sel_merge": "Zrośnięte zbiory",
+    "sel_merge": "Scal w nowy klip",
     "sel_copy": "Sklonuj pliki",
     "sel_snippet": "Biały list do użytku potem stały",
     "sel_collection": "Włóż do segregatora swego",
@@ -1456,7 +1544,13 @@
       "icon_help": "Jak mi brak ratunku"
     },
     "help_title": "PORADNIK",
-    "ai_setup_required": "Skonfiguruj AI w ustawieniach, aby u?ywa? transformacji AI."
+    "ai_setup_required": "Skonfiguruj AI w ustawieniach, aby u?ywa? transformacji AI.",
+    "merge_created": "Utworzono nowy scalony klip!",
+    "editor": {
+      "edited": "EDYTOWANE",
+      "expand_image": "POWIĘKSZ OBSZAR",
+      "compact_image": "ZMNIEJSZ OBSZAR"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1689,7 +1783,10 @@
     "mode_semantic": "SEMANTYCZNE",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "Obecny dostawca AI nie obs?uguje wyszukiwania semantycznego.",
-    "ai_setup_required": "Skonfiguruj AI w ustawieniach, aby u?ywa? smart search i wyszukiwania semantycznego."
+    "reason_exact": "DOKŁADNE",
+    "reason_meaning": "ZNACZENIE",
+    "reason_ai": "AI",
+    "ai_setup_required": "Skonfiguruj AI w ustawieniach przed użyciem wyszukiwania AI."
   },
   "calendar": {
     "title": "KALENDARZ",
@@ -1745,7 +1842,8 @@
   },
   "common": {
     "on": "NA",
-    "off": "WYŁĄCZONY"
+    "off": "WYŁĄCZONY",
+    "more": "WIĘCEJ"
   },
   "tray": {
     "title": "TRAY HUB",
@@ -1866,10 +1964,33 @@
       "text": "Tekst",
       "crop": "Przyciąć",
       "blur": "Plama",
-      "arrow": "Strzałka"
+      "arrow": "Strzałka",
+      "hand": "Przesuw",
+      "line": "Linia",
+      "rectangle": "Prostokąt",
+      "ellipse": "Elipsa"
+    },
+    "groups": {
+      "annotate": "Adnotacje",
+      "shapes": "Kształty",
+      "style": "Styl",
+      "view": "Widok"
     },
     "save_success": "ZAPISANO",
-    "save_error": "BŁĄD ZAPISU"
+    "save_error": "BŁĄD ZAPISU",
+    "controls": {
+      "zoom_out": "POMNIEJSZ",
+      "zoom_in": "POWIĘKSZ",
+      "actual_size": "ROZMIAR 100%",
+      "fit": "DOPASUJ"
+    },
+    "ocr": {
+      "windows": "WINDOWS OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "NIEZAPISANE ZMIANY",
+    "unsaved_message": "Odrzucić niezapisane zmiany?",
+    "discard_changes": "ODRZUĆ"
   },
   "clip_detail": {
     "image_original": "ORYGINAŁ",
@@ -1947,7 +2068,8 @@
     "save_clip_hint": "ClipNova zaraz poprosi o miejsce zapisu. Eksportowana jest bie??ca zawarto?? edytora.",
     "ai_ocr_completed_editor": "Tekst OCR dodany do edytora",
     "ocr_saved_as_clip": "OCR zapisany jako klip",
-    "save_as_clip": "ZAPISZ JAKO KLIP"
+    "save_as_clip": "ZAPISZ JAKO KLIP",
+    "ocr_opened_for_edit": "Tekst OCR otwarto w edytorze."
   },
   "stack": {
     "title": "Stos wklejania",

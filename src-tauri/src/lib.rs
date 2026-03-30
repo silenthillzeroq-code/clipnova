@@ -5,8 +5,10 @@ mod crypto;
 pub mod database;
 mod file_copy;
 mod form_memory;
+pub mod general_config;
 mod hotkeys;
 mod http_bridge;
+mod keyboard_hook;
 mod local_ai;
 mod local_ai_benchmark;
 mod local_ai_models;
@@ -67,16 +69,29 @@ pub fn run() {
             session_lock::start_lock_listener(app.handle().clone(), db.clone());
             http_bridge::start_bridge(db.clone(), app.handle().clone());
 
+            // Restore Win+V hook from saved config
+            {
+                let app_data = app
+                    .path()
+                    .app_data_dir()
+                    .expect("Failed to get app data directory");
+                let gc = general_config::load_general_config(&app_data);
+                if gc.replace_win_v {
+                    let _ = keyboard_hook::set_windows_clipboard_history(false);
+                    let _ = keyboard_hook::install_win_v_hook(&app.handle().clone());
+                } else if gc.disable_win_clipboard_history {
+                    let _ = keyboard_hook::set_windows_clipboard_history(false);
+                }
+            }
+
             // Background file move tracker — checks cut-file clips every 30s
             {
                 let db_move = db.clone();
-                std::thread::spawn(move || {
-                    loop {
-                        std::thread::sleep(std::time::Duration::from_secs(30));
-                        let updated = file_copy::check_pending_moves(&db_move);
-                        if updated > 0 {
-                            eprintln!("[file_copy] move tracker: {} clips updated", updated);
-                        }
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    let updated = file_copy::check_pending_moves(&db_move);
+                    if updated > 0 {
+                        eprintln!("[file_copy] move tracker: {} clips updated", updated);
                     }
                 });
             }
@@ -147,6 +162,17 @@ pub fn run() {
                         eprintln!("Warning: Failed to register hotkeys: {}", error);
                     }
                 }
+
+                let app_data = app
+                    .path()
+                    .app_data_dir()
+                    .expect("Failed to get app data directory");
+                let gc = general_config::load_general_config(&app_data);
+                if let Err(error) =
+                    hotkeys::sync_quickpaste_hotkey_policy(&app.handle().clone(), gc.replace_win_v)
+                {
+                    eprintln!("Warning: Failed to sync Win+V hotkey policy: {}", error);
+                }
             }
 
             #[cfg(desktop)]
@@ -166,11 +192,10 @@ pub fn run() {
                 let app_handle = app.handle().clone();
                 if let Some(main_win) = app.get_webview_window("main") {
                     let _ = main_win.with_webview(move |webview| unsafe {
-                        use webview2_com::Microsoft::Web::WebView2::Win32::{
-                            ICoreWebView2AcceleratorKeyPressedEventArgs,
-                            ICoreWebView2Controller,
-                        };
                         use webview2_com::AcceleratorKeyPressedEventHandler;
+                        use webview2_com::Microsoft::Web::WebView2::Win32::{
+                            ICoreWebView2AcceleratorKeyPressedEventArgs, ICoreWebView2Controller,
+                        };
 
                         let controller: ICoreWebView2Controller = webview.controller();
                         let mut token: i64 = 0;
@@ -324,6 +349,7 @@ pub fn run() {
             commands::paste_and_close,
             commands::close_quickpaste,
             commands::show_quickpaste_window,
+            commands::set_quickpaste_drag_mode,
             commands::show_main_window,
             commands::show_main_window_target,
             commands::copy_clip_to_clipboard,
@@ -334,6 +360,11 @@ pub fn run() {
             commands::get_transforms,
             commands::apply_transform,
             commands::paste_as_plain_text,
+            commands::load_general_config,
+            commands::save_general_config,
+            commands::get_win_clipboard_history_status,
+            commands::get_winv_status,
+            commands::set_winv_mode,
             commands::get_clear_on_lock_config,
             commands::save_clear_on_lock_config,
             commands::get_excluded_apps_config,

@@ -2,11 +2,11 @@
 //! Runs on localhost:21547, provides REST API for clip data and URL capture
 
 use crate::database::Database;
+use once_cell::sync::Lazy;
+use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
-use std::collections::HashMap;
 use std::sync::Mutex;
-use once_cell::sync::Lazy;
 
 const BRIDGE_PORT: u16 = 21547;
 
@@ -108,9 +108,8 @@ fn handle_request(
             match db.get_clips(limit, 0, None) {
                 Ok(clips) => {
                     // Filter out privacy-flagged clips (vault data, etc.)
-                    let safe_clips: Vec<_> = clips.into_iter()
-                        .filter(|c| !c.privacy_flag)
-                        .collect();
+                    let safe_clips: Vec<_> =
+                        clips.into_iter().filter(|c| !c.privacy_flag).collect();
                     // Return lightweight clip data (truncate large content)
                     let items: Vec<serde_json::Value> = safe_clips
                         .iter()
@@ -552,19 +551,27 @@ fn handle_request(
 
             // Emit event to frontend to show approval dialog
             use tauri::Emitter;
-            let _ = app_handle.emit("extension:pair-request", serde_json::json!({
-                "request_id": request_id,
-                "browser": browser_info,
-            }));
+            let _ = app_handle.emit(
+                "extension:pair-request",
+                serde_json::json!({
+                    "request_id": request_id,
+                    "browser": browser_info,
+                }),
+            );
 
             eprintln!("[Clipnova Bridge] 🔑 Pair request from {}", browser_info);
-            (200, format!(r#"{{"request_id":"{}","status":"pending"}}"#, request_id))
+            (
+                200,
+                format!(r#"{{"request_id":"{}","status":"pending"}}"#, request_id),
+            )
         }
 
         // Extension polls for pairing result
         ("GET", path) if path.starts_with("/pair/") => {
             let request_id = &path[6..];
-            let result = PENDING_PAIRS.lock().ok()
+            let result = PENDING_PAIRS
+                .lock()
+                .ok()
                 .and_then(|pairs| pairs.get(request_id).cloned());
 
             match result {
@@ -574,7 +581,10 @@ fn handle_request(
                         pairs.remove(request_id);
                     }
                     let token = pair.token.unwrap_or_default();
-                    (200, format!(r#"{{"status":"approved","token":"{}"}}"#, token))
+                    (
+                        200,
+                        format!(r#"{{"status":"approved","token":"{}"}}"#, token),
+                    )
                 }
                 Some(_) => (200, r#"{"status":"pending"}"#.to_string()),
                 None => (404, r#"{"error":"unknown request"}"#.to_string()),
@@ -582,82 +592,80 @@ fn handle_request(
         }
 
         // Receive screenshot from extension
-        ("POST", "/screenshot") => {
-            match read_request_body_large(request, 10 * 1024 * 1024) {
-                Ok(body_str) => match serde_json::from_str::<serde_json::Value>(&body_str) {
-                    Ok(json) => {
-                        let image_b64 = json["image"].as_str().unwrap_or("");
-                        let url = json["url"].as_str();
-                        let title = json["title"].as_str();
+        ("POST", "/screenshot") => match read_request_body_large(request, 10 * 1024 * 1024) {
+            Ok(body_str) => match serde_json::from_str::<serde_json::Value>(&body_str) {
+                Ok(json) => {
+                    let image_b64 = json["image"].as_str().unwrap_or("");
+                    let url = json["url"].as_str();
+                    let title = json["title"].as_str();
 
-                        if image_b64.is_empty() {
-                            return (400, r#"{"error":"image is required"}"#.to_string());
-                        }
-
-                        let content = format!("data:image/png;base64,{}", image_b64);
-                        let id = uuid::Uuid::new_v4().to_string();
-                        let hash = {
-                            use sha2::Digest;
-                            let mut hasher = sha2::Sha256::new();
-                            hasher.update(image_b64.as_bytes());
-                            hex::encode(hasher.finalize())
-                        };
-
-                        let new_clip = crate::database::Clip {
-                            id: id.clone(),
-                            content,
-                            content_type: "image".to_string(),
-                            content_hash: hash,
-                            created_at: chrono::Utc::now().timestamp_millis(),
-                            updated_at: chrono::Utc::now().timestamp_millis(),
-                            pinned: false,
-                            favorited: false,
-                            privacy_flag: false,
-                            deleted: false,
-                            source_app: Some("Browser Extension".to_string()),
-                            source_url: url.map(|s| s.to_string()),
-                            source_title: title.map(|s| s.to_string()),
-                            ai_category: None,
-                            ai_summary: None,
-                            code_language: None,
-                            file_name: None,
-                            file_size: None,
-                            favicon: None,
-                            og_image: None,
-                            og_description: None,
-                            page_language: None,
-                            via_extension: true,
-                            tags: vec![],
-                            source_file_name: None,
-                            source_file_path: None,
-                            source_file_kind: None,
-                            source_file_meta: None,
-                            source_project_name: None,
-                            source_project_path: None,
-                            file_operation: None,
-                            file_source_dir: None,
-                            file_count: None,
-                            move_status: None,
-                        };
-
-                        match db.insert_clip(&new_clip) {
-                            Ok(_) => {
-                                use tauri::Emitter;
-                                let _ = app_handle.emit(
-                                    "clip:saved-from-extension",
-                                    serde_json::json!({ "clip_id": id }),
-                                );
-                                eprintln!("[Clipnova] 📸 Screenshot saved as clip {}", id);
-                                (200, format!(r#"{{"ok":true,"clip_id":"{}"}}"#, id))
-                            }
-                            Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
-                        }
+                    if image_b64.is_empty() {
+                        return (400, r#"{"error":"image is required"}"#.to_string());
                     }
-                    Err(e) => (400, format!(r#"{{"error":"Invalid JSON: {}"}}"#, e)),
-                },
-                Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
-            }
-        }
+
+                    let content = format!("data:image/png;base64,{}", image_b64);
+                    let id = uuid::Uuid::new_v4().to_string();
+                    let hash = {
+                        use sha2::Digest;
+                        let mut hasher = sha2::Sha256::new();
+                        hasher.update(image_b64.as_bytes());
+                        hex::encode(hasher.finalize())
+                    };
+
+                    let new_clip = crate::database::Clip {
+                        id: id.clone(),
+                        content,
+                        content_type: "image".to_string(),
+                        content_hash: hash,
+                        created_at: chrono::Utc::now().timestamp_millis(),
+                        updated_at: chrono::Utc::now().timestamp_millis(),
+                        pinned: false,
+                        favorited: false,
+                        privacy_flag: false,
+                        deleted: false,
+                        source_app: Some("Browser Extension".to_string()),
+                        source_url: url.map(|s| s.to_string()),
+                        source_title: title.map(|s| s.to_string()),
+                        ai_category: None,
+                        ai_summary: None,
+                        code_language: None,
+                        file_name: None,
+                        file_size: None,
+                        favicon: None,
+                        og_image: None,
+                        og_description: None,
+                        page_language: None,
+                        via_extension: true,
+                        tags: vec![],
+                        source_file_name: None,
+                        source_file_path: None,
+                        source_file_kind: None,
+                        source_file_meta: None,
+                        source_project_name: None,
+                        source_project_path: None,
+                        file_operation: None,
+                        file_source_dir: None,
+                        file_count: None,
+                        move_status: None,
+                    };
+
+                    match db.insert_clip(&new_clip) {
+                        Ok(_) => {
+                            use tauri::Emitter;
+                            let _ = app_handle.emit(
+                                "clip:saved-from-extension",
+                                serde_json::json!({ "clip_id": id }),
+                            );
+                            eprintln!("[Clipnova] 📸 Screenshot saved as clip {}", id);
+                            (200, format!(r#"{{"ok":true,"clip_id":"{}"}}"#, id))
+                        }
+                        Err(e) => (500, format!(r#"{{"error":"{}"}}"#, e)),
+                    }
+                }
+                Err(e) => (400, format!(r#"{{"error":"Invalid JSON: {}"}}"#, e)),
+            },
+            Err(e) => (400, format!(r#"{{"error":"{}"}}"#, e)),
+        },
 
         _ => (404, r#"{"error":"not found"}"#.to_string()),
     }
@@ -667,7 +675,10 @@ fn read_request_body(request: &mut tiny_http::Request) -> Result<String, String>
     read_request_body_large(request, 1024 * 1024)
 }
 
-fn read_request_body_large(request: &mut tiny_http::Request, max_size: usize) -> Result<String, String> {
+fn read_request_body_large(
+    request: &mut tiny_http::Request,
+    max_size: usize,
+) -> Result<String, String> {
     let content_length = request.body_length().unwrap_or(0);
     if content_length > max_size {
         return Err("Body too large".to_string());

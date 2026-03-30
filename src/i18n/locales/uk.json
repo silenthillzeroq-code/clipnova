@@ -88,7 +88,10 @@
     "reveal_files": "ПОКАЗАТИ",
     "not_this_file": "НЕ ЦЕЙ ФАЙЛ",
     "open_in_files": "ВІДКРИТИ У ФАЙЛАХ",
-    "fix_all": "ВИПРАВИТИ ВСЕ"
+    "fix_all": "ВИПРАВИТИ ВСЕ",
+    "insert": "ВСТАВИТИ",
+    "undo": "СКАСУВАТИ",
+    "redo": "ПОВТОРИТИ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -119,6 +122,7 @@
   "settings": {
     "title": "НАЛАШТУВАННЯ",
     "tabs": {
+      "general": "ЗАГАЛЬНІ",
       "appearance": "ВИГЛЯД",
       "ai": "ШІ",
       "security": "БЕЗПЕКА",
@@ -130,6 +134,42 @@
       "extension": "РОЗШИРЕННЯ",
       "collections": "КОЛЕКЦІЇ",
       "updates": "ОНОВЛЕННЯ"
+    },
+    "general": {
+      "startup": "ЗАПУСК",
+      "autostart": "Запуск при старті Windows",
+      "autostart_desc": "ClipNova запуститься автоматично при вході в Windows.",
+      "clipboard": "БУФЕР ОБМІНУ",
+      "clipboard_limit": "Ліміт історії",
+      "clipboard_limit_desc": "Максимум кліпів в історії. 0 = без обмежень.",
+      "polling_interval": "Інтервал опитування",
+      "polling_desc": "Як часто перевіряється буфер обміну. Нижче = швидше, вище = менше CPU.",
+      "images": "ЗОБРАЖЕННЯ",
+      "max_image_size": "Макс. розмір зображення",
+      "max_image_size_desc": "Зображення більші за це не збережуться. 0 = без обмежень.",
+      "max_image_resolution": "Макс. роздільна здатність",
+      "max_resolution_desc": "Зображення ширше/вище цього пропускаються. 0 = без обмежень.",
+      "sounds": "ЗВУКИ",
+      "sounds_enabled": "Увімкнути звуки сповіщень",
+      "sound_on_copy": "Звук при копіюванні",
+      "sound_on_paste": "Звук при вставці",
+      "sound_volume": "Гучність",
+      "preview_sound": "ПРОСЛУХАТИ",
+      "about": "ПРО ПРОГРАМУ",
+      "version": "Версія",
+      "saved": "Налаштування збережено.",
+      "unlimited": "∞",
+      "clips_unit": "кліпів",
+      "ms_unit": "мс",
+      "mb_unit": "МБ",
+      "px_unit": "пкс",
+      "winv_title": "ЗАМІНА WIN+V",
+      "disable_win_clipboard": "Вимкнути журнал буфера обміну Windows",
+      "disable_win_clipboard_desc": "Вимикає вбудовану панель Win+V через реєстр. Після ввімкнення Win+V нічого не робитиме — використовуйте Alt+V для ClipNova.",
+      "replace_win_v": "Замінити Win+V на ClipNova (експериментально)",
+      "replace_win_v_desc": "Перехоплює Win+V на рівні ОС та відкриває ClipNova QuickPaste замість системного. Використовує низькорівневий хук клавіатури.",
+      "replace_win_v_warning": "Експериментальна функція. Деякі антивіруси можуть реагувати на хук клавіатури. Автоматично вимикає журнал буфера обміну Windows.",
+      "winv_applying": "Застосування налаштувань Win+V... Провідник перезавантажиться."
     },
     "appearance": {
       "theme": "ТЕМА",
@@ -924,6 +964,7 @@
     "blocks": "БЛОКИ",
     "no_documents": "ПОКИ НЕМАЄ ДОКУМЕНТІВ",
     "no_blocks": "ПЕРЕТЯГНІТЬ КЛІПИ АБО ДОДАЙТЕ БЛОКИ",
+    "drop_clip_here": "ПЕРЕТЯГНІТЬ КЛІП СЮДИ",
     "select_document": "ОБЕРІТЬ АБО СТВОРІТЬ ДОКУМЕНТ",
     "create_first": "СТВОРІТЬ ПЕРШИЙ ДОКУМЕНТ",
     "last_opened": "ОСТАННІ",
@@ -931,9 +972,19 @@
     "delete_block": "ВИДАЛИТИ БЛОК",
     "back_to_list": "НАЗАД",
     "add_block": "ДОДАТИ БЛОК",
+      "toolbar": {
+        "insert": "ВСТАВКА",
+        "layout": "РОЗКЛАДКА",
+        "slide": "СЛАЙД",
+        "slides": "СЛАЙДИ",
+        "templates": "ШАБЛОНИ",
+        "document": "ДОКУМЕНТ",
+        "row": "РЯД"
+      },
     "document_count": "ДОКУМЕНТИ",
     "block_types": {
       "text": "ТЕКСТ",
+      "media": "МЕДІА",
       "code": "КОД",
       "link": "ПОСИЛАННЯ",
       "image": "ЗОБРАЖЕННЯ",
@@ -996,28 +1047,50 @@
       "modified": "Змінено",
       "saved": "Збережено"
     },
-    "templates": {
-      "blank": "БЛАНК",
-      "readme": "README",
-      "report": "ЗВІТ",
-      "meeting": "НОТАТКИ ЗУСТРІЧІ",
-      "blog": "ПОСТ У БЛОГІ",
-      "changelog": "ЖУРНАЛ ЗМІН"
-    },
-    "row_templates": {
-      "comparison": "ПОРІВНЯННЯ",
-      "checklist": "ЧЕКЛІСТ",
-      "notes_grid": "СІТКА НОТАТОК"
-    },
-    "row_template_content": {
-      "pros": "ПЛЮСИ",
-      "cons": "МІНУСИ",
+      "templates": {
+        "blank": "БЛАНК",
+        "readme": "README",
+        "report": "ЗВІТ",
+        "meeting": "НОТАТКИ ЗУСТРІЧІ",
+        "blog": "ПОСТ У БЛОГІ",
+        "changelog": "ЖУРНАЛ ЗМІН",
+        "presentation": "ПРЕЗЕНТАЦІЯ"
+      },
+      "slide_templates": {
+        "title_body": "ЗАГОЛОВОК + ПУНКТИ",
+        "media_left": "МЕДІА ЛІВОРУЧ",
+        "media_right": "МЕДІА ПРАВОРУЧ",
+        "compare": "ПОРІВНЯННЯ",
+        "quote": "ЦИТАТА"
+      },
+      "row_templates": {
+        "comparison": "ПОРІВНЯННЯ",
+        "checklist": "ЧЕКЛІСТ",
+        "notes_grid": "СІТКА НОТАТОК"
+      },
+      "slide_template_content": {
+        "title": "Заголовок слайда",
+        "key_points": "Ключовий пункт",
+        "caption": "Підпис",
+        "notes": "Нотатки",
+        "quote": "Ключова цитата",
+        "credit": "Джерело / спікер"
+      },
+      "presentation_empty_title": "ПОЧНИ ЗІ СЛАЙДА",
+      "presentation_empty_hint": "Обери макет слайда або перетягни кліпи, щоб зібрати перший слайд.",
+      "row_template_content": {
+        "pros": "ПЛЮСИ",
+        "cons": "МІНУСИ",
       "checklist": "ЧЕКЛІСТ",
       "notes": "НОТАТКИ",
       "actions": "ДІЇ",
       "follow_up": "ДАЛІ"
     },
-    "text_encode_tools": "ТЕКСТ / ЗАКОДУВАТИ",
+      "text_encode_tools": "ТЕКСТ / ЗАКОДУВАТИ",
+      "menu": {
+        "structure": "СТРУКТУРА",
+        "analyze": "АНАЛІЗ"
+      },
     "text_tools": {
       "uppercase": "ВЕРХНИЙ РЕГІСТ",
       "lowercase": "нижній регістр",
@@ -1053,9 +1126,20 @@
     "export_markdown": "ЕКСПОРТ MARKDOWN",
     "export_plain_text": "ЕКСПОРТ ТЕКСТУ",
     "export_powerpoint": "ЕКСПОРТ POWERPOINT",
+    "export_handout_markdown": "ЕКСПОРТ РОЗДАТКИ MD",
+    "export_handout_html": "ЕКСПОРТ РОЗДАТКИ HTML",
+    "export_presenter_notes": "ЕКСПОРТ НОТАТОК ДОПОВІДАЧА",
+    "export_print_pdf": "ДРУК / PDF",
+    "export_slide_prefix": "СЛАЙД",
+    "presenter_notes": "НОТАТКИ ДОПОВІДАЧА",
+    "presenter_notes_hint": "Запишіть тези, нагадування та переходи для цього слайда.",
+    "presenter_notes_empty": "Спочатку додайте слайд, щоб писати нотатки доповідача.",
+    "slide_content": "ВМІСТ СЛАЙДА",
+    "no_presenter_notes": "Нотаток доповідача немає.",
     "quick_two_columns": "2 КОЛОНКИ",
     "quick_three_columns": "3 КОЛОНКИ",
-    "row_label": "РЯДОК {{count}}",
+      "row_label": "РЯДОК {{count}}",
+      "slide_label": "СЛАЙД {{count}}",
     "row_actions": {
       "add_text": "ДОДАТИ ТЕКСТ",
       "add_code": "ДОДАТИ КОД",
@@ -1071,7 +1155,8 @@
       "move_row_down": "РЯД ВНИЗ"
     },
     "quick_four_columns": "4 КОЛОНКИ",
-    "workspace_summary": "{{blocks}} блоків · {{rows}} рядків"
+      "workspace_summary": "{{blocks}} блоків · {{rows}} рядків",
+      "workspace_summary_presentation": "{{blocks}} блоків · {{rows}} слайдів"
   },
   "tools_ui": {
     "title": "ІНСТРУМЕНТИ",
@@ -1262,7 +1347,10 @@
     "dir": "ТЕКА",
     "project": "ПРОЄКТ",
     "project_path": "ШЛЯХ ПРОЄКТУ",
-    "more": "ще"
+    "more": "ще",
+    "color": "КОЛІР",
+    "size": "РОЗМІР",
+    "font_size": "РОЗМІР ШРИФТУ"
   },
   "welcome": {
     "skip": "Пропустити",
@@ -1363,7 +1451,7 @@
     "hint_rmb_unpin": "ПКМ для відкріп.",
     "selected": "ВИБРАНО",
     "sel_paste": "Вставити все",
-    "sel_merge": "Об'єднати",
+    "sel_merge": "ОБ'ЄДНАТИ В НОВИЙ КЛІП",
     "sel_copy": "Копіюв. все",
     "sel_snippet": "Збер. як сніпет",
     "sel_collection": "До колекції",
@@ -1413,7 +1501,13 @@
       "icon_transform": "Трансформація",
       "icon_help": "Ця довідка"
     },
-    "ai_setup_required": "Налаштуйте AI в Settings, щоб використовувати AI-перетворення перед вставкою."
+    "ai_setup_required": "Налаштуйте AI в Settings, щоб використовувати AI-перетворення перед вставкою.",
+    "merge_created": "Створено новий об'єднаний кліп!",
+    "editor": {
+      "edited": "ЗМІНЕНО",
+      "expand_image": "РОЗШИРИТИ ОБЛАСТЬ",
+      "compact_image": "ЗГОРНУТИ ОБЛАСТЬ"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1648,7 +1742,10 @@
     "mode_semantic": "СЕМАНТИЧНИЙ",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "Цей AI-провайдер не підтримує ембеддинги, тому семантичний пошук недоступний.",
-    "ai_setup_required": "Налаштуйте AI в Settings перед використанням семантичного або розумного AI-пошуку."
+    "reason_exact": "ТОЧНИЙ",
+    "reason_meaning": "ЗА ЗМІСТОМ",
+    "reason_ai": "ШІ",
+    "ai_setup_required": "Налаштуйте AI в Settings перед використанням AI-пошуку."
   },
   "selection": {
     "selected": "обрано",
@@ -1747,7 +1844,8 @@
   },
   "common": {
     "on": "УВІМКНЕНО",
-    "off": "ВИМКНЕНО"
+    "off": "ВИМКНЕНО",
+    "more": "ЩЕ"
   },
   "tray": {
     "title": "ТРЕЙ-ХАБ",
@@ -1868,10 +1966,33 @@
       "text": "текст",
       "crop": "кадрування",
       "blur": "Розмиття",
-      "arrow": "Стрілка"
+      "arrow": "Стрілка",
+      "hand": "Панорама",
+      "line": "Лінія",
+      "rectangle": "Прямокутник",
+      "ellipse": "Еліпс"
+    },
+    "groups": {
+      "annotate": "Позначки",
+      "shapes": "Фігури",
+      "style": "Стиль",
+      "view": "Вигляд"
     },
     "save_success": "ЗБЕРЕЖЕНО",
-    "save_error": "ПОМИЛКА ЗБЕРЕЖЕННЯ"
+    "save_error": "ПОМИЛКА ЗБЕРЕЖЕННЯ",
+    "controls": {
+      "zoom_out": "ЗМЕНШИТИ",
+      "zoom_in": "ЗБІЛЬШИТИ",
+      "actual_size": "РОЗМІР 100%",
+      "fit": "ЗА РОЗМІРОМ"
+    },
+    "ocr": {
+      "windows": "WINDOWS OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "НЕЗБЕРЕЖЕНІ ЗМІНИ",
+    "unsaved_message": "Скасувати незбережені зміни?",
+    "discard_changes": "ВІДКИНУТИ"
   },
   "clip_detail": {
     "image_original": "ОРИГІНАЛ",
@@ -1949,7 +2070,8 @@
     "save_clip_hint": "Далі ClipNova попросить вибрати місце призначення. Експортується поточний вміст редактора.",
     "ai_ocr_completed_editor": "Текст OCR додано в редактор",
     "ocr_saved_as_clip": "OCR збережено як кліп",
-    "save_as_clip": "ЗБЕРЕГТИ ЯК КЛІП"
+    "save_as_clip": "ЗБЕРЕГТИ ЯК КЛІП",
+    "ocr_opened_for_edit": "Текст OCR відкрито в редакторі."
   },
   "stack": {
     "title": "Стек вставки",

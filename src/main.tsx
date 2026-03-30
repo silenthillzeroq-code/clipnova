@@ -168,7 +168,10 @@ async function applyBootstrapperSetup() {
 }
 
 async function bootstrap() {
-  await applyBootstrapperSetup();
+  try {
+    await applyBootstrapperSetup();
+  } catch { /* continue even if bootstrap setup fails */ }
+
   await import('./i18n');
   const { default: App } = await import('./App');
 

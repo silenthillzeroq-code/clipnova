@@ -48,6 +48,7 @@ import { localAiModeLabelKey } from '../../lib/localAi';
 import { NOTE_AI_ACTIONS, TRANSLATE_LANGUAGES } from '../../lib/composeAiActions';
 import { buildNoteExportHtml } from '../../lib/noteExport';
 import { checkText, detectLang, fixAll, type SpellError, type SpellLang } from '../../lib/spellcheck';
+import { detectCodeLanguage } from '../../lib/syntaxHighlight';
 import {
   applyNoteTextTransform,
   autoFormatNoteText,
@@ -56,6 +57,7 @@ import {
   type NoteTextScopeKind,
 } from '../../lib/noteTextTools';
 import { findNextTextMatch, findTextMatches } from '../../lib/prosemirrorTextSearch';
+import { NOTE_SAVE_EVENT, NotesCodeBlock } from './NoteCodeBlockView';
 import './NoteEditor.css';
 
 /* ── Font sizes ── */
@@ -387,7 +389,13 @@ export function NoteEditor() {
 
   // Stable extensions array — prevents editor recreation on re-renders
   const extensions = useMemo(() => [
-    StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      codeBlock: false,
+    }),
+    NotesCodeBlock.configure({
+      enableTabIndentation: true,
+    }),
     Image.configure({ inline: true, allowBase64: true }),
     Placeholder.configure({ placeholder: t('editor.start_writing', 'Start writing... (type / for commands)') }),
     Table.configure({ resizable: true }),
@@ -480,10 +488,35 @@ export function NoteEditor() {
     return () => document.removeEventListener('mousedown', handler);
   }, [showNotesList, showFontPicker, showColorPicker, showEmoji, showFontSize, showAiMenu, showShare, showVersions]);
 
+  const handleManualSave = useCallback(() => {
+    if (!activeNote || !editor) return;
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    const content = editor.getHTML();
+    updateNote(activeNote.id, title, content, activeNote.tags);
+    saveVersion(activeNote.id, title, content, false);
+    setAutoSaveStatus('saved');
+  }, [activeNote, editor, title, updateNote, saveVersion]);
+
   // Keyboard: Ctrl+F for search
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const isCodeEditorTarget = Boolean(target?.closest('.cm-editor, .cm-search'));
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (isCodeEditorTarget) {
+          return;
+        }
+        e.preventDefault();
+        handleManualSave();
+        return;
+      }
+
+      if (isCodeEditorTarget) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setShowSearch((s) => !s);
       }
@@ -498,7 +531,7 @@ export function NoteEditor() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, []);
+  }, [handleManualSave]);
 
   useEffect(() => { return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); }; }, []);
 
@@ -533,14 +566,14 @@ export function NoteEditor() {
     autoSaveRef.current = scheduleAutoSave;
   }, [scheduleAutoSave]);
 
-  const handleManualSave = useCallback(() => {
-    if (!activeNote || !editor) return;
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    const content = editor.getHTML();
-    updateNote(activeNote.id, title, content, activeNote.tags);
-    saveVersion(activeNote.id, title, content, false);
-    setAutoSaveStatus('saved');
-  }, [activeNote, editor, title, updateNote, saveVersion]);
+  useEffect(() => {
+    const handleSaveRequest = () => {
+      handleManualSave();
+    };
+
+    window.addEventListener(NOTE_SAVE_EVENT, handleSaveRequest);
+    return () => window.removeEventListener(NOTE_SAVE_EVENT, handleSaveRequest);
+  }, [handleManualSave]);
 
   const noteAiSelection = editor
     ? {
@@ -723,9 +756,21 @@ export function NoteEditor() {
     if (!editor) return;
     if (clip.content_type === 'image') {
       try {
-        const src = await invoke<string>('get_image_original', { id: clip.id });
+        const hasEdited = await invoke<boolean>('has_edited_image', { id: clip.id }).catch(() => false);
+        const src = await invoke<string>(hasEdited ? 'get_image_edited' : 'get_image_original', { id: clip.id })
+          .catch(async () => invoke<string>('get_image_thumbnail', { id: clip.id }));
         editor.chain().focus().setImage({ src }).run();
       } catch (e) { console.error('[NoteEditor] insert image:', e); }
+    } else if (clip.content_type === 'code') {
+      const language = detectCodeLanguage(clip.content);
+      editor.chain().focus().insertContent([
+        {
+          type: 'codeBlock',
+          attrs: language ? { language } : {},
+          content: [{ type: 'text', text: clip.content }],
+        },
+        { type: 'paragraph' },
+      ]).run();
     } else {
       editor.chain().focus().insertContent(clip.content + '\n').run();
     }
@@ -814,6 +859,26 @@ export function NoteEditor() {
     setShowColorPicker(false);
   }, [editor]);
 
+  const handleToggleCodeBlock = useCallback(() => {
+    if (!editor) return;
+
+    if (editor.isActive('codeBlock')) {
+      editor.chain().focus().toggleCodeBlock().run();
+      return;
+    }
+
+    const selection = editor.state.selection;
+    const selectedText = editor.state.doc.textBetween(selection.from, selection.to, '\n');
+    const fallbackText = selection.$from.parent.textContent;
+    const suggestedLanguage = detectCodeLanguage((selectedText || fallbackText || '').trim());
+
+    if (suggestedLanguage) {
+      editor.chain().focus().toggleCodeBlock({ language: suggestedLanguage }).run();
+    } else {
+      editor.chain().focus().toggleCodeBlock().run();
+    }
+  }, [editor]);
+
   // Table
   const handleInsertTable = useCallback(() => {
     editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
@@ -852,17 +917,30 @@ export function NoteEditor() {
   // Mermaid — insert as code block with mermaid language class
   const handleInsertMermaid = useCallback(() => {
     if (!editor) return;
-    editor.chain().focus().insertContent(
-      '<pre><code class="language-mermaid">graph TD\n  A[Start] --> B{Decision}\n  B -->|Yes| C[OK]\n  B -->|No| D[End]</code></pre>\n<p></p>'
-    ).run();
+    editor.chain().focus().insertContent([
+      {
+        type: 'codeBlock',
+        attrs: { language: 'mermaid' },
+        content: [{
+          type: 'text',
+          text: 'graph TD\n  A[Start] --> B{Decision}\n  B -->|Yes| C[OK]\n  B -->|No| D[End]',
+        }],
+      },
+      { type: 'paragraph' },
+    ]).run();
   }, [editor]);
 
   // Math (KaTeX) — insert as code block with math language class
   const handleInsertMath = useCallback(() => {
     if (!editor) return;
-    editor.chain().focus().insertContent(
-      '<pre><code class="language-math">E = mc^2</code></pre>\n<p></p>'
-    ).run();
+    editor.chain().focus().insertContent([
+      {
+        type: 'codeBlock',
+        attrs: { language: 'math' },
+        content: [{ type: 'text', text: 'E = mc^2' }],
+      },
+      { type: 'paragraph' },
+    ]).run();
   }, [editor]);
 
   // Emoji
@@ -894,7 +972,7 @@ export function NoteEditor() {
       case 'orderedList': editor.chain().focus().toggleOrderedList().run(); break;
       case 'taskList': editor.chain().focus().toggleTaskList().run(); break;
       case 'blockquote': editor.chain().focus().toggleBlockquote().run(); break;
-      case 'codeBlock': editor.chain().focus().toggleCodeBlock().run(); break;
+      case 'codeBlock': handleToggleCodeBlock(); break;
       case 'hr': editor.chain().focus().setHorizontalRule().run(); break;
       case 'table': handleInsertTable(); break;
       case 'image':
@@ -904,7 +982,7 @@ export function NoteEditor() {
       case 'mermaid': handleInsertMermaid(); break;
       case 'math': handleInsertMath(); break;
     }
-  }, [editor, handleInsertImage, handleInsertMath, handleInsertMermaid, handleInsertTable, handleInsertYoutube]);
+  }, [editor, handleInsertImage, handleInsertMath, handleInsertMermaid, handleInsertTable, handleInsertYoutube, handleToggleCodeBlock]);
 
   // Search & Replace
   const handleSearchNext = useCallback(() => {
@@ -1519,7 +1597,7 @@ export function NoteEditor() {
 
             <div className="cn-note-editor__toolbar-group cn-note-editor__toolbar-group--compact">
               <button className={`cn-note-editor__tb${editor.isActive('blockquote') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleBlockquote().run()} title={t('tooltips.quote')}><IconQuote size={14} /></button>
-              <button className={`cn-note-editor__tb${editor.isActive('codeBlock') ? ' cn-note-editor__tb--active' : ''}`} onClick={() => editor.chain().focus().toggleCodeBlock().run()} title={t('tooltips.code_block')}>{'</>'}</button>
+              <button className={`cn-note-editor__tb${editor.isActive('codeBlock') ? ' cn-note-editor__tb--active' : ''}`} onClick={handleToggleCodeBlock} title={t('tooltips.code_block')}>{'</>'}</button>
               <button className="cn-note-editor__tb" onClick={() => editor.chain().focus().setHorizontalRule().run()} title={t('tooltips.rule')}><IconMinus size={14} /></button>
             </div>
 

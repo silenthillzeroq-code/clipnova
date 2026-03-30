@@ -319,7 +319,7 @@ impl ManagedLane {
             cache_type_v,
             mmproj_path,
         })
-            .map_err(|error| self.fail_current(error))?;
+        .map_err(|error| self.fail_current(error))?;
         match self
             .wait_for_event(MODEL_TIMEOUT, |event| {
                 matches!(
@@ -491,8 +491,7 @@ impl ManagedLane {
                 .checked_sub(started.elapsed())
                 .unwrap_or_default();
             if remaining.is_zero() {
-                let timeout_message =
-                    "Timed out waiting for local vision to finish".to_string();
+                let timeout_message = "Timed out waiting for local vision to finish".to_string();
                 if let Err(cancel_error) = self.cancel_active_job(JOB_CANCEL_TIMEOUT) {
                     return Err(format!("{}; {}", timeout_message, cancel_error));
                 }
@@ -911,9 +910,11 @@ fn maybe_restart_lane(
     };
 
     let lane = status.lane;
-    let restart_result = runtime
-        .start_lane(app, lane)
-        .and_then(|_| runtime.load_model(app, lane, model_path, backend, None, None, None, None, None, None));
+    let restart_result = runtime.start_lane(app, lane).and_then(|_| {
+        runtime.load_model(
+            app, lane, model_path, backend, None, None, None, None, None, None,
+        )
+    });
 
     match restart_result {
         Ok(_) => {
@@ -1058,7 +1059,17 @@ impl LocalAiRuntimeManager {
         self.lane_handle(lane)
             .lock()
             .map_err(|_| "Local AI lane lock poisoned".to_string())?
-            .load_model(app, path, gpu, context_size, gpu_layers, flash_attention, cache_type_k, cache_type_v, mmproj_path)?;
+            .load_model(
+                app,
+                path,
+                gpu,
+                context_size,
+                gpu_layers,
+                flash_attention,
+                cache_type_k,
+                cache_type_v,
+                mmproj_path,
+            )?;
         Ok(self.snapshot())
     }
 
@@ -1135,7 +1146,17 @@ fn ensure_lane_model_loaded(
         return Ok(());
     }
 
-    lane.load_model(app, model_path.to_string(), backend.to_string(), None, None, None, None, None, None)
+    lane.load_model(
+        app,
+        model_path.to_string(),
+        backend.to_string(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
 }
 
 pub fn run_generation_with_model(
@@ -1212,7 +1233,9 @@ pub fn run_vision_ocr_with_model(
         )?;
     }
 
-    let prompt = "Extract all visible text from this image. Return only the extracted text, nothing else.".to_string();
+    let prompt =
+        "Extract all visible text from this image. Return only the extracted text, nothing else."
+            .to_string();
     let output = lane.vision_complete(app, prompt, image_data, 2000)?;
     if unload_after {
         let _ = lane.unload_model();

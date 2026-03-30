@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useTranslation } from 'react-i18next';
 import './StackIndicator.css';
 
@@ -32,6 +33,8 @@ export function StackIndicator() {
     });
 
     useEffect(() => {
+        getCurrentWindow().show().catch(() => { });
+
         invoke<StackStatus>('stack_status')
             .then(setStatus)
             .catch(() => { });

@@ -88,7 +88,10 @@
     "reveal_files": "ПОКАЗАТЬ",
     "not_this_file": "НЕ ЭТОТ ФАЙЛ",
     "open_in_files": "ОТКРЫТЬ В ФАЙЛАХ",
-    "fix_all": "ИСПРАВИТЬ ВСЕ"
+    "fix_all": "ИСПРАВИТЬ ВСЕ",
+    "insert": "ВСТАВИТЬ",
+    "undo": "ОТМЕНИТЬ",
+    "redo": "ПОВТОРИТЬ"
   },
   "clip_types": {
     "text": "ТЕКСТ",
@@ -119,6 +122,7 @@
   "settings": {
     "title": "НАСТРОЙКИ",
     "tabs": {
+      "general": "ОБЩИЕ",
       "appearance": "ВНЕШНИЙ ВИД",
       "ai": "ИИ",
       "security": "БЕЗОПАСНОСТЬ",
@@ -130,6 +134,42 @@
       "extension": "РАСШИРЕНИЕ",
       "collections": "КОЛЛЕКЦИИ",
       "updates": "ОБНОВЛЕНИЯ"
+    },
+    "general": {
+      "startup": "ЗАПУСК",
+      "autostart": "Запуск при старте Windows",
+      "autostart_desc": "ClipNova запустится автоматически при входе в Windows.",
+      "clipboard": "БУФЕР ОБМЕНА",
+      "clipboard_limit": "Лимит истории",
+      "clipboard_limit_desc": "Максимум клипов в истории. 0 = без ограничений.",
+      "polling_interval": "Интервал опроса",
+      "polling_desc": "Как часто проверяется буфер обмена. Ниже = быстрее, выше = меньше CPU.",
+      "images": "ИЗОБРАЖЕНИЯ",
+      "max_image_size": "Макс. размер изображения",
+      "max_image_size_desc": "Изображения больше этого размера не будут сохранены. 0 = без ограничений.",
+      "max_image_resolution": "Макс. разрешение",
+      "max_resolution_desc": "Изображения шире/выше этого будут пропущены. 0 = без ограничений.",
+      "sounds": "ЗВУКИ",
+      "sounds_enabled": "Включить звуки уведомлений",
+      "sound_on_copy": "Звук при копировании",
+      "sound_on_paste": "Звук при вставке",
+      "sound_volume": "Громкость",
+      "preview_sound": "ПРОСЛУШАТЬ",
+      "about": "О ПРОГРАММЕ",
+      "version": "Версия",
+      "saved": "Настройки сохранены.",
+      "unlimited": "∞",
+      "clips_unit": "клипов",
+      "ms_unit": "мс",
+      "mb_unit": "МБ",
+      "px_unit": "пкс",
+      "winv_title": "ЗАМЕНА WIN+V",
+      "disable_win_clipboard": "Отключить журнал буфера обмена Windows",
+      "disable_win_clipboard_desc": "Отключает встроенную панель Win+V через реестр. После включения Win+V ничего не будет делать — используйте Alt+V для ClipNova.",
+      "replace_win_v": "Заменить Win+V на ClipNova (экспериментально)",
+      "replace_win_v_desc": "Перехватывает Win+V на уровне ОС и открывает ClipNova QuickPaste вместо системного. Использует низкоуровневый хук клавиатуры.",
+      "replace_win_v_warning": "Экспериментальная функция. Некоторые антивирусы могут реагировать на хук клавиатуры. Автоматически отключает журнал буфера обмена Windows.",
+      "winv_applying": "Применение настроек Win+V... Проводник будет перезагружен."
     },
     "appearance": {
       "theme": "ТЕМА",
@@ -924,6 +964,7 @@
     "blocks": "БЛОКИ",
     "no_documents": "ПОКА НЕТ ДОКУМЕНТОВ",
     "no_blocks": "ПЕРЕТАЩИТЕ КЛИПЫ ИЛИ ДОБАВЬТЕ БЛОКИ",
+    "drop_clip_here": "ПЕРЕТАЩИ КЛИП СЮДА",
     "select_document": "ВЫБЕРИТЕ ИЛИ СОЗДАЙТЕ ДОКУМЕНТ",
     "create_first": "СОЗДАЙТЕ ПЕРВЫЙ ДОКУМЕНТ",
     "last_opened": "ПОСЛЕДНИЕ",
@@ -931,9 +972,19 @@
     "delete_block": "УДАЛИТЬ БЛОК",
     "back_to_list": "НАЗАД",
     "add_block": "ДОБАВИТЬ БЛОК",
+      "toolbar": {
+        "insert": "ВСТАВКА",
+        "layout": "РАСКЛАДКА",
+        "slide": "СЛАЙД",
+        "slides": "СЛАЙДЫ",
+        "templates": "ШАБЛОНЫ",
+        "document": "ДОКУМЕНТ",
+        "row": "РЯД"
+      },
     "document_count": "ДОКУМЕНТЫ",
     "block_types": {
       "text": "ТЕКСТ",
+      "media": "МЕДИА",
       "code": "КОД",
       "link": "ССЫЛКА",
       "image": "ИЗОБРАЖЕНИЕ",
@@ -996,28 +1047,50 @@
       "modified": "Модифицированный",
       "saved": "Сохранено"
     },
-    "templates": {
-      "blank": "ПУСТОЙ",
-      "readme": "README",
-      "report": "ОТЧЕТ",
-      "meeting": "ЗАПИСКИ О ВСТРЕЧЕ",
-      "blog": "ПОСТ В БЛОГЕ",
-      "changelog": "ИЗМЕНЕНИЯ"
-    },
-    "row_templates": {
-      "comparison": "СРАВНЕНИЕ",
-      "checklist": "ЧЕКЛИСТ",
-      "notes_grid": "СЕТКА ЗАМЕТОК"
-    },
-    "row_template_content": {
-      "pros": "ПЛЮСЫ",
-      "cons": "МИНУСЫ",
+      "templates": {
+        "blank": "ПУСТОЙ",
+        "readme": "README",
+        "report": "ОТЧЕТ",
+        "meeting": "ЗАПИСКИ О ВСТРЕЧЕ",
+        "blog": "ПОСТ В БЛОГЕ",
+        "changelog": "ИЗМЕНЕНИЯ",
+        "presentation": "ПРЕЗЕНТАЦИЯ"
+      },
+      "slide_templates": {
+        "title_body": "ЗАГОЛОВОК + ПУНКТЫ",
+        "media_left": "МЕДИА СЛЕВА",
+        "media_right": "МЕДИА СПРАВА",
+        "compare": "СРАВНЕНИЕ",
+        "quote": "ЦИТАТА"
+      },
+      "row_templates": {
+        "comparison": "СРАВНЕНИЕ",
+        "checklist": "ЧЕКЛИСТ",
+        "notes_grid": "СЕТКА ЗАМЕТОК"
+      },
+      "slide_template_content": {
+        "title": "Заголовок слайда",
+        "key_points": "Ключевой пункт",
+        "caption": "Подпись",
+        "notes": "Заметки",
+        "quote": "Ключевая цитата",
+        "credit": "Источник / спикер"
+      },
+      "presentation_empty_title": "НАЧНИ СО СЛАЙДА",
+      "presentation_empty_hint": "Выбери макет слайда или перетащи клипы, чтобы собрать первый слайд.",
+      "row_template_content": {
+        "pros": "ПЛЮСЫ",
+        "cons": "МИНУСЫ",
       "checklist": "ЧЕКЛИСТ",
       "notes": "ЗАМЕТКИ",
       "actions": "ДЕЙСТВИЯ",
       "follow_up": "ДАЛЬШЕ"
     },
-    "text_encode_tools": "ТЕКСТ / КОДИРОВАНИЕ",
+      "text_encode_tools": "ТЕКСТ / КОДИРОВАНИЕ",
+      "menu": {
+        "structure": "СТРУКТУРА",
+        "analyze": "АНАЛИЗ"
+      },
     "text_tools": {
       "uppercase": "ПРОПИСНЫЕ РЕГИСТРЫ",
       "lowercase": "строчные буквы",
@@ -1053,9 +1126,20 @@
     "export_markdown": "ЭКСПОРТ MARKDOWN",
     "export_plain_text": "ЭКСПОРТ ТЕКСТА",
     "export_powerpoint": "ЭКСПОРТ POWERPOINT",
+    "export_handout_markdown": "ЭКСПОРТ РАЗДАТКИ MD",
+    "export_handout_html": "ЭКСПОРТ РАЗДАТКИ HTML",
+    "export_presenter_notes": "ЭКСПОРТ ЗАМЕТОК ДОКЛАДЧИКА",
+    "export_print_pdf": "ПЕЧАТЬ / PDF",
+    "export_slide_prefix": "СЛАЙД",
+    "presenter_notes": "ЗАМЕТКИ ДОКЛАДЧИКА",
+    "presenter_notes_hint": "Запишите тезисы, напоминания и переходы для этого слайда.",
+    "presenter_notes_empty": "Сначала добавьте слайд, чтобы писать заметки докладчика.",
+    "slide_content": "СОДЕРЖИМОЕ СЛАЙДА",
+    "no_presenter_notes": "Заметок докладчика нет.",
     "quick_two_columns": "2 КОЛОНКИ",
     "quick_three_columns": "3 КОЛОНКИ",
-    "row_label": "СТРОКА {{count}}",
+      "row_label": "СТРОКА {{count}}",
+      "slide_label": "СЛАЙД {{count}}",
     "row_actions": {
       "add_text": "ДОБАВИТЬ ТЕКСТ",
       "add_code": "ДОБАВИТЬ КОД",
@@ -1071,7 +1155,8 @@
       "move_row_down": "РЯД ВНИЗ"
     },
     "quick_four_columns": "4 КОЛОНКИ",
-    "workspace_summary": "{{blocks}} блоков · {{rows}} строк"
+      "workspace_summary": "{{blocks}} блоков · {{rows}} строк",
+      "workspace_summary_presentation": "{{blocks}} блоков · {{rows}} слайдов"
   },
   "tools_ui": {
     "title": "ИНСТРУМЕНТИ",
@@ -1262,7 +1347,10 @@
     "dir": "ПАПКА",
     "project": "ПРОЕКТ",
     "project_path": "ПУТЬ ПРОЕКТА",
-    "more": "ещё"
+    "more": "ещё",
+    "color": "ЦВЕТ",
+    "size": "РАЗМЕР",
+    "font_size": "РАЗМЕР ШРИФТА"
   },
   "welcome": {
     "skip": "Пропустить",
@@ -1363,7 +1451,7 @@
     "hint_rmb_unpin": "ПКМ для откреп.",
     "selected": "ВЫБРАНО",
     "sel_paste": "Вставить все",
-    "sel_merge": "Объединить",
+    "sel_merge": "ОБЪЕДИНИТЬ В НОВЫЙ КЛИП",
     "sel_copy": "Копир. все",
     "sel_snippet": "Сохр. как сниппет",
     "sel_collection": "В коллекцию",
@@ -1413,7 +1501,13 @@
       "icon_transform": "Трансформация",
       "icon_help": "Это руководство"
     },
-    "ai_setup_required": "Настройте AI в Settings, чтобы использовать AI-преобразования перед вставкой."
+    "ai_setup_required": "Настройте AI в Settings, чтобы использовать AI-преобразования перед вставкой.",
+    "merge_created": "Создан новый объединённый клип!",
+    "editor": {
+      "edited": "ИЗМЕНЕНО",
+      "expand_image": "РАСШИРИТЬ ОБЛАСТЬ",
+      "compact_image": "СВЕРНУТЬ ОБЛАСТЬ"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1648,7 +1742,10 @@
     "mode_semantic": "СЕМАНТИЧЕСКИЙ",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "Этот AI-провайдер не поддерживает эмбеддинги, поэтому семантический поиск недоступен.",
-    "ai_setup_required": "Настройте AI в Settings перед использованием семантического или умного AI-поиска."
+    "reason_exact": "ТОЧНОЕ",
+    "reason_meaning": "ПО СМЫСЛУ",
+    "reason_ai": "ИИ",
+    "ai_setup_required": "Настройте AI в Settings перед использованием AI-поиска."
   },
   "selection": {
     "selected": "выбрано",
@@ -1747,7 +1844,8 @@
   },
   "common": {
     "on": "НА",
-    "off": "ВЫКЛЮЧЕННЫЙ"
+    "off": "ВЫКЛЮЧЕННЫЙ",
+    "more": "ЕЩЁ"
   },
   "tray": {
     "title": "ТРЕЙ-ХАБ",
@@ -1868,10 +1966,33 @@
       "text": "Текст",
       "crop": "Обрезать",
       "blur": "Размытие",
-      "arrow": "Стрелка"
+      "arrow": "Стрелка",
+      "hand": "Панорама",
+      "line": "Линия",
+      "rectangle": "Прямоугольник",
+      "ellipse": "Эллипс"
+    },
+    "groups": {
+      "annotate": "Пометки",
+      "shapes": "Фигуры",
+      "style": "Стиль",
+      "view": "Вид"
     },
     "save_success": "СОХРАНЕНО",
-    "save_error": "ОШИБКА СОХРАНЕНИЯ"
+    "save_error": "ОШИБКА СОХРАНЕНИЯ",
+    "controls": {
+      "zoom_out": "УМЕНЬШИТЬ",
+      "zoom_in": "УВЕЛИЧИТЬ",
+      "actual_size": "РАЗМЕР 100%",
+      "fit": "ПО РАЗМЕРУ"
+    },
+    "ocr": {
+      "windows": "WINDOWS OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "НЕСОХРАНЕННЫЕ ИЗМЕНЕНИЯ",
+    "unsaved_message": "Отменить несохранённые изменения?",
+    "discard_changes": "ОТБРОСИТЬ"
   },
   "clip_detail": {
     "image_original": "ОРИГИНАЛ",
@@ -1949,7 +2070,8 @@
     "save_clip_hint": "ClipNova дальше попросит выбрать место назначения. Экспортируется текущее содержимое редактора.",
     "ai_ocr_completed_editor": "Текст OCR добавлен в редактор",
     "ocr_saved_as_clip": "OCR сохранён как клип",
-    "save_as_clip": "СОХРАНИТЬ КАК КЛИП"
+    "save_as_clip": "СОХРАНИТЬ КАК КЛИП",
+    "ocr_opened_for_edit": "Текст OCR открыт в редакторе."
   },
   "stack": {
     "title": "Стек вставки",
@@ -2135,6 +2257,10 @@
   "ai.status.available_local": "На вашем устройстве — быстро, приватно",
   "ai.status.available_cloud": "Через облако — мощнее",
   "ai.status.available_hybrid": "Локально + облако при необходимости",
+  "ai.status.cloud_ready": "Облачный ИИ готов",
+  "ai.status.local_ready": "Локальный ИИ готов",
+  "ai.status.hybrid_ready": "Гибридный ИИ готов",
+  "ai.status.needs_setup": "Настройте ИИ, чтобы включить эту возможность",
   "ai.status.needs_model": "Необходима загрузка — нажмите для начала",
   "ai.status.needs_api": "Нужен API ключ — настройте в Настройках",
   "ai.status.blocked_privacy": "Приватные данные — только с локальным ИИ",
@@ -2142,6 +2268,7 @@
   "ai.status.unavailable_error": "ИИ движок перезапускается…",
   "ai.status.throttled": "Лимит запросов — попробуйте позже",
   "ai.status.provider_limit": "Не поддерживается текущим провайдером",
+  "ai.status.action_download_model": "Скачать модель",
   "ai.status.action_download": "Скачать модель",
   "ai.status.action_add_key": "Добавить API ключ",
   "ai.status.action_change_provider": "Сменить провайдера",

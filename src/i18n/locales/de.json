@@ -131,7 +131,10 @@
     "reveal_files": "ANZEIGEN",
     "not_this_file": "NICHT DIESE DATEI",
     "open_in_files": "IN DATEIEN ÖFFNEN",
-    "fix_all": "ALLE BEHEBEN"
+    "fix_all": "ALLE BEHEBEN",
+    "insert": "EINFÜGEN",
+    "undo": "RÜCKGÄNGIG",
+    "redo": "WIEDERHOLEN"
   },
   "clip_types": {
     "text": "TEXT",
@@ -162,6 +165,7 @@
   "settings": {
     "title": "EINSTELLUNGEN",
     "tabs": {
+      "general": "ALLGEMEIN",
       "appearance": "AUSSEHEN",
       "ai": "KI",
       "security": "SICHERHEIT",
@@ -173,6 +177,42 @@
       "extension": "ERWEITERUNG",
       "collections": "SAMMLUNGEN",
       "updates": "AKTUALISIERUNGEN"
+    },
+    "general": {
+      "startup": "AUTOSTART",
+      "autostart": "Beim Windows-Start starten",
+      "autostart_desc": "ClipNova startet automatisch beim Anmelden bei Windows.",
+      "clipboard": "ZWISCHENABLAGE",
+      "clipboard_limit": "Verlaufsgrenze",
+      "clipboard_limit_desc": "Maximale Clips im Verlauf. 0 = unbegrenzt.",
+      "polling_interval": "Abfrageintervall",
+      "polling_desc": "Wie oft die Zwischenablage geprüft wird. Niedriger = schneller, höher = weniger CPU.",
+      "images": "BILDER",
+      "max_image_size": "Max. Bildgröße",
+      "max_image_size_desc": "Bilder größer als dieser Wert werden nicht gespeichert. 0 = unbegrenzt.",
+      "max_image_resolution": "Max. Auflösung",
+      "max_resolution_desc": "Bilder breiter/höher als dieser Wert werden übersprungen. 0 = unbegrenzt.",
+      "sounds": "TÖNE",
+      "sounds_enabled": "Benachrichtigungstöne aktivieren",
+      "sound_on_copy": "Ton beim Kopieren",
+      "sound_on_paste": "Ton beim Einfügen",
+      "sound_volume": "Lautstärke",
+      "preview_sound": "VORSCHAU",
+      "about": "ÜBER",
+      "version": "Version",
+      "saved": "Einstellungen gespeichert.",
+      "unlimited": "∞",
+      "clips_unit": "Clips",
+      "ms_unit": "ms",
+      "mb_unit": "MB",
+      "px_unit": "px",
+      "winv_title": "WIN+V ERSATZ",
+      "disable_win_clipboard": "Windows-Zwischenablageverlauf deaktivieren",
+      "disable_win_clipboard_desc": "Deaktiviert das integrierte Win+V-Panel über die Registry. Danach bewirkt Win+V nichts — verwenden Sie Alt+V für ClipNova.",
+      "replace_win_v": "Win+V durch ClipNova ersetzen (experimentell)",
+      "replace_win_v_desc": "Fängt Win+V auf Betriebssystemebene ab und öffnet stattdessen ClipNova QuickPaste. Verwendet einen Low-Level-Tastaturhook.",
+      "replace_win_v_warning": "Experimentelle Funktion. Einige Antivirenprogramme können den Tastaturhook erkennen. Deaktiviert automatisch den Windows-Zwischenablageverlauf.",
+      "winv_applying": "Win+V-Einstellungen werden angewendet... Explorer wird neu gestartet."
     },
     "appearance": {
       "theme": "THEMA",
@@ -967,6 +1007,7 @@
     "blocks": "BLÖCKE",
     "no_documents": "NOCH KEINE DOKUMENTE",
     "no_blocks": "ZIEHE CLIPS ODER FÜGE BLÖCKE HINZU",
+    "drop_clip_here": "CLIP HIER ABLEGEN",
     "select_document": "DOKUMENT AUSWÄHLEN ODER ERSTELLEN",
     "create_first": "DEIN ERSTES DOKUMENT ERSTELLEN",
     "last_opened": "ZULETZT GEÖFFNET",
@@ -974,9 +1015,19 @@
     "delete_block": "ALLGEMEINE LÖSCHUNG",
     "back_to_list": "ZURÜCK",
     "add_block": "BLOCK HINZUFÜGEN",
+      "toolbar": {
+        "insert": "EINFÜGEN",
+        "layout": "LAYOUT",
+        "slide": "FOLIE",
+        "slides": "FOLIEN",
+        "templates": "VORLAGEN",
+        "document": "DOKUMENT",
+        "row": "ZEILE"
+      },
     "document_count": "DOKUMENTE",
     "block_types": {
       "text": "TEXT",
+      "media": "MEDIEN",
       "code": "CODE",
       "link": "LINK",
       "image": "BILD",
@@ -1039,28 +1090,50 @@
       "modified": "Geändert",
       "saved": "Gespeichert"
     },
-    "templates": {
-      "blank": "LEER",
-      "readme": "README",
-      "report": "BERICHT",
-      "meeting": "BESPRECHUNGSNOTIZEN",
-      "blog": "BLOG-POST",
-      "changelog": "?NDERUNGSPROTOKOLL"
-    },
-    "row_templates": {
-      "comparison": "VERGLEICH",
-      "checklist": "CHECKLISTE",
-      "notes_grid": "NOTIZRASTER"
-    },
-    "row_template_content": {
-      "pros": "PRO",
-      "cons": "CONTRA",
+      "templates": {
+        "blank": "LEER",
+        "readme": "README",
+        "report": "BERICHT",
+        "meeting": "BESPRECHUNGSNOTIZEN",
+        "blog": "BLOG-POST",
+        "changelog": "?NDERUNGSPROTOKOLL",
+        "presentation": "PRÄSENTATION"
+      },
+      "slide_templates": {
+        "title_body": "TITEL + PUNKTE",
+        "media_left": "MEDIEN LINKS",
+        "media_right": "MEDIEN RECHTS",
+        "compare": "VERGLEICH",
+        "quote": "ZITAT"
+      },
+      "row_templates": {
+        "comparison": "VERGLEICH",
+        "checklist": "CHECKLISTE",
+        "notes_grid": "NOTIZRASTER"
+      },
+      "slide_template_content": {
+        "title": "Folientitel",
+        "key_points": "Kernaussage",
+        "caption": "Beschriftung",
+        "notes": "Notizen",
+        "quote": "Wichtiges Zitat",
+        "credit": "Quelle / Sprecher"
+      },
+      "presentation_empty_title": "MIT EINER FOLIE STARTEN",
+      "presentation_empty_hint": "Wähle ein Folienlayout oder ziehe Clips hinein, um die erste Folie aufzubauen.",
+      "row_template_content": {
+        "pros": "PRO",
+        "cons": "CONTRA",
       "checklist": "CHECKLISTE",
       "notes": "NOTIZEN",
       "actions": "AKTIONEN",
       "follow_up": "N?CHSTE SCHRITTE"
     },
-    "text_encode_tools": "TEXT / KODIERUNG",
+      "text_encode_tools": "TEXT / KODIERUNG",
+      "menu": {
+        "structure": "STRUKTUR",
+        "analyze": "ANALYSE"
+      },
     "text_tools": {
       "uppercase": "GROSSBUCHSTABEN",
       "lowercase": "Kleinbuchstaben",
@@ -1096,9 +1169,20 @@
     "export_markdown": "MARKDOWN EXPORTIEREN",
     "export_plain_text": "KLARTEXT EXPORTIEREN",
     "export_powerpoint": "POWERPOINT EXPORTIEREN",
+    "export_handout_markdown": "HANDOUT ALS MD EXPORTIEREN",
+    "export_handout_html": "HANDOUT ALS HTML EXPORTIEREN",
+    "export_presenter_notes": "PRÄSENTATIONSNOTIZEN EXPORTIEREN",
+    "export_print_pdf": "DRUCK / PDF",
+    "export_slide_prefix": "FOLIE",
+    "presenter_notes": "PRÄSENTATIONSNOTIZEN",
+    "presenter_notes_hint": "Schreibe die Sprechpunkte, Erinnerungen und Übergänge für diese Folie auf.",
+    "presenter_notes_empty": "Füge zuerst eine Folie hinzu, um Präsentationsnotizen zu schreiben.",
+    "slide_content": "FOLIENINHALT",
+    "no_presenter_notes": "Keine Präsentationsnotizen.",
     "quick_two_columns": "2 SPALTEN",
     "quick_three_columns": "3 SPALTEN",
-    "row_label": "ZEILE {{count}}",
+      "row_label": "ZEILE {{count}}",
+      "slide_label": "FOLIE {{count}}",
     "row_actions": {
       "add_text": "TEXT HINZUFÜGEN",
       "add_code": "CODE HINZUFÜGEN",
@@ -1114,7 +1198,8 @@
       "move_row_down": "ZEILE RUNTER"
     },
     "quick_four_columns": "4 SPALTEN",
-    "workspace_summary": "{{blocks}} Blöcke · {{rows}} Zeilen"
+      "workspace_summary": "{{blocks}} Blöcke · {{rows}} Zeilen",
+      "workspace_summary_presentation": "{{blocks}} Blöcke · {{rows}} Folien"
   },
   "tools_ui": {
     "title": "WERKZEUGE",
@@ -1305,7 +1390,10 @@
     "dir": "ORDNER",
     "project": "PROJEKT",
     "project_path": "PROJEKTPFAD",
-    "more": "mehr"
+    "more": "mehr",
+    "color": "FARBE",
+    "size": "GRÖSSE",
+    "font_size": "SCHRIFTGRÖSSE"
   },
   "welcome": {
     "skip": "Überspringen",
@@ -1388,7 +1476,7 @@
     "hint_rmb_unpin": "RMB zum Lösen",
     "selected": "AUSGEWÄHLT",
     "sel_paste": "Alle einfügen",
-    "sel_merge": "Zusammenführen",
+    "sel_merge": "Zu neuem Clip zusammenführen",
     "sel_copy": "Alle kopieren",
     "sel_snippet": "Als Schnipsel speichern",
     "sel_collection": "Zur Sammlung",
@@ -1456,7 +1544,13 @@
       "icon_help": "Dieser Leitfaden"
     },
     "help_title": "ANLEITUNG",
-    "ai_setup_required": "Richte AI in den Einstellungen ein, um AI-Transformationen zu verwenden."
+    "ai_setup_required": "Richte AI in den Einstellungen ein, um AI-Transformationen zu verwenden.",
+    "merge_created": "Neuer zusammengeführter Clip erstellt!",
+    "editor": {
+      "edited": "BEARBEITET",
+      "expand_image": "ARBEITSFLÄCHE ERWEITERN",
+      "compact_image": "ARBEITSFLÄCHE VERKLEINERN"
+    }
   },
   "help_panel": {
     "buffer": {
@@ -1689,7 +1783,10 @@
     "mode_semantic": "SEMANTISCH",
     "mode_semantic_short": "SEM",
     "semantic_unavailable": "Der aktuelle AI-Anbieter unterst?tzt keine semantische Suche.",
-    "ai_setup_required": "Richte AI in den Einstellungen ein, um Smart Search und semantische Suche zu verwenden."
+    "reason_exact": "EXAKT",
+    "reason_meaning": "SINN",
+    "reason_ai": "KI",
+    "ai_setup_required": "Richte AI in den Einstellungen ein, bevor du die AI-Suche verwendest."
   },
   "calendar": {
     "title": "KALENDER",
@@ -1745,7 +1842,8 @@
   },
   "common": {
     "on": "AN",
-    "off": "AUS"
+    "off": "AUS",
+    "more": "MEHR"
   },
   "tray": {
     "title": "TRAY-HUB",
@@ -1866,10 +1964,33 @@
       "text": "Text",
       "crop": "Ernte",
       "blur": "Verwischen",
-      "arrow": "Pfeil"
+      "arrow": "Pfeil",
+      "hand": "Verschieben",
+      "line": "Linie",
+      "rectangle": "Rechteck",
+      "ellipse": "Ellipse"
+    },
+    "groups": {
+      "annotate": "Annotieren",
+      "shapes": "Formen",
+      "style": "Stil",
+      "view": "Ansicht"
     },
     "save_success": "GESPEICHERT",
-    "save_error": "SPEICHERN FEHLGESCHLAGEN"
+    "save_error": "SPEICHERN FEHLGESCHLAGEN",
+    "controls": {
+      "zoom_out": "VERKLEINERN",
+      "zoom_in": "VERGRÖSSERN",
+      "actual_size": "100% GRÖSSE",
+      "fit": "EINPASSEN"
+    },
+    "ocr": {
+      "windows": "WINDOWS OCR",
+      "ai": "AI OCR"
+    },
+    "unsaved_title": "NICHT GESPEICHERTE ÄNDERUNGEN",
+    "unsaved_message": "Ungespeicherte Änderungen verwerfen?",
+    "discard_changes": "VERWERFEN"
   },
   "clip_detail": {
     "image_original": "ORIGINAL",
@@ -1947,7 +2068,8 @@
     "save_clip_hint": "ClipNova fragt als N?chstes nach dem Speicherort. Exportiert wird der aktuelle Editorinhalt.",
     "ai_ocr_completed_editor": "OCR-Text zum Editor hinzugefügt",
     "ocr_saved_as_clip": "OCR als Clip gespeichert",
-    "save_as_clip": "ALS CLIP SPEICHERN"
+    "save_as_clip": "ALS CLIP SPEICHERN",
+    "ocr_opened_for_edit": "OCR-Text im Editor geöffnet."
   },
   "stack": {
     "title": "Einfüge-Stapel",

@@ -1,81 +1,263 @@
-/* ImageEditor.css */
 @layer components {
 
   .cn-img-editor {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    min-height: 0;
+    background: var(--bg-editor);
   }
-
-  /* ── Toolbar ──────────────────────────────── */
 
   .cn-img-editor__toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 3px;
+    justify-content: space-between;
+    gap: 6px;
     padding: 6px 8px;
     border-bottom: var(--border-width) solid var(--border);
     background: var(--bg-main);
   }
 
-  .cn-img-editor__tool-btn {
+  .cn-img-editor__toolbar-groups,
+  .cn-img-editor__toolbar-meta {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 28px;
+    gap: 6px;
+  }
+
+  .cn-img-editor__toolbar-groups {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .cn-img-editor__toolbar-meta {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .cn-img-editor__menu {
+    position: relative;
+  }
+
+  .cn-img-editor__menu-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     height: 28px;
+    padding: 0 10px;
     background: transparent;
     color: var(--text-main);
     border: 2px solid var(--border);
     cursor: pointer;
-    transition: background var(--t-snap), color var(--t-snap);
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
   }
 
-  .cn-img-editor__tool-btn:hover {
-    background: var(--accent-1);
-    color: var(--accent-1-text);
+  .cn-img-editor__menu-trigger:hover {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--text-invert);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
   }
 
-  .cn-img-editor__tool-btn:hover svg {
-    stroke: var(--accent-1-text);
-  }
-
-  .cn-img-editor__tool-btn--active {
+  .cn-img-editor__menu-trigger--active {
     background: var(--accent-1);
     color: var(--accent-1-text);
     border-color: var(--accent-1-text);
   }
 
-  .cn-img-editor__tool-btn--active svg {
+  .cn-img-editor__menu-trigger-label,
+  .cn-img-editor__menu-meta,
+  .cn-img-editor__menu-caret,
+  .cn-img-editor__menu-field {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .cn-img-editor__menu-trigger-label {
+    white-space: nowrap;
+  }
+
+  .cn-img-editor__menu-meta,
+  .cn-img-editor__menu-caret {
+    color: var(--text-muted);
+    font-family: var(--font-data);
+  }
+
+  .cn-img-editor__menu-trigger:hover .cn-img-editor__menu-meta,
+  .cn-img-editor__menu-trigger:hover .cn-img-editor__menu-caret,
+  .cn-img-editor__menu-trigger--active .cn-img-editor__menu-meta,
+  .cn-img-editor__menu-trigger--active .cn-img-editor__menu-caret {
+    color: inherit;
+  }
+
+  .cn-img-editor__menu-swatch {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--border);
+    background: var(--img-editor-swatch);
+    flex-shrink: 0;
+  }
+
+  .cn-img-editor__menu-panel {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    z-index: 24;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 180px;
+    padding: 8px;
+    background: var(--bg-main);
+    border: 2px solid var(--border);
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__menu-panel--style {
+    width: 220px;
+  }
+
+  .cn-img-editor__menu-panel--view {
+    width: 180px;
+  }
+
+  .cn-img-editor__menu-grid,
+  .cn-img-editor__menu-actions {
+    display: grid;
+    gap: 4px;
+  }
+
+  .cn-img-editor__menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cn-img-editor__menu-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cn-img-editor__menu-grid .cn-img-editor__tool-btn,
+  .cn-img-editor__menu-actions .cn-img-editor__tool-btn,
+  .cn-img-editor__menu-actions .cn-img-editor__text-btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cn-img-editor__menu-reset {
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .cn-img-editor__menu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cn-img-editor__menu-slider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cn-img-editor__workspace {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    background: var(--bg-editor);
+  }
+
+  .cn-img-editor__tool-btn,
+  .cn-img-editor__text-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    background: transparent;
+    color: var(--text-main);
+    border: 2px solid var(--border);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      border-color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
+  }
+
+  .cn-img-editor__tool-btn {
+    width: 28px;
+  }
+
+  .cn-img-editor__text-btn {
+    min-width: 44px;
+    padding: 0 10px;
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .cn-img-editor__tool-btn:hover,
+  .cn-img-editor__text-btn:hover {
+    background: var(--border);
+    color: var(--text-invert);
+    border-color: var(--text-invert);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__tool-btn:hover svg,
+  .cn-img-editor__text-btn:hover svg {
+    stroke: var(--text-invert);
+  }
+
+  .cn-img-editor__tool-btn--active,
+  .cn-img-editor__text-btn--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
+  .cn-img-editor__tool-btn--active svg,
+  .cn-img-editor__text-btn--active svg {
     stroke: var(--accent-1-text);
   }
 
   .cn-img-editor__sep {
-    width: 1px;
+    width: 2px;
     height: 20px;
     background: var(--border);
-    margin: 0 4px;
+    margin: 0 2px;
   }
 
-  /* ── Size slider ──────────────────────────── */
-
   .cn-img-editor__size-input {
-    width: 50px;
+    width: 56px;
     height: 4px;
     accent-color: var(--accent-1);
     cursor: pointer;
   }
 
-  .cn-img-editor__size-label {
+  .cn-img-editor__size-label,
+  .cn-img-editor__zoom-label {
     font-family: var(--font-data);
     font-size: var(--fs-micro);
     color: var(--text-muted);
-    min-width: 20px;
+    min-width: 28px;
     text-align: center;
   }
-
-  /* ── Color picker ─────────────────────────── */
 
   .cn-img-editor__color-input {
     width: 24px;
@@ -94,34 +276,127 @@
     border: none;
   }
 
-  /* ── Canvas area ──────────────────────────── */
+  .cn-img-editor__menu-field .cn-img-editor__color-input {
+    width: 100%;
+    height: 32px;
+  }
+
+  .cn-img-editor__menu-slider .cn-img-editor__size-input {
+    flex: 1;
+    width: auto;
+  }
 
   .cn-img-editor__canvas-wrap {
-    position: relative;
+    flex: 1;
+    min-height: 0;
     overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 12px;
     background: var(--bg-editor);
+  }
+
+  .cn-img-editor__navigator {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 8;
+    pointer-events: none;
+  }
+
+  .cn-img-editor__navigator-surface {
+    position: relative;
+    display: block;
+    border: 2px solid var(--border);
+    background: var(--bg-main);
+    cursor: crosshair;
+    pointer-events: auto;
+    overflow: hidden;
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__navigator-surface:hover {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .cn-img-editor__navigator-surface:hover .cn-img-editor__navigator-canvas,
+  .cn-img-editor__navigator-surface:hover .cn-img-editor__navigator-viewport {
+    visibility: hidden;
+  }
+
+  .cn-img-editor__navigator--dragging .cn-img-editor__navigator-surface {
+    cursor: grabbing;
+  }
+
+  .cn-img-editor__navigator-canvas {
+    display: block;
+  }
+
+  .cn-img-editor__navigator-viewport {
+    position: absolute;
+    border: 2px solid var(--accent-1);
+    background: transparent;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 2px var(--bg-main);
+  }
+
+  .cn-img-editor__stage {
+    position: relative;
+    flex: 0 0 auto;
+    border: 2px solid var(--border);
+    background-color: var(--bg-main);
+    background-image:
+      linear-gradient(45deg, var(--bg-panel) 25%, transparent 25%, transparent 75%, var(--bg-panel) 75%, var(--bg-panel)),
+      linear-gradient(45deg, var(--bg-panel) 25%, transparent 25%, transparent 75%, var(--bg-panel) 75%, var(--bg-panel));
+    background-position: 0 0, 10px 10px;
+    background-size: 20px 20px;
+    overflow: hidden;
   }
 
   .cn-img-editor__canvas {
     display: block;
-    max-width: 100%;
     cursor: crosshair;
   }
 
-  /* ── Crop overlay ─────────────────────────── */
+  .cn-img-editor__preview-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  .cn-img-editor__canvas--grab {
+    cursor: grab;
+  }
+
+  .cn-img-editor__canvas--grabbing {
+    cursor: grabbing;
+  }
+
+  .cn-img-editor__canvas--text {
+    cursor: text;
+  }
+
+  .cn-img-editor__canvas--crosshair {
+    cursor: crosshair;
+  }
+
+  .cn-img-editor__canvas-wrap--panning {
+    user-select: none;
+  }
 
   .cn-img-editor__crop-overlay {
     position: absolute;
     border: 2px dashed var(--accent-1);
-    background: color-mix(in srgb, var(--accent-1) 15%, transparent);
+    background: transparent;
     pointer-events: none;
   }
 
   .cn-img-editor__crop-actions {
     position: absolute;
-    bottom: 8px;
-    left: 50%;
-    transform: translateX(-50%);
     display: flex;
     gap: 4px;
   }
@@ -136,33 +411,89 @@
     font-size: var(--fs-micro);
     font-weight: 700;
     text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--accent-1-text);
     background: var(--accent-1);
     border: 2px solid var(--accent-1-text);
     cursor: pointer;
+    transition:
+      transform var(--t-snap),
+      box-shadow var(--t-snap);
   }
 
   .cn-img-editor__crop-btn:hover {
     transform: translate(-2px, -2px);
-    box-shadow: 4px 4px 0px 0px var(--border);
+    box-shadow: 4px 4px 0 0 var(--border);
   }
-
-  /* ── Text input overlay ───────────────────── */
 
   .cn-img-editor__text-input {
     position: absolute;
-    background: transparent;
-    border: 1px dashed var(--accent-1);
+    background: var(--bg-main);
+    border: 2px dashed var(--accent-1);
     color: inherit;
     outline: none;
     font-family: var(--font-ui);
     font-weight: 700;
-    padding: 2px 4px;
-    min-width: 100px;
+    padding: 4px 6px;
+    min-width: 140px;
     z-index: 5;
   }
 
-  /* ── OCR provider dropdown ────────────────── */
+  .cn-img-editor__text-preview {
+    position: absolute;
+    display: flex;
+    align-items: flex-end;
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-weight: 700;
+    line-height: 1;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .cn-img-editor__text-preview-frame {
+    position: absolute;
+    inset: 0;
+    border: 2px dashed var(--accent-1);
+    background: transparent;
+  }
+
+  .cn-img-editor__text-preview span {
+    position: relative;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+
+  .cn-img-editor__text-preview-baseline {
+    position: absolute;
+    height: 0;
+    border-top: 2px dashed var(--accent-3);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .cn-img-editor__text-drag-handle {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border: 2px solid var(--accent-1-text);
+    cursor: grab;
+    z-index: 6;
+  }
+
+  .cn-img-editor__text-drag-handle:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__text-drag-handle:active {
+    cursor: grabbing;
+  }
 
   .cn-img-editor__ocr-wrap {
     position: relative;
@@ -185,16 +516,18 @@
   .cn-img-editor__ocr-menu-item {
     padding: 6px 10px;
     font-family: var(--font-ui);
-    font-size: 0.7rem;
+    font-size: var(--fs-micro);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--text-main);
     background: transparent;
     border: none;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
     cursor: pointer;
     text-align: left;
-    transition: background var(--t-snap), color var(--t-snap);
+    transition:
+      background var(--t-snap),
+      color var(--t-snap);
   }
 
   .cn-img-editor__ocr-menu-item:last-child {
@@ -202,22 +535,20 @@
   }
 
   .cn-img-editor__ocr-menu-item:hover {
-    background: var(--accent-1);
-    color: var(--accent-1-text);
+    background: var(--border);
+    color: var(--text-invert);
   }
 
-  /* ── Save feedback ───────────────────────── */
-
   .cn-img-editor__tool-btn--saved {
-    background: var(--success, #4caf50);
-    color: #fff;
-    border-color: var(--success, #4caf50);
+    background: var(--success);
+    color: var(--accent-1-text);
+    border-color: var(--success);
   }
 
   .cn-img-editor__tool-btn--error {
-    background: var(--danger, #e53935);
-    color: #fff;
-    border-color: var(--danger, #e53935);
+    background: var(--danger);
+    color: var(--accent-1-text);
+    border-color: var(--danger);
   }
 
   .cn-img-editor__save-label {
@@ -231,6 +562,36 @@
     width: auto;
     padding: 0 8px;
     gap: 3px;
+  }
+
+  .cn-img-editor__loupe {
+    position: absolute;
+    width: 132px;
+    height: 156px;
+    border: 2px solid var(--border);
+    background: var(--bg-main);
+    pointer-events: none;
+    z-index: 6;
+    box-shadow: 4px 4px 0 0 var(--border);
+  }
+
+  .cn-img-editor__loupe-canvas {
+    display: block;
+    width: 132px;
+    height: 132px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .cn-img-editor__loupe-meta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-main);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
 
 }

@@ -1,9 +1,6 @@
 // spellcheck.ts — Offline spellcheck service using nspell + Hunspell dictionaries
 // Dictionaries are loaded from /dictionaries/*.aff and *.dic (public folder)
 
-// @ts-expect-error — nspell has no built-in TS types
-import nspell from 'nspell';
-
 export type SpellLang = 'en' | 'ru' | 'uk';
 
 interface SpellInstance {
@@ -11,8 +8,24 @@ interface SpellInstance {
   suggest: (word: string) => string[];
 }
 
+type NspellFactory = (aff: string, dic: string) => SpellInstance;
+
 const spellers = new Map<SpellLang, SpellInstance>();
 const loading = new Map<SpellLang, Promise<SpellInstance>>();
+let nspellFactoryPromise: Promise<NspellFactory> | null = null;
+
+async function loadNspellFactory(): Promise<NspellFactory> {
+  if (!nspellFactoryPromise) {
+    nspellFactoryPromise = (async () => {
+      // @ts-expect-error — nspell ships without TypeScript declarations
+      const module = await import('nspell');
+      const factory = 'default' in module ? module.default : module;
+      return factory as unknown as NspellFactory;
+    })();
+  }
+
+  return nspellFactoryPromise;
+}
 
 /** Load a speller for the given language (cached) */
 export async function getSpeller(lang: SpellLang): Promise<SpellInstance> {
@@ -24,18 +37,28 @@ export async function getSpeller(lang: SpellLang): Promise<SpellInstance> {
   if (existing) return existing;
 
   const promise = (async () => {
-    const [affResp, dicResp] = await Promise.all([
-      fetch(`/dictionaries/${lang}.aff`),
-      fetch(`/dictionaries/${lang}.dic`),
-    ]);
+    try {
+      const [affResp, dicResp, nspellFactory] = await Promise.all([
+        fetch(`/dictionaries/${lang}.aff`),
+        fetch(`/dictionaries/${lang}.dic`),
+        loadNspellFactory(),
+      ]);
 
-    const affText = await affResp.text();
-    const dicText = await dicResp.text();
+      if (!affResp.ok || !dicResp.ok) {
+        throw new Error(`Failed to load ${lang} dictionary`);
+      }
 
-    const checker = nspell(affText, dicText) as SpellInstance;
-    spellers.set(lang, checker);
-    loading.delete(lang);
-    return checker;
+      const [affText, dicText] = await Promise.all([
+        affResp.text(),
+        dicResp.text(),
+      ]);
+
+      const checker = nspellFactory(affText, dicText);
+      spellers.set(lang, checker);
+      return checker;
+    } finally {
+      loading.delete(lang);
+    }
   })();
 
   loading.set(lang, promise);

@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 static MONITORING_ENABLED: AtomicBool = AtomicBool::new(true);
 static IS_AUTO_TYPING: AtomicBool = AtomicBool::new(false);
+static MONITOR_PAUSED: AtomicBool = AtomicBool::new(false);
 
 pub fn is_monitoring_enabled() -> bool {
     MONITORING_ENABLED.load(Ordering::SeqCst)
@@ -27,6 +28,19 @@ pub fn set_auto_typing(val: bool) {
 
 pub fn is_auto_typing() -> bool {
     IS_AUTO_TYPING.load(Ordering::SeqCst)
+}
+
+/// Temporarily pause the clipboard monitor to avoid lock contention
+/// during clipboard write operations.
+pub fn pause_monitor() {
+    MONITOR_PAUSED.store(true, Ordering::SeqCst);
+    // Brief sleep to ensure the monitor thread is not mid-read
+    std::thread::sleep(Duration::from_millis(100));
+}
+
+/// Resume the clipboard monitor after a clipboard write operation.
+pub fn resume_monitor() {
+    MONITOR_PAUSED.store(false, Ordering::SeqCst);
 }
 
 /// Get the title of the currently focused window (Windows only)
@@ -705,10 +719,23 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
         // Load source file detection rules
         let source_rules = source_file::load_rules(&app_data_dir);
 
-        loop {
-            std::thread::sleep(Duration::from_millis(800));
+        // Load general config (hot-reloadable via generation counter)
+        let mut general_config = crate::general_config::load_general_config(&app_data_dir);
+        let mut last_config_gen = crate::general_config::current_generation();
 
-            if !is_monitoring_enabled() || is_auto_typing() {
+        loop {
+            let poll_ms = general_config.polling_interval_ms.max(200).min(2000) as u64;
+            std::thread::sleep(Duration::from_millis(poll_ms));
+
+            // Hot-reload general config when it has been saved from Settings
+            let current_gen = crate::general_config::current_generation();
+            if current_gen != last_config_gen {
+                general_config = crate::general_config::load_general_config(&app_data_dir);
+                last_config_gen = current_gen;
+            }
+
+            if !is_monitoring_enabled() || is_auto_typing() || MONITOR_PAUSED.load(Ordering::SeqCst)
+            {
                 continue;
             }
 
@@ -728,14 +755,12 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                             eprintln!("[Clipnova] DB hash check error (files): {}", e);
                         }
                         _ => {
-                            let process_name =
-                                get_foreground_process_name().unwrap_or_default();
+                            let process_name = get_foreground_process_name().unwrap_or_default();
                             let now = chrono::Utc::now().timestamp_millis();
                             let summary = crate::file_copy::build_file_summary(&file_data);
                             let total_size_str =
                                 crate::file_copy::format_file_size(file_data.total_size);
-                            let content =
-                                serde_json::to_string(&file_data).unwrap_or_default();
+                            let content = serde_json::to_string(&file_data).unwrap_or_default();
 
                             let op_str = serde_json::to_value(&file_data.operation)
                                 .ok()
@@ -799,13 +824,8 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 eprintln!("[Clipnova] DB insert file clip error: {}", e);
                             } else {
                                 // Insert per-file entries into file_entries table
-                                if let Err(e) =
-                                    db.insert_file_entries(&clip.id, &file_data.files)
-                                {
-                                    eprintln!(
-                                        "[Clipnova] DB insert file_entries error: {}",
-                                        e
-                                    );
+                                if let Err(e) = db.insert_file_entries(&clip.id, &file_data.files) {
+                                    eprintln!("[Clipnova] DB insert file_entries error: {}", e);
                                 }
                                 if let Err(e) = app.emit("clip:new", &clip) {
                                     eprintln!("[Clipnova] Emit error: {}", e);
@@ -820,6 +840,18 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
             // === IMAGE CHECK ===
             // Only get process info AFTER we detect a change (saves CPU on every idle poll)
             if let Ok(image_data) = clipboard.get_image() {
+                // Check image size/resolution limits from general config
+                let raw_size = (image_data.width * image_data.height * 4) as u64;
+                let max_dim = std::cmp::max(image_data.width, image_data.height) as u32;
+                if general_config.max_image_bytes > 0 && raw_size > general_config.max_image_bytes {
+                    continue; // Image too large, skip
+                }
+                if general_config.max_image_resolution > 0
+                    && max_dim > general_config.max_image_resolution
+                {
+                    continue; // Image resolution too high, skip
+                }
+
                 let hash = hash_content(&image_data.bytes);
                 if hash != last_hash {
                     last_hash = hash.clone();
@@ -893,8 +925,22 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
 
                             if let Err(e) = db.insert_clip(&clip) {
                                 eprintln!("[Clipnova] DB insert image error: {}", e);
-                            } else if let Err(e) = app.emit("clip:new", &clip) {
-                                eprintln!("[Clipnova] Emit error: {}", e);
+                            } else {
+                                if let Err(e) = app.emit("clip:new", &clip) {
+                                    eprintln!("[Clipnova] Emit error: {}", e);
+                                }
+                                // Emit sound event for frontend
+                                if general_config.sounds_enabled && general_config.sound_on_copy {
+                                    let _ = app.emit("sound:copy", general_config.sound_volume);
+                                }
+                                // Prune excess clips if limit is set
+                                if general_config.max_history_clips > 0 {
+                                    if let Err(e) =
+                                        db.prune_excess_clips(general_config.max_history_clips)
+                                    {
+                                        eprintln!("[Clipnova] Prune error: {}", e);
+                                    }
+                                }
                             }
                         }
                     }
@@ -1008,7 +1054,8 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 let project_info = sf_path
                     .as_deref()
                     .and_then(source_file::resolve_project_root);
-                let sp_name = project.or_else(|| project_info.as_ref().and_then(|p| p.project_name.clone()));
+                let sp_name =
+                    project.or_else(|| project_info.as_ref().and_then(|p| p.project_name.clone()));
                 let sp_path = project_info.and_then(|p| p.project_path);
 
                 let clip = Clip {
@@ -1057,6 +1104,18 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 // Emit event to frontend
                 if let Err(e) = app.emit("clip:new", &clip) {
                     eprintln!("[Clipnova] Emit error: {}", e);
+                }
+
+                // Emit sound event for frontend
+                if general_config.sounds_enabled && general_config.sound_on_copy {
+                    let _ = app.emit("sound:copy", general_config.sound_volume);
+                }
+
+                // Prune excess clips if limit is set
+                if general_config.max_history_clips > 0 {
+                    if let Err(e) = db.prune_excess_clips(general_config.max_history_clips) {
+                        eprintln!("[Clipnova] Prune error: {}", e);
+                    }
                 }
 
                 if should_schedule_uia {

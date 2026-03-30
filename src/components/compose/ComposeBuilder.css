@@ -39,13 +39,16 @@
     flex-wrap: wrap;
   }
 
-  .cn-compose-builder__row-tool-group {
-    display: flex;
+  .cn-compose-builder__row-controls {
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    padding-left: 6px;
-    border-left: 1px solid var(--border);
+    display: none;
+  }
+
+  .cn-compose-builder__row-stack:hover .cn-compose-builder__row-controls,
+  .cn-compose-builder__row-stack--selected .cn-compose-builder__row-controls {
+    display: flex;
   }
 
   .cn-compose-builder__row-label {
@@ -116,10 +119,61 @@
     background: var(--bg-main);
   }
 
+  .cn-compose-builder__row-tool--active {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
   .cn-compose-builder__row-tool--icon {
     justify-content: center;
     width: 28px;
     padding: 0;
+  }
+
+  .cn-compose-builder__row-menu-group {
+    position: relative;
+  }
+
+  .cn-compose-builder__row-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 20;
+    min-width: 180px;
+    padding: 4px 0;
+    background: var(--bg-panel);
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0 var(--border);
+  }
+
+  .cn-compose-builder__row-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: var(--fs-ui);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap);
+  }
+
+  .cn-compose-builder__row-menu-item:hover:not(:disabled) {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+  }
+
+  .cn-compose-builder__row-menu-item:disabled {
+    color: var(--text-muted);
+    cursor: default;
   }
 
   .cn-compose-builder__list-row {
@@ -200,6 +254,82 @@
     padding: 24px;
   }
 
+  .cn-compose-builder__empty-eyebrow {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .cn-compose-builder__empty-title {
+    font-family: var(--font-condensed);
+    font-size: var(--fs-title);
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .cn-compose-builder__empty-copy {
+    max-width: 420px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .cn-compose-builder__empty-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .cn-compose-builder__empty-template {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 8px 10px;
+    background: var(--bg-main);
+    border: var(--border-width) solid var(--border);
+    color: var(--text-main);
+    cursor: pointer;
+    transition:
+      background var(--t-snap),
+      color var(--t-snap),
+      transform var(--t-snap),
+      box-shadow var(--t-snap),
+      border-color var(--t-snap);
+  }
+
+  .cn-compose-builder__empty-template:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+    transform: translate(-1px, -1px);
+    box-shadow: 2px 2px 0 var(--border);
+  }
+
+  .cn-compose-builder__empty-template-label {
+    font-family: var(--font-ui);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .cn-compose-builder__empty-drop-hint {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
   .cn-compose-builder__empty-add {
     display: inline-flex;
     align-items: center;
@@ -226,6 +356,12 @@
     color: var(--accent-1-text);
     transform: translate(-1px, -1px);
     box-shadow: 2px 2px 0 var(--border);
+  }
+
+  @media (max-width: 720px) {
+    .cn-compose-builder__empty-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
 }

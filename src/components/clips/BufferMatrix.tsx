@@ -13,7 +13,7 @@ import { useAiReadiness } from '../../lib/aiReadiness';
 import { shouldLoadBufferAiReadiness } from '../../lib/bufferAiReadiness';
 import { getMasonryColumnCount, masonryColumns } from '../../lib/layout';
 import { clipToComposeDraftSpec } from '../../lib/composeClipBlocks';
-import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { buildClipHighlightedSnippet } from '../../lib/highlightSnippet';
 import { buildFallbackSourceFileActions, buildSourceFileContext, probeSourceFileActions } from '../../lib/sourceContext';
 import { buildSourceFileGroups, type SourceFileGroup } from '../../lib/sourceSearch';
 import { useClipStore } from '../../store/clipStore';
@@ -1008,9 +1008,10 @@ export function BufferMatrix({
   ]);
 
   const renderListClip = useCallback((clip: Clip) => {
-    const highlightedSnippet = searchSnippets.has(clip.id)
-      ? buildHighlightedSnippet(clip.content, searchQuery)
-      : null;
+    const highlightedMatch = searchSnippets.has(clip.id)
+      ? buildClipHighlightedSnippet(clip, searchQuery)
+      : { parts: null, fromOcr: false };
+    const highlightedSnippet = highlightedMatch.parts;
     const statusClass = clip.privacy_flag
       ? ' cn-buffer__list-status--private'
       : clip.pinned
@@ -1044,9 +1045,22 @@ export function BufferMatrix({
         <span className="cn-buffer__list-badge">
           {badgeMap[clip.content_type] ?? 'TEXT'}
         </span>
+        {highlightedMatch.fromOcr && (
+          <span className="cn-buffer__list-badge cn-buffer__list-badge--secondary">
+            {t('tooltips.ocr', 'OCR')}
+          </span>
+        )}
 
         {clip.content_type === 'image' ? (
-          <ListThumb clipId={clip.id} />
+          <>
+            <ListThumb clipId={clip.id} />
+            {highlightedSnippet && highlightedMatch.fromOcr && (
+              <span className="cn-buffer__list-content cn-buffer__list-content--highlighted">
+                {highlightedSnippet.map((part, index) =>
+                  part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+              </span>
+            )}
+          </>
         ) : highlightedSnippet ? (
           <span className="cn-buffer__list-content cn-buffer__list-content--highlighted">
             {highlightedSnippet.map((part, index) =>

@@ -814,6 +814,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 source_file_meta: None,
                                 source_project_name: None,
                                 source_project_path: None,
+                                ocr_text: None,
+                                ocr_status: Some("none".to_string()),
+                                ocr_updated_at: None,
+                                ocr_error: None,
                                 file_operation: Some(op_str),
                                 file_source_dir: Some(file_data.source_dir.clone()),
                                 file_count: Some(file_data.files.len() as i32),
@@ -917,6 +921,14 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                                 source_file_meta: None,
                                 source_project_name: None,
                                 source_project_path: None,
+                                ocr_text: None,
+                                ocr_status: Some(if general_config.auto_ocr_images {
+                                    "pending".to_string()
+                                } else {
+                                    "none".to_string()
+                                }),
+                                ocr_updated_at: None,
+                                ocr_error: None,
                                 file_operation: None,
                                 file_source_dir: None,
                                 file_count: None,
@@ -928,6 +940,16 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                             } else {
                                 if let Err(e) = app.emit("clip:new", &clip) {
                                     eprintln!("[Clipnova] Emit error: {}", e);
+                                }
+                                if general_config.auto_ocr_images {
+                                    if let Some(queue) = app.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>() {
+                                        if let Err(error) = queue.enqueue_clip(clip.id.clone()) {
+                                            eprintln!(
+                                                "[Clipnova OCR] queue enqueue failed for {}: {}",
+                                                clip.id, error
+                                            );
+                                        }
+                                    }
                                 }
                                 // Emit sound event for frontend
                                 if general_config.sounds_enabled && general_config.sound_on_copy {
@@ -1089,6 +1111,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     source_file_meta: sf_meta,
                     source_project_name: sp_name,
                     source_project_path: sp_path,
+                    ocr_text: None,
+                    ocr_status: Some("none".to_string()),
+                    ocr_updated_at: None,
+                    ocr_error: None,
                     file_operation: None,
                     file_source_dir: None,
                     file_count: None,

@@ -48,6 +48,14 @@ vi.mock('../../components/clips/TextEditor', () => ({
   TextEditor: () => <div>text-editor</div>,
 }));
 
+vi.mock('../../lib/clipImage', () => ({
+  resolveClipImageSource: vi.fn().mockResolvedValue({
+    src: null,
+    hasEdited: false,
+    isEdited: false,
+  }),
+}));
+
 function makeClip(overrides: Partial<Clip> = {}): Clip {
   return {
     id: 'clip-1',
@@ -80,6 +88,10 @@ function makeClip(overrides: Partial<Clip> = {}): Clip {
     source_file_meta: null,
     source_project_name: null,
     source_project_path: null,
+    ocr_text: null,
+    ocr_status: 'none',
+    ocr_updated_at: null,
+    ocr_error: null,
     ...overrides,
   };
 }
@@ -277,6 +289,23 @@ describe('ClipDetail', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('detail.ai_action_completed');
+    });
+  });
+
+  it('shows stored OCR status for image clips and can open the OCR panel', async () => {
+    render(<ClipDetail clip={makeClip({
+      content: 'file://clip-1',
+      content_type: 'image',
+      ocr_text: 'Detected OCR text',
+      ocr_status: 'ready',
+    })}
+    />);
+
+    const showTextButton = screen.getByRole('button', { name: /detail\.ocr_show_text|show text/i });
+    fireEvent.click(showTextButton);
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Detected OCR text')).toBeInTheDocument();
     });
   });
 });

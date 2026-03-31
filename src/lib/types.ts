@@ -29,6 +29,10 @@ export interface Clip {
   source_file_meta: string | null;  // JSON: {confidence, method}
   source_project_name: string | null;
   source_project_path: string | null;
+  ocr_text?: string | null;
+  ocr_status?: 'none' | 'pending' | 'processing' | 'ready' | 'empty' | 'error' | null;
+  ocr_updated_at?: string | null;
+  ocr_error?: string | null;
   image_width?: number;
   image_height?: number;
   // File copy metadata (content_type = 'files')
@@ -767,6 +771,16 @@ export interface TextExpander {
 
 export type SectionId = 'compose' | 'notes' | 'tools' | 'settings' | 'stats' | 'search' | 'collections' | 'vault' | 'files';
 
+export interface ImageOcrQueueStatus {
+  total_images: number;
+  none_count: number;
+  pending_count: number;
+  processing_count: number;
+  ready_count: number;
+  empty_count: number;
+  error_count: number;
+}
+
 export interface GeneralConfig {
   max_history_clips: number;
   max_image_bytes: number;
@@ -778,6 +792,7 @@ export interface GeneralConfig {
   sound_volume: number;
   disable_win_clipboard_history: boolean;
   replace_win_v: boolean;
+  auto_ocr_images: boolean;
 }
 
 export type SettingsTabId =

@@ -41,6 +41,7 @@ interface CodeEditorProps {
   onChange: (value: string) => void;
   onSave?: () => void;
   toolbarStatus?: ReactNode;
+  allowSearchShortcut?: boolean;
 }
 
 const langMap: Record<string, () => unknown> = {
@@ -95,7 +96,14 @@ function stripShortcutSuffix(label: string): string {
   return label.replace(/\s*\([^)]*\)\s*$/u, '').trim();
 }
 
-export function CodeEditor({ value, language, onChange, onSave, toolbarStatus }: CodeEditorProps) {
+export function CodeEditor({
+  value,
+  language,
+  onChange,
+  onSave,
+  toolbarStatus,
+  allowSearchShortcut = true,
+}: CodeEditorProps) {
   const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -177,7 +185,7 @@ export function CodeEditor({ value, language, onChange, onSave, toolbarStatus }:
           ...closeBracketsKeymap,
           indentWithTab,
         ]),
-        searchToggleKeymap,
+        ...(allowSearchShortcut ? [searchToggleKeymap] : []),
         saveKeymap,
         updateListener,
         wrapCompartmentRef.current.of(wrapEnabled ? EditorView.lineWrapping : []),
@@ -199,7 +207,7 @@ export function CodeEditor({ value, language, onChange, onSave, toolbarStatus }:
     };
     // Recreate on syntax-language or UI-locale change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, searchPhrases]);
+  }, [allowSearchShortcut, language, searchPhrases]);
 
   const lastExternalValue = useRef(value);
   useEffect(() => {
@@ -267,7 +275,11 @@ export function CodeEditor({ value, language, onChange, onSave, toolbarStatus }:
           <button
             className={`cn-code-editor__tool-btn${searchPanelVisible ? ' cn-code-editor__tool-btn--active' : ''}`}
             onClick={handleSearch}
-            title={searchPanelVisible ? t('actions.close', 'CLOSE') : t('tooltips.find', 'Find (Ctrl+F)')}
+            title={searchPanelVisible
+              ? t('actions.close', 'CLOSE')
+              : allowSearchShortcut
+                ? t('tooltips.find', 'Find (Ctrl+F)')
+                : stripShortcutSuffix(t('tooltips.find', 'Find (Ctrl+F)'))}
             type="button"
             aria-pressed={searchPanelVisible}
           >

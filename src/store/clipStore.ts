@@ -19,6 +19,7 @@ function clipMatchesQuery(clip: Clip, queryLower: string): boolean {
     clip.source_title ?? '',
     clip.ai_category ?? '',
     clip.ai_summary ?? '',
+    clip.ocr_text ?? '',
     clip.source_file_name ?? '',
     clip.source_file_path ?? '',
   ];
@@ -50,6 +51,8 @@ function buildLocalSearchResult(clips: Clip[], query: string): { clips: Clip[]; 
 
   for (const clip of filtered) {
     if (clip.content.toLowerCase().includes(queryLower)) {
+      snippets.set(clip.id, query);
+    } else if ((clip.ocr_text ?? '').toLowerCase().includes(queryLower)) {
       snippets.set(clip.id, query);
     }
   }

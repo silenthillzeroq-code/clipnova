@@ -299,6 +299,12 @@
     flex-shrink: 0;
   }
 
+  .cn-buffer__list-badge--secondary {
+    color: var(--accent-2);
+    border-color: currentColor;
+    background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+  }
+
   .cn-buffer__list-content {
     flex: 1;
     min-width: 0;

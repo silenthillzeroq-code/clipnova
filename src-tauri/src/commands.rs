@@ -9,6 +9,7 @@ pub(crate) type LocalAiModels<'a> = State<'a, Mutex<crate::local_ai_models::Loca
 pub(crate) type LocalAiRuntimePackages<'a> =
     State<'a, Mutex<crate::local_ai_runtime_packages::LocalAiRuntimePackageManager>>;
 pub(crate) type LocalAiQueue<'a> = State<'a, crate::local_ai_queue::LocalAiQueueManager>;
+pub(crate) type ImageOcrQueue<'a> = State<'a, crate::image_ocr_queue::ImageOcrQueueManager>;
 pub(crate) type LocalAiBenchmark<'a> =
     State<'a, Mutex<crate::local_ai_benchmark::LocalAiBenchmarkManager>>;
 
@@ -1841,6 +1842,10 @@ pub fn merge_clips(
         source_file_meta: None,
         source_project_name: None,
         source_project_path: None,
+        ocr_text: None,
+        ocr_status: Some("none".to_string()),
+        ocr_updated_at: None,
+        ocr_error: None,
         file_operation: None,
         file_source_dir: None,
         file_count: None,
@@ -2365,6 +2370,7 @@ pub fn save_edited_image(
     clip_id: String,
     base64_data: String,
     db: Db,
+    app: tauri::AppHandle,
 ) -> Result<serde_json::Value, String> {
     use base64::Engine;
 
@@ -2416,6 +2422,21 @@ pub fn save_edited_image(
         w,
         h
     );
+
+    if let Ok(clip) = db.get_clip_by_id(&clip_id) {
+        let config = crate::general_config::load_general_config(&db.app_data_dir);
+        if should_requeue_image_ocr(&clip, &config) {
+            if let Some(queue) = app.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>() {
+                if let Err(error) = queue.enqueue_clip(clip_id.clone()) {
+                    eprintln!(
+                        "[Clipnova OCR] failed to enqueue edited image {}: {}",
+                        clip_id, error
+                    );
+                }
+            }
+        }
+    }
+
     Ok(serde_json::json!({ "saved": true }))
 }
 
@@ -2444,7 +2465,7 @@ pub fn has_edited_image(id: String, db: Db) -> Result<bool, String> {
 
 /// Delete the edited version of an image clip
 #[tauri::command]
-pub fn discard_edited_image(id: String, db: Db) -> Result<(), String> {
+pub fn discard_edited_image(id: String, db: Db, app: tauri::AppHandle) -> Result<(), String> {
     let images_dir = db.app_data_dir.join("images");
     let edited_path = images_dir.join(format!("{}_edited.png", id));
     let edited_thumb = images_dir.join(format!("{}_edited_thumb.png", id));
@@ -2456,6 +2477,21 @@ pub fn discard_edited_image(id: String, db: Db) -> Result<(), String> {
         std::fs::remove_file(&edited_thumb)
             .map_err(|e| format!("Failed to delete edited thumbnail: {}", e))?;
     }
+
+    if let Ok(clip) = db.get_clip_by_id(&id) {
+        let config = crate::general_config::load_general_config(&db.app_data_dir);
+        if should_requeue_image_ocr(&clip, &config) {
+            if let Some(queue) = app.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>() {
+                if let Err(error) = queue.enqueue_clip(id.clone()) {
+                    eprintln!(
+                        "[Clipnova OCR] failed to enqueue reverted image {}: {}",
+                        id, error
+                    );
+                }
+            }
+        }
+    }
+
     Ok(())
 }
 
@@ -2503,9 +2539,12 @@ pub async fn ocr_image(
     provider: Option<String>,
 ) -> Result<String, String> {
     let clip = db.get_clip_by_id(&id).map_err(|e| e.to_string())?;
+    if let Ok(updated) = db.mark_clip_ocr_processing(&id) {
+        let _ = app.emit("clip:updated", &updated);
+    }
     let data_uri = resolve_image_clip_data_uri(&clip.content, &db.app_data_dir, Some(&id))?;
 
-    match provider.as_deref() {
+    let result = match provider.as_deref() {
         Some("windows") => {
             // Direct Windows OCR — fast, no AI model needed
             windows_ocr_fallback(&data_uri)
@@ -2522,7 +2561,22 @@ pub async fn ocr_image(
             )
             .await
         }
+    };
+
+    match &result {
+        Ok(text) => {
+            if let Ok(updated) = db.save_clip_ocr_text(&id, text) {
+                let _ = app.emit("clip:updated", &updated);
+            }
+        }
+        Err(error) => {
+            if let Ok(updated) = db.save_clip_ocr_error(&id, error) {
+                let _ = app.emit("clip:updated", &updated);
+            }
+        }
     }
+
+    result
 }
 
 pub(crate) fn resolve_image_clip_data_uri(
@@ -2534,12 +2588,13 @@ pub(crate) fn resolve_image_clip_data_uri(
         use base64::Engine;
 
         let images_dir = app_data_dir.join("images");
-        let clip_file_id = content
-            .strip_prefix("file://")
-            .or(clip_id_hint)
-            .ok_or_else(|| "Missing image clip file id".to_string())?;
-        let path = images_dir.join(format!("{}.png", clip_file_id));
-        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read image: {}", e))?;
+        let clip_ref = if content.starts_with("file://") {
+            content.to_string()
+        } else {
+            let clip_file_id = clip_id_hint.ok_or_else(|| "Missing image clip file id".to_string())?;
+            format!("file://{}", clip_file_id)
+        };
+        let bytes = resolve_image_bytes(&clip_ref, &images_dir)?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
         Ok(format!("data:image/png;base64,{}", b64))
     } else if content.starts_with("data:image/") {
@@ -2547,6 +2602,39 @@ pub(crate) fn resolve_image_clip_data_uri(
     } else {
         Err("Not an image clip".to_string())
     }
+}
+
+fn should_requeue_image_ocr(
+    clip: &crate::database::Clip,
+    config: &crate::general_config::GeneralConfig,
+) -> bool {
+    config.auto_ocr_images
+        || clip.ocr_text.as_deref().is_some_and(|value| !value.trim().is_empty())
+        || clip
+            .ocr_status
+            .as_deref()
+            .is_some_and(|status| status != "none")
+}
+
+#[tauri::command]
+pub fn reindex_image_ocr(
+    only_missing: Option<bool>,
+    limit: Option<i64>,
+    db: Db<'_>,
+    queue: ImageOcrQueue<'_>,
+) -> Result<usize, String> {
+    let clip_ids = db.list_image_clip_ids_for_ocr_indexing(
+        only_missing.unwrap_or(true),
+        limit.unwrap_or(100),
+    )?;
+    queue.enqueue_many(clip_ids)
+}
+
+#[tauri::command]
+pub fn get_image_ocr_queue_status(
+    db: Db<'_>,
+) -> Result<crate::database::ImageOcrQueueStatus, String> {
+    db.get_image_ocr_queue_status()
 }
 
 /// Windows OCR fallback using PowerShell + WinRT directly
@@ -3254,7 +3342,6 @@ pub fn paste_and_close(
     let is_image_paste = content_type == "image";
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(90));
-        crate::quick_paste_window::release_modifier_keys();
         crate::quick_paste_window::restore_target_window();
         std::thread::sleep(std::time::Duration::from_millis(if is_image_paste {
             140
@@ -4713,6 +4800,10 @@ pub fn create_clip_from_text(
         source_file_meta: None,
         source_project_name: None,
         source_project_path: None,
+        ocr_text: None,
+        ocr_status: Some("none".to_string()),
+        ocr_updated_at: None,
+        ocr_error: None,
         file_operation: None,
         file_source_dir: None,
         file_count: None,
@@ -4963,6 +5054,10 @@ mod tests {
             source_file_meta: None,
             source_project_name: None,
             source_project_path: None,
+            ocr_text: None,
+            ocr_status: Some("none".to_string()),
+            ocr_updated_at: None,
+            ocr_error: None,
             file_operation: None,
             file_source_dir: None,
             file_count: None,

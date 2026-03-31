@@ -8,6 +8,7 @@ import { TopBar } from './TopBar';
 import { StatusBar } from './StatusBar';
 import { BufferMatrix } from '../clips/BufferMatrix';
 import { ClipDetail } from '../clips/ClipDetail';
+import { SpotlightSearch } from '../clips/SpotlightSearch';
 import { useAppDialogs } from '../common/AppDialogs';
 import { canUseAiTask, getAiTaskStatus } from '../../lib/aiCapabilities';
 import { loadAiReadinessSnapshot } from '../../lib/aiReadiness';
@@ -61,9 +62,6 @@ const LazyFileBrowser = lazy(() =>
   import('../filebrowser/FileBrowser').then((module) => ({ default: module.FileBrowser })),
 );
 
-const LazySpotlightSearch = lazy(() =>
-  import('../clips/SpotlightSearch').then((module) => ({ default: module.SpotlightSearch })),
-);
 const SETTINGS_TAB_TARGETS: SettingsTabId[] = [
   'appearance',
   'language',
@@ -280,6 +278,9 @@ export function Layout() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
       if (!isFindShortcut(event) || !shouldRouteCtrlFToSpotlight(activeSection)) {
         return;
       }
@@ -291,7 +292,11 @@ export function Layout() {
     };
 
     window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
+    document.addEventListener('keydown', handler, true);
+    return () => {
+      window.removeEventListener('keydown', handler, true);
+      document.removeEventListener('keydown', handler, true);
+    };
   }, [activeSection]);
 
   // тФАтФА Create Note from selected clips тФАтФАтФАтФАтФАтФАтФАтФА
@@ -699,15 +704,13 @@ export function Layout() {
 
       {/* тФАтФА Spotlight Search Overlay тФАтФА */}
       {isSpotlightOpen && (
-        <Suspense fallback={null}>
-          <LazySpotlightSearch
-            isOpen={isSpotlightOpen}
-            onClose={() => setIsSpotlightOpen(false)}
-            onSelectClip={handleClipClick}
-            onCreateNote={handleCreateNoteFromClips}
-            onAddToCollection={handleAddClipsToCollection}
-          />
-        </Suspense>
+        <SpotlightSearch
+          isOpen={isSpotlightOpen}
+          onClose={() => setIsSpotlightOpen(false)}
+          onSelectClip={handleClipClick}
+          onCreateNote={handleCreateNoteFromClips}
+          onAddToCollection={handleAddClipsToCollection}
+        />
       )}
 
       {isCollectionPickerOpen && (

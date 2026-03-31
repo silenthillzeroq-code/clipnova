@@ -20,6 +20,10 @@ pub struct Clip {
     pub source_title: Option<String>,
     pub ai_category: Option<String>,
     pub ai_summary: Option<String>,
+    pub ocr_text: Option<String>,
+    pub ocr_status: Option<String>,
+    pub ocr_updated_at: Option<i64>,
+    pub ocr_error: Option<String>,
     pub code_language: Option<String>,
     pub file_name: Option<String>,
     pub file_size: Option<String>,
@@ -67,10 +71,23 @@ pub struct ClipStats {
     pub file_count: i64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageOcrQueueStatus {
+    pub total_images: i64,
+    pub none_count: i64,
+    pub pending_count: i64,
+    pub processing_count: i64,
+    pub ready_count: i64,
+    pub empty_count: i64,
+    pub error_count: i64,
+}
+
 pub struct Database {
     pub conn: Mutex<Connection>,
     pub app_data_dir: PathBuf,
 }
+
+const CURRENT_DB_VERSION: i64 = 4;
 
 impl Database {
     pub fn new(app_data_dir: PathBuf) -> Result<Self, String> {
@@ -104,6 +121,10 @@ impl Database {
                 source_title TEXT,
                 ai_category TEXT,
                 ai_summary TEXT,
+                ocr_text TEXT,
+                ocr_status TEXT NOT NULL DEFAULT 'none',
+                ocr_updated_at INTEGER,
+                ocr_error TEXT,
                 code_language TEXT,
                 file_name TEXT,
                 file_size TEXT,
@@ -121,36 +142,11 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_clips_pinned ON clips(pinned);
             CREATE INDEX IF NOT EXISTS idx_clips_deleted ON clips(deleted);
 
-            -- FTS5 virtual table for full-text search
-            CREATE VIRTUAL TABLE IF NOT EXISTS clips_fts USING fts5(
-                content, tags, source_app, source_title, ai_category,
-                content='clips',
-                content_rowid='rowid'
-            );
-
-            -- Triggers to keep FTS in sync
-            CREATE TRIGGER IF NOT EXISTS clips_ai AFTER INSERT ON clips BEGIN
-                INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
-                VALUES (NEW.rowid, NEW.content, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
-            END;
-
-            CREATE TRIGGER IF NOT EXISTS clips_au AFTER UPDATE ON clips BEGIN
-                INSERT INTO clips_fts(clips_fts, rowid, content, tags, source_app, source_title, ai_category)
-                VALUES ('delete', OLD.rowid, OLD.content, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
-                INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
-                VALUES (NEW.rowid, NEW.content, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
-            END;
-
-            CREATE TRIGGER IF NOT EXISTS clips_ad AFTER DELETE ON clips BEGIN
-                INSERT INTO clips_fts(clips_fts, rowid, content, tags, source_app, source_title, ai_category)
-                VALUES ('delete', OLD.rowid, OLD.content, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
-            END;
-
             -- DB version tracking
             CREATE TABLE IF NOT EXISTS db_version (
                 version INTEGER NOT NULL DEFAULT 1
             );
-            INSERT OR IGNORE INTO db_version (version) VALUES (2);
+            INSERT OR IGNORE INTO db_version (version) VALUES (4);
 
             -- Collections
             CREATE TABLE IF NOT EXISTS collections (
@@ -324,6 +320,13 @@ impl Database {
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN file_source_dir TEXT", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN file_count INTEGER", []);
         let _ = conn.execute("ALTER TABLE clips ADD COLUMN move_status TEXT", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN ocr_text TEXT", []);
+        let _ = conn.execute(
+            "ALTER TABLE clips ADD COLUMN ocr_status TEXT NOT NULL DEFAULT 'none'",
+            [],
+        );
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN ocr_updated_at INTEGER", []);
+        let _ = conn.execute("ALTER TABLE clips ADD COLUMN ocr_error TEXT", []);
         let _ = conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_clips_move_status ON clips(move_status)",
             [],
@@ -520,9 +523,145 @@ impl Database {
             );
             CREATE INDEX IF NOT EXISTS idx_clip_ai_clip ON clip_ai_actions(clip_id, created_at DESC);
         ")
+            .map_err(|e| e.to_string())?;
+
+        Self::run_schema_upgrades(&conn)?;
+        Self::ensure_fts_populated(&conn)?;
+
+        Ok(Database {
+            conn: Mutex::new(conn),
+            app_data_dir,
+        })
+    }
+
+    fn current_db_version(conn: &Connection) -> i64 {
+        conn.query_row("SELECT version FROM db_version LIMIT 1", [], |row| row.get(0))
+            .unwrap_or(1)
+    }
+
+    fn set_db_version(conn: &Connection, version: i64) -> Result<(), String> {
+        conn.execute("UPDATE db_version SET version = ?1", params![version])
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    fn sqlite_object_exists(
+        conn: &Connection,
+        object_type: &str,
+        name: &str,
+    ) -> Result<bool, String> {
+        let exists: i64 = conn
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1
+                    FROM sqlite_master
+                    WHERE type = ?1 AND name = ?2
+                )",
+                params![object_type, name],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(exists != 0)
+    }
+
+    fn table_has_column(conn: &Connection, table_name: &str, column_name: &str) -> Result<bool, String> {
+        let pragma = format!("PRAGMA table_info({table_name})");
+        let mut stmt = conn.prepare(&pragma).map_err(|e| e.to_string())?;
+        let columns = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| e.to_string())?;
+
+        for column in columns {
+            if matches!(column, Ok(name) if name == column_name) {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
+
+    fn rebuild_clips_fts(conn: &Connection) -> Result<(), String> {
+        conn.execute_batch(
+            "
+            DROP TRIGGER IF EXISTS clips_ai;
+            DROP TRIGGER IF EXISTS clips_au;
+            DROP TRIGGER IF EXISTS clips_ad;
+            DROP TABLE IF EXISTS clips_fts;
+
+            CREATE VIRTUAL TABLE clips_fts USING fts5(
+                content, ocr_text, tags, source_app, source_title, ai_category,
+                content='clips',
+                content_rowid='rowid'
+            );
+
+            CREATE TRIGGER clips_ai AFTER INSERT ON clips BEGIN
+                INSERT INTO clips_fts(rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+                VALUES (NEW.rowid, NEW.content, NEW.ocr_text, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
+            END;
+
+            CREATE TRIGGER clips_au AFTER UPDATE OF content, ocr_text, tags, source_app, source_title, ai_category ON clips BEGIN
+                INSERT INTO clips_fts(clips_fts, rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+                VALUES ('delete', OLD.rowid, OLD.content, OLD.ocr_text, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
+                INSERT INTO clips_fts(rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+                VALUES (NEW.rowid, NEW.content, NEW.ocr_text, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
+            END;
+
+            CREATE TRIGGER clips_ad AFTER DELETE ON clips BEGIN
+                INSERT INTO clips_fts(clips_fts, rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+                VALUES ('delete', OLD.rowid, OLD.content, OLD.ocr_text, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
+            END;
+
+            INSERT INTO clips_fts(rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+            SELECT rowid, content, ocr_text, tags, source_app, source_title, ai_category
+            FROM clips;
+        ",
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    fn ensure_ocr_search_schema(conn: &Connection, force_rebuild_fts: bool) -> Result<(), String> {
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_clips_ocr_status ON clips(ocr_status)",
+            [],
+        )
         .map_err(|e| e.to_string())?;
 
-        // Sync FTS index on startup (populate if empty)
+        let has_ocr_fts = Self::sqlite_object_exists(conn, "table", "clips_fts")?
+            && Self::table_has_column(conn, "clips_fts", "ocr_text")?;
+        let has_insert_trigger = Self::sqlite_object_exists(conn, "trigger", "clips_ai")?;
+        let has_update_trigger = Self::sqlite_object_exists(conn, "trigger", "clips_au")?;
+        let has_delete_trigger = Self::sqlite_object_exists(conn, "trigger", "clips_ad")?;
+        let needs_rebuild = force_rebuild_fts
+            || !has_ocr_fts
+            || !has_insert_trigger
+            || !has_update_trigger
+            || !has_delete_trigger;
+
+        if needs_rebuild {
+            Self::rebuild_clips_fts(conn)?;
+        }
+
+        Ok(())
+    }
+
+    fn run_schema_upgrades(conn: &Connection) -> Result<(), String> {
+        let version = Self::current_db_version(conn);
+        let requires_upgrade = version < CURRENT_DB_VERSION;
+
+        Self::ensure_ocr_search_schema(conn, requires_upgrade)?;
+
+        if requires_upgrade {
+            Self::set_db_version(conn, CURRENT_DB_VERSION)?;
+        }
+        Ok(())
+    }
+
+    fn ensure_fts_populated(conn: &Connection) -> Result<(), String> {
+        if !Self::sqlite_object_exists(conn, "table", "clips_fts")? {
+            return Ok(());
+        }
+
         let fts_count: i64 = conn
             .query_row("SELECT COUNT(*) FROM clips_fts", [], |row| row.get(0))
             .unwrap_or(0);
@@ -532,32 +671,29 @@ impl Database {
         if fts_count == 0 && clips_count > 0 {
             conn.execute_batch(
                 "
-                INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
-                SELECT rowid, content, tags, source_app, source_title, ai_category FROM clips;
+                INSERT INTO clips_fts(rowid, content, ocr_text, tags, source_app, source_title, ai_category)
+                SELECT rowid, content, ocr_text, tags, source_app, source_title, ai_category
+                FROM clips;
             ",
             )
-            .unwrap_or_default();
+            .map_err(|e| e.to_string())?;
         }
-
-        Ok(Database {
-            conn: Mutex::new(conn),
-            app_data_dir,
-        })
+        Ok(())
     }
 
     /// Standard column list for all clip SELECT queries.
-    /// MUST match the order in row_to_clip. 34 columns total.
+    /// MUST match the order in row_to_clip. 38 columns total.
     const CLIP_COLUMNS: &'static str =
         "id, content, content_type, content_hash, created_at, updated_at, \
-         pinned, favorited, privacy_flag, deleted, source_app, source_url, \
-         source_title, ai_category, ai_summary, code_language, file_name, \
-         file_size, favicon, og_image, og_description, page_language, via_extension, tags, \
+         pinned, favorited, privacy_flag, deleted, source_app, source_url, source_title, \
+         ai_category, ai_summary, ocr_text, ocr_status, ocr_updated_at, ocr_error, \
+         code_language, file_name, file_size, favicon, og_image, og_description, page_language, via_extension, tags, \
          source_file_name, source_file_path, source_file_kind, source_file_meta, \
          source_project_name, source_project_path, \
          file_operation, file_source_dir, file_count, move_status";
 
     fn row_to_clip(row: &rusqlite::Row<'_>) -> rusqlite::Result<Clip> {
-        let tags_str: String = row.get(23)?;
+        let tags_str: String = row.get(27)?;
         let tags: Vec<String> = serde_json::from_str(&tags_str).unwrap_or_default();
 
         Ok(Clip {
@@ -576,25 +712,29 @@ impl Database {
             source_title: row.get(12)?,
             ai_category: row.get(13)?,
             ai_summary: row.get(14)?,
-            code_language: row.get(15)?,
-            file_name: row.get(16)?,
-            file_size: row.get(17)?,
-            favicon: row.get(18)?,
-            og_image: row.get(19)?,
-            og_description: row.get(20)?,
-            page_language: row.get(21)?,
-            via_extension: row.get::<_, i32>(22)? != 0,
+            ocr_text: row.get(15)?,
+            ocr_status: row.get(16)?,
+            ocr_updated_at: row.get(17)?,
+            ocr_error: row.get(18)?,
+            code_language: row.get(19)?,
+            file_name: row.get(20)?,
+            file_size: row.get(21)?,
+            favicon: row.get(22)?,
+            og_image: row.get(23)?,
+            og_description: row.get(24)?,
+            page_language: row.get(25)?,
+            via_extension: row.get::<_, i32>(26)? != 0,
             tags,
-            source_file_name: row.get(24)?,
-            source_file_path: row.get(25)?,
-            source_file_kind: row.get(26)?,
-            source_file_meta: row.get(27)?,
-            source_project_name: row.get(28)?,
-            source_project_path: row.get(29)?,
-            file_operation: row.get(30)?,
-            file_source_dir: row.get(31)?,
-            file_count: row.get(32)?,
-            move_status: row.get(33)?,
+            source_file_name: row.get(28)?,
+            source_file_path: row.get(29)?,
+            source_file_kind: row.get(30)?,
+            source_file_meta: row.get(31)?,
+            source_project_name: row.get(32)?,
+            source_project_path: row.get(33)?,
+            file_operation: row.get(34)?,
+            file_source_dir: row.get(35)?,
+            file_count: row.get(36)?,
+            move_status: row.get(37)?,
         })
     }
 
@@ -606,12 +746,13 @@ impl Database {
             "INSERT OR IGNORE INTO clips
              (id, content, content_type, content_hash, created_at, updated_at, pinned,
               favorited, privacy_flag, deleted, source_app, source_url, source_title,
-              ai_category, ai_summary, code_language, file_name, file_size,
+              ai_category, ai_summary, ocr_text, ocr_status, ocr_updated_at, ocr_error,
+              code_language, file_name, file_size,
               favicon, og_image, og_description, page_language, via_extension, tags,
               source_file_name, source_file_path, source_file_kind, source_file_meta,
               source_project_name, source_project_path,
               file_operation, file_source_dir, file_count, move_status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38)",
             params![
                 clip.id, clip.content, clip.content_type, clip.content_hash,
                 clip.created_at, clip.updated_at,
@@ -619,6 +760,7 @@ impl Database {
                 clip.privacy_flag as i32, clip.deleted as i32,
                 clip.source_app, clip.source_url, clip.source_title,
                 clip.ai_category, clip.ai_summary,
+                clip.ocr_text, clip.ocr_status, clip.ocr_updated_at, clip.ocr_error,
                 clip.code_language, clip.file_name, clip.file_size,
                 clip.favicon, clip.og_image, clip.og_description, clip.page_language,
                 clip.via_extension as i32,
@@ -915,7 +1057,7 @@ impl Database {
                 "SELECT {} FROM clips c
                  INNER JOIN clips_fts fts ON c.rowid = fts.rowid
                  WHERE clips_fts MATCH ?1 AND c.deleted = 0
-                 ORDER BY fts.rank
+                 ORDER BY bm25(clips_fts, 1.0, 0.35, 0.2, 0.15, 0.15, 0.1), c.created_at DESC
                  LIMIT ?2",
                 qualified
             );
@@ -936,7 +1078,7 @@ impl Database {
         let sql = format!(
             "SELECT {} FROM clips WHERE deleted = 0
              AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
-                   OR source_title LIKE ?1 OR ai_category LIKE ?1
+                   OR source_title LIKE ?1 OR ai_category LIKE ?1 OR ocr_text LIKE ?1
                    OR source_file_name LIKE ?1 OR source_file_path LIKE ?1)
              ORDER BY created_at DESC LIMIT ?2",
             Self::CLIP_COLUMNS
@@ -1005,11 +1147,13 @@ impl Database {
                 .collect::<Vec<_>>()
                 .join(", ");
             let sql = format!(
-                "SELECT {}, snippet(clips_fts, 0, '<mark>', '</mark>', '…', 48) as snip
+                "SELECT {},
+                        snippet(clips_fts, 0, '<mark>', '</mark>', '…', 48) as content_snip,
+                        snippet(clips_fts, 1, '<mark>', '</mark>', '…', 48) as ocr_snip
                  FROM clips c
                  INNER JOIN clips_fts fts ON c.rowid = fts.rowid
                  WHERE clips_fts MATCH ?1 AND c.deleted = 0
-                 ORDER BY fts.rank
+                 ORDER BY bm25(clips_fts, 1.0, 0.35, 0.2, 0.15, 0.15, 0.1), c.created_at DESC
                  LIMIT ?2",
                 qualified
             );
@@ -1018,10 +1162,20 @@ impl Database {
             let rows = stmt
                 .query_map(params![fts_query, limit], |row| {
                     let clip = Self::row_to_clip(row)?;
-                    let snippet: Option<String> = row
-                        .get::<_, Option<String>>(28)
-                        .ok()
-                        .flatten()
+                    let content_snip = row.get::<_, Option<String>>(38).ok().flatten();
+                    let ocr_snip = row.get::<_, Option<String>>(39).ok().flatten();
+                    let snippet = content_snip
+                        .as_ref()
+                        .filter(|value| value.contains("<mark>"))
+                        .cloned()
+                        .or_else(|| {
+                            ocr_snip
+                                .as_ref()
+                                .filter(|value| value.contains("<mark>"))
+                                .cloned()
+                        })
+                        .or(content_snip)
+                        .or(ocr_snip)
                         .map(|value| Self::sanitize_highlighted_snippet(&value));
                     Ok((clip, snippet))
                 })
@@ -1038,7 +1192,7 @@ impl Database {
         let sql = format!(
             "SELECT {} FROM clips WHERE deleted = 0
              AND (content LIKE ?1 OR tags LIKE ?1 OR source_app LIKE ?1
-                   OR source_title LIKE ?1 OR ai_category LIKE ?1)
+                   OR source_title LIKE ?1 OR ai_category LIKE ?1 OR ocr_text LIKE ?1)
              ORDER BY created_at DESC LIMIT ?2",
             Self::CLIP_COLUMNS
         );
@@ -1053,11 +1207,21 @@ impl Database {
         let results = clips
             .into_iter()
             .map(|clip| {
-                let content_lower = clip.content.to_lowercase();
-                let snippet = if let Some(pos) = content_lower.find(&query_lower) {
+                let snippet_source = if clip.content.to_lowercase().contains(&query_lower) {
+                    clip.content.as_str()
+                } else if clip
+                    .ocr_text
+                    .as_deref()
+                    .is_some_and(|value| value.to_lowercase().contains(&query_lower))
+                {
+                    clip.ocr_text.as_deref().unwrap_or("")
+                } else {
+                    ""
+                };
+                let snippet = if let Some(pos) = snippet_source.to_lowercase().find(&query_lower) {
                     let start = pos.saturating_sub(40);
-                    let end = (pos + query.len() + 40).min(clip.content.len());
-                    let raw = &clip.content[start..end];
+                    let end = (pos + query.len() + 40).min(snippet_source.len());
+                    let raw = &snippet_source[start..end];
                     // Wrap matched part with <mark> tags
                     let raw_lower = raw.to_lowercase();
                     if let Some(match_pos) = raw_lower.find(&query_lower) {
@@ -1065,7 +1229,7 @@ impl Database {
                         let matched = &raw[match_pos..match_pos + query.len()];
                         let after = &raw[match_pos + query.len()..];
                         let prefix = if start > 0 { "…" } else { "" };
-                        let suffix = if end < clip.content.len() { "…" } else { "" };
+                        let suffix = if end < snippet_source.len() { "…" } else { "" };
                         Some(format!(
                             "{prefix}{}<mark>{}</mark>{}{suffix}",
                             Self::escape_highlight_snippet_html(before),
@@ -1074,7 +1238,7 @@ impl Database {
                         ))
                     } else {
                         let prefix = if start > 0 { "…" } else { "" };
-                        let suffix = if end < clip.content.len() { "…" } else { "" };
+                        let suffix = if end < snippet_source.len() { "…" } else { "" };
                         Some(format!(
                             "{prefix}{}{suffix}",
                             Self::escape_highlight_snippet_html(raw),
@@ -1154,6 +1318,175 @@ impl Database {
             .query_row(&sql, params![id], Self::row_to_clip)
             .map_err(|e| e.to_string())?;
         Ok(clip)
+    }
+
+    pub fn update_clip_ocr_state(
+        &self,
+        clip_id: &str,
+        status: &str,
+        ocr_text: Option<&str>,
+        error: Option<&str>,
+    ) -> Result<Clip, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp_millis();
+        conn.execute(
+            "UPDATE clips
+             SET ocr_status = ?2,
+                 ocr_text = ?3,
+                 ocr_updated_at = ?4,
+                 ocr_error = ?5
+             WHERE id = ?1",
+            params![clip_id, status, ocr_text, now, error],
+        )
+        .map_err(|e| e.to_string())?;
+        drop(conn);
+        self.get_clip_by_id(clip_id)
+    }
+
+    pub fn mark_clip_ocr_pending(&self, clip_id: &str) -> Result<Clip, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp_millis();
+        conn.execute(
+            "UPDATE clips
+             SET ocr_status = 'pending',
+                 ocr_error = NULL,
+                 ocr_updated_at = ?2
+             WHERE id = ?1
+               AND content_type = 'image'",
+            params![clip_id, now],
+        )
+        .map_err(|e| e.to_string())?;
+        drop(conn);
+        self.get_clip_by_id(clip_id)
+    }
+
+    pub fn mark_clip_ocr_processing(&self, clip_id: &str) -> Result<Clip, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp_millis();
+        conn.execute(
+            "UPDATE clips
+             SET ocr_status = 'processing',
+                 ocr_error = NULL,
+                 ocr_updated_at = ?2
+             WHERE id = ?1
+               AND content_type = 'image'",
+            params![clip_id, now],
+        )
+        .map_err(|e| e.to_string())?;
+        drop(conn);
+        self.get_clip_by_id(clip_id)
+    }
+
+    pub fn mark_clips_ocr_pending(&self, clip_ids: &[String]) -> Result<usize, String> {
+        if clip_ids.is_empty() {
+            return Ok(0);
+        }
+
+        let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut updated = 0usize;
+
+        {
+            let mut stmt = tx
+                .prepare(
+                    "UPDATE clips
+                     SET ocr_status = 'pending',
+                         ocr_error = NULL,
+                         ocr_updated_at = ?2
+                     WHERE id = ?1
+                       AND deleted = 0
+                       AND content_type = 'image'",
+                )
+                .map_err(|e| e.to_string())?;
+
+            for clip_id in clip_ids {
+                updated += stmt
+                    .execute(params![clip_id, now])
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(updated)
+    }
+
+    pub fn save_clip_ocr_text(&self, clip_id: &str, text: &str) -> Result<Clip, String> {
+        let normalized = text.trim();
+        if normalized.is_empty() {
+            return self.update_clip_ocr_state(clip_id, "empty", None, None);
+        }
+        self.update_clip_ocr_state(clip_id, "ready", Some(normalized), None)
+    }
+
+    pub fn save_clip_ocr_error(&self, clip_id: &str, error: &str) -> Result<Clip, String> {
+        let existing = self.get_clip_by_id(clip_id)?;
+        self.update_clip_ocr_state(
+            clip_id,
+            "error",
+            existing.ocr_text.as_deref(),
+            Some(error.trim()),
+        )
+    }
+
+    pub fn list_image_clip_ids_for_ocr_indexing(
+        &self,
+        only_missing: bool,
+        limit: i64,
+    ) -> Result<Vec<String>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let sql = if only_missing {
+            "SELECT id
+             FROM clips
+             WHERE deleted = 0
+               AND content_type = 'image'
+               AND (ocr_status IS NULL OR ocr_status IN ('none', 'error'))
+             ORDER BY created_at DESC
+             LIMIT ?1"
+        } else {
+            "SELECT id
+             FROM clips
+             WHERE deleted = 0
+               AND content_type = 'image'
+             ORDER BY created_at DESC
+             LIMIT ?1"
+        };
+        let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![limit], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn get_image_ocr_queue_status(&self) -> Result<ImageOcrQueueStatus, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT
+                COUNT(*) AS total_images,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'none' THEN 1 ELSE 0 END), 0) AS none_count,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'pending' THEN 1 ELSE 0 END), 0) AS pending_count,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'processing' THEN 1 ELSE 0 END), 0) AS processing_count,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'ready' THEN 1 ELSE 0 END), 0) AS ready_count,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'empty' THEN 1 ELSE 0 END), 0) AS empty_count,
+                COALESCE(SUM(CASE WHEN COALESCE(ocr_status, 'none') = 'error' THEN 1 ELSE 0 END), 0) AS error_count
+             FROM clips
+             WHERE deleted = 0
+               AND content_type = 'image'",
+            [],
+            |row| {
+                Ok(ImageOcrQueueStatus {
+                    total_images: row.get(0)?,
+                    none_count: row.get(1)?,
+                    pending_count: row.get(2)?,
+                    processing_count: row.get(3)?,
+                    ready_count: row.get(4)?,
+                    empty_count: row.get(5)?,
+                    error_count: row.get(6)?,
+                })
+            },
+        )
+        .map_err(|e| e.to_string())
     }
 
     pub fn set_ai_fields(
@@ -3324,6 +3657,10 @@ mod tests {
             source_file_meta: None,
             source_project_name: None,
             source_project_path: None,
+            ocr_text: None,
+            ocr_status: Some("none".to_string()),
+            ocr_updated_at: None,
+            ocr_error: None,
             file_operation: None,
             file_source_dir: None,
             file_count: None,
@@ -3429,6 +3766,85 @@ mod tests {
         db.insert_clip(&test_clip("ci1", "Hello World")).unwrap();
         let results = db.search_clips("hello", 100).unwrap();
         assert_eq!(results.len(), 1);
+    }
+
+    #[test]
+    fn search_clips_finds_image_by_ocr_text() {
+        let db = temp_db();
+        let mut clip = test_clip("ocr1", "file://ocr1");
+        clip.content_type = "image".to_string();
+        clip.tags = vec!["image".to_string()];
+        db.insert_clip(&clip).unwrap();
+        db.save_clip_ocr_text("ocr1", "Invoice total 42").unwrap();
+
+        let results = db.search_clips("Invoice", 100).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].id, "ocr1");
+        assert_eq!(results[0].ocr_status.as_deref(), Some("ready"));
+    }
+
+    #[test]
+    fn search_clips_highlighted_uses_ocr_snippet_when_content_does_not_match() {
+        let db = temp_db();
+        let mut clip = test_clip("ocr2", "file://ocr2");
+        clip.content_type = "image".to_string();
+        clip.tags = vec!["image".to_string()];
+        db.insert_clip(&clip).unwrap();
+        db.save_clip_ocr_text("ocr2", "Screen contains OCR marker text").unwrap();
+
+        let results = db.search_clips_highlighted("marker", 20).unwrap();
+        let (clip, snippet) = results
+            .into_iter()
+            .find(|(clip, _)| clip.id == "ocr2")
+            .expect("expected OCR clip in highlighted results");
+
+        assert_eq!(clip.ocr_status.as_deref(), Some("ready"));
+        let snippet = snippet.expect("expected OCR snippet");
+        assert!(snippet.contains("<mark>marker</mark>"));
+    }
+
+    #[test]
+    fn image_ocr_queue_status_counts_image_states() {
+        let db = temp_db();
+
+        let mut ready = test_clip("ocr-ready", "file://ocr-ready");
+        ready.content_type = "image".to_string();
+        db.insert_clip(&ready).unwrap();
+        db.save_clip_ocr_text("ocr-ready", "Detected text").unwrap();
+
+        let mut pending = test_clip("ocr-pending", "file://ocr-pending");
+        pending.content_type = "image".to_string();
+        db.insert_clip(&pending).unwrap();
+        db.mark_clip_ocr_pending("ocr-pending").unwrap();
+
+        let mut processing = test_clip("ocr-processing", "file://ocr-processing");
+        processing.content_type = "image".to_string();
+        db.insert_clip(&processing).unwrap();
+        db.mark_clip_ocr_processing("ocr-processing").unwrap();
+
+        let mut empty = test_clip("ocr-empty", "file://ocr-empty");
+        empty.content_type = "image".to_string();
+        db.insert_clip(&empty).unwrap();
+        db.save_clip_ocr_text("ocr-empty", "   ").unwrap();
+
+        let mut error = test_clip("ocr-error", "file://ocr-error");
+        error.content_type = "image".to_string();
+        db.insert_clip(&error).unwrap();
+        db.save_clip_ocr_error("ocr-error", "Missing OCR language pack")
+            .unwrap();
+
+        let mut none = test_clip("ocr-none", "file://ocr-none");
+        none.content_type = "image".to_string();
+        db.insert_clip(&none).unwrap();
+
+        let status = db.get_image_ocr_queue_status().unwrap();
+        assert_eq!(status.total_images, 6);
+        assert_eq!(status.none_count, 1);
+        assert_eq!(status.pending_count, 1);
+        assert_eq!(status.processing_count, 1);
+        assert_eq!(status.ready_count, 1);
+        assert_eq!(status.empty_count, 1);
+        assert_eq!(status.error_count, 1);
     }
 
     // ─── Pin / Favorite / Privacy ───
@@ -4390,5 +4806,87 @@ mod tests {
         assert!(snippet.contains("&lt;b&gt;suffix&lt;/b&gt;"));
         assert!(!snippet.contains("<img"));
         assert!(!snippet.contains("<b>"));
+    }
+
+    #[test]
+    fn existing_database_without_ocr_columns_migrates_cleanly() {
+        let tmp = tempfile::tempdir().expect("failed to create temp dir");
+        let db_path = tmp.path().join("clipnova.db");
+        let conn = Connection::open(&db_path).expect("open legacy db");
+
+        conn.execute_batch(
+            "
+            CREATE TABLE clips (
+                id TEXT PRIMARY KEY,
+                content TEXT NOT NULL,
+                content_type TEXT NOT NULL DEFAULT 'text',
+                content_hash TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                pinned INTEGER DEFAULT 0,
+                favorited INTEGER DEFAULT 0,
+                privacy_flag INTEGER DEFAULT 0,
+                deleted INTEGER DEFAULT 0,
+                source_app TEXT,
+                source_url TEXT,
+                source_title TEXT,
+                ai_category TEXT,
+                ai_summary TEXT,
+                code_language TEXT,
+                file_name TEXT,
+                file_size TEXT,
+                favicon TEXT,
+                og_image TEXT,
+                og_description TEXT,
+                page_language TEXT,
+                via_extension INTEGER DEFAULT 0,
+                tags TEXT DEFAULT '[]'
+            );
+
+            CREATE VIRTUAL TABLE clips_fts USING fts5(
+                content, tags, source_app, source_title, ai_category,
+                content='clips',
+                content_rowid='rowid'
+            );
+
+            CREATE TRIGGER clips_ai AFTER INSERT ON clips BEGIN
+                INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
+                VALUES (NEW.rowid, NEW.content, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
+            END;
+
+            CREATE TRIGGER clips_au AFTER UPDATE ON clips BEGIN
+                INSERT INTO clips_fts(clips_fts, rowid, content, tags, source_app, source_title, ai_category)
+                VALUES ('delete', OLD.rowid, OLD.content, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
+                INSERT INTO clips_fts(rowid, content, tags, source_app, source_title, ai_category)
+                VALUES (NEW.rowid, NEW.content, NEW.tags, NEW.source_app, NEW.source_title, NEW.ai_category);
+            END;
+
+            CREATE TRIGGER clips_ad AFTER DELETE ON clips BEGIN
+                INSERT INTO clips_fts(clips_fts, rowid, content, tags, source_app, source_title, ai_category)
+                VALUES ('delete', OLD.rowid, OLD.content, OLD.tags, OLD.source_app, OLD.source_title, OLD.ai_category);
+            END;
+
+            CREATE TABLE db_version (
+                version INTEGER NOT NULL DEFAULT 1
+            );
+            INSERT INTO db_version(version) VALUES (2);
+        ",
+        )
+        .expect("create legacy schema");
+
+        drop(conn);
+
+        let db = Database::new(tmp.path().to_path_buf()).expect("migrate legacy db");
+        let conn = db.conn.lock().expect("lock migrated db");
+
+        let has_ocr_status = Database::table_has_column(&conn, "clips", "ocr_status")
+            .expect("inspect clips columns");
+        let has_ocr_text =
+            Database::table_has_column(&conn, "clips_fts", "ocr_text").expect("inspect fts columns");
+        let version = Database::current_db_version(&conn);
+
+        assert!(has_ocr_status);
+        assert!(has_ocr_text);
+        assert_eq!(version, CURRENT_DB_VERSION);
     }
 }

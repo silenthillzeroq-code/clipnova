@@ -23,7 +23,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-0.2.7-green" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.2.8-green" alt="Version" />
   <img src="https://img.shields.io/badge/status-in%20development-orange" alt="Status" />
 </p>
 
@@ -42,7 +42,8 @@
 
 <p align="center">
   Buffer Matrix + Focus Area workflow for reviewing, searching, editing, and reusing clipboard history.<br/>
-  Turn clips directly into notes, reports, and presentation layouts instead of rebuilding everything by hand.
+  Turn clips directly into notes, reports, and presentation layouts instead of rebuilding everything by hand.<br/>
+  Search can also find text inside screenshots and images through offline OCR indexing.
 </p>
 
 ---
@@ -54,7 +55,7 @@
 | Clipboard | Automatic history for text, code, links, images, and file paths. |
 | Core workflow | Send clips from Buffer Matrix straight into Notes and Compose instead of copy-pasting and rebuilding content manually. |
 | Quick access | QuickPaste overlay for pasting recent clips without leaving the current app. |
-| Search | Exact, semantic, and AI-assisted search across clipboard history. |
+| Search | Exact, semantic, AI-assisted, and offline OCR search across clipboard history, including text found inside images. |
 | Writing | Notes with rich formatting, code blocks, images, spellcheck, version history, and direct clip insertion. |
 | Layouts | Compose workspace for building documents, handouts, and presentations directly from clips via drag-and-drop. |
 | Security | Vault, PIN flows, sensitive clip handling, and optional Win+V replacement. |
@@ -115,7 +116,7 @@ Weekly stats, daily activity heatmap, content type breakdown, insights.
 
 ### Cloud AI
 Supports **OpenAI**, **Google Gemini**, **Anthropic Claude**, and **Ollama** (local).
-Auto-categorization, auto-summary, smart search, AI transforms, OCR for images.
+Auto-categorization, auto-summary, smart search, AI transforms, and OCR for images with searchable text indexing.
 
 ### Local AI (Foundation)
 Privacy-first local inference via bundled sidecar worker (`llama.cpp`).

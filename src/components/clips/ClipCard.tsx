@@ -5,7 +5,7 @@ import { IconCopy, IconPin, IconDelete, IconGlobe, IconEye } from '../common/Bru
 import { highlightToHtml } from '../../lib/syntaxHighlight';
 import type { Clip, FileClipData } from '../../lib/types';
 import { getEstimatedHeight } from '../../lib/layout';
-import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
+import { buildClipHighlightedSnippet } from '../../lib/highlightSnippet';
 import { canShowSourceFileChip } from '../../lib/sourceContext';
 import { useClipStore } from '../../store/clipStore';
 import { useAppDialogs } from '../common/AppDialogs';
@@ -247,10 +247,12 @@ export function ClipCard({
     return 'cn-clip-content';
   }, [clip.content_type, clip.content.length]);
 
-  const highlightedSnippet = useMemo(
-    () => (highlightQuery ? buildHighlightedSnippet(clip.content, highlightQuery) : null),
-    [clip.content, highlightQuery],
+  const highlightedMatch = useMemo(
+    () => (highlightQuery ? buildClipHighlightedSnippet(clip, highlightQuery) : { parts: null, fromOcr: false }),
+    [clip, highlightQuery],
   );
+  const highlightedSnippet = highlightedMatch.parts;
+  const isOcrSearchMatch = highlightedMatch.fromOcr;
 
   // Syntax highlighting for code clips
   const syntaxHtml = useMemo(() => {
@@ -328,6 +330,11 @@ export function ClipCard({
         <div className="cn-clip-visual__header">
           <div className="cn-clip-visual__header-left">
             <span className="cn-clip-badge">{badgeLabel}</span>
+            {isOcrSearchMatch && (
+              <span className="cn-clip-badge cn-clip-badge--secondary">
+                {t('tooltips.ocr', 'OCR')}
+              </span>
+            )}
             {hostname ? (
               <span
                 className="cn-clip-visual__web-source"
@@ -389,6 +396,12 @@ export function ClipCard({
             clip.content.slice(0, 500)
           )}
         </div>
+        {clip.content_type === 'image' && isOcrSearchMatch && highlightedSnippet && (
+          <div className="cn-clip-ocr-snippet">
+            {highlightedSnippet.map((part, index) =>
+              part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
+          </div>
+        )}
 
         {/* Link preview: OG description + image */}
         {clip.content_type === 'link' && (clip.og_description || clip.og_image) && (

@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
-    "name": "Clipnova Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Clipboard Companion",
+    "name": "Clipnova Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р вЂ Р В РІР‚С™Р РЋРЎС™ Clipboard Companion",
     "description": "Your clipboard history right in the browser. Synced with the Clipnova desktop app.",
-    "version": "0.2.7",
+    "version": "0.2.8",
     "browser_specific_settings": {
         "gecko": {
             "id": "clipnova@clipnova.app",

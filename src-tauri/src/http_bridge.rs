@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 use std::sync::Mutex;
+use tauri::Manager;
 
 const BRIDGE_PORT: u16 = 21547;
 
@@ -436,6 +437,13 @@ fn handle_request(
                         hex::encode(hasher.finalize())
                     };
 
+                    let auto_ocr_images = app_handle
+                        .path()
+                        .app_data_dir()
+                        .ok()
+                        .map(|dir| crate::general_config::load_general_config(&dir).auto_ocr_images)
+                        .unwrap_or(false);
+
                     let new_clip = crate::database::Clip {
                         id: id.clone(),
                         content: text.to_string(),
@@ -467,6 +475,16 @@ fn handle_request(
                         source_file_meta: None,
                         source_project_name: None,
                         source_project_path: None,
+                        ocr_text: None,
+                        ocr_status: Some(
+                            if auto_ocr_images && content_type == "image" {
+                                "pending".to_string()
+                            } else {
+                                "none".to_string()
+                            },
+                        ),
+                        ocr_updated_at: None,
+                        ocr_error: None,
                         file_operation: None,
                         file_source_dir: None,
                         file_count: None,
@@ -475,6 +493,18 @@ fn handle_request(
 
                     match db.insert_clip(&new_clip) {
                         Ok(_) => {
+                            if auto_ocr_images && content_type == "image" {
+                                if let Some(queue) =
+                                    app_handle.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>()
+                                {
+                                    if let Err(error) = queue.enqueue_clip(id.clone()) {
+                                        eprintln!(
+                                            "[Clipnova OCR] extension image enqueue failed for {}: {}",
+                                            id, error
+                                        );
+                                    }
+                                }
+                            }
                             use tauri::Emitter;
                             let _ = app_handle.emit(
                                 "clip:saved-from-extension",
@@ -612,6 +642,13 @@ fn handle_request(
                         hex::encode(hasher.finalize())
                     };
 
+                    let auto_ocr_images = app_handle
+                        .path()
+                        .app_data_dir()
+                        .ok()
+                        .map(|dir| crate::general_config::load_general_config(&dir).auto_ocr_images)
+                        .unwrap_or(false);
+
                     let new_clip = crate::database::Clip {
                         id: id.clone(),
                         content,
@@ -643,6 +680,14 @@ fn handle_request(
                         source_file_meta: None,
                         source_project_name: None,
                         source_project_path: None,
+                        ocr_text: None,
+                        ocr_status: Some(if auto_ocr_images {
+                            "pending".to_string()
+                        } else {
+                            "none".to_string()
+                        }),
+                        ocr_updated_at: None,
+                        ocr_error: None,
                         file_operation: None,
                         file_source_dir: None,
                         file_count: None,
@@ -651,6 +696,18 @@ fn handle_request(
 
                     match db.insert_clip(&new_clip) {
                         Ok(_) => {
+                            if auto_ocr_images {
+                                if let Some(queue) =
+                                    app_handle.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>()
+                                {
+                                    if let Err(error) = queue.enqueue_clip(id.clone()) {
+                                        eprintln!(
+                                            "[Clipnova OCR] extension screenshot enqueue failed for {}: {}",
+                                            id, error
+                                        );
+                                    }
+                                }
+                            }
                             use tauri::Emitter;
                             let _ = app_handle.emit(
                                 "clip:saved-from-extension",

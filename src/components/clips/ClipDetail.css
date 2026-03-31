@@ -1409,6 +1409,85 @@
     opacity: 1;
   }
 
+  .cn-detail__ocr-status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .cn-detail__ocr-state {
+    display: inline-flex;
+    align-items: center;
+    min-height: 18px;
+    padding: 0 6px;
+    font-family: var(--font-ui);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: 2px solid currentColor;
+  }
+
+  .cn-detail__ocr-state--pending,
+  .cn-detail__ocr-state--processing {
+    color: var(--accent-3);
+    background: color-mix(in srgb, var(--accent-3) 10%, transparent);
+  }
+
+  .cn-detail__ocr-state--ready {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 10%, transparent);
+  }
+
+  .cn-detail__ocr-state--empty {
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--text-muted) 10%, transparent);
+  }
+
+  .cn-detail__ocr-state--error {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+  }
+
+  .cn-detail__ocr-status-meta,
+  .cn-detail__ocr-status-message {
+    font-family: var(--font-data);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cn-detail__ocr-status-message {
+    flex: 1 1 220px;
+  }
+
+  .cn-detail__ocr-status-btn {
+    margin-left: auto;
+    padding: 3px 8px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--border-1);
+    background: var(--bg-1);
+    color: var(--text-2);
+    cursor: pointer;
+    transition: background var(--t-snap), color var(--t-snap), border-color var(--t-snap);
+  }
+
+  .cn-detail__ocr-status-btn:hover {
+    background: var(--accent-1);
+    color: var(--accent-1-text);
+    border-color: var(--accent-1-text);
+  }
+
   .cn-detail__ocr-panel {
     display: flex;
     flex-direction: column;

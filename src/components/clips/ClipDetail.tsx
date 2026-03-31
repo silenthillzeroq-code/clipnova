@@ -148,7 +148,8 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     enabled: clip !== null,
     detail: aiDetailLevel,
   });
-  const canUseClipOcr = clip ? canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag }) : false;
+  const hasAiClipOcr = clip ? canUseAiTask(aiReadiness, 'ocr', { sensitive: clip.privacy_flag }) : false;
+  const canUseWindowsOcr = clip?.content_type === 'image';
 
   // — Visual presets
   const [paperBg, setPaperBg] = useState<PaperBg>('plain');
@@ -455,6 +456,46 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     return detectCodeLanguage(clip.content);
   }, [clip?.id, clip?.content_type, clip?.code_language, clip?.content]);
 
+  const storedOcrText = useMemo(() => {
+    const value = clip?.ocr_text?.trim();
+    return value ? value : null;
+  }, [clip?.ocr_text]);
+
+  const effectiveOcrStatus = useMemo(() => {
+    if (!clip || clip.content_type !== 'image') {
+      return 'none';
+    }
+    if (storedOcrText) {
+      return 'ready';
+    }
+    return clip.ocr_status ?? 'none';
+  }, [clip, storedOcrText]);
+
+  const ocrStatusLabel = useMemo(() => {
+    switch (effectiveOcrStatus) {
+      case 'pending':
+        return t('detail.ocr_status.pending', 'QUEUED');
+      case 'processing':
+        return t('detail.ocr_status.processing', 'PROCESSING');
+      case 'ready':
+        return t('detail.ocr_status.ready', 'READY');
+      case 'empty':
+        return t('detail.ocr_status.empty', 'NO TEXT');
+      case 'error':
+        return t('detail.ocr_status.error', 'ERROR');
+      default:
+        return null;
+    }
+  }, [effectiveOcrStatus, t]);
+
+  const openStoredOcrPanel = useCallback(() => {
+    if (!storedOcrText) {
+      return;
+    }
+    setOcrText(storedOcrText);
+    setOcrDraft(storedOcrText);
+  }, [storedOcrText]);
+
   const handleSaveToFile = useCallback(async (payload: { baseName: string; format: SaveClipFormatOption }) => {
     if (!clip || (clip.content_type !== 'text' && clip.content_type !== 'code')) return;
 
@@ -583,7 +624,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
   const handleRunAiOcr = useCallback(async (provider: 'windows' | 'ai') => {
     if (aiActionBusy !== null) return;
     // Windows OCR doesn't need AI readiness; AI OCR does
-    if (provider !== 'windows' && !canUseClipOcr) return;
+    if (provider !== 'windows' && !hasAiClipOcr) return;
 
     const actionLabel = beginAiAction('ocr', 'ocr');
 
@@ -636,7 +677,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
     } finally {
       setAiActionBusy(null);
     }
-  }, [aiActionBusy, beginAiAction, canUseClipOcr, clip, handleOcr, showAiNotice, t]);
+  }, [aiActionBusy, beginAiAction, hasAiClipOcr, clip, handleOcr, showAiNotice, t]);
 
   const copyOcrDraft = useCallback(async () => {
     const value = ocrDraft.trim();
@@ -1134,7 +1175,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
             <button className="cn-detail__hdr-btn" onClick={handleCopy} title={t('actions.copy')}>
               <IconCopy size={14} />
             </button>
-            {clip.content_type === 'image' && canUseClipOcr && (
+            {clip.content_type === 'image' && canUseWindowsOcr && (
               <button
                 className="cn-detail__hdr-btn"
                 onClick={() => { void handleRunAiOcr('windows'); }}
@@ -1203,11 +1244,11 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                           <span>{t('actions.ai_process', 'AI ANALYZE')}</span>
                           {aiActionBusy === 'process' && <span>{t('status.loading', 'LOADING...')}</span>}
                         </button>
-                        {clip.content_type === 'image' && canUseClipOcr && (
+                        {clip.content_type === 'image' && canUseWindowsOcr && (
                           <button
                             className="cn-detail__ai-action"
                             onClick={() => void handleRunAiOcr('windows')}
-                            disabled={!canUseClipOcr || aiActionBusy !== null}
+                            disabled={!canUseWindowsOcr || aiActionBusy !== null}
                           >
                             <span>{t('tooltips.ocr', 'OCR')}</span>
                             {aiActionBusy === 'ocr' && <span>{t('status.loading', 'LOADING...')}</span>}
@@ -1435,6 +1476,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                       language={filePreview.language || 'plaintext'}
                       onChange={() => { }}
                       onSave={() => { }}
+                      allowSearchShortcut={false}
                     />
                   ) : filePreview.mode === 'image' && filePreview.data ? (
                     <img
@@ -1519,12 +1561,38 @@ export function ClipDetail({ clip }: ClipDetailProps) {
                   </button>
                 </div>
               )}
+              {ocrStatusLabel && (
+                <div className="cn-detail__ocr-status-row">
+                  <span className={`cn-detail__ocr-state cn-detail__ocr-state--${effectiveOcrStatus}`}>
+                    {t('tooltips.ocr', 'OCR')} · {ocrStatusLabel}
+                  </span>
+                  {storedOcrText && (
+                    <span className="cn-detail__ocr-status-meta">
+                      {storedOcrText.length} {t('quickpaste.preview.chars', 'chars')}
+                    </span>
+                  )}
+                  {!storedOcrText && clip.ocr_error && effectiveOcrStatus === 'error' && (
+                    <span className="cn-detail__ocr-status-message" title={clip.ocr_error}>
+                      {clip.ocr_error}
+                    </span>
+                  )}
+                  {storedOcrText && (
+                    <button
+                      type="button"
+                      className="cn-detail__ocr-status-btn"
+                      onClick={openStoredOcrPanel}
+                    >
+                      {t('detail.ocr_show_text', 'SHOW TEXT')}
+                    </button>
+                  )}
+                </div>
+              )}
               {imageSrc ? (
                 <ImageEditor
                   imageSrc={imageSrc}
                   clipId={clip.id}
                   onOcr={handleRunAiOcr}
-                  hasAiOcr={canUseClipOcr}
+                  hasAiOcr={hasAiClipOcr}
                   onSaved={() => {
                     setHasEdited(true);
                     setImageVersion('edited');
@@ -1597,6 +1665,7 @@ export function ClipDetail({ clip }: ClipDetailProps) {
               language={effectiveCodeLanguage}
               onChange={handleEditorChange}
               onSave={saveContent}
+              allowSearchShortcut={false}
             />
           ) : (
             <TextEditor

@@ -55,6 +55,10 @@ pub struct GeneralConfig {
     /// Replace Win+V with ClipNova via low-level keyboard hook (experimental)
     #[serde(default)]
     pub replace_win_v: bool,
+
+    /// Run offline OCR for image clips in the background and index recognized text.
+    #[serde(default)]
+    pub auto_ocr_images: bool,
 }
 
 fn default_max_history() -> u32 {
@@ -89,6 +93,7 @@ impl Default for GeneralConfig {
             sound_volume: default_volume(),
             disable_win_clipboard_history: false,
             replace_win_v: false,
+            auto_ocr_images: false,
         }
     }
 }

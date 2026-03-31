@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { emit, listen } from '@tauri-apps/api/event';
+import { emit } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
@@ -70,27 +70,26 @@ export function TrayHub() {
   useEffect(() => {
     void refreshData();
 
-    const unlistenFns: Array<() => void> = [];
     const onEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         void windowRef.hide();
       }
     };
+    const onVisibleRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshData();
+      }
+    };
 
     window.addEventListener('keydown', onEsc);
-
-    (async () => {
-      try {
-        unlistenFns.push(await listen('tray-hub:open', () => void refreshData()));
-      } catch (error) {
-        console.error('[TrayHub] failed to register listeners:', error);
-      }
-    })();
+    window.addEventListener('focus', onVisibleRefresh);
+    document.addEventListener('visibilitychange', onVisibleRefresh);
 
     return () => {
       window.removeEventListener('keydown', onEsc);
-      unlistenFns.forEach((fn) => fn());
+      window.removeEventListener('focus', onVisibleRefresh);
+      document.removeEventListener('visibilitychange', onVisibleRefresh);
     };
   }, [refreshData, windowRef]);
 

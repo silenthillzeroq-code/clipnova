@@ -192,6 +192,27 @@
       "max_image_size_desc": "超过此大小的图片不会保存。0 = 无限制。",
       "max_image_resolution": "最大分辨率",
       "max_resolution_desc": "超过此宽度/高度的图片将被跳过。0 = 无限制。",
+      "auto_ocr_images": "图像剪贴自动 OCR",
+      "auto_ocr_images_desc": "为新的图像剪贴在后台运行离线 Windows OCR，并将识别出的文本加入搜索索引。",
+      "ocr_reindex": "为现有图像建立索引",
+      "ocr_reindex_desc": "只为尚未建立文本索引的旧图像排队执行 OCR。",
+      "ocr_reindexing": "索引中...",
+      "ocr_reindex_started": "已为 {{count}} 个图像剪贴排入 OCR 队列。",
+      "ocr_reindex_nothing": "没有找到需要补建 OCR 索引的图像。",
+      "ocr_reindex_failed": "无法将图像 OCR 索引任务加入队列。",
+      "ocr_queue": {
+        "title": "OCR 队列",
+        "idle": "目前还没有图像 OCR 活动。",
+        "active": "新图像剪贴的 OCR 正在后台运行。",
+        "searchable": "图像识别出的文字已经可用于 Search 和 Spotlight。",
+        "attention": "有些图像剪贴需要处理 OCR 问题。如果反复发生，请检查 Windows OCR 语言包。",
+        "none": "未索引 {{count}}",
+        "pending": "排队中 {{count}}",
+        "processing": "处理中 {{count}}",
+        "ready": "已就绪 {{count}}",
+        "empty": "无文本 {{count}}",
+        "error": "错误 {{count}}"
+      },
       "sounds": "声音",
       "sounds_enabled": "启用通知音效",
       "sound_on_copy": "复制时发出声音",
@@ -2069,7 +2090,15 @@
     "ai_ocr_completed_editor": "OCR文本已添加到编辑器",
     "ocr_saved_as_clip": "OCR已保存为剪贴",
     "save_as_clip": "保存为剪贴",
-    "ocr_opened_for_edit": "OCR 文本已在编辑器中打开。"
+    "ocr_opened_for_edit": "OCR 文本已在编辑器中打开。",
+    "ocr_show_text": "显示文本",
+    "ocr_status": {
+      "pending": "排队中",
+      "processing": "处理中",
+      "ready": "已就绪",
+      "empty": "无文本",
+      "error": "错误"
+    }
   },
   "stack": {
     "title": "зІиґґе †ж €",

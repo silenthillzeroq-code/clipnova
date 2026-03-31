@@ -374,12 +374,51 @@ export function QuickPaste() {
   useEffect(() => {
     let u1fn: (() => void) | null = null;
     let u2fn: (() => void) | null = null;
-    listen('clip:new', () => { if (tab !== 'snippets') loadClips(); })
+    const patchVisibleClip = (updated: Clip) => {
+      setClips((prev) => {
+        const index = prev.findIndex((clip) => clip.id === updated.id);
+        if (index === -1) {
+          return prev;
+        }
+        const next = [...prev];
+        next[index] = updated;
+        return next;
+      });
+      setPreviewClip((current) => current?.id === updated.id ? updated : current);
+      setEditorClip((current) => current?.id === updated.id ? updated : current);
+    };
+
+    const shouldReloadVisibleList = () => (
+      tab === 'smart'
+      || tab === 'pinned'
+      || tab === 'snippets'
+      || contentFilter !== 'all'
+      || search.trim().length > 0
+    );
+
+    listen<Clip>('clip:new', (event) => {
+      if (tab === 'snippets') return;
+      if (shouldReloadVisibleList()) {
+        void loadClips();
+        return;
+      }
+
+      const incoming = event.payload;
+      setClips((prev) => [incoming, ...prev.filter((clip) => clip.id !== incoming.id)].slice(0, 50));
+    })
       .then(fn => { u1fn = fn; }).catch(() => { });
-    listen('clip:updated', () => { if (tab !== 'snippets') loadClips(); })
+    listen<Clip>('clip:updated', (event) => {
+      if (tab === 'snippets') return;
+      if (shouldReloadVisibleList()) {
+        void loadClips();
+        return;
+      }
+
+      patchVisibleClip(event.payload);
+    })
       .then(fn => { u2fn = fn; }).catch(() => { });
     return () => { u1fn?.(); u2fn?.(); };
-  }, [tab, loadClips]);
+  }, [contentFilter, loadClips, search, tab]);
 
   // Visibility reload fallback
   useEffect(() => {

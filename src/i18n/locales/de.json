@@ -192,6 +192,27 @@
       "max_image_size_desc": "Bilder größer als dieser Wert werden nicht gespeichert. 0 = unbegrenzt.",
       "max_image_resolution": "Max. Auflösung",
       "max_resolution_desc": "Bilder breiter/höher als dieser Wert werden übersprungen. 0 = unbegrenzt.",
+      "auto_ocr_images": "Auto-OCR für Bildclips",
+      "auto_ocr_images_desc": "Windows-OCR offline im Hintergrund für neue Bildclips ausführen und erkannten Text für die Suche indizieren.",
+      "ocr_reindex": "BESTEHENDE BILDER INDIZIEREN",
+      "ocr_reindex_desc": "OCR nur für ältere Bildclips in die Warteschlange stellen, die noch keinen indizierten Text haben.",
+      "ocr_reindexing": "INDIZIERUNG...",
+      "ocr_reindex_started": "OCR für {{count}} Bildclips in die Warteschlange gestellt.",
+      "ocr_reindex_nothing": "Keine fehlenden Bild-OCR-Aufträge gefunden.",
+      "ocr_reindex_failed": "Bild-OCR-Indizierung konnte nicht eingereiht werden.",
+      "ocr_queue": {
+        "title": "OCR-Warteschlange",
+        "idle": "Derzeit keine Bild-OCR-Aktivität.",
+        "active": "Bild-OCR läuft im Hintergrund für neue Clips.",
+        "searchable": "Erkannter Bildtext ist für Suche und Spotlight verfügbar.",
+        "attention": "Einige Bildclips benötigen OCR-Aufmerksamkeit. Prüfe die Windows-OCR-Sprachpakete, wenn das häufiger passiert.",
+        "none": "NICHT INDIZIERT {{count}}",
+        "pending": "IN WARTESCHLANGE {{count}}",
+        "processing": "VERARBEITUNG {{count}}",
+        "ready": "BEREIT {{count}}",
+        "empty": "KEIN TEXT {{count}}",
+        "error": "FEHLER {{count}}"
+      },
       "sounds": "TÖNE",
       "sounds_enabled": "Benachrichtigungstöne aktivieren",
       "sound_on_copy": "Ton beim Kopieren",
@@ -2069,7 +2090,15 @@
     "ai_ocr_completed_editor": "OCR-Text zum Editor hinzugefügt",
     "ocr_saved_as_clip": "OCR als Clip gespeichert",
     "save_as_clip": "ALS CLIP SPEICHERN",
-    "ocr_opened_for_edit": "OCR-Text im Editor geöffnet."
+    "ocr_opened_for_edit": "OCR-Text im Editor geöffnet.",
+    "ocr_show_text": "TEXT ANZEIGEN",
+    "ocr_status": {
+      "pending": "IN WARTESCHLANGE",
+      "processing": "VERARBEITUNG",
+      "ready": "BEREIT",
+      "empty": "KEIN TEXT",
+      "error": "FEHLER"
+    }
   },
   "stack": {
     "title": "Einfüge-Stapel",

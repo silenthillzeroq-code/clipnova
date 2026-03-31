@@ -32,6 +32,10 @@ pub fn toggle_popup(app_handle: &tauri::AppHandle) {
     }
 }
 
+pub fn is_popup_open() -> bool {
+    POPUP_OPEN.load(Ordering::SeqCst)
+}
+
 pub fn open_popup(app_handle: &tauri::AppHandle) {
     // Reset drag mode on every open
     DRAG_IN_PROGRESS.store(false, Ordering::SeqCst);
@@ -85,7 +89,6 @@ pub fn open_popup(app_handle: &tauri::AppHandle) {
             std::thread::sleep(std::time::Duration::from_millis(50));
             let _ = w2.set_focus();
             let _ = w2.eval("document.querySelector('.qp-search')?.focus()");
-            release_modifier_keys();
         });
         // Start focus monitor for blur-to-close
         start_focus_monitor(app_handle);
@@ -141,7 +144,6 @@ pub fn open_popup(app_handle: &tauri::AppHandle) {
                     let _ = w2.set_focus();
                     // Focus the search input in the webview
                     let _ = w2.eval("document.querySelector('.qp-search')?.focus()");
-                    release_modifier_keys();
                     // Start focus monitor for blur-to-close
                     start_focus_monitor(&app_c);
                 });

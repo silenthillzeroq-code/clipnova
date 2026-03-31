@@ -8,6 +8,7 @@ mod form_memory;
 pub mod general_config;
 mod hotkeys;
 mod http_bridge;
+mod image_ocr_queue;
 mod keyboard_hook;
 mod local_ai;
 mod local_ai_benchmark;
@@ -50,6 +51,10 @@ pub fn run() {
             ));
             app.manage(local_ai_queue::LocalAiQueueManager::new(
                 app.handle().clone(),
+            ));
+            app.manage(image_ocr_queue::ImageOcrQueueManager::new(
+                app.handle().clone(),
+                db.clone(),
             ));
             app.manage(std::sync::Mutex::new(
                 local_ai_runtime::LocalAiRuntimeManager::default(),
@@ -336,6 +341,8 @@ pub fn run() {
             commands::save_hotkey_config,
             commands::re_register_hotkey,
             commands::ocr_image,
+            commands::reindex_image_ocr,
+            commands::get_image_ocr_queue_status,
             commands::set_pin,
             commands::verify_pin,
             commands::has_pin,

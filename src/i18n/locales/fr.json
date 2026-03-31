@@ -192,6 +192,27 @@
       "max_image_size_desc": "Les images plus grandes ne seront pas enregistrées. 0 = illimité.",
       "max_image_resolution": "Résolution maximale",
       "max_resolution_desc": "Les images plus larges/hautes seront ignorées. 0 = illimité.",
+      "auto_ocr_images": "OCR auto pour les clips image",
+      "auto_ocr_images_desc": "Lance l'OCR Windows hors ligne en arrière-plan pour les nouvelles images et indexe le texte reconnu pour la recherche.",
+      "ocr_reindex": "INDEXER LES IMAGES EXISTANTES",
+      "ocr_reindex_desc": "Met en file d'attente l'OCR seulement pour les anciennes images qui n'ont pas encore de texte indexé.",
+      "ocr_reindexing": "INDEXATION...",
+      "ocr_reindex_started": "OCR mis en file d'attente pour {{count}} clips image.",
+      "ocr_reindex_nothing": "Aucune image sans OCR à indexer n'a été trouvée.",
+      "ocr_reindex_failed": "Impossible de mettre en file l'indexation OCR des images.",
+      "ocr_queue": {
+        "title": "File OCR",
+        "idle": "Aucune activité OCR d’image pour le moment.",
+        "active": "L’OCR des images s’exécute en arrière-plan pour les nouveaux clips.",
+        "searchable": "Le texte reconnu dans les images est prêt pour Search et Spotlight.",
+        "attention": "Certains clips image demandent une attention OCR. Vérifie les packs de langue OCR de Windows si cela continue.",
+        "none": "NON INDEXÉ {{count}}",
+        "pending": "EN FILE {{count}}",
+        "processing": "TRAITEMENT {{count}}",
+        "ready": "PRÊT {{count}}",
+        "empty": "SANS TEXTE {{count}}",
+        "error": "ERREUR {{count}}"
+      },
       "sounds": "SONS",
       "sounds_enabled": "Activer les sons de notification",
       "sound_on_copy": "Son lors de la copie",
@@ -2069,7 +2090,15 @@
     "ai_ocr_completed_editor": "Texte OCR ajouté à l'éditeur",
     "ocr_saved_as_clip": "OCR enregistré comme clip",
     "save_as_clip": "ENREGISTRER COMME CLIP",
-    "ocr_opened_for_edit": "Texte OCR ouvert dans l’éditeur."
+    "ocr_opened_for_edit": "Texte OCR ouvert dans l’éditeur.",
+    "ocr_show_text": "AFFICHER LE TEXTE",
+    "ocr_status": {
+      "pending": "EN FILE",
+      "processing": "TRAITEMENT",
+      "ready": "PRÊT",
+      "empty": "SANS TEXTE",
+      "error": "ERREUR"
+    }
   },
   "stack": {
     "title": "Pile de collage",

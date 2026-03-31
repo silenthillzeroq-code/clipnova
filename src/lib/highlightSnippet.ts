@@ -1,6 +1,13 @@
+import type { Clip } from './types';
+
 export interface HighlightSnippetPart {
   text: string;
   highlighted: boolean;
+}
+
+export interface ClipHighlightedSnippetResult {
+  parts: HighlightSnippetPart[] | null;
+  fromOcr: boolean;
 }
 
 export function buildHighlightedSnippet(
@@ -47,4 +54,24 @@ export function buildHighlightedSnippet(
   }
 
   return parts;
+}
+
+export function buildClipHighlightedSnippet(
+  clip: Pick<Clip, 'content' | 'ocr_text'>,
+  query: string,
+  contextChars = 40,
+): ClipHighlightedSnippetResult {
+  const contentMatch = buildHighlightedSnippet(clip.content, query, contextChars);
+  if (contentMatch) {
+    return { parts: contentMatch, fromOcr: false };
+  }
+
+  const ocrMatch = clip.ocr_text
+    ? buildHighlightedSnippet(clip.ocr_text, query, contextChars)
+    : null;
+
+  return {
+    parts: ocrMatch,
+    fromOcr: ocrMatch !== null,
+  };
 }

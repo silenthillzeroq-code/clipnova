@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 
 import { SpotlightSearch } from '../../components/clips/SpotlightSearch';
+import { AppDialogsProvider } from '../../components/common/AppDialogs';
 import type { Clip } from '../../lib/types';
 
 const mockUseAiReadiness = vi.hoisted(() => vi.fn());
@@ -51,6 +52,17 @@ function makeClip(id: string, content: string): Clip {
     source_project_name: null,
     source_project_path: null,
   };
+}
+
+function renderSpotlight() {
+  const rendered = render(
+    <AppDialogsProvider>
+      <SpotlightSearch isOpen onClose={vi.fn()} />
+    </AppDialogsProvider>,
+  );
+
+  fireEvent.click(screen.getByTitle('tooltips.list_view'));
+  return rendered;
 }
 
 describe('SpotlightSearch', () => {
@@ -108,7 +120,7 @@ describe('SpotlightSearch', () => {
       throw new Error(`Unhandled invoke: ${command}`);
     });
 
-    render(<SpotlightSearch isOpen onClose={vi.fn()} />);
+    renderSpotlight();
 
     fireEvent.change(screen.getByPlaceholderText('spotlight.placeholder'), {
       target: { value: 'secret query' },
@@ -117,7 +129,7 @@ describe('SpotlightSearch', () => {
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith('search_clips_highlighted', {
         query: 'secret query',
-        limit: 100,
+        limit: 60,
       });
       expect(invoke).toHaveBeenCalledWith('semantic_search', {
         query: 'secret query',
@@ -156,7 +168,7 @@ describe('SpotlightSearch', () => {
       throw new Error(`Unhandled invoke: ${command}`);
     });
 
-    render(<SpotlightSearch isOpen onClose={vi.fn()} />);
+    renderSpotlight();
 
     fireEvent.change(screen.getByPlaceholderText('spotlight.placeholder'), {
       target: { value: 'secret query' },
@@ -165,7 +177,7 @@ describe('SpotlightSearch', () => {
     await waitFor(() => {
       expect(invoke).toHaveBeenCalledWith('search_clips_highlighted', {
         query: 'secret query',
-        limit: 100,
+        limit: 60,
       });
     });
 
@@ -180,7 +192,7 @@ describe('SpotlightSearch', () => {
       task === 'smart_search' ? 'blocked_privacy' : 'ready'
     ));
 
-    render(<SpotlightSearch isOpen onClose={vi.fn()} />);
+    renderSpotlight();
 
     fireEvent.change(screen.getByPlaceholderText('spotlight.placeholder'), {
       target: { value: 'secret query' },
@@ -209,7 +221,7 @@ describe('SpotlightSearch', () => {
       throw new Error(`Unhandled invoke: ${command}`);
     });
 
-    render(<SpotlightSearch isOpen onClose={vi.fn()} />);
+    renderSpotlight();
 
     fireEvent.change(screen.getByPlaceholderText('spotlight.placeholder'), {
       target: { value: 'find the thing I meant' },

@@ -1,11 +1,12 @@
 //! Tray Hub popup window for custom right-click tray actions.
 //! Uses a reusable show/hide window so the menu feels instant.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use tauri::{Emitter, Manager, PhysicalPosition, Rect, WebviewUrl};
 
 static TRAY_HUB_OPEN: AtomicBool = AtomicBool::new(false);
+static FOCUS_GEN: AtomicU64 = AtomicU64::new(0);
 
 const TRAY_HUB_WIDTH: f64 = 360.0;
 const TRAY_HUB_HEIGHT: f64 = 520.0;
@@ -16,6 +17,10 @@ pub fn toggle_popup(app_handle: &tauri::AppHandle, position: PhysicalPosition<f6
     } else {
         open_popup(app_handle, position, rect);
     }
+}
+
+pub fn is_popup_open() -> bool {
+    TRAY_HUB_OPEN.load(Ordering::SeqCst)
 }
 
 pub fn close_popup(app_handle: &tauri::AppHandle) {
@@ -68,6 +73,7 @@ pub fn open_popup(app_handle: &tauri::AppHandle, position: PhysicalPosition<f64>
         let _ = window.set_focus();
         TRAY_HUB_OPEN.store(true, Ordering::SeqCst);
         let _ = window.emit("tray-hub:open", ());
+        start_focus_monitor(app_handle);
         return;
     }
 
@@ -93,9 +99,9 @@ pub fn open_popup(app_handle: &tauri::AppHandle, position: PhysicalPosition<f64>
             TRAY_HUB_OPEN.store(true, Ordering::SeqCst);
             let _ = window.emit("tray-hub:open", ());
 
-            let app_clone = app_handle.clone();
+            let event_app = app_handle.clone();
             window.on_window_event(move |event| match event {
-                tauri::WindowEvent::Focused(false) => close_popup(&app_clone),
+                tauri::WindowEvent::Focused(false) => close_popup(&event_app),
                 tauri::WindowEvent::Destroyed => {
                     TRAY_HUB_OPEN.store(false, Ordering::SeqCst);
                 }
@@ -103,16 +109,61 @@ pub fn open_popup(app_handle: &tauri::AppHandle, position: PhysicalPosition<f64>
             });
 
             let window_clone = window.clone();
+            let monitor_app = app_handle.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(80));
                 let _ = window_clone.show();
                 let _ = window_clone.set_focus();
+                start_focus_monitor(&monitor_app);
             });
         }
         Err(error) => {
             eprintln!("[Clipnova] Failed to create tray hub window: {}", error);
         }
     }
+}
+
+fn start_focus_monitor(app_handle: &tauri::AppHandle) {
+    let gen = FOCUS_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app_handle.clone();
+
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(160));
+
+        let tray_hwnd = {
+            let Some(window) = app.get_webview_window("tray-hub") else {
+                return;
+            };
+            match window.hwnd() {
+                Ok(hwnd) => hwnd.0 as isize,
+                Err(_) => return,
+            }
+        };
+
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+
+            if !TRAY_HUB_OPEN.load(Ordering::SeqCst) {
+                return;
+            }
+            if FOCUS_GEN.load(Ordering::SeqCst) != gen {
+                return;
+            }
+
+            #[cfg(target_os = "windows")]
+            {
+                extern "system" {
+                    fn GetForegroundWindow() -> isize;
+                }
+
+                let fg = unsafe { GetForegroundWindow() };
+                if fg != tray_hwnd && fg != 0 {
+                    close_popup(&app);
+                    return;
+                }
+            }
+        }
+    });
 }
 
 fn get_work_area(x: i32, y: i32) -> (i32, i32, i32, i32, f64) {

@@ -2,12 +2,13 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain } from '../common/BrutalIcons';
-import type { Clip } from '../../lib/types';
+import { IconSearch, IconClose, IconCopy, IconPin, IconStar, IconDelete, IconNotes, IconCollection, IconCompose, IconBrain, IconLayoutGrid, IconList } from '../common/BrutalIcons';
+import type { Clip, ViewMode } from '../../lib/types';
 import { useAiReadiness } from '../../lib/aiReadiness';
 import { canUseAiTask, getAiTaskStatus } from '../../lib/aiCapabilities';
-import { buildHighlightedSnippet } from '../../lib/highlightSnippet';
 import { localAiModeDescriptionKey, localAiPolicyDescriptionKey } from '../../lib/localAi';
+import { ClipCard } from './ClipCard';
+import { masonryColumns } from '../../lib/layout';
 import './SpotlightSearch.css';
 
 type ContentFilter = 'all' | 'text' | 'code' | 'link' | 'image' | 'file';
@@ -15,6 +16,7 @@ type SearchMode = 'search' | 'ai';
 type SearchReason = 'exact' | 'meaning' | 'ai';
 type SearchResult = Clip & { snippet: string | null };
 type SpotlightClip = Clip & { searchReason: SearchReason | null };
+type SpotlightViewMode = Extract<ViewMode, 'matrix' | 'list'>;
 
 interface SpotlightSearchProps {
   isOpen: boolean;
@@ -25,6 +27,28 @@ interface SpotlightSearchProps {
 }
 
 const FILTERS: ContentFilter[] = ['all', 'text', 'code', 'link', 'image', 'file'];
+
+function parseSpotlightQuery(rawQuery: string): { actualQuery: string; sourceFilter: string | null } {
+  const srcMatch = rawQuery.match(/^(?:@|src:)(\S+)\s*(.*)/i);
+  if (!srcMatch) {
+    return { actualQuery: rawQuery, sourceFilter: null };
+  }
+
+  return {
+    sourceFilter: srcMatch[1].toLowerCase(),
+    actualQuery: srcMatch[2] || '',
+  };
+}
+
+function getSpotlightMatrixColumnCount(viewportWidth: number): number {
+  if (viewportWidth <= 760) {
+    return 1;
+  }
+  if (viewportWidth <= 1100) {
+    return 2;
+  }
+  return 3;
+}
 
 function mergeUniqueClips<T extends Clip>(primary: T[], secondary: T[]): T[] {
   if (secondary.length === 0) {
@@ -61,15 +85,22 @@ export function SpotlightSearch({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SpotlightClip[]>([]);
   const [snippets, setSnippets] = useState<Map<string, string>>(new Map());
-  const [highlightQuery, setHighlightQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [activeFilter, setActiveFilter] = useState<ContentFilter>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [thumbCache, setThumbCache] = useState<Map<string, string>>(new Map());
   const [searchMode, setSearchMode] = useState<SearchMode>('search');
+  const [viewMode, setViewMode] = useState<SpotlightViewMode>('matrix');
+  const [matrixColumnCount, setMatrixColumnCount] = useState<number>(() => (
+    typeof window === 'undefined' ? 3 : getSpotlightMatrixColumnCount(window.innerWidth)
+  ));
   const [modeNotice, setModeNotice] = useState<string | null>(null);
-  const { readiness: aiReadiness } = useAiReadiness({ enabled: isOpen, detail: 'full' });
+  const needsAiReadiness = isOpen && (searchMode === 'ai' || query.trim().length >= 4);
+  const { readiness: aiReadiness } = useAiReadiness({
+    enabled: needsAiReadiness,
+    detail: searchMode === 'ai' ? 'full' : 'basic',
+  });
   const searchModeRef = useRef<SearchMode>('search');
   const doSearchRef = useRef<(q: string, modeOverride?: SearchMode) => Promise<void>>(async () => {});
   const searchRequestRef = useRef(0);
@@ -153,13 +184,12 @@ export function SpotlightSearch({
     if (!q.trim()) {
       // Show recent clips when empty
       try {
-        const clips = await invoke<Clip[]>('get_clips', { limit: 100 });
+        const clips = await invoke<Clip[]>('get_clips', { limit: 40 });
         if (requestId !== searchRequestRef.current) {
           return;
         }
         setResults(clips.map((clip) => ({ ...clip, searchReason: null })));
         setSnippets(new Map());
-        setHighlightQuery('');
       } catch { setResults([]); }
       if (requestId === searchRequestRef.current) {
         setIsSearching(false);
@@ -167,15 +197,7 @@ export function SpotlightSearch({
       return;
     }
 
-    // Parse source operator: @domain or src:app
-    let actualQuery = q;
-    let sourceFilter: string | null = null;
-    const srcMatch = q.match(/^(?:@|src:)(\S+)\s*(.*)/i);
-    if (srcMatch) {
-      sourceFilter = srcMatch[1].toLowerCase();
-      actualQuery = srcMatch[2] || '';
-    }
-    setHighlightQuery(actualQuery.trim());
+    const { actualQuery, sourceFilter } = parseSpotlightQuery(q);
 
     setIsSearching(true);
     try {
@@ -201,7 +223,7 @@ export function SpotlightSearch({
         // Regular search always starts with deterministic full-text matches.
         let ftsClips: Clip[] = [];
         try {
-          const raw = await invoke<SearchResult[]>('search_clips_highlighted', { query: actualQuery, limit: 100 });
+          const raw = await invoke<SearchResult[]>('search_clips_highlighted', { query: actualQuery, limit: 60 });
           ftsClips = raw.map(({ snippet: _s, ...clip }) => clip as Clip);
           const snipMap = new Map<string, string>();
           for (const r of raw) {
@@ -209,12 +231,16 @@ export function SpotlightSearch({
           }
           nextSnippets = snipMap;
         } catch {
-          ftsClips = await invoke<Clip[]>('search_clips', { query: actualQuery, limit: 100 });
+          ftsClips = await invoke<Clip[]>('search_clips', { query: actualQuery, limit: 60 });
         }
         clips = withSearchReason(ftsClips, 'exact');
 
         // When semantic search is available, enrich normal search with meaning-based matches.
-        if (canUseSensitiveSemanticSearch) {
+        if (
+          canUseSensitiveSemanticSearch
+          && actualQuery.trim().length >= 4
+          && ftsClips.length < 18
+        ) {
           try {
             const semanticClips = await invoke<Clip[]>('semantic_search', {
               query: actualQuery,
@@ -227,7 +253,7 @@ export function SpotlightSearch({
         }
       } else {
         // No text query — just show all clips (source filter will apply)
-        const recentClips = await invoke<Clip[]>('get_clips', { limit: 100 });
+        const recentClips = await invoke<Clip[]>('get_clips', { limit: 40 });
         clips = recentClips.map((clip) => ({ ...clip, searchReason: null }));
       }
 
@@ -289,6 +315,16 @@ export function SpotlightSearch({
     if (activeFilter === 'all') return results;
     return results.filter(c => c.content_type === activeFilter);
   }, [results, activeFilter]);
+  const parsedQuery = useMemo(() => parseSpotlightQuery(query), [query]);
+  const highlightQuery = parsedQuery.actualQuery.trim();
+  const clipIndexById = useMemo(
+    () => new Map(filteredResults.map((clip, index) => [clip.id, index])),
+    [filteredResults],
+  );
+  const matrixCols = useMemo<SpotlightClip[][]>(
+    () => masonryColumns(filteredResults, matrixColumnCount) as SpotlightClip[][],
+    [filteredResults, matrixColumnCount],
+  );
 
   // Focus input on open
   useEffect(() => {
@@ -300,7 +336,6 @@ export function SpotlightSearch({
     setQuery('');
     setResults([]);
     setSnippets(new Map());
-    setHighlightQuery('');
     setModeNotice(null);
     setSelectedIds(new Set());
     setFocusedIdx(-1);
@@ -317,11 +352,14 @@ export function SpotlightSearch({
 
   // Load thumbnails for visible image clips
   useEffect(() => {
+    if (viewMode !== 'list') {
+      return;
+    }
     const imageClips = filteredResults.filter(c => c.content_type === 'image' && !thumbCache.has(c.id));
     if (imageClips.length === 0) return;
     let cancelled = false;
     (async () => {
-      for (const clip of imageClips.slice(0, 20)) {
+      for (const clip of imageClips.slice(0, 8)) {
         if (cancelled) break;
         try {
           const src = await invoke<string>('get_image_thumbnail', { id: clip.id });
@@ -332,7 +370,7 @@ export function SpotlightSearch({
       }
     })();
     return () => { cancelled = true; };
-  }, [filteredResults, thumbCache]);
+  }, [filteredResults, thumbCache, viewMode]);
 
   // ── Toggle selection ─────────────────────
   const toggleSelect = useCallback((id: string, e?: React.MouseEvent) => {
@@ -455,9 +493,23 @@ export function SpotlightSearch({
   // Scroll focused item into view
   useEffect(() => {
     if (focusedIdx < 0) return;
-    const el = gridRef.current?.querySelector(`[data-spot-idx="${focusedIdx}"]`);
+    const el = gridRef.current?.querySelector(`[data-spot-idx="${focusedIdx}"], [data-focus-idx="${focusedIdx}"]`);
     el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [focusedIdx]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    const syncColumns = () => {
+      setMatrixColumnCount(getSpotlightMatrixColumnCount(window.innerWidth));
+    };
+
+    syncColumns();
+    window.addEventListener('resize', syncColumns);
+    return () => window.removeEventListener('resize', syncColumns);
+  }, [isOpen]);
 
   // ── Time formatting ────────────────────
   const timeAgo = useCallback((ts: string | number) => {
@@ -473,6 +525,67 @@ export function SpotlightSearch({
       return `${days}d`;
     } catch { return ''; }
   }, [t]);
+
+  const renderListClip = useCallback((clip: SpotlightClip, index: number) => {
+    const isSelected = selectedIds.has(clip.id);
+    const isFocused = index === focusedIdx;
+    const snippetHtml = snippets.get(clip.id) ?? null;
+    const statusClass = clip.privacy_flag
+      ? ' cn-spotlight__list-status--private'
+      : clip.pinned
+        ? ' cn-spotlight__list-status--pinned'
+        : clip.favorited
+          ? ' cn-spotlight__list-status--favorite'
+          : '';
+
+    return (
+      <div
+        key={clip.id}
+        data-spot-idx={index}
+        className={`cn-spotlight__list-item${isSelected ? ' cn-spotlight__list-item--selected' : ''}${isFocused ? ' cn-spotlight__list-item--focused' : ''}`}
+        onClick={(e) => toggleSelect(clip.id, e)}
+      >
+        <span className="cn-spotlight__list-badge">
+          {getContentTypeLabel(clip.content_type)}
+        </span>
+
+        {clip.content_type === 'image' ? (
+          thumbCache.has(clip.id) ? (
+            <img className="cn-spotlight__list-thumb" src={thumbCache.get(clip.id)} alt="" />
+          ) : (
+            <span className="cn-spotlight__list-thumb-placeholder" />
+          )
+        ) : null}
+
+        <div className="cn-spotlight__list-copy">
+          <div className="cn-spotlight__list-meta">
+            {clip.source_app && (
+              <span className="cn-spotlight__list-source">{clip.source_app}</span>
+            )}
+            {clip.searchReason && (
+              <span className={`cn-spotlight__list-reason cn-spotlight__list-reason--${clip.searchReason}`}>
+                {getSearchReasonLabel(clip.searchReason)}
+              </span>
+            )}
+          </div>
+
+          {snippetHtml ? (
+            <span
+              className="cn-spotlight__list-content cn-spotlight__list-content--snippet"
+              dangerouslySetInnerHTML={{ __html: snippetHtml }}
+            />
+          ) : (
+            <span className="cn-spotlight__list-content">
+              {clip.content.slice(0, 220)}
+            </span>
+          )}
+        </div>
+
+        <span className="cn-spotlight__list-time">{timeAgo(clip.created_at)}</span>
+        <span className={`cn-spotlight__list-status${statusClass}`} />
+      </div>
+    );
+  }, [focusedIdx, getContentTypeLabel, getSearchReasonLabel, selectedIds, snippets, thumbCache, timeAgo, toggleSelect]);
 
   if (!isOpen) return null;
 
@@ -536,96 +649,85 @@ export function SpotlightSearch({
             <span className="cn-spotlight__count">
               {isSearching ? t('status.loading', 'SEARCHING...') : `${filteredResults.length} ${t('spotlight.results', 'RESULTS')}`}
             </span>
-            <span className="cn-spotlight__hints">
-              ↑↓ {t('spotlight.hint_nav', 'NAV')} · Enter {t('spotlight.hint_select', 'SELECT')} · Ctrl+A {t('spotlight.hint_all', 'ALL')} · Esc {t('spotlight.hint_close', 'CLOSE')}
-            </span>
+            <div className="cn-spotlight__meta-right">
+              <div className="cn-spotlight__view-toggle" role="group" aria-label={t('actions.view', 'VIEW')}>
+                <button
+                  type="button"
+                  className={`cn-spotlight__view-btn${viewMode === 'matrix' ? ' cn-spotlight__view-btn--active' : ''}`}
+                  onClick={() => setViewMode('matrix')}
+                  title={t('tooltips.matrix_view', 'Matrix view')}
+                  aria-pressed={viewMode === 'matrix'}
+                >
+                  <IconLayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={`cn-spotlight__view-btn${viewMode === 'list' ? ' cn-spotlight__view-btn--active' : ''}`}
+                  onClick={() => setViewMode('list')}
+                  title={t('tooltips.list_view', 'List view')}
+                  aria-pressed={viewMode === 'list'}
+                >
+                  <IconList size={14} />
+                </button>
+              </div>
+              <span className="cn-spotlight__hints">
+                ↑↓ {t('spotlight.hint_nav', 'NAV')} · Enter {t('spotlight.hint_select', 'SELECT')} · Ctrl+A {t('spotlight.hint_all', 'ALL')} · Esc {t('spotlight.hint_close', 'CLOSE')}
+              </span>
+            </div>
           </div>
           {modeNotice && <div className="cn-spotlight__notice">{modeNotice}</div>}
         </div>
 
         {/* ── Results Grid ── */}
         <div className="cn-spotlight__body">
-          <div className="cn-spotlight__grid" ref={gridRef}>
+          <div className={`cn-spotlight__grid cn-spotlight__grid--${viewMode}`} ref={gridRef}>
             {filteredResults.length === 0 && !isSearching ? (
               <div className="cn-spotlight__empty">
                 <span className="cn-spotlight__empty-icon">[ ? ]</span>
                 <span>{query ? t('spotlight.no_results', 'NO RESULTS') : t('spotlight.start_typing', 'START TYPING TO SEARCH')}</span>
               </div>
+            ) : viewMode === 'list' ? (
+              filteredResults.map(renderListClip)
             ) : (
-              filteredResults.map((clip, i) => {
-                const isSelected = selectedIds.has(clip.id);
-                const isFocused = i === focusedIdx;
-                const highlightedSnippet = snippets.has(clip.id)
-                  ? buildHighlightedSnippet(clip.content, highlightQuery)
-                  : null;
-                const isImage = clip.content_type === 'image';
+              <div className="cn-spotlight__masonry" data-columns={matrixColumnCount}>
+                {matrixCols.map((column, columnIndex) => (
+                  <div className="cn-spotlight__masonry-col" key={`spotlight-col-${columnIndex}`}>
+                    {column.map((clip) => {
+                      const clipIndex = clipIndexById.get(clip.id) ?? -1;
+                      const isSelected = selectedIds.has(clip.id);
+                      const isFocused = clipIndex === focusedIdx;
 
-                return (
-                  <div
-                    key={clip.id}
-                    data-spot-idx={i}
-                    className={`cn-spotlight__card${isFocused ? ' cn-spotlight__card--focused' : ''}${isSelected ? ' cn-spotlight__card--selected' : ''}`}
-                    onClick={e => toggleSelect(clip.id, e)}
-                    onMouseEnter={() => setFocusedIdx(i)}
-                  >
-                    {/* Badge */}
-                    <div className="cn-spotlight__card-header">
-                      <span className="cn-spotlight__card-badge">
-                        {getContentTypeLabel(clip.content_type)}
-                      </span>
-                      {clip.searchReason && (
-                        <span
-                          className={`cn-spotlight__card-reason cn-spotlight__card-reason--${clip.searchReason}`}
-                          title={getSearchReasonLabel(clip.searchReason) ?? undefined}
+                      return (
+                        <div
+                          key={clip.id}
+                          data-spot-idx={clipIndex}
+                          className="cn-spotlight__matrix-item"
                         >
-                          {getSearchReasonLabel(clip.searchReason)}
-                        </span>
-                      )}
-                      {clip.source_app && (
-                        <span className="cn-spotlight__card-source">{clip.source_app}</span>
-                      )}
-                      <span className="cn-spotlight__card-time">{timeAgo(clip.created_at)}</span>
-                      {/* Status dots */}
-                      <span className="cn-spotlight__card-status">
-                        {clip.pinned && <span className="cn-spotlight__dot cn-spotlight__dot--pin" />}
-                        {clip.favorited && <span className="cn-spotlight__dot cn-spotlight__dot--fav" />}
-                      </span>
-                    </div>
-
-                    {/* Content */}
-                    <div className="cn-spotlight__card-content">
-                      {isImage ? (
-                        thumbCache.has(clip.id) ? (
-                          <img className="cn-spotlight__card-img" src={thumbCache.get(clip.id)} alt="" />
-                        ) : (
-                          <span className="cn-spotlight__card-img-placeholder">{t('quickpaste.filter.image', 'IMG')}</span>
-                        )
-                      ) : highlightedSnippet ? (
-                        <span className="cn-spotlight__card-text cn-spotlight__card-text--highlighted">
-                          {highlightedSnippet.map((part, index) =>
-                            part.highlighted ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}
-                        </span>
-                      ) : (
-                        <span className="cn-spotlight__card-text">
-                          {clip.content.slice(0, 200)}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Tags */}
-                    {clip.tags.length > 0 && (
-                      <div className="cn-spotlight__card-tags">
-                        {clip.tags.slice(0, 3).map(tag => (
-                          <span key={tag} className="cn-spotlight__tag">#{tag}</span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Selected checkmark */}
-                    {isSelected && <span className="cn-spotlight__checkmark">✓</span>}
+                          {clip.searchReason && (
+                            <span
+                              className={`cn-spotlight__matrix-reason cn-spotlight__matrix-reason--${clip.searchReason}`}
+                              title={getSearchReasonLabel(clip.searchReason) ?? undefined}
+                            >
+                              {getSearchReasonLabel(clip.searchReason)}
+                            </span>
+                          )}
+                          <ClipCard
+                            clip={clip}
+                            isActive={false}
+                            isSelected={isSelected}
+                            isFocused={isFocused}
+                            canUseOcr={false}
+                            focusIndex={clipIndex}
+                            highlightQuery={highlightQuery || undefined}
+                            onClick={(clickedClip, e) => toggleSelect(clickedClip.id, e)}
+                          />
+                          {isSelected && <span className="cn-spotlight__matrix-checkmark">✓</span>}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })
+                ))}
+              </div>
             )}
           </div>
 

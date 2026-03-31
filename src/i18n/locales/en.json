@@ -228,6 +228,27 @@
       "max_image_size_desc": "Images larger than this (raw data) will not be saved. 0 = unlimited.",
       "max_image_resolution": "Max resolution",
       "max_resolution_desc": "Images wider/taller than this will be skipped. 0 = unlimited.",
+      "auto_ocr_images": "Auto OCR for image clips",
+      "auto_ocr_images_desc": "Run offline Windows OCR in the background for new image clips and index recognized text for search.",
+      "ocr_reindex": "INDEX EXISTING IMAGES",
+      "ocr_reindex_desc": "Queue OCR only for older image clips that do not have indexed text yet.",
+      "ocr_reindexing": "INDEXING...",
+      "ocr_reindex_started": "Queued OCR for {{count}} image clips.",
+      "ocr_reindex_nothing": "No missing image OCR jobs found.",
+      "ocr_reindex_failed": "Failed to queue image OCR indexing.",
+      "ocr_queue": {
+        "title": "OCR queue",
+        "idle": "No image OCR activity yet.",
+        "active": "Image OCR is running in the background for new clips.",
+        "searchable": "Indexed image text is ready for Search and Spotlight.",
+        "attention": "Some image clips need OCR attention. Check Windows OCR language packs if this keeps happening.",
+        "none": "UNINDEXED {{count}}",
+        "pending": "QUEUED {{count}}",
+        "processing": "PROCESSING {{count}}",
+        "ready": "READY {{count}}",
+        "empty": "NO TEXT {{count}}",
+        "error": "ERROR {{count}}"
+      },
       "sounds": "SOUNDS",
       "sounds_enabled": "Enable notification sounds",
       "sound_on_copy": "Sound on clipboard capture",
@@ -1451,7 +1472,15 @@
     "ai_ocr_completed_editor": "OCR text added to editor",
     "ocr_saved_as_clip": "OCR saved as clip",
     "save_as_clip": "SAVE AS CLIP",
-    "ocr_opened_for_edit": "OCR text opened in the editor."
+    "ocr_opened_for_edit": "OCR text opened in the editor.",
+    "ocr_show_text": "SHOW TEXT",
+    "ocr_status": {
+      "pending": "QUEUED",
+      "processing": "PROCESSING",
+      "ready": "READY",
+      "empty": "NO TEXT",
+      "error": "ERROR"
+    }
   },
   "welcome": {
     "skip": "Skip intro",

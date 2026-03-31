@@ -192,6 +192,27 @@
       "max_image_size_desc": "Obrazy większe niż ta wartość nie zostaną zapisane. 0 = bez limitu.",
       "max_image_resolution": "Maks. rozdzielczość",
       "max_resolution_desc": "Obrazy szersze/wyższe zostaną pominięte. 0 = bez limitu.",
+      "auto_ocr_images": "Auto OCR dla klipów obrazów",
+      "auto_ocr_images_desc": "Uruchamia offline OCR Windows w tle dla nowych obrazów i indeksuje rozpoznany tekst do wyszukiwania.",
+      "ocr_reindex": "INDEKSUJ ISTNIEJĄCE OBRAZY",
+      "ocr_reindex_desc": "Dodaje do kolejki OCR tylko starsze obrazy, które nie mają jeszcze zindeksowanego tekstu.",
+      "ocr_reindexing": "INDEKSOWANIE...",
+      "ocr_reindex_started": "Dodano OCR do kolejki dla {{count}} klipów obrazów.",
+      "ocr_reindex_nothing": "Nie znaleziono obrazów bez OCR do indeksacji.",
+      "ocr_reindex_failed": "Nie udało się dodać indeksacji OCR obrazów do kolejki.",
+      "ocr_queue": {
+        "title": "Kolejka OCR",
+        "idle": "Brak aktywności OCR dla obrazów.",
+        "active": "OCR obrazów działa w tle dla nowych klipów.",
+        "searchable": "Rozpoznany tekst z obrazów jest gotowy dla Search i Spotlight.",
+        "attention": "Niektóre klipy obrazów wymagają uwagi OCR. Sprawdź pakiety językowe OCR w Windows, jeśli to się powtarza.",
+        "none": "BEZ OCR {{count}}",
+        "pending": "W KOLEJCE {{count}}",
+        "processing": "PRZETWARZANIE {{count}}",
+        "ready": "GOTOWE {{count}}",
+        "empty": "BRAK TEKSTU {{count}}",
+        "error": "BŁĄD {{count}}"
+      },
       "sounds": "DŹWIĘKI",
       "sounds_enabled": "Włącz dźwięki powiadomień",
       "sound_on_copy": "Dźwięk przy kopiowaniu",
@@ -2069,7 +2090,15 @@
     "ai_ocr_completed_editor": "Tekst OCR dodany do edytora",
     "ocr_saved_as_clip": "OCR zapisany jako klip",
     "save_as_clip": "ZAPISZ JAKO KLIP",
-    "ocr_opened_for_edit": "Tekst OCR otwarto w edytorze."
+    "ocr_opened_for_edit": "Tekst OCR otwarto w edytorze.",
+    "ocr_show_text": "POKAŻ TEKST",
+    "ocr_status": {
+      "pending": "W KOLEJCE",
+      "processing": "PRZETWARZANIE",
+      "ready": "GOTOWE",
+      "empty": "BRAK TEKSTU",
+      "error": "BŁĄD"
+    }
   },
   "stack": {
     "title": "Stos wklejania",

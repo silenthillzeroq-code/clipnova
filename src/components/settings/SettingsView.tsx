@@ -33,6 +33,7 @@ import type {
   UpdateOverview,
   UpdatePackageInspection,
   GeneralConfig,
+  ImageOcrQueueStatus,
 } from '../../lib/types';
 import { getAiReadiness, getFeatureStatus } from '../../lib/aiCapabilities';
 import { useAiSessionStats } from '../../store/aiSessionStats';
@@ -341,10 +342,13 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     sound_volume: 0.5,
     disable_win_clipboard_history: false,
     replace_win_v: false,
+    auto_ocr_images: false,
   });
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [generalNotice, setGeneralNotice] = useState('');
   const [winvToggling, setWinvToggling] = useState(false);
+  const [ocrReindexing, setOcrReindexing] = useState(false);
+  const [imageOcrQueueStatus, setImageOcrQueueStatus] = useState<ImageOcrQueueStatus | null>(null);
 
   // AI state
   const [aiProvider, setAiProvider] = useState('openai');
@@ -503,6 +507,15 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, []);
 
+  const refreshImageOcrQueueStatus = useCallback(async () => {
+    try {
+      const status = await invoke<ImageOcrQueueStatus>('get_image_ocr_queue_status', {});
+      setImageOcrQueueStatus(status);
+    } catch (error) {
+      console.error('[SettingsView] get_image_ocr_queue_status failed:', error);
+    }
+  }, []);
+
   const refreshLocalAiRuntimeDownloadStatus = useCallback(async () => {
     try {
       const status = await invoke<LocalAiRuntimeDownloadStatus>('get_local_ai_runtime_download_status', {});
@@ -627,6 +640,19 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       setActiveTab(requestedTab);
     }
   }, [requestedTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'general') {
+      return undefined;
+    }
+
+    void refreshImageOcrQueueStatus();
+    const timer = window.setInterval(() => {
+      void refreshImageOcrQueueStatus();
+    }, 2500);
+
+    return () => window.clearInterval(timer);
+  }, [activeTab, refreshImageOcrQueueStatus]);
 
   useEffect(() => {
     if (activeTab !== 'ai') {
@@ -837,6 +863,19 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     anthropic: t('settings.ai.providers.anthropic'),
     ollama: t('settings.ai.providers.ollama'),
   }), [t]);
+
+  const imageOcrSummaryKey = useMemo(() => {
+    if (!imageOcrQueueStatus || imageOcrQueueStatus.total_images === 0) {
+      return 'settings.general.ocr_queue_idle';
+    }
+    if (imageOcrQueueStatus.pending_count > 0 || imageOcrQueueStatus.processing_count > 0) {
+      return 'settings.general.ocr_queue_active';
+    }
+    if (imageOcrQueueStatus.error_count > 0) {
+      return 'settings.general.ocr_queue_attention';
+    }
+    return 'settings.general.ocr_queue_searchable';
+  }, [imageOcrQueueStatus]);
 
   const translateOrFallback = useCallback((key: string, fallback: string) => {
     const translated = t(key, { defaultValue: fallback });
@@ -3924,6 +3963,26 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     }
   }, [syncGeneralConfigState, t]);
 
+  const handleReindexImageOcr = useCallback(async () => {
+    setOcrReindexing(true);
+    try {
+      const queued = await invoke<number>('reindex_image_ocr', { onlyMissing: true, limit: 1000 });
+      await refreshImageOcrQueueStatus();
+      setGeneralNotice(
+        queued > 0
+          ? t('settings.general.ocr_reindex_started', { count: queued })
+          : t('settings.general.ocr_reindex_nothing'),
+      );
+      setTimeout(() => setGeneralNotice(''), 2500);
+    } catch (e) {
+      console.error('[Settings] reindex image OCR:', e);
+      setGeneralNotice(t('settings.general.ocr_reindex_failed'));
+      setTimeout(() => setGeneralNotice(''), 2500);
+    } finally {
+      setOcrReindexing(false);
+    }
+  }, [refreshImageOcrQueueStatus, t]);
+
   const handleToggleAutostart = useCallback(async () => {
     try {
       if (autostartEnabled) {
@@ -4033,6 +4092,78 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
           </span>
         </div>
         <span className="cn-settings__hint">{t('settings.general.max_resolution_desc')}</span>
+
+        <div className="cn-settings__row">
+          <span className="cn-settings__label">{t('settings.general.auto_ocr_images')}</span>
+          <button
+            className={`cn-settings__toggle${generalConfig.auto_ocr_images ? ' cn-settings__toggle--on' : ''}`}
+            onClick={() => updateGeneralField('auto_ocr_images', !generalConfig.auto_ocr_images)}
+          >
+            <div className="cn-settings__toggle-dot" />
+          </button>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.auto_ocr_images_desc')}</span>
+
+        <div className="cn-settings__actions">
+          <button className="cn-settings__btn" disabled={ocrReindexing} onClick={() => void handleReindexImageOcr()}>
+            <span>
+              {ocrReindexing
+                ? t('settings.general.ocr_reindexing')
+                : t('settings.general.ocr_reindex')}
+            </span>
+          </button>
+        </div>
+        <span className="cn-settings__hint">{t('settings.general.ocr_reindex_desc')}</span>
+
+        <div className="cn-settings__stack">
+          <span className="cn-settings__label">{t('settings.general.ocr_queue.title')}</span>
+          <div className="cn-settings__badge-row">
+            {imageOcrQueueStatus ? (
+              <>
+                {imageOcrQueueStatus.none_count > 0 && (
+                  <span className="cn-settings__badge cn-settings__badge--subtle">
+                    {t('settings.general.ocr_queue.none', { count: imageOcrQueueStatus.none_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.pending_count > 0 && (
+                  <span className="cn-settings__badge">
+                    {t('settings.general.ocr_queue.pending', { count: imageOcrQueueStatus.pending_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.processing_count > 0 && (
+                  <span className="cn-settings__badge">
+                    {t('settings.general.ocr_queue.processing', { count: imageOcrQueueStatus.processing_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.ready_count > 0 && (
+                  <span className="cn-settings__badge cn-settings__badge--ok">
+                    {t('settings.general.ocr_queue.ready', { count: imageOcrQueueStatus.ready_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.empty_count > 0 && (
+                  <span className="cn-settings__badge cn-settings__badge--subtle">
+                    {t('settings.general.ocr_queue.empty', { count: imageOcrQueueStatus.empty_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.error_count > 0 && (
+                  <span className="cn-settings__badge cn-settings__badge--danger">
+                    {t('settings.general.ocr_queue.error', { count: imageOcrQueueStatus.error_count })}
+                  </span>
+                )}
+                {imageOcrQueueStatus.total_images === 0 && (
+                  <span className="cn-settings__badge cn-settings__badge--subtle">
+                    {t('settings.general.ocr_queue.idle')}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="cn-settings__badge cn-settings__badge--subtle">
+                {t('status.loading', 'LOADING...')}
+              </span>
+            )}
+          </div>
+          <span className="cn-settings__hint">{t(imageOcrSummaryKey)}</span>
+        </div>
       </div>
 
       {/* Sounds */}

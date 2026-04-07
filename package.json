@@ -1,7 +1,7 @@
 {
   "name": "clipnova",
   "private": true,
-  "version": "0.2.8",
+  "version": "0.3.0",
   "license": "GPL-3.0-only",
   "description": "Open-source clipboard manager for Windows with AI, privacy-first workflows, 36 themes, and QuickPaste.",
   "author": "silenthillzeroq",

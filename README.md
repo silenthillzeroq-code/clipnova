@@ -23,7 +23,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License" />
-  <img src="https://img.shields.io/badge/version-0.2.8-green" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.3.0-green" alt="Version" />
   <img src="https://img.shields.io/badge/status-in%20development-orange" alt="Status" />
 </p>
 

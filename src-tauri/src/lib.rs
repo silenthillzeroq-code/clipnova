@@ -29,12 +29,20 @@ use database::Database;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct LaunchContext {
+    pub(crate) launched_by_autostart: bool,
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let launched_by_autostart = std::env::args_os()
+        .any(|arg| arg.to_string_lossy().eq_ignore_ascii_case("--autostart"));
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_mcp_bridge::init())
-        .setup(|app| {
+        .setup(move |app| {
             let app_data = app
                 .path()
                 .app_data_dir()
@@ -44,6 +52,9 @@ pub fn run() {
 
             app.manage(ws_state.clone());
             app.manage(db.clone());
+            app.manage(LaunchContext {
+                launched_by_autostart,
+            });
             app.manage(std::sync::Mutex::new(vault::VaultSession::new()));
             app.manage(hotkeys::HotkeyRegistry::default());
             app.manage(std::sync::Mutex::new(
@@ -182,11 +193,17 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
-                use tauri_plugin_autostart::MacosLauncher;
-                app.handle().plugin(tauri_plugin_autostart::init(
-                    MacosLauncher::LaunchAgent,
-                    None,
-                ))?;
+                use tauri_plugin_autostart::ManagerExt;
+
+                app.handle().plugin(
+                    tauri_plugin_autostart::Builder::new()
+                        .args(["--autostart"])
+                        .build(),
+                )?;
+
+                if app.autolaunch().is_enabled().unwrap_or(false) {
+                    let _ = app.autolaunch().enable();
+                }
             }
 
             // Intercept Ctrl+F on the main window to prevent the native
@@ -359,6 +376,7 @@ pub fn run() {
             commands::set_quickpaste_drag_mode,
             commands::show_main_window,
             commands::show_main_window_target,
+            commands::was_launched_by_autostart,
             commands::copy_clip_to_clipboard,
             commands::get_monitoring_status,
             commands::toggle_monitoring,

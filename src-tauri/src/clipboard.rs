@@ -3,14 +3,14 @@ use crate::database::{Clip, Database};
 use crate::source_file;
 use arboard::Clipboard;
 use sha2::{Digest, Sha256};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 static MONITORING_ENABLED: AtomicBool = AtomicBool::new(true);
 static IS_AUTO_TYPING: AtomicBool = AtomicBool::new(false);
-static MONITOR_PAUSED: AtomicBool = AtomicBool::new(false);
+static MONITOR_PAUSED_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
 
 pub fn is_monitoring_enabled() -> bool {
     MONITORING_ENABLED.load(Ordering::SeqCst)
@@ -33,14 +33,46 @@ pub fn is_auto_typing() -> bool {
 /// Temporarily pause the clipboard monitor to avoid lock contention
 /// during clipboard write operations.
 pub fn pause_monitor() {
-    MONITOR_PAUSED.store(true, Ordering::SeqCst);
+    pause_monitor_for(Duration::from_secs(5));
     // Brief sleep to ensure the monitor thread is not mid-read
     std::thread::sleep(Duration::from_millis(100));
 }
 
 /// Resume the clipboard monitor after a clipboard write operation.
 pub fn resume_monitor() {
-    MONITOR_PAUSED.store(false, Ordering::SeqCst);
+    MONITOR_PAUSED_UNTIL_MS.store(0, Ordering::SeqCst);
+}
+
+fn pause_monitor_for(duration: Duration) {
+    let until_ms = now_unix_millis().saturating_add(duration.as_millis() as u64);
+    MONITOR_PAUSED_UNTIL_MS.store(until_ms, Ordering::SeqCst);
+}
+
+fn is_monitor_paused() -> bool {
+    let until_ms = MONITOR_PAUSED_UNTIL_MS.load(Ordering::SeqCst);
+    if until_ms == 0 {
+        return false;
+    }
+
+    let now_ms = now_unix_millis();
+    if now_ms >= until_ms {
+        let _ = MONITOR_PAUSED_UNTIL_MS.compare_exchange(
+            until_ms,
+            0,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        );
+        return false;
+    }
+
+    true
+}
+
+fn now_unix_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// Get the title of the currently focused window (Windows only)
@@ -700,15 +732,11 @@ fn save_image_to_files(
 /// Start the clipboard monitoring thread
 pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_bridge::WsState) {
     std::thread::spawn(move || {
-        let mut clipboard = match Clipboard::new() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("[Clipnova] Failed to init clipboard: {}", e);
-                return;
-            }
-        };
-
         let mut last_hash = String::new();
+        let mut consecutive_clipboard_failures = 0u32;
+        let mut last_clipboard_error_log = Instant::now()
+            .checked_sub(Duration::from_secs(10))
+            .unwrap_or_else(Instant::now);
 
         // Load configs
         let app_data_dir = app.path().app_data_dir().unwrap_or_default();
@@ -734,13 +762,13 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                 last_config_gen = current_gen;
             }
 
-            if !is_monitoring_enabled() || is_auto_typing() || MONITOR_PAUSED.load(Ordering::SeqCst)
-            {
+            if !is_monitoring_enabled() || is_auto_typing() || is_monitor_paused() {
                 continue;
             }
 
             // === FILE COPY CHECK (CF_HDROP) ===
             if let Some(file_data) = crate::file_copy::try_capture_file_copy() {
+                consecutive_clipboard_failures = 0;
                 let hash = crate::file_copy::build_file_clip_content_hash(&file_data);
                 if hash != last_hash {
                     last_hash = hash.clone();
@@ -842,8 +870,25 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
             }
 
             // === IMAGE CHECK ===
+            let mut clipboard = match Clipboard::new() {
+                Ok(instance) => instance,
+                Err(error) => {
+                    consecutive_clipboard_failures = consecutive_clipboard_failures.saturating_add(1);
+                    if last_clipboard_error_log.elapsed() >= Duration::from_secs(2) {
+                        eprintln!(
+                            "[Clipnova] Clipboard monitor waiting for clipboard access: {}",
+                            error
+                        );
+                        last_clipboard_error_log = Instant::now();
+                    }
+                    continue;
+                }
+            };
+
             // Only get process info AFTER we detect a change (saves CPU on every idle poll)
-            if let Ok(image_data) = clipboard.get_image() {
+            let image_result = clipboard.get_image();
+            if let Ok(image_data) = image_result {
+                consecutive_clipboard_failures = 0;
                 // Check image size/resolution limits from general config
                 let raw_size = (image_data.width * image_data.height * 4) as u64;
                 let max_dim = std::cmp::max(image_data.width, image_data.height) as u32;
@@ -971,7 +1016,10 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
             }
 
             // Try to read TEXT from clipboard
-            if let Ok(text) = clipboard.get_text() {
+            let image_error = image_result.err().map(|error| error.to_string());
+            let text_result = clipboard.get_text();
+            if let Ok(text) = text_result {
+                consecutive_clipboard_failures = 0;
                 let trimmed = text.trim();
                 if trimmed.is_empty() || trimmed.len() > 100_000 {
                     continue; // Skip empty or overly large content
@@ -1249,7 +1297,41 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                         }
                     }
                 }
+            } else if let Some(text_error) = text_result.err().map(|error| error.to_string()) {
+                consecutive_clipboard_failures = consecutive_clipboard_failures.saturating_add(1);
+
+                if consecutive_clipboard_failures >= 3 {
+                    if last_clipboard_error_log.elapsed() >= Duration::from_secs(2) {
+                        let image_error = image_error
+                            .as_deref()
+                            .unwrap_or("clipboard did not expose image data");
+                        eprintln!(
+                            "[Clipnova] Clipboard monitor is recreating clipboard session after repeated access failures (image: {}; text: {})",
+                            image_error,
+                            text_error
+                        );
+                        last_clipboard_error_log = Instant::now();
+                    }
+                    consecutive_clipboard_failures = 0;
+                }
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn monitor_pause_expires_automatically() {
+        pause_monitor_for(Duration::from_millis(15));
+        assert!(is_monitor_paused());
+
+        std::thread::sleep(Duration::from_millis(30));
+        assert!(!is_monitor_paused());
+
+        resume_monitor();
+        assert!(!is_monitor_paused());
+    }
 }

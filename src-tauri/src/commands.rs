@@ -3216,6 +3216,11 @@ pub fn get_update_overview(app: tauri::AppHandle) -> Result<UpdateOverview, Stri
 }
 
 #[tauri::command]
+pub fn was_launched_by_autostart(launch_context: State<'_, crate::LaunchContext>) -> bool {
+    launch_context.launched_by_autostart
+}
+
+#[tauri::command]
 pub fn pick_update_package() -> Result<Option<String>, String> {
     Ok(rfd::FileDialog::new()
         .set_title("Select Clipnova updater or release manifest")

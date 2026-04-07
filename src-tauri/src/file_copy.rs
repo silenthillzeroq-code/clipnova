@@ -536,6 +536,15 @@ pub fn re_copy_files_to_clipboard(_paths: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn unique_test_path(name: &str) -> std::path::PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        std::env::temp_dir().join(format!("clipnova-file-copy-{nonce}-{name}"))
+    }
 
     #[test]
     fn test_classify_document() {
@@ -716,6 +725,59 @@ mod tests {
             build_file_clip_content_hash(&copy),
             build_file_clip_content_hash(&cut)
         );
+    }
+
+    #[test]
+    fn test_collect_file_entry_for_file_and_directory() {
+        let root = unique_test_path("entry");
+        let nested_dir = root.join("docs");
+        std::fs::create_dir_all(&nested_dir).unwrap();
+
+        let file_path = nested_dir.join("report.md");
+        std::fs::write(&file_path, b"hello from clipnova").unwrap();
+
+        let file_entry = collect_file_entry(file_path.to_string_lossy().as_ref()).unwrap();
+        assert_eq!(file_entry.name, "report.md");
+        assert_eq!(file_entry.extension, "md");
+        assert_eq!(file_entry.file_type, FileType::Document);
+        assert!(!file_entry.is_directory);
+        assert!(file_entry.size > 0);
+
+        let dir_entry = collect_file_entry(nested_dir.to_string_lossy().as_ref()).unwrap();
+        assert_eq!(dir_entry.name, "docs");
+        assert!(dir_entry.is_directory);
+        assert_eq!(dir_entry.file_type, FileType::Folder);
+        assert_eq!(dir_entry.extension, "");
+
+        std::fs::remove_file(&file_path).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn test_compute_source_dir_uses_first_entry_parent() {
+        let files = vec![
+            FileEntry {
+                name: "a.txt".to_string(),
+                path: r"C:\Users\Meow\Desktop\a.txt".to_string(),
+                extension: "txt".to_string(),
+                size: 12,
+                file_type: FileType::Document,
+                modified_at: 0,
+                is_directory: false,
+            },
+            FileEntry {
+                name: "b.txt".to_string(),
+                path: r"C:\Users\Meow\Desktop\b.txt".to_string(),
+                extension: "txt".to_string(),
+                size: 18,
+                file_type: FileType::Document,
+                modified_at: 0,
+                is_directory: false,
+            },
+        ];
+
+        assert_eq!(compute_source_dir(&files), r"C:\Users\Meow\Desktop");
+        assert_eq!(compute_source_dir(&[]), "");
     }
 
     #[test]

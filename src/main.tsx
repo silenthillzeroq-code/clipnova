@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 
 /* ── Bundled fonts (all @fontsource — no CDN, works offline) ── */
 // Sans-Serif
@@ -182,7 +183,15 @@ async function bootstrap() {
   );
 
   hideSplash();
-  getCurrentWindow().show().catch(() => {});
+
+  const currentWindow = getCurrentWindow();
+  const currentWebviewWindow = getCurrentWebviewWindow();
+  const launchedByAutostart = await invoke<boolean>('was_launched_by_autostart').catch(() => false);
+  const shouldStayHidden = currentWebviewWindow.label === 'main' && launchedByAutostart;
+
+  if (!shouldStayHidden) {
+    currentWindow.show().catch(() => {});
+  }
 }
 
 void bootstrap();

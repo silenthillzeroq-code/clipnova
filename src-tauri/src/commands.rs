@@ -732,6 +732,7 @@ pub fn save_ai_config(
         "openai" => crate::ai::AiProvider::OpenAI,
         "gemini" => crate::ai::AiProvider::Gemini,
         "anthropic" => crate::ai::AiProvider::Anthropic,
+        "groq" => crate::ai::AiProvider::Groq,
         "ollama" => crate::ai::AiProvider::Ollama,
         _ => return Err(format!("Unknown provider: {}", provider)),
     };

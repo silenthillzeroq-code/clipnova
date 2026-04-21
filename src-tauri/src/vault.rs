@@ -7,9 +7,11 @@ use base64::Engine;
 use rand::RngCore;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::OnceLock;
 use std::time::Instant;
 use tauri::State;
 
@@ -67,6 +69,10 @@ const VAULT_ENCRYPTION_WRAPPED_KEY: &str = "wrapped_master_key";
 const VAULT_KEY_BYTES: usize = 32;
 const VAULT_SALT_BYTES: usize = 16;
 const VAULT_NONCE_BYTES: usize = 12;
+const VAULT_DETECTION_DEDUP_MS: i64 = 10 * 60 * 1000;
+const VAULT_DETECTION_CACHE_LIMIT: usize = 128;
+
+static DETECTED_SECRET_CACHE: OnceLock<Mutex<HashMap<String, i64>>> = OnceLock::new();
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultHardeningStatus {
@@ -1660,6 +1666,349 @@ pub fn build_detected_password_payload(
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct SecretCandidateAnalysis {
+    len: usize,
+    class_count: usize,
+    unique_chars: usize,
+    has_special: bool,
+    looks_like_token: bool,
+    strong_password: bool,
+    medium_password: bool,
+}
+
+fn detected_secret_cache() -> &'static Mutex<HashMap<String, i64>> {
+    DETECTED_SECRET_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn cache_detected_secret(text: &str, detected_at: i64) -> bool {
+    let mut hasher = Sha256::new();
+    hasher.update(text.as_bytes());
+    let hash = hex::encode(hasher.finalize());
+
+    let Ok(mut cache) = detected_secret_cache().lock() else {
+        return true;
+    };
+
+    cache.retain(|_, ts| detected_at.saturating_sub(*ts) <= VAULT_DETECTION_DEDUP_MS);
+    if cache
+        .get(&hash)
+        .is_some_and(|previous| detected_at.saturating_sub(*previous) < VAULT_DETECTION_DEDUP_MS)
+    {
+        return false;
+    }
+
+    if cache.len() >= VAULT_DETECTION_CACHE_LIMIT {
+        if let Some(oldest_key) = cache
+            .iter()
+            .min_by_key(|(_, ts)| *ts)
+            .map(|(key, _)| key.clone())
+        {
+            cache.remove(&oldest_key);
+        }
+    }
+
+    cache.insert(hash, detected_at);
+    true
+}
+
+fn looks_like_structured_numeric_value(text: &str) -> bool {
+    let mut digits = 0;
+    let mut separators = 0;
+
+    for ch in text.chars() {
+        if ch.is_ascii_digit() {
+            digits += 1;
+        } else if matches!(ch, '-' | '/' | '.' | ':' | ' ' | 'T' | 'Z' | '+') {
+            separators += 1;
+        } else {
+            return false;
+        }
+    }
+
+    digits >= 4 && separators > 0
+}
+
+fn looks_like_uuid(text: &str) -> bool {
+    if text.len() != 36 {
+        return false;
+    }
+
+    text.chars().enumerate().all(|(idx, ch)| match idx {
+        8 | 13 | 18 | 23 => ch == '-',
+        _ => ch.is_ascii_hexdigit(),
+    })
+}
+
+fn looks_like_semver(text: &str) -> bool {
+    let normalized = text
+        .trim()
+        .trim_start_matches('v')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("");
+    let parts: Vec<&str> = normalized.split('.').collect();
+    if !(2..=4).contains(&parts.len()) {
+        return false;
+    }
+    parts.iter().all(|part| !part.is_empty() && part.chars().all(|ch| ch.is_ascii_digit()))
+}
+
+fn looks_like_hex_color(text: &str) -> bool {
+    let trimmed = text.trim();
+    if !trimmed.starts_with('#') {
+        return false;
+    }
+
+    let normalized = trimmed.trim_start_matches('#');
+    matches!(normalized.len(), 3 | 6 | 8) && normalized.chars().all(|ch| ch.is_ascii_hexdigit())
+}
+
+fn looks_like_sentence(text: &str) -> bool {
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|word| word.chars().any(|ch| ch.is_alphabetic()))
+        .collect();
+    words.len() >= 3
+}
+
+fn looks_like_known_secret(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let prefixes = [
+        "sk-",
+        "sk_live_",
+        "sk_test_",
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "glpat-",
+        "xoxb-",
+        "xoxp-",
+        "xoxo-",
+        "anthropic-",
+        "gsk_",
+        "hf_",
+        "npm_",
+        "pypi-",
+        "sbp_",
+        "pk_live_",
+        "pk_test_",
+        "ya29.",
+    ];
+    if prefixes.iter().any(|prefix| lower.starts_with(prefix)) {
+        return true;
+    }
+
+    if text.starts_with("AKIA") || text.starts_with("ASIA") {
+        return true;
+    }
+
+    let jwt_parts: Vec<&str> = text.split('.').collect();
+    if jwt_parts.len() == 3
+        && jwt_parts.iter().all(|part| {
+            part.len() >= 6
+                && part
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+        })
+    {
+        return true;
+    }
+
+    if text.len() >= 32 && text.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return true;
+    }
+
+    if text.len() >= 24
+        && text
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '=' | '.'))
+    {
+        let has_upper = text.chars().any(|ch| ch.is_ascii_uppercase());
+        let has_lower = text.chars().any(|ch| ch.is_ascii_lowercase());
+        let has_digit = text.chars().any(|ch| ch.is_ascii_digit());
+        if [has_upper, has_lower, has_digit]
+            .iter()
+            .filter(|&&item| item)
+            .count()
+            >= 2
+        {
+            return true;
+        }
+    }
+
+    false
+}
+
+fn analyze_secret_candidate(text: &str) -> Option<SecretCandidateAnalysis> {
+    let trimmed = text.trim();
+    let len = trimmed.len();
+
+    if !(8..=128).contains(&len) {
+        return None;
+    }
+
+    if trimmed.contains(['\n', '\r', '\t']) {
+        return None;
+    }
+
+    if trimmed.starts_with("http://")
+        || trimmed.starts_with("https://")
+        || trimmed.contains("://")
+        || (trimmed.contains('@') && trimmed.contains('.'))
+        || trimmed.starts_with('/')
+        || (trimmed.len() > 2 && trimmed.chars().nth(1) == Some(':'))
+    {
+        return None;
+    }
+
+    if looks_like_structured_numeric_value(trimmed)
+        || looks_like_uuid(trimmed)
+        || looks_like_semver(trimmed)
+        || looks_like_hex_color(trimmed)
+        || looks_like_sentence(trimmed)
+    {
+        return None;
+    }
+
+    let whitespace_count = trimmed.chars().filter(|ch| ch.is_whitespace()).count();
+    if whitespace_count > 1 || (whitespace_count == 1 && len > 24) {
+        return None;
+    }
+
+    let has_upper = trimmed.chars().any(|ch| ch.is_uppercase());
+    let has_lower = trimmed.chars().any(|ch| ch.is_lowercase());
+    let has_digit = trimmed.chars().any(|ch| ch.is_ascii_digit());
+    let has_special = trimmed
+        .chars()
+        .any(|ch| !ch.is_alphanumeric() && !ch.is_whitespace());
+    let class_count = [has_upper, has_lower, has_digit, has_special]
+        .iter()
+        .filter(|&&value| value)
+        .count();
+    let unique_chars = trimmed.chars().collect::<HashSet<_>>().len();
+
+    if !has_special && !has_digit {
+        return None;
+    }
+
+    let looks_like_token = looks_like_known_secret(trimmed);
+    let strong_password =
+        has_special && class_count >= 3 && len >= 10 && unique_chars >= 6;
+    let medium_password = class_count >= 3 && len >= 8 && unique_chars >= 5;
+
+    if !(looks_like_token || strong_password || medium_password) {
+        return None;
+    }
+
+    Some(SecretCandidateAnalysis {
+        len,
+        class_count,
+        unique_chars,
+        has_special,
+        looks_like_token,
+        strong_password,
+        medium_password,
+    })
+}
+
+fn combined_context_text(
+    source_app: Option<&str>,
+    source_title: Option<&str>,
+    source_url: Option<&str>,
+) -> String {
+    [source_app, source_title, source_url]
+        .into_iter()
+        .flatten()
+        .map(|value| value.to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+fn has_auth_context(source_app: Option<&str>, source_title: Option<&str>, source_url: Option<&str>) -> bool {
+    const AUTH_HINTS: &[&str] = &[
+        "login",
+        "log in",
+        "signin",
+        "sign in",
+        "auth",
+        "oauth",
+        "password",
+        "passkey",
+        "credential",
+        "credentials",
+        "account",
+        "session",
+        "unlock",
+        "vault",
+        "2fa",
+        "otp",
+        "reset-password",
+        "reset password",
+    ];
+
+    let context = combined_context_text(source_app, source_title, source_url);
+    AUTH_HINTS.iter().any(|hint| context.contains(hint))
+}
+
+fn is_code_like_context(
+    source_app: Option<&str>,
+    source_title: Option<&str>,
+    source_url: Option<&str>,
+) -> bool {
+    const CODE_HINTS: &[&str] = &[
+        "codex",
+        "visual studio code",
+        "code.exe",
+        "cursor",
+        "terminal",
+        "powershell",
+        "cmd.exe",
+        "command prompt",
+        "bash",
+        "notepad",
+        "webstorm",
+        "intellij",
+        "pycharm",
+        "rider",
+        "developer tools",
+    ];
+
+    let context = combined_context_text(source_app, source_title, source_url);
+    CODE_HINTS.iter().any(|hint| context.contains(hint))
+}
+
+pub fn should_prompt_for_detected_password(
+    text: &str,
+    detected_at: i64,
+    source_app: Option<&str>,
+    source_title: Option<&str>,
+    source_url: Option<&str>,
+) -> bool {
+    let Some(analysis) = analyze_secret_candidate(text) else {
+        return false;
+    };
+
+    let auth_context = has_auth_context(source_app, source_title, source_url);
+    let code_like_context = is_code_like_context(source_app, source_title, source_url);
+    let looks_like_strong_secret = analysis.looks_like_token
+        || analysis.strong_password
+        || (analysis.has_special && analysis.class_count >= 4 && analysis.len >= 9)
+        || (analysis.unique_chars >= 10 && analysis.len >= 16 && analysis.class_count >= 3);
+
+    if code_like_context && !looks_like_strong_secret {
+        return false;
+    }
+
+    if !(looks_like_strong_secret || (analysis.medium_password && auth_context)) {
+        return false;
+    }
+
+    cache_detected_secret(text.trim(), detected_at)
+}
+
 /// Get the active window title and suggest matching vault entries
 /// Matches against title, url, username, and notes fields, then explains why.
 #[tauri::command]
@@ -2007,64 +2356,7 @@ pub fn vault_detect_password(text: String) -> bool {
 
 /// Heuristic: detect if a string looks like a password
 pub fn is_password_like(text: &str) -> bool {
-    let trimmed = text.trim();
-    let len = trimmed.len();
-
-    // Too short or too long → not a password
-    if len < 6 || len > 128 {
-        return false;
-    }
-
-    // Multi-line → not a password
-    if trimmed.contains('\n') {
-        return false;
-    }
-
-    // URLs, emails, file paths → not passwords
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        return false;
-    }
-    if trimmed.contains("://") {
-        return false;
-    }
-    if trimmed.contains('@') && trimmed.contains('.') {
-        return false;
-    } // email
-    if trimmed.starts_with('/') || (trimmed.len() > 2 && trimmed.chars().nth(1) == Some(':')) {
-        return false;
-    } // paths
-
-    // If it contains spaces → probably not a password (unless very few)
-    let space_count = trimmed.chars().filter(|c| *c == ' ').count();
-    if space_count > 1 {
-        return false;
-    }
-    if space_count == 1 && len > 30 {
-        return false;
-    }
-
-    // Check character classes
-    let has_upper = trimmed.chars().any(|c| c.is_uppercase());
-    let has_lower = trimmed.chars().any(|c| c.is_lowercase());
-    let has_digit = trimmed.chars().any(|c| c.is_ascii_digit());
-    let has_special = trimmed.chars().any(|c| !c.is_alphanumeric() && c != ' ');
-
-    let class_count = [has_upper, has_lower, has_digit, has_special]
-        .iter()
-        .filter(|&&b| b)
-        .count();
-
-    // Strong indicator: 3+ character classes
-    if class_count >= 3 {
-        return true;
-    }
-
-    // Medium indicator: 2 classes + reasonable length
-    if class_count >= 2 && len >= 8 && len <= 64 {
-        return true;
-    }
-
-    false
+    analyze_secret_candidate(text).is_some()
 }
 
 #[cfg(test)]
@@ -2080,6 +2372,14 @@ mod tests {
 
     fn temp_session() -> VaultSessionState {
         Mutex::new(VaultSession::new())
+    }
+
+    fn clear_detected_secret_cache_for_tests() {
+        if let Some(cache) = DETECTED_SECRET_CACHE.get() {
+            if let Ok(mut guard) = cache.lock() {
+                guard.clear();
+            }
+        }
     }
 
     fn candidate(title: &str, username: &str, password: &str, url: &str) -> VaultImportCandidate {
@@ -2524,11 +2824,69 @@ mod tests {
         assert!(is_password_like("Sup3r!Pass"));
         assert!(is_password_like("Abc12345"));
         assert!(is_password_like("2Words2026"));
+        assert!(is_password_like("ghp_abcdefghijklmnopqrstuvwxyz1234567890"));
         assert!(!is_password_like("https://github.com"));
         assert!(!is_password_like("me@example.com"));
         assert!(!is_password_like("C:\\\\Users\\\\Meow\\\\secret.txt"));
         assert!(!is_password_like("line1\nline2"));
         assert!(!is_password_like("just words in a sentence"));
+        assert!(!is_password_like("2026-04-21"));
+        assert!(!is_password_like("v0.3.4"));
+        assert!(!is_password_like("550e8400-e29b-41d4-a716-446655440000"));
+    }
+
+    #[test]
+    fn password_prompt_requires_context_for_medium_candidates() {
+        clear_detected_secret_cache_for_tests();
+
+        assert!(!should_prompt_for_detected_password(
+            "Abc12345",
+            1_000,
+            Some("Codex.exe"),
+            Some("Chat"),
+            None,
+        ));
+        assert!(should_prompt_for_detected_password(
+            "Abc12345",
+            2_000,
+            Some("chrome.exe"),
+            Some("Sign in - GitHub"),
+            Some("https://github.com/login"),
+        ));
+        assert!(should_prompt_for_detected_password(
+            "ghp_abcdefghijklmnopqrstuvwxyz1234567890",
+            3_000,
+            Some("Code.exe"),
+            Some("settings.json"),
+            None,
+        ));
+    }
+
+    #[test]
+    fn password_prompt_deduplicates_recent_candidates() {
+        clear_detected_secret_cache_for_tests();
+
+        assert!(should_prompt_for_detected_password(
+            "Sup3r!Pass",
+            10_000,
+            Some("chrome.exe"),
+            Some("Sign in"),
+            Some("https://example.com/login"),
+        ));
+        assert!(!should_prompt_for_detected_password(
+            "Sup3r!Pass",
+            10_500,
+            Some("chrome.exe"),
+            Some("Sign in"),
+            Some("https://example.com/login"),
+        ));
+        assert!(should_prompt_for_detected_password(
+            "Sup3r!Pass",
+            10_000 + VAULT_DETECTION_DEDUP_MS + 1,
+            Some("chrome.exe"),
+            Some("Sign in"),
+            Some("https://example.com/login"),
+        ));
     }
 
     #[test]

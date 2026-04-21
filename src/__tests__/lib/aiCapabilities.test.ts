@@ -34,6 +34,16 @@ describe('aiCapabilities', () => {
     expect(readiness.capabilities.find((item) => item.id === 'embeddings')?.status).toBe('provider_limit');
   });
 
+  it('marks Groq embedding features as provider-limited while keeping generation ready', () => {
+    const readiness = getAiReadiness(makeConfig({ provider: 'groq' }));
+
+    expect(readiness.canProcessClips).toBe(true);
+    expect(readiness.canUseSemanticSearch).toBe(false);
+    expect(readiness.canManageEmbeddings).toBe(false);
+    expect(readiness.capabilities.find((item) => item.id === 'clip_processing')?.status).toBe('ready');
+    expect(readiness.capabilities.find((item) => item.id === 'semantic_search')?.status).toBe('provider_limit');
+  });
+
   it('requires setup for cloud providers without credentials', () => {
     const readiness = getAiReadiness(makeConfig({ provider: 'gemini', api_key: '' }));
 

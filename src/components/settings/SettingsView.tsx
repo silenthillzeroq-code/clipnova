@@ -1,5 +1,6 @@
 import { Fragment, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { enable as enableAutostart, disable as disableAutostart, isEnabled as isAutostartEnabled } from '@tauri-apps/plugin-autostart';
@@ -8,6 +9,8 @@ import { useAppDialogs } from '../common/AppDialogs';
 import i18n from '../../i18n';
 import type {
   AiConfig,
+  AiModelInfo,
+  AiValidationResult,
   ClearOnLockConfig,
   ExcludedAppsConfig,
   HotkeyActionId,
@@ -35,7 +38,12 @@ import type {
   GeneralConfig,
   ImageOcrQueueStatus,
 } from '../../lib/types';
-import { getAiReadiness, getFeatureStatus } from '../../lib/aiCapabilities';
+import {
+  getAiProviderDefaultModelId,
+  getAiReadiness,
+  getFeatureStatus,
+  normalizeAiProvider,
+} from '../../lib/aiCapabilities';
 import { useAiSessionStats } from '../../store/aiSessionStats';
 import { AiWelcomeWizard } from './AiWelcomeWizard';
 import { notifyAiConfigChanged } from '../../lib/aiReadiness';
@@ -251,7 +259,7 @@ function localAiSummaryFallback(key: string): string {
   }
 }
 
-const AI_PROVIDERS = ['openai', 'gemini', 'anthropic', 'ollama'];
+const AI_PROVIDERS = ['openai', 'gemini', 'anthropic', 'groq', 'ollama'] as const;
 const EMPTY_LOCAL_AI_MODEL_PATHS: Record<LocalAiLaneId, string> = {
   generation: '',
   embedding: '',
@@ -346,6 +354,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   });
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [generalNotice, setGeneralNotice] = useState('');
+  const [appVersion, setAppVersion] = useState<string | null>(null);
   const [winvToggling, setWinvToggling] = useState(false);
   const [ocrReindexing, setOcrReindexing] = useState(false);
   const [imageOcrQueueStatus, setImageOcrQueueStatus] = useState<ImageOcrQueueStatus | null>(null);
@@ -358,6 +367,8 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   const [aiAutoCategorize, setAiAutoCategorize] = useState(false);
   const [aiAutoSummary, setAiAutoSummary] = useState(false);
   const [aiKeyValid, setAiKeyValid] = useState<boolean | null>(null);
+  const [aiValidationMessage, setAiValidationMessage] = useState('');
+  const [aiAvailableModels, setAiAvailableModels] = useState<AiModelInfo[]>([]);
   const [isEmbeddingClips, setIsEmbeddingClips] = useState(false);
   const [aiNotice, setAiNotice] = useState<null | 'config_saved' | 'embeddings_done' | 'embeddings_failed'>(null);
   const [localAiConfig, setLocalAiConfig] = useState<LocalAiConfig>(DEFAULT_LOCAL_AI_CONFIG);
@@ -596,15 +607,16 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
   useEffect(() => {
     const loadConfigs = async () => {
       try {
-        const [aiConfig, pinStatus, clearConfig, hotkeyConfig, syncConfig, excludedConfig] = await Promise.all([
+        const [aiConfig, pinStatus, clearConfig, hotkeyConfig, syncConfig, excludedConfig, version] = await Promise.all([
           invoke<AiConfig>('load_ai_config', {}),
           invoke<boolean>('has_pin', {}),
           invoke<ClearOnLockConfig>('get_clear_on_lock_config', {}),
           invoke<HotkeyConfig>('load_hotkey_config', {}),
           invoke<SyncConfig>('load_sync_config', {}),
           invoke<ExcludedAppsConfig>('get_excluded_apps_config', {}),
+          getVersion().catch(() => null),
         ]);
-        setAiProvider(aiConfig.provider || 'openai');
+        setAiProvider(normalizeAiProvider(aiConfig.provider));
         setAiApiKey(aiConfig.api_key || '');
         setAiModel(aiConfig.model || '');
         setAiBaseUrl(aiConfig.base_url || '');
@@ -623,11 +635,14 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         setSyncEnabled(syncConfig.enabled);
         setExcludedApps(excludedConfig.excluded_apps || []);
         setBlacklistedUrls(excludedConfig.excluded_urls || []);
+        setAppVersion(version);
         // Load smart collections
         try {
           const colls = await invoke<SmartCollection[]>('get_smart_collections', {});
           setSmartCollections(colls);
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       } catch (error) {
         console.error('[SettingsView] loadConfigs failed:', error);
       }
@@ -640,6 +655,12 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
       setActiveTab(requestedTab);
     }
   }, [requestedTab]);
+
+  useEffect(() => {
+    setAiKeyValid(null);
+    setAiValidationMessage('');
+    setAiAvailableModels([]);
+  }, [aiProvider, aiApiKey, aiBaseUrl]);
 
   useEffect(() => {
     if (activeTab !== 'general') {
@@ -861,8 +882,13 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
     openai: t('settings.ai.providers.openai'),
     gemini: t('settings.ai.providers.gemini'),
     anthropic: t('settings.ai.providers.anthropic'),
+    groq: t('settings.ai.providers.groq'),
     ollama: t('settings.ai.providers.ollama'),
   }), [t]);
+  const aiSelectedModelInfo = useMemo(
+    () => aiAvailableModels.find((model) => model.id === aiModel) ?? null,
+    [aiAvailableModels, aiModel],
+  );
 
   const imageOcrSummaryKey = useMemo(() => {
     if (!imageOcrQueueStatus || imageOcrQueueStatus.total_images === 0) {
@@ -1375,17 +1401,25 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
 
   const handleValidateAiKey = useCallback(async () => {
     try {
-      const result = await invoke<{ valid: boolean }>('validate_ai_key', {
+      const result = await invoke<AiValidationResult>('validate_ai_key', {
         provider: aiProvider,
         apiKey: aiApiKey,
         baseUrl: aiBaseUrl || null,
       });
       setAiKeyValid(result.valid);
+      setAiValidationMessage(result.message);
+      setAiAvailableModels(result.models);
+      if (result.valid && result.models.length > 0) {
+        const matchingModel = result.models.find((model) => model.id === aiModel);
+        setAiModel(matchingModel?.id ?? result.models[0].id);
+      }
     } catch (error) {
       console.error('[SettingsView] validate_ai_key failed:', error);
       setAiKeyValid(false);
+      setAiValidationMessage(String(error));
+      setAiAvailableModels([]);
     }
-  }, [aiProvider, aiApiKey, aiBaseUrl]);
+  }, [aiApiKey, aiBaseUrl, aiModel, aiProvider]);
 
   const handleEmbedClips = useCallback(async () => {
     try {
@@ -2847,22 +2881,48 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             </div>
           </div>
           <div className="cn-settings__accordion-body">
-            <div className="cn-settings__row">
-              <span className="cn-settings__label">{t('settings.ai.provider')}</span>
-              <select className="cn-settings__select" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
-                {AI_PROVIDERS.map((p) => (
-                  <option key={p} value={p}>{aiProviderLabels[p as keyof typeof aiProviderLabels] ?? p.toUpperCase()}</option>
-                ))}
-              </select>
-            </div>
+              <div className="cn-settings__row">
+                <span className="cn-settings__label">{t('settings.ai.provider')}</span>
+                <select
+                  className="cn-settings__select"
+                  value={aiProvider}
+                  onChange={(e) => {
+                    setAiProvider(e.target.value);
+                    setAiModel('');
+                  }}
+                >
+                  {AI_PROVIDERS.map((p) => (
+                    <option key={p} value={p}>{aiProviderLabels[p as keyof typeof aiProviderLabels] ?? p.toUpperCase()}</option>
+                  ))}
+                </select>
+              </div>
             <div className="cn-settings__row">
               <span className="cn-settings__label">{t('settings.ai.api_key')}</span>
               <input className="cn-settings__input" type="password" value={aiApiKey} onChange={(e) => setAiApiKey(e.target.value)} />
             </div>
-            <div className="cn-settings__row">
-              <span className="cn-settings__label">{t('settings.ai.model')}</span>
-              <input className="cn-settings__input" value={aiModel} onChange={(e) => setAiModel(e.target.value)} />
-            </div>
+              <div className="cn-settings__row">
+                <span className="cn-settings__label">{t('settings.ai.model')}</span>
+                <div className="cn-settings__field-stack">
+                  <input
+                    className="cn-settings__input"
+                    value={aiModel}
+                    list="clipnova-ai-model-list"
+                    placeholder={getAiProviderDefaultModelId(aiProvider)}
+                    onChange={(e) => setAiModel(e.target.value)}
+                  />
+                  <datalist id="clipnova-ai-model-list">
+                    {aiAvailableModels.map((model) => (
+                      <option key={model.id} value={model.id} label={model.name} />
+                    ))}
+                  </datalist>
+                  {aiValidationMessage ? (
+                    <span className="cn-settings__hint">{aiValidationMessage}</span>
+                  ) : null}
+                  {aiSelectedModelInfo?.description ? (
+                    <span className="cn-settings__hint">{aiSelectedModelInfo.description}</span>
+                  ) : null}
+                </div>
+              </div>
             {aiProvider === 'ollama' && (
               <div className="cn-settings__row">
                 <span className="cn-settings__label">{t('settings.ai.base_url')}</span>
@@ -4275,7 +4335,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
         <div className="cn-settings__group-title">{t('settings.general.about')}</div>
         <div className="cn-settings__row">
           <span className="cn-settings__label">{t('settings.general.version')}</span>
-          <span className="cn-settings__value cn-settings__value--mono">CLIPNOVA v0.2.1</span>
+          <span className="cn-settings__value cn-settings__value--mono">{appVersion ? `CLIPNOVA v${appVersion}` : 'CLIPNOVA v...'}</span>
         </div>
       </div>
 
@@ -4563,7 +4623,7 @@ export function SettingsView({ requestedTab = null }: SettingsViewProps) {
             notifyAiConfigChanged();
             // Reload AI config
             invoke<AiConfig>('load_ai_config').then((cfg) => {
-              setAiProvider(cfg.provider);
+              setAiProvider(normalizeAiProvider(cfg.provider));
               setAiApiKey(cfg.api_key);
               setAiModel(cfg.model ?? '');
               setAiBaseUrl(cfg.base_url ?? '');

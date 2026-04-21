@@ -8,7 +8,7 @@ import type {
   TransformInfo,
 } from './types';
 
-export type AiProviderId = 'openai' | 'gemini' | 'anthropic' | 'ollama';
+export type AiProviderId = 'openai' | 'gemini' | 'anthropic' | 'groq' | 'ollama';
 export type AiCapabilityId =
   | 'clip_processing'
   | 'ai_transforms'
@@ -138,6 +138,16 @@ const AI_PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
   anthropic: {
     id: 'anthropic',
     label: 'ANTHROPIC',
+    isLocal: false,
+    requiresApiKey: true,
+    supportsGeneration: true,
+    supportsEmbeddings: false,
+    supportsSemanticSearch: false,
+    supportsOcr: false,
+  },
+  groq: {
+    id: 'groq',
+    label: 'GROQ',
     isLocal: false,
     requiresApiKey: true,
     supportsGeneration: true,
@@ -308,11 +318,29 @@ export function normalizeAiProvider(provider: string | null | undefined): AiProv
       return 'gemini';
     case 'anthropic':
       return 'anthropic';
+    case 'groq':
+      return 'groq';
     case 'ollama':
       return 'ollama';
     case 'openai':
     default:
       return 'openai';
+  }
+}
+
+export function getAiProviderDefaultModelId(provider: string | null | undefined): string {
+  switch (normalizeAiProvider(provider)) {
+    case 'gemini':
+      return 'gemini-2.0-flash';
+    case 'anthropic':
+      return 'claude-3-5-haiku-20241022';
+    case 'groq':
+      return 'llama-3.3-70b-versatile';
+    case 'ollama':
+      return 'llama3.2';
+    case 'openai':
+    default:
+      return 'gpt-4o-mini';
   }
 }
 
@@ -588,4 +616,3 @@ export function navigateToAiSetup(): void {
     });
   });
 }
-

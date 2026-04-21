@@ -8,7 +8,10 @@ import type {
     SensitiveDataPolicy,
     LocalAiHardwareProbe,
     AiConfig,
+    AiModelInfo,
+    AiValidationResult,
 } from '../../lib/types';
+import { getAiProviderDefaultModelId, normalizeAiProvider } from '../../lib/aiCapabilities';
 import { effectiveSensitivePolicy } from '../../lib/localAi';
 import { notifyAiConfigChanged } from '../../lib/aiReadiness';
 import './AiWelcomeWizard.css';
@@ -24,12 +27,7 @@ const MODES: { id: LocalAiMode; star?: boolean }[] = [
 
 const POLICIES: SensitiveDataPolicy[] = ['never_send', 'ask_every_time', 'allow_cloud'];
 
-const PROVIDERS = [
-    { id: 'openai', label: 'OpenAI' },
-    { id: 'gemini', label: 'Google Gemini' },
-    { id: 'anthropic', label: 'Anthropic' },
-    { id: 'ollama', label: 'Ollama (local)' },
-];
+const PROVIDERS = ['openai', 'gemini', 'anthropic', 'groq', 'ollama'] as const;
 
 interface ModeCapabilities {
     works: string[];
@@ -119,6 +117,8 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
     const [apiKey, setApiKey] = useState('');
     const [model, setModel] = useState('');
     const [keyValid, setKeyValid] = useState<boolean | null>(null);
+    const [validationMessage, setValidationMessage] = useState('');
+    const [availableModels, setAvailableModels] = useState<AiModelInfo[]>([]);
 
     // ── Hardware probe state ──
     const [hwProbe, setHwProbe] = useState<LocalAiHardwareProbe | null>(null);
@@ -129,7 +129,7 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
     // Load existing AI config on mount
     useEffect(() => {
         invoke<AiConfig>('load_ai_config').then((config) => {
-            if (config.provider) setProvider(config.provider);
+            if (config.provider) setProvider(normalizeAiProvider(config.provider));
             if (config.api_key) setApiKey(config.api_key);
             if (config.model) setModel(config.model);
         }).catch(() => { /* first launch — no config yet */ });
@@ -143,6 +143,12 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
                 .catch(() => setHwProbe(null));
         }
     }, [selectedMode]);
+
+    useEffect(() => {
+        setKeyValid(null);
+        setValidationMessage('');
+        setAvailableModels([]);
+    }, [provider, apiKey]);
 
     // ── Step count (dynamic) ──
     const needsSetup = selectedMode !== 'no_ai';
@@ -202,16 +208,24 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
     // ── API key validation ──
     const handleValidateKey = useCallback(async () => {
         try {
-            const result = await invoke<{ valid: boolean }>('validate_ai_key', {
+            const result = await invoke<AiValidationResult>('validate_ai_key', {
                 provider,
                 apiKey,
                 baseUrl: null,
             });
             setKeyValid(result.valid);
-        } catch {
+            setValidationMessage(result.message);
+            setAvailableModels(result.models);
+            if (result.valid && result.models.length > 0) {
+                const matchingModel = result.models.find((entry) => entry.id === model);
+                setModel(matchingModel?.id ?? result.models[0].id);
+            }
+        } catch (error) {
             setKeyValid(false);
+            setValidationMessage(String(error));
+            setAvailableModels([]);
         }
-    }, [provider, apiKey]);
+    }, [apiKey, model, provider]);
 
     // ── Finish wizard ──
     const handleFinish = useCallback(async () => {
@@ -379,11 +393,13 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
                                 value={provider}
                                 onChange={(e) => {
                                     setProvider(e.target.value);
-                                    setKeyValid(null);
+                                    setModel('');
                                 }}
                             >
-                                {PROVIDERS.map((p) => (
-                                    <option key={p.id} value={p.id}>{p.label}</option>
+                                {PROVIDERS.map((providerId) => (
+                                    <option key={providerId} value={providerId}>
+                                        {t(`settings.ai.providers.${providerId}`)}
+                                    </option>
                                 ))}
                             </select>
                         </div>
@@ -396,7 +412,6 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
                                 placeholder="sk-..."
                                 onChange={(e) => {
                                     setApiKey(e.target.value);
-                                    setKeyValid(null);
                                 }}
                             />
                         </div>
@@ -406,9 +421,18 @@ export function AiWelcomeWizard({ onComplete, onSkip }: AiWelcomeWizardProps) {
                                 className="cn-ai-wizard__input"
                                 type="text"
                                 value={model}
-                                placeholder={provider === 'openai' ? 'gpt-4o' : provider === 'gemini' ? 'gemini-2.0-flash' : provider === 'anthropic' ? 'claude-sonnet-4-20250514' : ''}
+                                list="clipnova-ai-wizard-model-list"
+                                placeholder={getAiProviderDefaultModelId(provider)}
                                 onChange={(e) => setModel(e.target.value)}
                             />
+                            <datalist id="clipnova-ai-wizard-model-list">
+                                {availableModels.map((entry) => (
+                                    <option key={entry.id} value={entry.id} label={entry.name} />
+                                ))}
+                            </datalist>
+                            {validationMessage ? (
+                                <span className="cn-ai-wizard__hint">{validationMessage}</span>
+                            ) : null}
                         </div>
                         <div className="cn-ai-wizard__actions-row">
                             <button

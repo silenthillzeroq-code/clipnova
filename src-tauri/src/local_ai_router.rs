@@ -957,6 +957,7 @@ fn cloud_model_label(config: &AiConfig) -> String {
             ai::AiProvider::OpenAI => "text-embedding-3-small".to_string(),
             ai::AiProvider::Gemini => "gemini-embedding-001".to_string(),
             ai::AiProvider::Anthropic => "anthropic-no-embeddings".to_string(),
+            ai::AiProvider::Groq => "groq-no-embeddings".to_string(),
             ai::AiProvider::Ollama => "nomic-embed-text".to_string(),
         })
 }

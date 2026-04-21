@@ -216,11 +216,12 @@
     "ai": {
       "provider": "ПРОВАЙДЕР",
       "providers": {
-        "openai": "OPENAI",
-        "gemini": "GEMINI",
-        "anthropic": "ANTHROPIC",
-        "ollama": "OLLAMA"
-      },
+      "openai": "OPENAI",
+      "gemini": "GEMINI",
+      "anthropic": "ANTHROPIC",
+      "groq": "GROQ",
+      "ollama": "OLLAMA"
+    },
       "api_key": "API КЛЮЧ",
       "model": "МОДЕЛЬ",
       "base_url": "БАЗОВИЙ URL",

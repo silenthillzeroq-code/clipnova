@@ -259,11 +259,12 @@
     "ai": {
       "provider": "FOURNISSEUR",
       "providers": {
-        "openai": "OPENAI",
-        "gemini": "GEMINI",
-        "anthropic": "ANTHROPIC",
-        "ollama": "OLLAMA"
-      },
+      "openai": "OPENAI",
+      "gemini": "GEMINI",
+      "anthropic": "ANTHROPIC",
+      "groq": "GROQ",
+      "ollama": "OLLAMA"
+    },
       "api_key": "CLÉ API",
       "model": "MODÈLE",
       "base_url": "URL DE BASE",

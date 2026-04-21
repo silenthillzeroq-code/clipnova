@@ -2,10 +2,17 @@ use serde::{Deserialize, Serialize};
 
 /// Supported AI providers
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum AiProvider {
+    #[serde(alias = "Gemini")]
     Gemini,
+    #[serde(alias = "OpenAI")]
     OpenAI,
+    #[serde(alias = "Anthropic")]
     Anthropic,
+    #[serde(alias = "Groq")]
+    Groq,
+    #[serde(alias = "Ollama")]
     Ollama,
 }
 
@@ -58,6 +65,7 @@ pub fn provider_label(provider: &AiProvider) -> &'static str {
         AiProvider::Gemini => "Gemini",
         AiProvider::OpenAI => "OpenAI",
         AiProvider::Anthropic => "Anthropic",
+        AiProvider::Groq => "Groq",
         AiProvider::Ollama => "Ollama",
     }
 }
@@ -134,6 +142,65 @@ async fn fetch_openai_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
             name: m.id.clone(),
             id: m.id,
             description: None,
+        })
+        .collect();
+    models.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(models)
+}
+
+fn is_groq_generation_model(model_id: &str) -> bool {
+    let id = model_id.to_ascii_lowercase();
+    !(id.contains("whisper")
+        || id.contains("orpheus")
+        || id.contains("prompt-guard")
+        || id.contains("safeguard")
+        || id.starts_with("groq/compound"))
+}
+
+fn groq_base_url(base_url: Option<&str>) -> &str {
+    base_url
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or("https://api.groq.com/openai")
+}
+
+/// Validate API key and fetch currently active text-generation models from Groq.
+async fn fetch_groq_models(api_key: &str) -> Result<Vec<ModelInfo>, String> {
+    let client = reqwest::Client::new();
+    let resp = client
+        .get("https://api.groq.com/openai/v1/models")
+        .header("Authorization", format!("Bearer {}", api_key))
+        .header("Content-Type", "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("Network error: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Invalid API key (HTTP {})", resp.status().as_u16()));
+    }
+
+    #[derive(Deserialize)]
+    struct GroqModel {
+        id: String,
+        owned_by: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct GroqResponse {
+        data: Vec<GroqModel>,
+    }
+
+    let body: GroqResponse = resp
+        .json()
+        .await
+        .map_err(|e| format!("Parse error: {}", e))?;
+
+    let mut models: Vec<ModelInfo> = body
+        .data
+        .into_iter()
+        .filter(|model| is_groq_generation_model(&model.id))
+        .map(|model| ModelInfo {
+            name: model.id.clone(),
+            id: model.id,
+            description: model.owned_by,
         })
         .collect();
     models.sort_by(|a, b| a.id.cmp(&b.id));
@@ -326,6 +393,7 @@ pub async fn validate_and_list_models(
         "openai" => fetch_openai_models(api_key).await,
         "gemini" => fetch_gemini_models(api_key).await,
         "anthropic" => fetch_anthropic_models(api_key).await,
+        "groq" => fetch_groq_models(api_key).await,
         "ollama" => fetch_ollama_models(base_url).await,
         _ => Err(format!("Unknown provider: {}", provider)),
     };
@@ -558,7 +626,7 @@ pub(crate) fn build_clip_analysis_prompt(content: &str, content_type: &str) -> S
     )
 }
 
-/// Call OpenAI-compatible API (works for OpenAI + Ollama with base_url)
+/// Call OpenAI-compatible API (works for OpenAI, Groq, and Ollama with base_url)
 async fn call_openai_api(
     content: &str,
     api_key: &str,
@@ -753,6 +821,7 @@ pub async fn process_clip_with_ai(
         AiProvider::OpenAI => "gpt-4o-mini",
         AiProvider::Gemini => "gemini-2.0-flash",
         AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Groq => "llama-3.3-70b-versatile",
         AiProvider::Ollama => "llama3.2",
     });
 
@@ -779,6 +848,15 @@ pub async fn process_clip_with_ai(
         AiProvider::OpenAI => call_openai_api(content, &config.api_key, model, None).await,
         AiProvider::Gemini => call_gemini_api(content, &config.api_key, model).await,
         AiProvider::Anthropic => call_anthropic_api(content, &config.api_key, model).await,
+        AiProvider::Groq => {
+            call_openai_api(
+                content,
+                &config.api_key,
+                model,
+                Some(groq_base_url(config.base_url.as_deref())),
+            )
+            .await
+        }
         AiProvider::Ollama => {
             let base = config
                 .base_url
@@ -987,6 +1065,10 @@ pub async fn generate_embedding(text: &str, config: &AiConfig) -> Result<Vec<f32
             // or just error. We'll error gracefully so the caller can skip.
             Err("Anthropic does not support embeddings. Use OpenAI, Gemini, or Ollama.".to_string())
         }
+        AiProvider::Groq => Err(
+            "Groq does not support embeddings in this cloud route. Use OpenAI, Gemini, or Ollama."
+                .to_string(),
+        ),
         AiProvider::Ollama => {
             let base = config
                 .base_url
@@ -1142,6 +1224,7 @@ pub async fn compose_ai_transform(
         AiProvider::OpenAI => "gpt-4o-mini",
         AiProvider::Gemini => "gemini-2.0-flash",
         AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Groq => "llama-3.3-70b-versatile",
         AiProvider::Ollama => "llama3.2",
     });
 
@@ -1156,6 +1239,16 @@ pub async fn compose_ai_transform(
         }
         AiProvider::Anthropic => {
             compose_call_anthropic(system_prompt, truncated, &config.api_key, model).await
+        }
+        AiProvider::Groq => {
+            compose_call_openai(
+                system_prompt,
+                truncated,
+                &config.api_key,
+                model,
+                Some(groq_base_url(config.base_url.as_deref())),
+            )
+            .await
         }
         AiProvider::Ollama => {
             let base = config
@@ -1182,6 +1275,7 @@ pub async fn generate_text_with_ai(
         AiProvider::OpenAI => "gpt-4o-mini",
         AiProvider::Gemini => "gemini-2.0-flash",
         AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Groq => "llama-3.3-70b-versatile",
         AiProvider::Ollama => "llama3.2",
     });
 
@@ -1192,6 +1286,16 @@ pub async fn generate_text_with_ai(
         AiProvider::Gemini => call_gemini_raw(prompt, &config.api_key, model, max_tokens).await,
         AiProvider::Anthropic => {
             call_anthropic_raw(prompt, &config.api_key, model, max_tokens).await
+        }
+        AiProvider::Groq => {
+            call_openai_raw(
+                prompt,
+                &config.api_key,
+                model,
+                Some(groq_base_url(config.base_url.as_deref())),
+                max_tokens,
+            )
+            .await
         }
         AiProvider::Ollama => {
             let base = config
@@ -1571,6 +1675,7 @@ pub async fn transform_with_ai(
         AiProvider::OpenAI => "gpt-4o-mini",
         AiProvider::Gemini => "gemini-2.0-flash",
         AiProvider::Anthropic => "claude-3-5-haiku-20241022",
+        AiProvider::Groq => "llama-3.3-70b-versatile",
         AiProvider::Ollama => "llama3.2",
     });
 
@@ -1578,6 +1683,16 @@ pub async fn transform_with_ai(
         AiProvider::OpenAI => call_openai_raw(&prompt, &config.api_key, model, None, 2000).await,
         AiProvider::Gemini => call_gemini_raw(&prompt, &config.api_key, model, 2000).await,
         AiProvider::Anthropic => call_anthropic_raw(&prompt, &config.api_key, model, 2000).await,
+        AiProvider::Groq => {
+            call_openai_raw(
+                &prompt,
+                &config.api_key,
+                model,
+                Some(groq_base_url(config.base_url.as_deref())),
+                2000,
+            )
+            .await
+        }
         AiProvider::Ollama => {
             let base = config
                 .base_url
@@ -1766,7 +1881,9 @@ async fn call_anthropic_raw(
 
 #[cfg(test)]
 mod tests {
-    use super::{generate_text_with_ai, AiConfig};
+    use super::{
+        generate_text_with_ai, provider_supports_task, AiConfig, AiProvider, AiTaskCapability,
+    };
 
     #[test]
     fn generate_text_requires_ai_configuration_for_cloud_providers() {
@@ -1778,5 +1895,27 @@ mod tests {
             error,
             "AI not configured. Set up an API key in Settings -> AI."
         );
+    }
+
+    #[test]
+    fn ai_provider_serializes_lowercase_and_keeps_legacy_aliases() {
+        let serialized = serde_json::to_string(&AiProvider::Groq).expect("serialize provider");
+        assert_eq!(serialized, "\"groq\"");
+
+        let legacy = serde_json::from_str::<AiProvider>("\"OpenAI\"").expect("legacy provider");
+        assert_eq!(legacy, AiProvider::OpenAI);
+    }
+
+    #[test]
+    fn groq_is_generation_only_provider() {
+        assert!(provider_supports_task(
+            &AiProvider::Groq,
+            AiTaskCapability::Generation
+        ));
+        assert!(!provider_supports_task(
+            &AiProvider::Groq,
+            AiTaskCapability::Embedding
+        ));
+        assert!(!provider_supports_task(&AiProvider::Groq, AiTaskCapability::Ocr));
     }
 }

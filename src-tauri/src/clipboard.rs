@@ -503,6 +503,7 @@ fn detect_sensitivity_level(text: &str) -> Option<&'static str> {
         "AIza",       // Google API keys
         "ya29.",      // Google OAuth tokens
         "anthropic-", // Anthropic keys
+        "gsk_",       // Groq API keys
         "hf_",        // HuggingFace tokens
         "npm_",       // npm tokens
         "pypi-",      // PyPI tokens
@@ -873,7 +874,8 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
             let mut clipboard = match Clipboard::new() {
                 Ok(instance) => instance,
                 Err(error) => {
-                    consecutive_clipboard_failures = consecutive_clipboard_failures.saturating_add(1);
+                    consecutive_clipboard_failures =
+                        consecutive_clipboard_failures.saturating_add(1);
                     if last_clipboard_error_log.elapsed() >= Duration::from_secs(2) {
                         eprintln!(
                             "[Clipnova] Clipboard monitor waiting for clipboard access: {}",
@@ -1236,7 +1238,13 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     });
                 }
 
-                if crate::vault::is_password_like(trimmed) {
+                if crate::vault::should_prompt_for_detected_password(
+                    trimmed,
+                    clip.created_at,
+                    clip.source_app.as_deref(),
+                    clip.source_title.as_deref(),
+                    clip.source_url.as_deref(),
+                ) {
                     let payload = crate::vault::build_detected_password_payload(
                         trimmed,
                         clip.created_at,

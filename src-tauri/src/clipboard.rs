@@ -1238,7 +1238,13 @@ pub fn start_monitor(app: AppHandle, db: Arc<Database>, ws_state: crate::ws_brid
                     });
                 }
 
-                if crate::vault::is_password_like(trimmed) {
+                if crate::vault::should_prompt_for_detected_password(
+                    trimmed,
+                    clip.created_at,
+                    clip.source_app.as_deref(),
+                    clip.source_title.as_deref(),
+                    clip.source_url.as_deref(),
+                ) {
                     let payload = crate::vault::build_detected_password_payload(
                         trimmed,
                         clip.created_at,

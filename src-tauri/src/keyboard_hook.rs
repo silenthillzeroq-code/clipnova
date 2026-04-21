@@ -37,6 +37,7 @@ mod win {
 
     static HOOK_HANDLE: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
     static HOOK_THREAD_ID: AtomicU32 = AtomicU32::new(0);
+    static HOTKEY_REGISTERED: AtomicBool = AtomicBool::new(false);
     /// Set after we eat Win+V so we also eat the corresponding V key release.
     /// We intentionally do NOT swallow Win key release events because that can
     /// leave the OS behaving as if the Win key is still held down.
@@ -47,6 +48,19 @@ mod win {
     /// avoiding the fragile manual tracking that can get out of sync.
     fn is_win_key_held() -> bool {
         unsafe { GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0 }
+    }
+
+    fn trigger_quickpaste_async() {
+        if let Some(app) = APP_HANDLE.get() {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if crate::paste_stack::is_active() {
+                    crate::paste_stack::do_stack_next(&app);
+                } else {
+                    crate::quick_paste_window::open_popup(&app);
+                }
+            });
+        }
     }
 
     unsafe extern "system" fn ll_keyboard_proc(
@@ -78,11 +92,19 @@ mod win {
             }
 
             // --- Intercept Win+V ---
+            // Prefer the registered WM_HOTKEY path when available because Windows
+            // then treats Win+V as a real hotkey instead of a lone Win tap.
+            // The low-level hook only acts as a fallback when RegisterHotKey
+            // could not claim the combination.
             if vk == VK_V
                 && (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
                 && is_win_key_held()
                 && HOOK_ACTIVE.load(Ordering::SeqCst)
             {
+                if HOTKEY_REGISTERED.load(Ordering::SeqCst) {
+                    return CallNextHookEx(std::ptr::null_mut(), n_code, w_param, l_param);
+                }
+
                 // Swallow the Win+V key pair, but let the actual Win release
                 // propagate normally so Windows never ends up with a "stuck" Win state.
                 SUPPRESS_V_KEYUP.store(true, Ordering::SeqCst);
@@ -92,16 +114,7 @@ mod win {
                 // will silently remove the hook. Tauri window operations
                 // (show, position, focus, JS eval) can easily exceed that.
                 // Instead, fire-and-forget on a new thread.
-                if let Some(app) = APP_HANDLE.get() {
-                    let app = app.clone();
-                    std::thread::spawn(move || {
-                        if crate::paste_stack::is_active() {
-                            crate::paste_stack::do_stack_next(&app);
-                        } else {
-                            crate::quick_paste_window::open_popup(&app);
-                        }
-                    });
-                }
+                trigger_quickpaste_async();
                 // Eat the keystroke — do not pass to next hook
                 return 1;
             }
@@ -160,8 +173,10 @@ mod win {
                     VK_V_U32,
                 );
                 if hot_ok != 0 {
+                    HOTKEY_REGISTERED.store(true, Ordering::SeqCst);
                     eprintln!("[keyboard_hook] RegisterHotKey(Win+V) succeeded");
                 } else {
+                    HOTKEY_REGISTERED.store(false, Ordering::SeqCst);
                     eprintln!("[keyboard_hook] RegisterHotKey(Win+V) failed — restart PC to apply");
                 }
 
@@ -183,16 +198,7 @@ mod win {
 
                     // Handle our registered Win+V hotkey
                     if msg.message == WM_HOTKEY && msg.wParam as i32 == HOTKEY_ID_WIN_V {
-                        if let Some(app) = APP_HANDLE.get() {
-                            let app = app.clone();
-                            std::thread::spawn(move || {
-                                if crate::paste_stack::is_active() {
-                                    crate::paste_stack::do_stack_next(&app);
-                                } else {
-                                    crate::quick_paste_window::open_popup(&app);
-                                }
-                            });
-                        }
+                        trigger_quickpaste_async();
                         continue; // Don't dispatch — we handled it
                     }
 
@@ -202,6 +208,7 @@ mod win {
 
                 // Clean up
                 UnregisterHotKey(0, HOTKEY_ID_WIN_V);
+                HOTKEY_REGISTERED.store(false, Ordering::SeqCst);
                 let handle = HOOK_HANDLE.swap(std::ptr::null_mut(), Ordering::SeqCst);
                 if !handle.is_null() {
                     UnhookWindowsHookEx(handle);
@@ -217,6 +224,7 @@ mod win {
 
     pub fn uninstall_hook() {
         HOOK_ACTIVE.store(false, Ordering::SeqCst);
+        HOTKEY_REGISTERED.store(false, Ordering::SeqCst);
         let thread_id = HOOK_THREAD_ID.load(Ordering::SeqCst);
         if thread_id != 0 {
             unsafe {

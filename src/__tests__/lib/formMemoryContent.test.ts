@@ -20,6 +20,15 @@ declare global {
     pickBestFormElement: (session: { form_name?: string; fields?: Array<{ name: string }> }, root?: Document) => HTMLFormElement | null;
     applySessionToRoot: (session: { form_name?: string; fields?: Array<{ name: string; value: string }> }, root?: Document) => number;
     deriveFormName: (form: HTMLFormElement) => string;
+    saveFormCapture: (
+      url: string,
+      formName: string,
+      fields: Array<{ name: string; value: string; field_type: string }>,
+    ) => Promise<{ ok: boolean; transport: string; reason: string | null; sessionId: string | null }>;
+    requestSavedForms: (
+      url: string,
+      forms: Array<{ form_name: string; field_names: string[] }>,
+    ) => Promise<{ ok: boolean; transport: string; sessions: Array<Record<string, unknown>> }>;
   };
 }
 
@@ -181,5 +190,85 @@ describe('form memory content helpers', () => {
     expect(newsletterEmail.value).toBe('');
     expect(loginEmail.value).toBe('nova@example.com');
     expect(loginPassword.value).toBe('s3cret');
+  });
+
+  it('falls back to the local bridge when websocket form save is unavailable', async () => {
+    global.chrome.runtime.sendMessage = vi.fn(() => Promise.resolve({ ok: false }));
+    global.fetch = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/locales/')) {
+        return Promise.resolve(
+          new Response(JSON.stringify(localePayload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      if (url.endsWith('/form-save')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true, session_id: 'session-1' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    }) as typeof fetch;
+
+    const api = await loadApi();
+    const result = await api.saveFormCapture('https://app.example.com/login', 'login_form', [
+      { name: 'email', value: 'nova@example.com', field_type: 'text' },
+    ]);
+
+    expect(result).toMatchObject({
+      ok: true,
+      transport: 'http',
+      reason: null,
+      sessionId: 'session-1',
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/form-save'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('falls back to the local bridge when websocket form lookup is unavailable', async () => {
+    global.chrome.runtime.sendMessage = vi.fn(() => Promise.resolve({ ok: false }));
+    global.fetch = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/locales/')) {
+        return Promise.resolve(
+          new Response(JSON.stringify(localePayload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      if (url.endsWith('/form-request')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({
+            ok: true,
+            sessions: [{ id: 'session-1', form_name: 'login_form', fields: [], updated_at: Date.now() }],
+          }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    }) as typeof fetch;
+
+    const api = await loadApi();
+    const result = await api.requestSavedForms('https://app.example.com/login', [
+      { form_name: 'login_form', field_names: ['email'] },
+    ]);
+
+    expect(result.ok).toBe(true);
+    expect(result.transport).toBe('http');
+    expect(result.sessions).toHaveLength(1);
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/form-request'),
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 });

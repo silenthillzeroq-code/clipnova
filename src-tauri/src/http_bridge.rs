@@ -282,6 +282,173 @@ fn handle_request(
             }
         }
 
+        // Save browser form memory payload via HTTP fallback when WS is unavailable.
+        ("POST", "/form-save") => match read_request_body(request) {
+            Ok(body_str) => match serde_json::from_str::<serde_json::Value>(&body_str) {
+                Ok(json) => {
+                    let url = json["url"].as_str().unwrap_or("").trim().to_string();
+                    let form_name = json["form_name"]
+                        .as_str()
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    let fields_raw =
+                        json.get("fields").cloned().unwrap_or(serde_json::json!([]));
+
+                    if url.is_empty() {
+                        return (
+                            400,
+                            serde_json::json!({
+                                "ok": false,
+                                "reason": "url is required",
+                            })
+                            .to_string(),
+                        );
+                    }
+
+                    let fields = match serde_json::from_value::<Vec<crate::form_memory::FormField>>(
+                        fields_raw,
+                    ) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            return (
+                                400,
+                                serde_json::json!({
+                                    "ok": false,
+                                    "reason": format!("Invalid fields payload: {error}"),
+                                })
+                                .to_string(),
+                            );
+                        }
+                    };
+
+                    if fields.is_empty() {
+                        return (
+                            200,
+                            serde_json::json!({
+                                "ok": false,
+                                "reason": "No fields to save",
+                            })
+                            .to_string(),
+                        );
+                    }
+
+                    match crate::form_memory::save_form_session(db, &url, &form_name, &fields) {
+                        Ok(session_id) => (
+                            200,
+                            serde_json::json!({
+                                "ok": true,
+                                "session_id": session_id,
+                            })
+                            .to_string(),
+                        ),
+                        Err(reason) => (
+                            200,
+                            serde_json::json!({
+                                "ok": false,
+                                "reason": reason,
+                            })
+                            .to_string(),
+                        ),
+                    }
+                }
+                Err(error) => (
+                    400,
+                    serde_json::json!({
+                        "ok": false,
+                        "reason": format!("Invalid JSON: {error}"),
+                    })
+                    .to_string(),
+                ),
+            },
+            Err(error) => (
+                400,
+                serde_json::json!({
+                    "ok": false,
+                    "reason": error,
+                })
+                .to_string(),
+            ),
+        },
+
+        // Resolve saved browser form sessions via HTTP fallback when WS is unavailable.
+        ("POST", "/form-request") => match read_request_body(request) {
+            Ok(body_str) => match serde_json::from_str::<serde_json::Value>(&body_str) {
+                Ok(json) => {
+                    let url = json["url"].as_str().unwrap_or("").trim().to_string();
+                    let forms_raw = json.get("forms").cloned().unwrap_or(serde_json::json!([]));
+
+                    if url.is_empty() {
+                        return (
+                            400,
+                            serde_json::json!({
+                                "ok": false,
+                                "reason": "url is required",
+                                "sessions": [],
+                            })
+                            .to_string(),
+                        );
+                    }
+
+                    let descriptors = match serde_json::from_value::<
+                        Vec<crate::form_memory::FormRequestDescriptor>,
+                    >(forms_raw)
+                    {
+                        Ok(value) => value,
+                        Err(error) => {
+                            return (
+                                400,
+                                serde_json::json!({
+                                    "ok": false,
+                                    "reason": format!("Invalid forms payload: {error}"),
+                                    "sessions": [],
+                                })
+                                .to_string(),
+                            );
+                        }
+                    };
+
+                    match crate::form_memory::get_sessions_for_request(db, &url, &descriptors) {
+                        Ok(sessions) => (
+                            200,
+                            serde_json::json!({
+                                "ok": true,
+                                "sessions": sessions,
+                            })
+                            .to_string(),
+                        ),
+                        Err(reason) => (
+                            500,
+                            serde_json::json!({
+                                "ok": false,
+                                "reason": reason,
+                                "sessions": [],
+                            })
+                            .to_string(),
+                        ),
+                    }
+                }
+                Err(error) => (
+                    400,
+                    serde_json::json!({
+                        "ok": false,
+                        "reason": format!("Invalid JSON: {error}"),
+                        "sessions": [],
+                    })
+                    .to_string(),
+                ),
+            },
+            Err(error) => (
+                400,
+                serde_json::json!({
+                    "ok": false,
+                    "reason": error,
+                    "sessions": [],
+                })
+                .to_string(),
+            ),
+        },
+
         // Receive URL from extension
         ("POST", "/clip-url") => {
             match read_request_body(request) {
@@ -476,13 +643,11 @@ fn handle_request(
                         source_project_name: None,
                         source_project_path: None,
                         ocr_text: None,
-                        ocr_status: Some(
-                            if auto_ocr_images && content_type == "image" {
-                                "pending".to_string()
-                            } else {
-                                "none".to_string()
-                            },
-                        ),
+                        ocr_status: Some(if auto_ocr_images && content_type == "image" {
+                            "pending".to_string()
+                        } else {
+                            "none".to_string()
+                        }),
                         ocr_updated_at: None,
                         ocr_error: None,
                         file_operation: None,
@@ -494,9 +659,9 @@ fn handle_request(
                     match db.insert_clip(&new_clip) {
                         Ok(_) => {
                             if auto_ocr_images && content_type == "image" {
-                                if let Some(queue) =
-                                    app_handle.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>()
-                                {
+                                if let Some(queue) = app_handle
+                                    .try_state::<crate::image_ocr_queue::ImageOcrQueueManager>(
+                                ) {
                                     if let Err(error) = queue.enqueue_clip(id.clone()) {
                                         eprintln!(
                                             "[Clipnova OCR] extension image enqueue failed for {}: {}",
@@ -697,9 +862,9 @@ fn handle_request(
                     match db.insert_clip(&new_clip) {
                         Ok(_) => {
                             if auto_ocr_images {
-                                if let Some(queue) =
-                                    app_handle.try_state::<crate::image_ocr_queue::ImageOcrQueueManager>()
-                                {
+                                if let Some(queue) = app_handle
+                                    .try_state::<crate::image_ocr_queue::ImageOcrQueueManager>(
+                                ) {
                                     if let Err(error) = queue.enqueue_clip(id.clone()) {
                                         eprintln!(
                                             "[Clipnova OCR] extension screenshot enqueue failed for {}: {}",

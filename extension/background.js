@@ -282,7 +282,7 @@ function sendToWS(message) {
         return true;
     }
     // Queue important messages during reconnect
-    if (message.type === 'CLIP_META' || message.type === 'FORM_SAVE') {
+    if (message.type === 'CLIP_META') {
         if (messageQueue.length < 50) {
             messageQueue.push(message);
         }

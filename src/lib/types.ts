@@ -262,6 +262,18 @@ export interface AiConfig {
   auto_summary: boolean;
 }
 
+export interface AiModelInfo {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
+export interface AiValidationResult {
+  valid: boolean;
+  message: string;
+  models: AiModelInfo[];
+}
+
 export type LocalAiMode = 'no_ai' | 'local_only' | 'hybrid' | 'cloud_only';
 export type SensitiveDataPolicy = 'never_send' | 'ask_every_time' | 'allow_cloud';
 export type LocalAiProfileMode = 'auto' | 'manual';

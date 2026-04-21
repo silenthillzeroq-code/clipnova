@@ -296,11 +296,12 @@
       "cloud_title": "CLOUD / API AI",
       "provider": "PROVIDER",
       "providers": {
-        "openai": "OPENAI",
-        "gemini": "GEMINI",
-        "anthropic": "ANTHROPIC",
-        "ollama": "OLLAMA"
-      },
+      "openai": "OPENAI",
+      "gemini": "GEMINI",
+      "anthropic": "ANTHROPIC",
+      "groq": "GROQ",
+      "ollama": "OLLAMA"
+    },
       "api_key": "API KEY",
       "model": "MODEL",
       "base_url": "BASE URL",

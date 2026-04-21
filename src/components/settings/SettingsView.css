@@ -827,6 +827,19 @@
     align-items: center;
   }
 
+  .cn-settings__field-stack {
+    display: flex;
+    flex: 1 1 320px;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .cn-settings__field-stack .cn-settings__input,
+  .cn-settings__field-stack .cn-settings__select {
+    width: 100%;
+  }
+
   .cn-settings__model-actions .cn-settings__input {
     flex: 1 1 320px;
   }
